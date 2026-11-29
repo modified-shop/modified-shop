@@ -41,7 +41,7 @@ if (!isset($_SESSION['customer_id'])) {
 clear_checkout_session();
 
 if (isset ($_POST['action']) && ($_POST['action'] == 'deleteconfirm') && isset ($_POST['delete']) && is_numeric($_POST['delete'])) {
-  if (check_secure_form($_POST) === false) {
+  if (check_secure_form($_POST, 'address_book_delete') === false) {
     $messageStack->add_session('addressbook', ENTRY_TOKEN_ERROR);
 
     xtc_redirect(xtc_href_link(FILENAME_ADDRESS_BOOK_PROCESS, 'delete='.(int)$_POST['delete'], 'SSL'));
@@ -356,7 +356,7 @@ require (DIR_FS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/source/boxes.php');
 if (!isset($_GET['delete'])) {
   $action = xtc_draw_form('addressbook', xtc_href_link(FILENAME_ADDRESS_BOOK_PROCESS, (isset ($_GET['edit']) ? 'edit='.$_GET['edit'] : ''), 'SSL')).secure_form('address_book_process');
 } else {
-  $action = xtc_draw_form('addressbook', xtc_href_link(FILENAME_ADDRESS_BOOK_PROCESS, '', 'SSL')).secure_form('address_book_delete');
+  $action = xtc_draw_form('addressbook', xtc_href_link(FILENAME_ADDRESS_BOOK_PROCESS, '', 'SSL')).secure_form('address_book_process');
 }
 
 $smarty->assign('FORM_ACTION', $action);

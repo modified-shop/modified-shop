@@ -33,10 +33,6 @@ function secure_form($case = '') {
       case 'password_double_opt':
         $gap = 2;
         break;
-      // a confirmation of a signed-in customer, a quick click is no bot
-      case 'address_book_delete':
-        $gap = 0;
-        break;
     }
     
     $data = array(
@@ -54,7 +50,7 @@ function secure_form($case = '') {
   return xtc_draw_hidden_field($_SESSION['SFName'], $_SESSION['SFToken']);
 }
 
-function check_secure_form($params) {
+function check_secure_form($params, $case = '') {
   $valid = true;
   
   if (!isset($_SESSION['SFName'])) {
@@ -93,7 +89,8 @@ function check_secure_form($params) {
   if ($valid === true) {
     $data = json_decode(base64_decode($_SESSION['SFToken']), true);
     
-    if ($data['f'] > time()) {
+    // the token is shared by all forms, so the delete confirmation of a signed-in customer skips the wait when it is sent
+    if ($data['f'] > time() && $case != 'address_book_delete') {
       $valid = false;
     }
 
