@@ -189,6 +189,22 @@
         if (isset($_SESSION['CSRFName'])) {
           unset($log_data[$_SESSION['CSRFName']]);
         }
+        // the settings forms post secrets, they must not end up in the log
+        if (in_array(basename($PHP_SELF), array('configuration.php', 'modules.php', 'module_export.php'), true)) {
+          $admin_log_keys = array();
+          admin_log_collect_keys($log_data, $admin_log_keys);
+          $admin_log_password_keys = array();
+          if (count($admin_log_keys) > 0) {
+            $admin_log_query = xtc_db_query("SELECT configuration_key
+                                               FROM " . TABLE_CONFIGURATION . "
+                                              WHERE LOCATE('password_field', set_function) > 0
+                                                AND configuration_key IN ('" . implode("', '", array_map('xtc_db_input', array_keys($admin_log_keys))) . "')");
+            while ($admin_log_row = xtc_db_fetch_array($admin_log_query)) {
+              $admin_log_password_keys[$admin_log_row['configuration_key']] = true;
+            }
+          }
+          $log_data = admin_log_mask_secrets($log_data, $admin_log_password_keys);
+        }
         // a posted link carries its change in the address
         if (count($log_data) < 1) {
           foreach (array('action', 'subaction', 'special', 'flag', 'coIndex') as $key) {
@@ -214,5 +230,35 @@
         }
       }
     }
+  }
+
+  function admin_log_collect_keys($data, &$keys) {
+    foreach ($data as $key => $value) {
+      if (is_string($key)) {
+        $keys[$key] = true;
+      }
+      if (is_array($value)) {
+        admin_log_collect_keys($value, $keys);
+      }
+    }
+  }
+
+  // a key is secret by its password field in the configuration or by its name, also for everything below it
+  function admin_log_mask_secrets($data, $password_keys, $secret = false) {
+    foreach ($data as $key => $value) {
+      $is_secret = ($secret === true
+                    || (is_string($key)
+                        && (isset($password_keys[$key])
+                            || preg_match('/SECRET|PASSWORD|PASSWD|TOKEN|API_KEY|APIKEY|ACCESS_KEY|SIGNATURE|PASSPHRASE|KEY_PHASE|PRIVATE/i', $key)
+                            )
+                        )
+                    );
+      if (is_array($value)) {
+        $data[$key] = admin_log_mask_secrets($value, $password_keys, $is_secret);
+      } elseif ($is_secret === true && (string)$value !== '') {
+        $data[$key] = '***';
+      }
+    }
+    return $data;
   }
 ?>
