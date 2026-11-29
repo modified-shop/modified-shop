@@ -31,8 +31,14 @@ use PHPMailer\PHPMailer\SMTP;
     // localhost, ::1 or an IPv4 address of 127.0.0.0/8, a host name that only starts with 127. does not count
     public static function isLoopback($host) {
       $host = trim(strtolower(preg_replace('#^[a-z]+://#', '', strtolower(trim((string)$host)))), '[]');
+      if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false) {
+        // every spelling of ::1, and ::ffff:127.x.x.x
+        $binary = inet_pton($host);
+        return ($binary === inet_pton('::1')
+                || (substr($binary, 0, 12) === str_repeat("\0", 10)."\xff\xff" && ord($binary[12]) === 127)
+                );
+      }
       return ($host == 'localhost'
-              || $host == '::1'
               || (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false && strpos($host, '127.') === 0)
               );
     }
