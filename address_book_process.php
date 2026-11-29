@@ -53,9 +53,10 @@ if (isset ($_POST['action']) && ($_POST['action'] == 'deleteconfirm') && isset (
                         AND customers_id = '".(int)$_SESSION['customer_id']."'
                         AND address_book_id NOT IN (SELECT customers_default_address_id
                                                       FROM ".TABLE_CUSTOMERS."
-                                                     WHERE customers_id = '".(int)$_SESSION['customer_id']."')");
+                                                     WHERE customers_id = '".(int)$_SESSION['customer_id']."')", 'db_link', $delete_query_info);
 
-  if (xtc_db_affected_rows() == 1) {
+  // the count of this statement, a db_query hook runs its own queries after it
+  if (is_array($delete_query_info) && $delete_query_info['affected_rows'] == 1) {
     $messageStack->add_session('addressbook', SUCCESS_ADDRESS_BOOK_ENTRY_DELETED, 'success');
   } else {
     $default_query = xtc_db_query("SELECT customers_default_address_id
@@ -355,7 +356,7 @@ require (DIR_FS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/source/boxes.php');
 if (!isset($_GET['delete'])) {
   $action = xtc_draw_form('addressbook', xtc_href_link(FILENAME_ADDRESS_BOOK_PROCESS, (isset ($_GET['edit']) ? 'edit='.$_GET['edit'] : ''), 'SSL')).secure_form('address_book_process');
 } else {
-  $action = xtc_draw_form('addressbook', xtc_href_link(FILENAME_ADDRESS_BOOK_PROCESS, '', 'SSL')).secure_form('address_book_process');
+  $action = xtc_draw_form('addressbook', xtc_href_link(FILENAME_ADDRESS_BOOK_PROCESS, '', 'SSL')).secure_form('address_book_delete');
 }
 
 $smarty->assign('FORM_ACTION', $action);

@@ -33,6 +33,10 @@ function secure_form($case = '') {
       case 'password_double_opt':
         $gap = 2;
         break;
+      // a confirmation of a signed-in customer, a quick click is no bot
+      case 'address_book_delete':
+        $gap = 0;
+        break;
     }
     
     $data = array(
