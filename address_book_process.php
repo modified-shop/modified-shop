@@ -40,10 +40,34 @@ if (!isset($_SESSION['customer_id'])) {
 // clear session
 clear_checkout_session();
 
-if (isset ($_GET['action']) && ($_GET['action'] == 'deleteconfirm') && isset ($_GET['delete']) && is_numeric($_GET['delete'])) {
-  xtc_db_query("delete from ".TABLE_ADDRESS_BOOK." where address_book_id = '".(int) $_GET['delete']."' and customers_id = '".(int) $_SESSION['customer_id']."'");
+if (isset ($_POST['action']) && ($_POST['action'] == 'deleteconfirm') && isset ($_POST['delete']) && is_numeric($_POST['delete'])) {
+  if (check_secure_form($_POST) === false) {
+    $messageStack->add_session('addressbook', ENTRY_TOKEN_ERROR);
 
-  $messageStack->add_session('addressbook', SUCCESS_ADDRESS_BOOK_ENTRY_DELETED, 'success');
+    xtc_redirect(xtc_href_link(FILENAME_ADDRESS_BOOK_PROCESS, 'delete='.(int)$_POST['delete'], 'SSL'));
+  }
+
+  // the stored default address stays, also when it changed after the confirmation was shown
+  xtc_db_query("DELETE FROM ".TABLE_ADDRESS_BOOK."
+                      WHERE address_book_id = '".(int)$_POST['delete']."'
+                        AND customers_id = '".(int)$_SESSION['customer_id']."'
+                        AND address_book_id NOT IN (SELECT customers_default_address_id
+                                                      FROM ".TABLE_CUSTOMERS."
+                                                     WHERE customers_id = '".(int)$_SESSION['customer_id']."')");
+
+  if (xtc_db_affected_rows() == 1) {
+    $messageStack->add_session('addressbook', SUCCESS_ADDRESS_BOOK_ENTRY_DELETED, 'success');
+  } else {
+    $default_query = xtc_db_query("SELECT customers_default_address_id
+                                     FROM ".TABLE_CUSTOMERS."
+                                    WHERE customers_id = '".(int)$_SESSION['customer_id']."'");
+    $default = xtc_db_fetch_array($default_query);
+    if (is_array($default) && $default['customers_default_address_id'] == (int)$_POST['delete']) {
+      $messageStack->add_session('addressbook', WARNING_PRIMARY_ADDRESS_DELETION, 'error');
+    } else {
+      $messageStack->add_session('addressbook', ERROR_NONEXISTING_ADDRESS_BOOK_ENTRY);
+    }
+  }
 
   xtc_redirect(xtc_href_link(FILENAME_ADDRESS_BOOK, '', 'SSL'));
 }
@@ -330,6 +354,8 @@ require (DIR_FS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/source/boxes.php');
 
 if (!isset($_GET['delete'])) {
   $action = xtc_draw_form('addressbook', xtc_href_link(FILENAME_ADDRESS_BOOK_PROCESS, (isset ($_GET['edit']) ? 'edit='.$_GET['edit'] : ''), 'SSL')).secure_form('address_book_process');
+} else {
+  $action = xtc_draw_form('addressbook', xtc_href_link(FILENAME_ADDRESS_BOOK_PROCESS, '', 'SSL')).secure_form('address_book_process');
 }
 
 $smarty->assign('FORM_ACTION', $action);
@@ -342,7 +368,8 @@ if (isset ($_GET['delete'])) {
   $smarty->assign('ADDRESS', xtc_address_label($_SESSION['customer_id'], (int)$_GET['delete'], true, ' ', '<br />'));
 
   $smarty->assign('BUTTON_BACK', '<a href="'.xtc_href_link(FILENAME_ADDRESS_BOOK, '', 'SSL').'">'.xtc_image_button('button_back.gif', IMAGE_BUTTON_BACK).'</a>');
-  $smarty->assign('BUTTON_DELETE', '<a href="'.xtc_href_link(FILENAME_ADDRESS_BOOK_PROCESS, 'delete='.(int)$_GET['delete'].'&action=deleteconfirm', 'SSL').'">'.xtc_image_button('button_delete.gif', IMAGE_BUTTON_DELETE).'</a>');
+  $smarty->assign('BUTTON_DELETE', xtc_draw_hidden_field('action', 'deleteconfirm').xtc_draw_hidden_field('delete', (int)$_GET['delete']).xtc_image_submit('button_delete.gif', IMAGE_BUTTON_DELETE));
+  $smarty->assign('FORM_END', '</form>');
 } else {
 
   include (DIR_WS_MODULES.'address_book_details.php');
