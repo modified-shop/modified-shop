@@ -262,5 +262,10 @@ CREATE TABLE IF NOT EXISTS `orders_bookings` (
 #GTB - 2026-11-25 - mark a special the checkout switched off, so a removed order can switch it back on
 ALTER TABLE `specials` ADD `specials_sold_out` INT(1) NOT NULL DEFAULT 0 AFTER `status`;
 
+#GTB - 2026-11-29 - count the failed e-mail checks of a guest download link
+ALTER TABLE `orders_products_download`
+  ADD `download_check_count` INT(11) NOT NULL DEFAULT 0 AFTER `download_key`,
+  ADD `download_check_time` DATETIME DEFAULT NULL AFTER `download_check_count`;
+
 # Keep an empty line at the end of this file for the db_updater to work properly
 

@@ -16,6 +16,18 @@
           <td width="120"><strong>{#text_email#}</strong></td>
           <td>{$INPUT_MAIL}</td>
         </tr>
+        {if $VVIMG}
+          <tr class="vvcode_img">
+            <td width="120"><strong>{#text_sec_code#}</strong></td>
+            <td>{$VVIMG}</td>
+          </tr>
+        {/if}
+        {if $INPUT_CODE}
+          <tr class="vvcode_sec">
+            <td width="120"><strong>{#text_sec_code#}</strong></td>
+            <td>{$INPUT_CODE}</td>
+          </tr>
+        {/if}
       </table>
     </div>
     <p>{$BUTTON_LOGIN}</p>

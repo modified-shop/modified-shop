@@ -1004,6 +1004,8 @@ CREATE TABLE orders_products_download (
   download_maxdays INT(2) NOT NULL DEFAULT 0,
   download_count INT(2) NOT NULL DEFAULT 0,
   download_key VARCHAR(32) NOT NULL DEFAULT '',
+  download_check_count INT(11) NOT NULL DEFAULT 0,
+  download_check_time DATETIME DEFAULT NULL,
   PRIMARY KEY (orders_products_download_id),
   KEY idx_orders_id (orders_id),
   KEY idx_orders_products_id (orders_products_id)
