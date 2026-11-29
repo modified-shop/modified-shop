@@ -391,6 +391,8 @@ define('SMTP_PORT_TITLE' , 'SMTP Port');
 define('SMTP_PORT_DESC' , 'Please enter the SMTP port of your SMTP server (default: 25)?');
 define('SMTP_AUTO_TLS_TITLE' , 'SMTP Automatic TLS connection');
 define('SMTP_AUTO_TLS_DESC' , 'Connection automatically with STARTTLS if SMTP SECURE is deactivated? <br> In case of transmission problems deactivate the automatic TLS connection!');
+define('SMTP_VERIFY_CERTIFICATE_TITLE' , 'Verify SMTP certificate');
+define('SMTP_VERIFY_CERTIFICATE_DESC' , 'Checks the certificate and the name of the SMTP server on encrypted connections. Without a valid certificate sending stops before any credentials are sent.<br>Switch it off only for internal mail servers with their own certificate. A server on localhost is not checked.');
 define('SMTP_DEBUG_TITLE' , 'SMTP Debug Log-Level');
 define('SMTP_DEBUG_DESC' , '<b>0</b>: no output; <b>1</b>: commands; <b>2</b>: data and commands; <b>3</b>: as 2 plus connection status; <b>4</b>: as 3 plus low-level data output<br>In case of sending problems set to 2, a log is created in the log directory.');
 define('CFG_TXT_DEFAULT', 'Default');
