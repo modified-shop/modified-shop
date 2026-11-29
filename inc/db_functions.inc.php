@@ -144,8 +144,37 @@
 
 
   // quoted values of a statement or an error text become '?', diagnostics keep the form but no keys, bank or customer data
+  // a scan instead of a regular expression, which fails on long values and would drop the whole statement
   function xtc_db_mask_values($text) {
-    return preg_replace('/\'(?:[^\'\\\\]|\\\\.|\'\')*(?:\'|$)|"(?:[^"\\\\]|\\\\.|"")*(?:"|$)/s', '\'?\'', (string)$text);
+    $text = (string)$text;
+    $length = strlen($text);
+    $masked = '';
+    $i = 0;
+    while ($i < $length) {
+      $plain = strcspn($text, '\'"', $i);
+      $masked .= substr($text, $i, $plain);
+      $i += $plain;
+      if ($i >= $length) {
+        break;
+      }
+      // the value ends at its quote, a backslash escapes the next character and a doubled quote stays inside
+      $quote = $text[$i];
+      $i ++;
+      while ($i < $length) {
+        $i += strcspn($text, '\\'.$quote, $i);
+        if ($i >= $length) {
+          break;
+        }
+        if ($text[$i] == '\\' || ($i + 1 < $length && $text[$i + 1] == $quote)) {
+          $i += 2;
+        } else {
+          break;
+        }
+      }
+      $i ++;
+      $masked .= '\'?\'';
+    }
+    return $masked;
   }
 
 
