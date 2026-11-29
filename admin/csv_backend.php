@@ -47,8 +47,27 @@
     break;
 
     case 'export':
-      $handler = new xtcExport('export.csv');
-      $import=$handler->exportProdFile();
+      require_once(DIR_FS_INC.'check_export_filename.inc.php');
+      $export_random = (defined('CSV_EXPORT_FILENAME_TYPE') && CSV_EXPORT_FILENAME_TYPE == 'random');
+      $export_filename = ((!$export_random && defined('CSV_EXPORT_FILENAME')) ? trim(CSV_EXPORT_FILENAME) : 'export.csv');
+      if ($export_random) {
+        // the export holds the whole catalogue in a public directory, so the name must not be guessable
+        $export_filename = 'export_'.bin2hex(random_bytes(16)).'.csv';
+        foreach ((glob(DIR_FS_CATALOG.'export/export_*.csv') ?: array()) as $old_export) {
+          if (is_file($old_export) && preg_match('/^export_[0-9a-f]{32}\.csv$/D', basename($old_export))) {
+            @unlink($old_export);
+          }
+        }
+      }
+      if (!check_export_filename($export_filename, array('csv'))) {
+        $import = array(array(), array('<b>ERROR:</b> '.ERROR_EXPORT_FILENAME), '');
+      } else {
+        $handler = new xtcExport($export_filename);
+        $import=$handler->exportProdFile();
+        if (!is_array($import[1])) {
+          $import[2] .= '<br />'.TEXT_EXPORT_FILE.' <b>export/'.encode_htmlspecialchars($export_filename).'</b>';
+        }
+      }
     break;
 
     case 'save':
