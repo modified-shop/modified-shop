@@ -187,21 +187,10 @@ function xtc_php_mail($from_email_address, $from_email_name,
     $mail->SMTPDebug = (defined('SMTP_DEBUG')) ? (int)SMTP_DEBUG : 0;
 
     // a remote server must show a valid certificate for its name, a server on this machine cannot be impersonated
-    $smtp_verify = (!defined('SMTP_VERIFY_CERTIFICATE') || SMTP_VERIFY_CERTIFICATE != 'false');
-    if ($smtp_verify === true) {
-      $smtp_verify = false;
-      foreach (explode(';', $mail->Host) as $smtp_host) {
-        $smtp_host = preg_replace('#^[a-z]+://#', '', strtolower(trim($smtp_host)));
-        $smtp_host = preg_replace('#^\[([^\]]*)\](:\d+)?$#', '$1', $smtp_host);
-        if (substr_count($smtp_host, ':') == 1) {
-          $smtp_host = substr($smtp_host, 0, strpos($smtp_host, ':'));
-        }
-        if ($smtp_host != '' && $smtp_host != 'localhost' && $smtp_host != '::1' && strpos($smtp_host, '127.') !== 0) {
-          $smtp_verify = true;
-        }
-      }
-    }
-    if ($smtp_verify === false) {
+    if (!defined('SMTP_VERIFY_CERTIFICATE') || SMTP_VERIFY_CERTIFICATE != 'false') {
+      require_once (DIR_FS_CATALOG.'includes/classes/modified_smtp.php');
+      $mail->setSMTPInstance(new modified_smtp());
+    } else {
       $mail->SMTPOptions = array(
         'ssl' => array(
           'verify_peer' => false,
