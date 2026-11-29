@@ -113,6 +113,12 @@ if (!isset($_SESSION['tracking']['browser']) && isset($_SERVER['HTTP_USER_AGENT'
 if (!isset($_SESSION['tracking']['pageview_history'])) {
   $_SESSION['tracking']['pageview_history'] = array();
 }
+// a reset address stored before the update keeps only the page name, pages outside the history show the last entry
+foreach ($_SESSION['tracking']['pageview_history'] as $history_key => $history_url) {
+  if (basename((string)parse_url((string)$history_url, PHP_URL_PATH)) == FILENAME_PASSWORD_DOUBLE_OPT) {
+    $_SESSION['tracking']['pageview_history'][$history_key] = FILENAME_PASSWORD_DOUBLE_OPT;
+  }
+}
 
 if (!isset($forbidden_history_sites) || !is_array($forbidden_history_sites)) $forbidden_history_sites = array();
 $forbidden_array = array(
