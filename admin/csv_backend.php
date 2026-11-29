@@ -21,6 +21,15 @@
 
   $action = (isset($_GET['action']) ? $_GET['action'] : '');
 
+  // a language pack without these texts gets the English ones
+  defined('CSV_EXPORT_FILENAME_TYPE_TITLE') OR define('CSV_EXPORT_FILENAME_TYPE_TITLE', 'File name of the export');
+  defined('CSV_EXPORT_FILENAME_TYPE_DESC') OR define('CSV_EXPORT_FILENAME_TYPE_DESC', '<b>random</b>: Each export writes a file with a random name (export_ plus 32 characters, .csv) and deletes the earlier random exports after it. The name is shown on this page after the export.<br /><b>fixed</b>: The export uses the name from the next field.<br /><span style="color:#c00;">The export contains all products with stock and group prices and lies in the public /export directory. A fixed name can be guessed. Delete the file after you have fetched it.</span>');
+  defined('CSV_EXPORT_FILENAME_TITLE') OR define('CSV_EXPORT_FILENAME_TITLE', 'Own file name');
+  defined('CSV_EXPORT_FILENAME_DESC') OR define('CSV_EXPORT_FILENAME_DESC', 'Only with file name of the export <b>fixed</b>. A plain name with the extension .csv, e.g. export.csv. Names like export_ plus 32 characters (0-9, a-f) are reserved for the random export.');
+  defined('TEXT_EXPORT_FILE') OR define('TEXT_EXPORT_FILE', 'The file is saved as');
+  defined('ERROR_EXPORT_FILENAME') OR define('ERROR_EXPORT_FILENAME', 'The file name for the export is invalid. Allowed is a plain name with the extension .csv. Names like export_ plus 32 characters (0-9, a-f) are reserved for the random export.');
+  defined('ERROR_EXPORT_FILE_TYPE') OR define('ERROR_EXPORT_FILE_TYPE', 'A link or folder with this name exists in the export/ directory. It is not overwritten.');
+
   switch ($action) {
     case 'upload':
       require(DIR_WS_INCLUDES.'upload_types.php');
@@ -48,24 +57,33 @@
 
     case 'export':
       require_once(DIR_FS_INC.'check_export_filename.inc.php');
+      require_once(DIR_FS_INC.'check_export_target.inc.php');
       $export_random = (defined('CSV_EXPORT_FILENAME_TYPE') && CSV_EXPORT_FILENAME_TYPE == 'random');
-      $export_filename = ((!$export_random && defined('CSV_EXPORT_FILENAME')) ? trim(CSV_EXPORT_FILENAME) : 'export.csv');
+      $export_pattern = '/^export_[0-9a-f]{32}\.csv$/D';
       if ($export_random) {
         // the export holds the whole catalogue in a public directory, so the name must not be guessable
         $export_filename = 'export_'.bin2hex(random_bytes(16)).'.csv';
-        foreach ((glob(DIR_FS_CATALOG.'export/export_*.csv') ?: array()) as $old_export) {
-          if (is_file($old_export) && preg_match('/^export_[0-9a-f]{32}\.csv$/D', basename($old_export))) {
-            @unlink($old_export);
-          }
-        }
+      } else {
+        $export_filename = (defined('CSV_EXPORT_FILENAME') ? trim(CSV_EXPORT_FILENAME) : 'export.csv');
       }
-      if (!check_export_filename($export_filename, array('csv'))) {
+      // the random names are reserved, the cleanup below deletes every file that matches
+      if (!check_export_filename($export_filename, array('csv')) || (!$export_random && preg_match($export_pattern, $export_filename))) {
         $import = array(array(), array('<b>ERROR:</b> '.ERROR_EXPORT_FILENAME), '');
+      } elseif (!check_export_target(DIR_FS_CATALOG.'export/'.$export_filename)) {
+        $import = array(array(), array('<b>ERROR:</b> '.ERROR_EXPORT_FILE_TYPE), '');
       } else {
         $handler = new xtcExport($export_filename);
         $import=$handler->exportProdFile();
         if (!is_array($import[1])) {
           $import[2] .= '<br />'.TEXT_EXPORT_FILE.' <b>export/'.encode_htmlspecialchars($export_filename).'</b>';
+          if ($export_random) {
+            // the earlier exports go only after the new file is complete
+            foreach ((glob(DIR_FS_CATALOG.'export/export_*.csv') ?: array()) as $old_export) {
+              if ($old_export != DIR_FS_CATALOG.'export/'.$export_filename && is_file($old_export) && preg_match($export_pattern, basename($old_export))) {
+                @unlink($old_export);
+              }
+            }
+          }
         }
       }
     break;
