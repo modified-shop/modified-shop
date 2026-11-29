@@ -96,10 +96,15 @@
               $save_failed = (!is_array($update_info) || $update_info['success'] !== true);
               if (!$save_failed && !empty($remembered)) {
                 // only files this export wrote earlier go, the product export module uses the same names
+                // a name leaves the list only when the directory listing shows its file is gone, a failed file check proves nothing
+                $export_listing = @scandir(DIR_FS_CATALOG.'export/');
                 $kept = array();
                 foreach ($remembered as $entry) {
                   $entry_file = DIR_FS_CATALOG.'export/'.$entry;
-                  if (is_file($entry_file) && !is_link($entry_file) && !@unlink($entry_file)) {
+                  if ((is_array($export_listing) && !in_array($entry, $export_listing, true)) || is_link($entry_file)) {
+                    continue;
+                  }
+                  if (!@unlink($entry_file)) {
                     $kept[] = $entry;
                   }
                 }
