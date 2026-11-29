@@ -59,9 +59,9 @@
     }
 
     $wo_ip_address = xtc_db_prepare_input($_SESSION['tracking']['ip']);
-    // file and Redis sessions from before the update may still hold a session id in these urls
-    $wo_last_page_url = xtc_db_prepare_input(strip_session_id_from_url((string)end($_SESSION['tracking']['pageview_history'])));
-    $wo_referer = xtc_db_prepare_input(strip_session_id_from_url((string)$_SESSION['tracking']['http_referer']['url']));
+    // file and Redis sessions from before the update may still hold a session id or a link key in these urls
+    $wo_last_page_url = xtc_db_prepare_input(strip_session_id_from_url((string)end($_SESSION['tracking']['pageview_history']), array('key')));
+    $wo_referer = xtc_db_prepare_input(strip_session_id_from_url((string)$_SESSION['tracking']['http_referer']['url'], array('key')));
 
     $current_time = time();
     $time_last_click = 900;
