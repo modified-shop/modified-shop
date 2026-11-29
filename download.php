@@ -54,7 +54,8 @@ if (isset ($_GET['action']) && ($_GET['action'] == 'process')) {
                                           AND opd.download_key = '".xtc_db_input($_GET['key'])."'");
     $check_email = xtc_db_fetch_array($check_email_query);
   }
-  if (is_array($check_email)) {
+  // only a sent form counts, a plain call of the address must not use up the attempts
+  if (is_array($check_email) && isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] == 'POST') {
     // count the attempt before the comparison, 5 failed checks per link and 60 minutes
     // one statement, so parallel requests cannot pass the limit without a transaction
     $window_over = "(download_check_time IS NULL OR download_check_time <= '".date('Y-m-d H:i:s', time() - 3600)."')";
