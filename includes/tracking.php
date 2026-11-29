@@ -84,13 +84,19 @@ if (!isset($_SESSION['tracking']['http_referer'])) {
   );
   if (isset($_SERVER['HTTP_REFERER'])) {
     $tracking_referer = strip_session_id_from_url(strip_tags($_SERVER['HTTP_REFERER']));
-    // a session that starts on a click from the reset page must not keep its key
-    if (basename((string)parse_url($tracking_referer, PHP_URL_PATH)) == FILENAME_PASSWORD_DOUBLE_OPT) {
-      $tracking_referer = preg_replace('/[?#].*$/s', '', $tracking_referer);
-    }
     $_SESSION['tracking']['http_referer'] = parse_url($tracking_referer);
     $_SESSION['tracking']['http_referer']['url'] = $tracking_referer;
   }
+}
+// a session that starts on a click from the reset page must not keep its key, also one stored before the update
+if (isset($_SESSION['tracking']['http_referer']['url'])
+    && basename((string)parse_url((string)$_SESSION['tracking']['http_referer']['url'], PHP_URL_PATH)) == FILENAME_PASSWORD_DOUBLE_OPT
+    && preg_match('/[?#]/', $_SESSION['tracking']['http_referer']['url'])
+    )
+{
+  $tracking_referer = preg_replace('/[?#].*$/s', '', $_SESSION['tracking']['http_referer']['url']);
+  $_SESSION['tracking']['http_referer'] = parse_url($tracking_referer);
+  $_SESSION['tracking']['http_referer']['url'] = $tracking_referer;
 }
 
 // datetime
