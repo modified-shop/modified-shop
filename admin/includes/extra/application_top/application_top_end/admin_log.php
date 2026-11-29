@@ -243,13 +243,14 @@
     }
   }
 
-  // a key is secret by its password field in the configuration or by its name, also for everything below it
+  // a key is secret by its password field in the configuration or by its name, also for everything below it;
+  // the MODULE_API_ prefix of a module is no API setting
   function admin_log_mask_secrets($data, $password_keys, $secret = false) {
     foreach ($data as $key => $value) {
       $is_secret = ($secret === true
                     || (is_string($key)
                         && (isset($password_keys[$key])
-                            || preg_match('/SECRET|PASSWORD|PASSWD|TOKEN|API_KEY|APIKEY|ACCESS_KEY|SIGNATURE|PASSPHRASE|KEY_PHASE|PRIVATE/i', $key)
+                            || preg_match('/SECRET|PASS|PWD|TOKEN|API_KEY|APIKEY|ACCESS_KEY|SIGNATURE|KEY_PHASE|PRIVATE|(?<!^MODULE)_API(?:_|$)/i', $key)
                             )
                         )
                     );
