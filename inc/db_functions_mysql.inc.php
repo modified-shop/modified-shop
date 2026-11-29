@@ -144,7 +144,7 @@
       require_once (DIR_FS_INC.'xtc_php_mail.inc.php');
       require_once (DIR_FS_INC.'html_encoding.php');
       $subject = 'DATA BASE ERROR AT - ' . STORE_NAME;
-      $message = '<b style="color:#ff0000;">' . $errno . ' - ' . encode_htmlspecialchars($error, ENT_NOQUOTES) . '<br><br>' . encode_htmlspecialchars($query, ENT_NOQUOTES) . '<br><br>Request URL: ' . encode_htmlspecialchars($_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'], ENT_NOQUOTES).'<br><br><small style="color:#ff0000">[XT SQL Error]</small></b>';
+      $message = '<b style="color:#ff0000;">' . $errno . ' - ' . encode_htmlspecialchars(xtc_db_mask_values($error), ENT_NOQUOTES) . '<br><br>' . encode_htmlspecialchars(xtc_db_mask_values($query), ENT_NOQUOTES) . '<br><br>Request URL: ' . encode_htmlspecialchars($_SERVER['HTTP_HOST'] . (function_exists('mod_error_url') ? mod_error_url() : (string)parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH)), ENT_NOQUOTES).'<br><br><small style="color:#ff0000">[XT SQL Error]</small></b>';
       xtc_php_mail(STORE_OWNER_EMAIL_ADDRESS, 
                    STORE_OWNER, 
                    STORE_OWNER_EMAIL_ADDRESS, 
@@ -159,7 +159,8 @@
                    $message);
     }
     
-    trigger_error($errno.' - '.$error.'<br/><br/>'.$query, E_USER_WARNING);    
+    // the mail and the error log get the form of the statement and the address without session id and keys
+    trigger_error($errno.' - '.xtc_db_mask_values($error).'<br/><br/>'.xtc_db_mask_values($query), E_USER_WARNING);    
   }
 
 

@@ -143,12 +143,18 @@
   }
 
 
+  // quoted values of a statement or an error text become '?', diagnostics keep the form but no keys, bank or customer data
+  function xtc_db_mask_values($text) {
+    return preg_replace('/\'(?:[^\'\\\\]|\\\\.|\'\')*(?:\'|$)|"(?:[^"\\\\]|\\\\.|"")*(?:"|$)/s', '\'?\'', (string)$text);
+  }
+
+
   function xtc_db_slow_query_log($processTime, $query, $type) {
     $backtrace = debug_backtrace();
     
     $filename = DIR_FS_LOG.'mod_sql_'.((defined('RUN_MODE_ADMIN')) ? 'admin_' : '').strtolower(str_replace(' ', '_', $type)).'_'. date('Y-m-d') .'.log';
     error_log(date(STORE_PARSE_DATE_TIME_FORMAT) . ' ' . $type . ' found for URL: ' . mod_error_url(). "\n", 3, $filename);
-    error_log(date(STORE_PARSE_DATE_TIME_FORMAT) . ' ' . $type . ' [' . $processTime . 's] ' . $query . "\n", 3, $filename);
+    error_log(date(STORE_PARSE_DATE_TIME_FORMAT) . ' ' . $type . ' [' . $processTime . 's] ' . xtc_db_mask_values($query) . "\n", 3, $filename);
     $err = 0;
     for ($i=0, $n=count($backtrace); $i<$n; $i++) {
       if (isset($backtrace[$i]['file'])) {
