@@ -15,6 +15,9 @@
    Released under the GNU General Public License 
    ---------------------------------------------------------------------------------------*/
    
+  // include needed functions
+  require_once (DIR_FS_INC.'get_content_file_path.inc.php');
+
   // sends a product attachment only when the customer may see the product and the attachment, the browser gets a new file name
   function xtc_get_download($content_id) {
 
@@ -32,9 +35,10 @@
 
       $content_data = xtc_db_fetch_array($content_query);
 
-      $filename = DIR_FS_CATALOG.'media/products/'.$content_data['content_file'];
+      // older rows may hold a path, only a file in media/products/ is sent and script sources stay on the server
+      $filename = get_content_file_path($content_data['content_file'], 'products', 'file');
 
-      if (is_file($filename)) {
+      if ($filename !== false) {
 
         // update file counter
         xtc_db_query("UPDATE ".TABLE_PRODUCTS_CONTENT."
