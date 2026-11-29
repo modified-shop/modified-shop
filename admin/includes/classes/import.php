@@ -1084,7 +1084,7 @@ class xtcExport {
     *****************************************************************************/
 
     function get_lang() {
-        $languages_query = xtc_db_query('SELECT languages_id,
+        $languages_query = $this->query('SELECT languages_id,
                                                 name,
                                                 code,
                                                 image,
@@ -1137,6 +1137,10 @@ class xtcExport {
     ****************************************************************************/
     function exportProdFile() {
 
+        // the constructor reads languages and manufacturers, a failure there makes every line wrong
+        if ($this->queryFailed) {
+            return $this->writeError(null);
+        }
         $fp = fopen(DIR_FS_CATALOG.'export/'.$this->filename, "w+");
         if ($fp === false) {
             return array (
@@ -1502,7 +1506,7 @@ class xtcExport {
 
     function getManufacturers() {
         $man = array ();
-        $man_query = xtc_db_query("SELECT manufacturers_name,
+        $man_query = $this->query("SELECT manufacturers_name,
                                           manufacturers_id
                                      FROM ".TABLE_MANUFACTURERS);
 

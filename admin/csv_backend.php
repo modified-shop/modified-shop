@@ -80,20 +80,23 @@
           if ($export_random) {
             // the new name is stored before the predecessor goes, so a failed save loses no export
             $last_query = xtc_db_query("select configuration_value from ".TABLE_CONFIGURATION." where configuration_key = 'CSV_EXPORT_LAST_FILE'");
-            if ($last = xtc_db_fetch_array($last_query)) {
+            $save_failed = ($last_query === false);
+            if (!$save_failed && ($last = xtc_db_fetch_array($last_query))) {
               $update_info = null;
               xtc_db_query("update ".TABLE_CONFIGURATION." set configuration_value = '".xtc_db_input($export_filename)."' where configuration_key = 'CSV_EXPORT_LAST_FILE'", 'db_link', $update_info);
-              if (!is_array($update_info) || $update_info['success'] !== true) {
-                // not remembered, so no later export could find the file
-                @unlink(DIR_FS_CATALOG.'export/'.$export_filename);
-                $import = array(array(), array('<b>ERROR:</b> '.ERROR_EXPORT_SAVE_NAME), '');
-              } else {
+              $save_failed = (!is_array($update_info) || $update_info['success'] !== true);
+              if (!$save_failed) {
                 // only the file written by the last random export goes, the product export module uses the same names
                 $last_file = DIR_FS_CATALOG.'export/'.$last['configuration_value'];
                 if ($last['configuration_value'] != $export_filename && preg_match($export_pattern, $last['configuration_value']) && is_file($last_file) && !is_link($last_file)) {
                   @unlink($last_file);
                 }
               }
+            }
+            if ($save_failed) {
+              // not remembered, so no later export could find the file
+              @unlink(DIR_FS_CATALOG.'export/'.$export_filename);
+              $import = array(array(), array('<b>ERROR:</b> '.ERROR_EXPORT_SAVE_NAME), '');
             }
           }
         } elseif ($export_random && is_file(DIR_FS_CATALOG.'export/'.$export_filename) && !is_link(DIR_FS_CATALOG.'export/'.$export_filename)) {
