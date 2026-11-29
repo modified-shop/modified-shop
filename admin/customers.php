@@ -713,8 +713,8 @@
               $sql_data_array['customers_dob'] = xtc_date_raw($customers_dob);
             }
 
-            if ($password != '') {
-              // a new password version ends the sessions of the account, an admin who changes the own password goes on
+            if ($password != '' || $customers_email_changed === true) {
+              // a new password or login address ends the sessions of the account, an admin who changes the own account goes on
               $customer_time = xtc_password_time_update($customers_id, $sql_data_array, "customers_default_address_id = '".$address_book_id."'");
               if ($customer_time !== false && $_SESSION['customer_id'] == $customers_id) {
                 $_SESSION['customer_time'] = $customer_time;
