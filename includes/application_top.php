@@ -202,10 +202,10 @@ if(!defined('SECURITY_CODE_LENGTH')) {
 function CacheCheck() {
   if (USE_CACHE == 'false'
       || !isset($_COOKIE['MODsid'])
-      // xtc_href_link() adds the session id to the links here, a cached copy would hand it to other visitors
+      // xtc_hide_session_id() and, with separate domains, xtc_href_link() put the session id into the output,
+      // a cached copy would hand it to other visitors
       || (SESSION_FORCE_COOKIE_USE == 'False'
-          && isset($GLOBALS['cookie'])
-          && $GLOBALS['cookie'] === false
+          && !empty($GLOBALS['session_started'])
           )
       || (isset($GLOBALS['disable_smarty_cache']) 
           && $GLOBALS['disable_smarty_cache'] === true
