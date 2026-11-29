@@ -59,7 +59,7 @@ if (isset ($_GET['action']) && ($_GET['action'] == 'process')) {
     // one statement, so parallel requests cannot pass the limit without a transaction
     $window_over = "(download_check_time IS NULL OR download_check_time <= '".date('Y-m-d H:i:s', time() - 3600)."')";
     xtc_db_query("UPDATE ".TABLE_ORDERS_PRODUCTS_DOWNLOAD."
-                     SET download_check_count = IF(".$window_over.", 1, download_check_count + 1),
+                     SET download_check_count = LAST_INSERT_ID(IF(".$window_over.", 1, download_check_count + 1)),
                          download_check_time = '".date('Y-m-d H:i:s')."'
                    WHERE orders_products_download_id = '".(int)$_GET['id']."'
                      AND orders_id = '".(int)$_GET['order']."'
@@ -68,12 +68,9 @@ if (isset ($_GET['action']) && ($_GET['action'] == 'process')) {
     if (!is_array($check_info) || $check_info['affected_rows'] != 1) {
       $check_locked = true;
     } else {
-      // the captcha is required once 2 checks of the link failed, the count includes this attempt
-      $check_count_query = xtc_db_query("SELECT download_check_count
-                                           FROM ".TABLE_ORDERS_PRODUCTS_DOWNLOAD."
-                                          WHERE orders_products_download_id = '".(int)$_GET['id']."'");
-      $check_count = xtc_db_fetch_array($check_count_query);
-      if ($check_count['download_check_count'] >= 3 && $captcha_validation !== true) {
+      // the captcha is required once 2 checks of the link failed, the count reserved by this attempt
+      // comes from LAST_INSERT_ID(), parallel attempts cannot change it
+      if ((int)$check_info['insert_id'] >= 3 && $captcha_validation !== true) {
         $check_captcha_error = true;
       }
     }
