@@ -41,5 +41,6 @@ define('CSV_EXPORT_FILENAME_TITLE','Own file name');
 define('CSV_EXPORT_FILENAME_DESC','Only with file name of the export <b>fixed</b>. A plain name with the extension .csv, e.g. export.csv. Names like export_ plus 32 characters (0-9, a-f) are reserved for the random export.');
 define('ERROR_EXPORT_FILENAME','The file name for the export is invalid. Allowed is a plain name with the extension .csv. Names like export_ plus 32 characters (0-9, a-f) are reserved for the random export.');
 define('ERROR_EXPORT_FILE_TYPE','A link or folder with this name exists in the export/ directory. It is not overwritten.');
+define('WARNING_EXPORT_OLD_FILES','The earlier export files could not be deleted and stay in the export/ directory: %s. They are tried again with the next export.');
 define('ERROR_EXPORT_SAVE_NAME','The name of the export file could not be saved. The new export was discarded and the previous one is kept.');
 ?>

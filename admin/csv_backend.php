@@ -29,6 +29,7 @@
   defined('TEXT_EXPORT_FILE') OR define('TEXT_EXPORT_FILE', 'The file is saved as');
   defined('ERROR_EXPORT_FILENAME') OR define('ERROR_EXPORT_FILENAME', 'The file name for the export is invalid. Allowed is a plain name with the extension .csv. Names like export_ plus 32 characters (0-9, a-f) are reserved for the random export.');
   defined('ERROR_EXPORT_SAVE_NAME') OR define('ERROR_EXPORT_SAVE_NAME', 'The name of the export file could not be saved. The new export was discarded and the previous one is kept.');
+  defined('WARNING_EXPORT_OLD_FILES') OR define('WARNING_EXPORT_OLD_FILES', 'The earlier export files could not be deleted and stay in the export/ directory: %s. They are tried again with the next export.');
   defined('ERROR_EXPORT_FILE_TYPE') OR define('ERROR_EXPORT_FILE_TYPE', 'A link or folder with this name exists in the export/ directory. It is not overwritten.');
 
   switch ($action) {
@@ -78,18 +79,33 @@
         if (!is_array($import[1])) {
           $import[2] .= '<br />'.TEXT_EXPORT_FILE.' <b>export/'.encode_htmlspecialchars($export_filename).'</b>';
           if ($export_random) {
-            // the new name is stored before the predecessor goes, so a failed save loses no export
+            // the new name is stored before the earlier files go, so a failed save loses no export
             $last_query = xtc_db_query("select configuration_value from ".TABLE_CONFIGURATION." where configuration_key = 'CSV_EXPORT_LAST_FILE'");
             $save_failed = ($last_query === false);
             if (!$save_failed && ($last = xtc_db_fetch_array($last_query))) {
+              // the value lists the current file and the earlier ones that could not be deleted
+              $remembered = array();
+              foreach (explode(',', $last['configuration_value']) as $entry) {
+                $entry = trim($entry);
+                if ($entry != $export_filename && preg_match($export_pattern, $entry) && !in_array($entry, $remembered)) {
+                  $remembered[] = $entry;
+                }
+              }
               $update_info = null;
-              xtc_db_query("update ".TABLE_CONFIGURATION." set configuration_value = '".xtc_db_input($export_filename)."' where configuration_key = 'CSV_EXPORT_LAST_FILE'", 'db_link', $update_info);
+              xtc_db_query("update ".TABLE_CONFIGURATION." set configuration_value = '".xtc_db_input(implode(',', array_merge(array($export_filename), $remembered)))."' where configuration_key = 'CSV_EXPORT_LAST_FILE'", 'db_link', $update_info);
               $save_failed = (!is_array($update_info) || $update_info['success'] !== true);
-              if (!$save_failed) {
-                // only the file written by the last random export goes, the product export module uses the same names
-                $last_file = DIR_FS_CATALOG.'export/'.$last['configuration_value'];
-                if ($last['configuration_value'] != $export_filename && preg_match($export_pattern, $last['configuration_value']) && is_file($last_file) && !is_link($last_file)) {
-                  @unlink($last_file);
+              if (!$save_failed && !empty($remembered)) {
+                // only files this export wrote earlier go, the product export module uses the same names
+                $kept = array();
+                foreach ($remembered as $entry) {
+                  $entry_file = DIR_FS_CATALOG.'export/'.$entry;
+                  if (is_file($entry_file) && !is_link($entry_file) && !@unlink($entry_file)) {
+                    $kept[] = $entry;
+                  }
+                }
+                xtc_db_query("update ".TABLE_CONFIGURATION." set configuration_value = '".xtc_db_input(implode(',', array_merge(array($export_filename), $kept)))."' where configuration_key = 'CSV_EXPORT_LAST_FILE'");
+                if (!empty($kept)) {
+                  $messageStack->add(sprintf(WARNING_EXPORT_OLD_FILES, implode(', ', $kept)), 'warning');
                 }
               }
             }

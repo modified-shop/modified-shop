@@ -1069,6 +1069,10 @@ class xtcExport {
             $this->seperator = "\t";
 
         $this->Groups = xtc_get_customers_statuses();
+        // every shop has a customer group, an empty list means the query failed
+        if (!is_array($this->Groups) || count($this->Groups) < 1) {
+            $this->queryFailed = true;
+        }
         $this->count_groups = count($this->Groups);
         $this->sizeof_languages = sizeof($this->languages);
     }
