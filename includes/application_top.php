@@ -202,6 +202,11 @@ if(!defined('SECURITY_CODE_LENGTH')) {
 function CacheCheck() {
   if (USE_CACHE == 'false'
       || !isset($_COOKIE['MODsid'])
+      // xtc_href_link() adds the session id to the links here, a cached copy would hand it to other visitors
+      || (SESSION_FORCE_COOKIE_USE == 'False'
+          && isset($GLOBALS['cookie'])
+          && $GLOBALS['cookie'] === false
+          )
       || (isset($GLOBALS['disable_smarty_cache']) 
           && $GLOBALS['disable_smarty_cache'] === true
           )
