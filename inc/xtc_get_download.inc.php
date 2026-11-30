@@ -49,8 +49,17 @@
         $timestamp = str_replace('.','',microtime());
         $timestamp = str_replace(' ','',$timestamp);
 
+        // only a plain extension reaches the header, a stored name may hold quotes or other characters
+        $extension = '';
+        $suffix = substr((string)strstr($content_data['content_file'], '.'), 1);
+        if (preg_match('/^[A-Za-z0-9]{1,10}(\.[A-Za-z0-9]{1,10}){0,2}$/D', $suffix)) {
+          $extension = '.'.$suffix;
+        } elseif (preg_match('/^[A-Za-z0-9]{1,10}$/D', pathinfo($content_data['content_file'], PATHINFO_EXTENSION))) {
+          $extension = '.'.pathinfo($content_data['content_file'], PATHINFO_EXTENSION);
+        }
+
         header("Content-type: application/force-download");
-        header("Content-Disposition: attachment; filename=\"".$timestamp.strstr($content_data['content_file'],'.')."\"");
+        header("Content-Disposition: attachment; filename=\"".$timestamp.$extension."\"");
         readfile($filename);
         exit();
       }
