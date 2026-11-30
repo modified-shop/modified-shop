@@ -423,7 +423,7 @@ class PayPalCommon extends PayPalAuth {
 
 
   function login_customer($customer, $customer_id = '') {
-    global $econda, $messageStack;
+    global $messageStack;
     
     // include needed function
     require_once (DIR_FS_INC.'xtc_write_user_info.inc.php');
@@ -491,9 +491,6 @@ class PayPalCommon extends PayPalAuth {
 			  $_SESSION['wishlist']->restore_contents();
 			}
 			
-			if (isset($econda) && is_object($econda)) {
-			  $econda->_loginUser();			
-      }
       if ($_SESSION['old_customers_basket_cart'] === true) {
         unset($_SESSION['old_customers_basket_cart']);
         unset($_SESSION['paypal']);

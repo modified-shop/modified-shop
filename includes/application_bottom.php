@@ -33,11 +33,6 @@ if (DISPLAY_PAGE_PARSE_TIME == 'all') {
   echo '<div class="parseTime">Parse Time: ' . $parse_time . 's</div>';
 }
 
-// econda tracking
-if (TRACKING_ECONDA_ACTIVE == 'true') {
-  require_once (DIR_FS_EXTERNAL . 'econda/econda.php');
-}
-
 // require theme based css
 if (is_file(DIR_FS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/css/general_bottom.css.php')) {
   require(DIR_FS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/css/general_bottom.css.php');

@@ -262,5 +262,10 @@ CREATE TABLE IF NOT EXISTS `orders_bookings` (
 #GTB - 2026-11-25 - mark a special the checkout switched off, so a removed order can switch it back on
 ALTER TABLE `specials` ADD `specials_sold_out` INT(1) NOT NULL DEFAULT 0 AFTER `status`;
 
+#GTB - 2026-11-30 - removed econda tracking
+DELETE FROM `configuration` WHERE `configuration_key` IN ('TRACKING_ECONDA_ACTIVE', 'TRACKING_ECONDA_ID');
+DELETE FROM `configuration_group` WHERE `configuration_group_id` = 23;
+ALTER TABLE `admin_access` DROP `econda`;
+
 # Keep an empty line at the end of this file for the db_updater to work properly
 
