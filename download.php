@@ -37,8 +37,6 @@ if (isset($_SESSION['customer_id'])) {
 
 if (isset ($_GET['action']) && ($_GET['action'] == 'process')) {
 	$email_address = xtc_db_prepare_input(isset($_POST['email_address']) ? $_POST['email_address'] : '');
-  $mod_captcha = $_mod_captcha_class::getInstance();
-  $captcha_validation = $mod_captcha->validate(isset($_POST['vvcode']) ? $_POST['vvcode'] : '');
   $check_email = false;
   $check_locked = false;
   $check_captcha_error = false;
@@ -58,10 +56,11 @@ if (isset ($_GET['action']) && ($_GET['action'] == 'process')) {
   if (is_array($check_email) && isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] == 'POST') {
     // count the attempt before the comparison, 5 failed checks per link and 60 minutes
     // one statement, so parallel requests cannot pass the limit without a transaction
-    $window_over = "(download_check_time IS NULL OR download_check_time <= '".date('Y-m-d H:i:s', time() - 3600)."')";
+    // UTC in SQL only, a local time is ambiguous when daylight saving time ends
+    $window_over = "(download_check_time IS NULL OR TIMESTAMPDIFF(SECOND, download_check_time, UTC_TIMESTAMP()) >= 3600)";
     xtc_db_query("UPDATE ".TABLE_ORDERS_PRODUCTS_DOWNLOAD."
                      SET download_check_count = LAST_INSERT_ID(IF(".$window_over.", 1, download_check_count + 1)),
-                         download_check_time = '".date('Y-m-d H:i:s')."'
+                         download_check_time = UTC_TIMESTAMP()
                    WHERE orders_products_download_id = '".(int)$_GET['id']."'
                      AND orders_id = '".(int)$_GET['order']."'
                      AND download_key = '".xtc_db_input($_GET['key'])."'
@@ -71,8 +70,12 @@ if (isset ($_GET['action']) && ($_GET['action'] == 'process')) {
     } else {
       // the captcha is required once 2 checks of the link failed, the count reserved by this attempt
       // comes from LAST_INSERT_ID(), parallel attempts cannot change it
-      if ((int)$check_info['insert_id'] >= 3 && $captcha_validation !== true) {
-        $check_captcha_error = true;
+      // validated only here, so a pending captcha of another form stays valid
+      if ((int)$check_info['insert_id'] >= 3) {
+        $mod_captcha = $_mod_captcha_class::getInstance();
+        if ($mod_captcha->validate(isset($_POST['vvcode']) ? $_POST['vvcode'] : '') !== true) {
+          $check_captcha_error = true;
+        }
       }
     }
   }
@@ -112,7 +115,7 @@ if (isset ($_GET['order']) && is_numeric($_GET['order']) && isset ($_GET['id']) 
                                           WHERE orders_products_download_id = '".(int)$_GET['id']."'
                                             AND orders_id = '".(int)$_GET['order']."'
                                             AND download_key = '".xtc_db_input($_GET['key'])."'
-                                            AND download_check_time > '".date('Y-m-d H:i:s', time() - 3600)."'");
+                                            AND TIMESTAMPDIFF(SECOND, download_check_time, UTC_TIMESTAMP()) < 3600");
     $check_captcha = xtc_db_fetch_array($check_captcha_query);
     if (is_array($check_captcha) && $check_captcha['download_check_count'] >= 2) {
       $mod_captcha = $_mod_captcha_class::getInstance();
