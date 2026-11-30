@@ -1039,6 +1039,7 @@ class xtcExport {
     var $Groups;
     var $count_groups;
     var $sizeof_languages;
+    var $queryFailed = false;
     
     /*****************************************************************************
     **
@@ -1068,6 +1069,10 @@ class xtcExport {
             $this->seperator = "\t";
 
         $this->Groups = xtc_get_customers_statuses();
+        // every shop has a customer group, an empty list means the query failed
+        if (!is_array($this->Groups) || count($this->Groups) < 1) {
+            $this->queryFailed = true;
+        }
         $this->count_groups = count($this->Groups);
         $this->sizeof_languages = sizeof($this->languages);
     }
@@ -1083,7 +1088,7 @@ class xtcExport {
     *****************************************************************************/
 
     function get_lang() {
-        $languages_query = xtc_db_query('SELECT languages_id,
+        $languages_query = $this->query('SELECT languages_id,
                                                 name,
                                                 code,
                                                 image,
@@ -1136,6 +1141,10 @@ class xtcExport {
     ****************************************************************************/
     function exportProdFile() {
 
+        // the constructor reads languages and manufacturers, a failure there makes every line wrong
+        if ($this->queryFailed) {
+            return $this->writeError(null);
+        }
         $fp = fopen(DIR_FS_CATALOG.'export/'.$this->filename, "w+");
         if ($fp === false) {
             return array (
@@ -1208,10 +1217,12 @@ class xtcExport {
 
         foreach(auto_include(DIR_FS_ADMIN.'includes/extra/modules/export/file_layout/','php') as $file) require ($file);
 
-        fputs($fp, $line."\n");
+        if (!$this->putLine($fp, $line)) {
+            return $this->writeError($fp);
+        }
 
         // content
-        $export_query = xtc_db_query('-- admin/includes/classes/import.php export
+        $export_query = $this->query('-- admin/includes/classes/import.php export
                                      SELECT *
                                        FROM '.TABLE_PRODUCTS
                                     );
@@ -1237,7 +1248,7 @@ class xtcExport {
                               ORDER BY quantity";
 
 
-                $price_query = xtc_db_query($price_query);
+                $price_query = $this->query($price_query);
                 $groupPrice = '';
                 while ($price_data = xtc_db_fetch_array($price_query)) {
                     if ($price_data['personal_offer'] > 0) {
@@ -1276,7 +1287,7 @@ class xtcExport {
                                FROM ".TABLE_PRODUCTS_IMAGES."
                               WHERE products_id = '".$export_data['products_id']."'";
 
-                $mo_query = xtc_db_query($mo_query);
+                $mo_query = $this->query($mo_query);
                 $img = array ();
                 while ($mo_data = xtc_db_fetch_array($mo_query)) {
                     $img[$mo_data['image_nr']] = $mo_data['image_name'];
@@ -1296,7 +1307,7 @@ class xtcExport {
             $line .= $this->encode($export_data['products_image']);
 
             for ($i = 0; $i < $this->sizeof_languages; $i ++) {
-                $lang_query = xtc_db_query("SELECT *
+                $lang_query = $this->query("SELECT *
                                               FROM ".TABLE_PRODUCTS_DESCRIPTION."
                                              WHERE language_id = '".$this->languages[$i]['id']."'
                                                AND products_id = '".$export_data['products_id']."'
@@ -1332,7 +1343,7 @@ class xtcExport {
                 $line .= $this->encode($lang_data['products_url']);
             }
 
-            $cat_query = xtc_db_query("SELECT categories_id
+            $cat_query = $this->query("SELECT categories_id
                                          FROM ".TABLE_PRODUCTS_TO_CATEGORIES."
                                         WHERE products_id = '".$export_data['products_id']."'
                                     ");
@@ -1344,14 +1355,47 @@ class xtcExport {
 
             foreach(auto_include(DIR_FS_ADMIN.'includes/extra/modules/export/export_end/','php') as $file) require ($file);
 
-            fputs($fp, $line."\n");
+            if (!$this->putLine($fp, $line)) {
+                return $this->writeError($fp);
+            }
         }
-        fclose($fp);
+        // a failed query leaves lines out, the file must not count as complete
+        if ($this->queryFailed) {
+            return $this->writeError($fp);
+        }
+        // a full disk shows up on the flush or the close, not on the write
+        $flushed = fflush($fp);
+        if (!fclose($fp) || !$flushed) {
+            return $this->writeError(null);
+        }
 
         return array (
             0 => $this->counter, 1 => '',
             2 => $this->calcElapsedTime($this->time_start)
          );
+    }
+
+    function query($sql) {
+        $result = xtc_db_query($sql);
+        if ($result === false) {
+            $this->queryFailed = true;
+        }
+        return $result;
+    }
+
+    function putLine($fp, $line) {
+        return @fwrite($fp, $line."\n") === strlen($line) + 1;
+    }
+
+    function writeError($fp) {
+        if (is_resource($fp)) {
+            fclose($fp);
+        }
+        return array (
+            0 => $this->counter,
+            1 => array ('<b>ERROR:</b> could not write file: '.DIR_FS_CATALOG.'export/'.$this->filename),
+            2 => ''
+        );
     }
 
     /*****************************************************************************
@@ -1414,7 +1458,7 @@ class xtcExport {
                           FROM '.TABLE_CATEGORIES_DESCRIPTION.'
                          WHERE categories_id = '.(int)$tmpID.' and language_id = '.$this->languages[0]['id'];
 
-                $query = xtc_db_query($sql);
+                $query = $this->query($sql);
                 $cat_data = xtc_db_fetch_array($query);
                 $tmpID = $this->getParent($tmpID);
                 array_unshift($this->CAT[$catID], $this->encode(is_array($cat_data) ? $cat_data['categories_name'] : ''));
@@ -1466,7 +1510,7 @@ class xtcExport {
 
     function getManufacturers() {
         $man = array ();
-        $man_query = xtc_db_query("SELECT manufacturers_name,
+        $man_query = $this->query("SELECT manufacturers_name,
                                           manufacturers_id
                                      FROM ".TABLE_MANUFACTURERS);
 
@@ -1491,7 +1535,7 @@ class xtcExport {
         if (isset ($this->PARENT[$catID])) {
             return $this->PARENT[$catID];
         } else {
-            $parent_query = xtc_db_query("SELECT parent_id
+            $parent_query = $this->query("SELECT parent_id
                                             FROM ".TABLE_CATEGORIES."
                                            WHERE categories_id = '".$catID."'");
 

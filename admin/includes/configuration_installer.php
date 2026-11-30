@@ -175,6 +175,7 @@ $values_group_update = array();
   $values[] = "(NULL, 'NEWSFEED_LAST_READ', '', '6', '100', NULL, NOW(), NULL, NULL);";
   $values[] = "(NULL, 'NEWSFEED_LAST_UPDATE', '', '6', '100', NULL, NOW(), NULL, NULL);";
   $values[] = "(NULL, 'NEWSFEED_LAST_UPDATE_TRY', '', '6', '100', NULL, NOW(), NULL, NULL);";
+  $values[] = "(NULL, 'CSV_EXPORT_LAST_FILE', '', '6', '100', NULL, NOW(), NULL, NULL);";
   $values[] = "(NULL, 'MODULE_CATEGORIES_INSTALLED', '', '6', '0', NULL, NOW(), NULL, NULL);";
   $values[] = "(NULL, 'MODULE_CHECKOUT_INSTALLED', '', '6', '0', NULL, NOW(), NULL, NULL);";
   $values[] = "(NULL, 'MODULE_MAIN_INSTALLED', '', '6', '0', NULL, NOW(), NULL, NULL);";
@@ -637,6 +638,8 @@ $values_group_update = array();
 //configuration_group_id 20 --- "Import/export"
   $values[] = "(NULL, 'CSV_CATEGORY_DEFAULT', '0', '20', '4', NULL, NOW(), NULL, 'xtc_cfg_get_category_tree(');";
   $values[] = "(NULL, 'CSV_CAT_DEPTH', '4', '20', '5', NULL, NOW(), NULL, NULL);";
+  $values[] = "(NULL, 'CSV_EXPORT_FILENAME_TYPE', 'fixed', '20', '6', NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'random\', \'fixed\'),');";
+  $values[] = "(NULL, 'CSV_EXPORT_FILENAME', 'export.csv', '20', '7', NULL, NOW(), NULL, NULL);";
 
 //configuration_group_id 22 --- "Such-Optionen"
   $values[] = "(NULL, 'SEARCH_MIN_LENGTH', '3', '22', '1', NULL, NOW(), NULL, NULL);";

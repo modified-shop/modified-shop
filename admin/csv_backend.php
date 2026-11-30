@@ -21,6 +21,52 @@
 
   $action = (isset($_GET['action']) ? $_GET['action'] : '');
 
+  // a language pack without these texts gets the English ones
+  defined('CSV_EXPORT_FILENAME_TYPE_TITLE') OR define('CSV_EXPORT_FILENAME_TYPE_TITLE', 'File name of the export');
+  defined('CSV_EXPORT_FILENAME_TYPE_DESC') OR define('CSV_EXPORT_FILENAME_TYPE_DESC', '<b>random</b>: Each export writes a file with a random name (export_ plus 32 characters, .csv) and deletes the previous random export after it. The name is shown on this page after the export.<br /><b>fixed</b>: The export uses the name from the next field.<br /><span style="color:#c00;">The export contains all products with stock and group prices and lies in the public /export directory. A fixed name can be guessed. Delete the file after you have fetched it.</span>');
+  defined('CSV_EXPORT_FILENAME_TITLE') OR define('CSV_EXPORT_FILENAME_TITLE', 'Own file name');
+  defined('CSV_EXPORT_FILENAME_DESC') OR define('CSV_EXPORT_FILENAME_DESC', 'Only with file name of the export <b>fixed</b>. A plain name with the extension .csv, e.g. export.csv. Names like export_ plus 32 characters (0-9, a-f) are reserved for the random export.');
+  defined('TEXT_EXPORT_FILE') OR define('TEXT_EXPORT_FILE', 'The file is saved as');
+  defined('ERROR_EXPORT_FILENAME') OR define('ERROR_EXPORT_FILENAME', 'The file name for the export is invalid. Allowed is a plain name with the extension .csv. Names like export_ plus 32 characters (0-9, a-f) are reserved for the random export.');
+  defined('ERROR_EXPORT_SAVE_NAME') OR define('ERROR_EXPORT_SAVE_NAME', 'The name of the export file could not be saved. The export failed, the previous one is kept.');
+  defined('ERROR_EXPORT_FILENAME_MODULE') OR define('ERROR_EXPORT_FILENAME_MODULE', 'The file name %s is the file of an export module in the export/ directory. Choose another own name. Nothing was written.');
+  defined('WARNING_EXPORT_NEW_FILE') OR define('WARNING_EXPORT_NEW_FILE', 'The export file %s could not be deleted and could not be remembered. Delete it from the export/ directory.');
+  defined('WARNING_EXPORT_OLD_FILES') OR define('WARNING_EXPORT_OLD_FILES', 'The earlier export files could not be deleted and stay in the export/ directory: %s. They are tried again with the next export.');
+  defined('ERROR_EXPORT_FILE_TYPE') OR define('ERROR_EXPORT_FILE_TYPE', 'A link or folder with this name exists in the export/ directory. It is not overwritten.');
+
+  // deletes a new random export file, a file that stays is added to the list the next export cleans up
+  function csv_export_discard_file($filename) {
+    global $messageStack;
+
+    $file = DIR_FS_CATALOG.'export/'.$filename;
+    if (@unlink($file)) {
+      return true;
+    }
+    clearstatcache();
+    if (!file_exists($file) && !is_link($file)) {
+      return true;
+    }
+    $remembered = false;
+    $last_query = xtc_db_query("select configuration_value from ".TABLE_CONFIGURATION." where configuration_key = 'CSV_EXPORT_LAST_FILE'");
+    if ($last_query !== false && ($last = xtc_db_fetch_array($last_query))) {
+      $entries = array();
+      foreach (explode(',', $last['configuration_value']) as $entry) {
+        $entry = trim($entry);
+        if ($entry != '' && !in_array($entry, $entries)) {
+          $entries[] = $entry;
+        }
+      }
+      if (!in_array($filename, $entries)) {
+        $entries[] = $filename;
+      }
+      $update_info = null;
+      xtc_db_query("update ".TABLE_CONFIGURATION." set configuration_value = '".xtc_db_input(implode(',', $entries))."' where configuration_key = 'CSV_EXPORT_LAST_FILE'", 'db_link', $update_info);
+      $remembered = (is_array($update_info) && $update_info['success'] === true);
+    }
+    $messageStack->add(sprintf(($remembered ? WARNING_EXPORT_OLD_FILES : WARNING_EXPORT_NEW_FILE), $filename), 'warning');
+    return false;
+  }
+
   switch ($action) {
     case 'upload':
       require(DIR_WS_INCLUDES.'upload_types.php');
@@ -47,8 +93,92 @@
     break;
 
     case 'export':
-      $handler = new xtcExport('export.csv');
-      $import=$handler->exportProdFile();
+      require_once(DIR_FS_INC.'check_export_filename.inc.php');
+      require_once(DIR_FS_INC.'check_export_target.inc.php');
+      $export_random = (defined('CSV_EXPORT_FILENAME_TYPE') && CSV_EXPORT_FILENAME_TYPE == 'random');
+      $export_pattern = '/^export_[0-9a-f]{32}\.csv$/D';
+      if ($export_random) {
+        // the export holds the whole catalogue in a public directory, so the name must not be guessable
+        $export_filename = 'export_'.bin2hex(random_bytes(16)).'.csv';
+      } else {
+        $export_filename = (defined('CSV_EXPORT_FILENAME') ? trim(CSV_EXPORT_FILENAME) : 'export.csv');
+      }
+      // an own name must not be the file of an installed export module, that would overwrite its feed
+      $module_file = false;
+      if (!$export_random) {
+        $module_query = xtc_db_query("select configuration_value from ".TABLE_CONFIGURATION." where configuration_group_id = '6' and configuration_key like 'MODULE\\_%\\_FILE'");
+        if ($module_query === false) {
+          $module_file = true;
+        } else {
+          while ($module = xtc_db_fetch_array($module_query)) {
+            // a value can hold one name per language, like DE::a.csv||EN::b.csv
+            foreach (preg_split('/\|\||::/', $module['configuration_value']) as $module_name) {
+              if (trim($module_name) === $export_filename) {
+                $module_file = true;
+              }
+            }
+          }
+        }
+      }
+      // the random names are reserved for the random export
+      if (!check_export_filename($export_filename, array('csv')) || (!$export_random && preg_match($export_pattern, $export_filename))) {
+        $import = array(array(), array('<b>ERROR:</b> '.ERROR_EXPORT_FILENAME), '');
+      } elseif ($module_file === true) {
+        $import = array(array(), array('<b>ERROR:</b> '.sprintf(ERROR_EXPORT_FILENAME_MODULE, '<b>'.encode_htmlspecialchars($export_filename).'</b>')), '');
+      } elseif (!check_export_target(DIR_FS_CATALOG.'export/'.$export_filename)) {
+        $import = array(array(), array('<b>ERROR:</b> '.ERROR_EXPORT_FILE_TYPE), '');
+      } else {
+        $handler = new xtcExport($export_filename);
+        $import=$handler->exportProdFile();
+        if (!is_array($import[1])) {
+          $import[2] .= '<br />'.TEXT_EXPORT_FILE.' <b>export/'.encode_htmlspecialchars($export_filename).'</b>';
+          if ($export_random) {
+            // the new name is stored before the earlier files go, so a failed save loses no export
+            $last_query = xtc_db_query("select configuration_value from ".TABLE_CONFIGURATION." where configuration_key = 'CSV_EXPORT_LAST_FILE'");
+            $save_failed = ($last_query === false);
+            if (!$save_failed && ($last = xtc_db_fetch_array($last_query))) {
+              // the value lists the current file and the earlier ones that could not be deleted
+              $remembered = array();
+              foreach (explode(',', $last['configuration_value']) as $entry) {
+                $entry = trim($entry);
+                if ($entry != $export_filename && preg_match($export_pattern, $entry) && !in_array($entry, $remembered)) {
+                  $remembered[] = $entry;
+                }
+              }
+              $update_info = null;
+              xtc_db_query("update ".TABLE_CONFIGURATION." set configuration_value = '".xtc_db_input(implode(',', array_merge(array($export_filename), $remembered)))."' where configuration_key = 'CSV_EXPORT_LAST_FILE'", 'db_link', $update_info);
+              $save_failed = (!is_array($update_info) || $update_info['success'] !== true);
+              if (!$save_failed && !empty($remembered)) {
+                // only files this export wrote earlier go, the product export module uses the same names
+                // a name leaves the list only when the directory listing shows its file is gone, a failed file check proves nothing
+                $export_listing = @scandir(DIR_FS_CATALOG.'export/');
+                $kept = array();
+                foreach ($remembered as $entry) {
+                  $entry_file = DIR_FS_CATALOG.'export/'.$entry;
+                  if ((is_array($export_listing) && !in_array($entry, $export_listing, true)) || is_link($entry_file)) {
+                    continue;
+                  }
+                  if (!@unlink($entry_file)) {
+                    $kept[] = $entry;
+                  }
+                }
+                xtc_db_query("update ".TABLE_CONFIGURATION." set configuration_value = '".xtc_db_input(implode(',', array_merge(array($export_filename), $kept)))."' where configuration_key = 'CSV_EXPORT_LAST_FILE'");
+                if (!empty($kept)) {
+                  $messageStack->add(sprintf(WARNING_EXPORT_OLD_FILES, implode(', ', $kept)), 'warning');
+                }
+              }
+            }
+            if ($save_failed) {
+              // not remembered, so no later export could find the file
+              csv_export_discard_file($export_filename);
+              $import = array(array(), array('<b>ERROR:</b> '.ERROR_EXPORT_SAVE_NAME), '');
+            }
+          }
+        } elseif ($export_random && is_file(DIR_FS_CATALOG.'export/'.$export_filename) && !is_link(DIR_FS_CATALOG.'export/'.$export_filename)) {
+          // the failed export left an incomplete file, the earlier one stays
+          csv_export_discard_file($export_filename);
+        }
+      }
     break;
 
     case 'save':
@@ -115,6 +245,8 @@ require (DIR_WS_INCLUDES.'head.php');
                 $value_field = xtc_draw_input_field($configuration['configuration_key'], $configuration['configuration_value'],'size=40');
               }
 
+              // two switches in this group would share the label ids otherwise; only the ids change, a value may hold the same text
+              if (strpos($value_field,'cfg_so_k') !== false) $value_field=preg_replace('/\b(id|for)="cfg_so_k/', '${1}="'.strtolower($configuration['configuration_key']), $value_field);
               if (strpos($value_field,'configuration_value') !== false) $value_field=str_replace('configuration_value',$configuration['configuration_key'],$value_field);
 
               echo '<tr>
