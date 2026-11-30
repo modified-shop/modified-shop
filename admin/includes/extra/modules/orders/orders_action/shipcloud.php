@@ -30,6 +30,8 @@
           if ($shipcloud->delete_label($tracking_id) === true) {
             xtc_db_query("DELETE FROM ".TABLE_ORDERS_TRACKING." WHERE tracking_id = '".$tracking_id."'");
           } else {
+            // a language pack without this text gets the English one
+            defined('TEXT_DELETE_SHIPMENT_ERROR') OR define('TEXT_DELETE_SHIPMENT_ERROR', 'shipcloud Label could not be deleted, the shipment has been kept. After the carrier\'s cutoff time a label can no longer be deleted.');
             $messageStack->add_session(TEXT_DELETE_SHIPMENT_ERROR, 'warning');
           }
           xtc_redirect(xtc_href_link(FILENAME_ORDERS, xtc_get_all_get_params(array('action','subaction')).'action=edit'));

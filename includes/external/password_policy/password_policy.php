@@ -51,6 +51,10 @@ class password_policy
             },
             'error' => ENTRY_PASSWORD_ERROR);
 
+        // a language pack without these texts gets the English ones, the rules below read them on every check
+        defined('ENTRY_PASSWORD_ERROR_MAX_LENGTH') OR define('ENTRY_PASSWORD_ERROR_MAX_LENGTH', 'Your password must not exceed %s characters.');
+        defined('ENTRY_PASSWORD_ERROR_BCRYPT_LENGTH') OR define('ENTRY_PASSWORD_ERROR_BCRYPT_LENGTH', 'Your password is too long for the active encryption method. Please use a shorter password.');
+
         $this->rules['max_length'] = array(
             'value' => (defined('ENTRY_PASSWORD_MAX_LENGTH') ? ENTRY_PASSWORD_MAX_LENGTH : 72),
             'test'  => function ($password, $value) {

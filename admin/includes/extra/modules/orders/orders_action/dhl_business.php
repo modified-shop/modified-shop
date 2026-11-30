@@ -94,6 +94,8 @@
 
       // keep the entry as long as DHL has not confirmed the cancellation
       if ($response['deleted'] !== true) {
+        // a language pack without this text gets the English one
+        defined('TEXT_DHL_BUSINESS_DELETE_ERROR') OR define('TEXT_DHL_BUSINESS_DELETE_ERROR', 'DHL did not confirm the cancellation of the label, the entry has been kept. After the end-of-day closing a label can no longer be cancelled. If the label is already cancelled in the DHL business customer portal, you can <a href="%s">remove the entry from the shop only</a>.');
         // the link whose href is the removal is posted, whichever language file brings the text
         $dhl_delete_link = xtc_href_link(FILENAME_ORDERS, 'oID='.(int)$oID.'&tID='.(int)$tracking_id.'&action=deletetracking');
         $dhl_delete_posted = false;

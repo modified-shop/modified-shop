@@ -940,6 +940,8 @@
       return;
     }
 
+    // a language pack without this text gets the English one
+    defined('WARNING_ORDERS_DOWNLOAD_LEFTOVER') OR define('WARNING_ORDERS_DOWNLOAD_LEFTOVER', 'The position still carries downloads. Which download belongs to which attribute cannot be verified, so none was removed. If you deleted a download attribute, please check the downloads of this position by hand.');
     $messageStack->add_session(WARNING_ORDERS_DOWNLOAD_LEFTOVER, 'warning');
   }
 

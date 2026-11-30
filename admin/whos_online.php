@@ -260,6 +260,8 @@
               $contents[] = array('text' => TEXT_SESSION_IS_ENCRYPTED);
             }
             if (isset($session_dir_unreadable)) {
+              // a language pack without this text gets the English one
+              defined('TEXT_SESSION_DIR_NOT_READABLE') OR define('TEXT_SESSION_DIR_NOT_READABLE', '<hr><b>Note</b>:<br />The basket contents may not be displayed.<br />The session directory cannot be listed (e.g. mode 1733).<br />The session file is searched by the hash of the session id, so the directory must be readable.');
               $contents[] = array('text' => TEXT_SESSION_DIR_NOT_READABLE);
             }
             $contents[] = array('align' => 'center', 'text' => '<a class="button" href="' . xtc_href_link(FILENAME_BLACKLIST_LOGS, 'action=new&ip='.$info['ip']) . '">'.BUTTON_BLACKLIST.'</a><br/><br/>');

@@ -694,6 +694,8 @@ require (DIR_WS_INCLUDES.'head.php');
                       <?php
                         echo xtc_draw_password_field('entry_password', isset($customers_password_encrypted)?$customers_password_encrypted:'', true, 'autocomplete="off" readonly="readonly" onfocus="this.removeAttribute(\'readonly\');" onblur="this.setAttribute(\'readonly\', \'readonly\');"');
                         if ($error && $entry_password_error) {
+                          // a language pack without this text gets the English one
+                          defined('ENTRY_PASSWORD_ERROR_BCRYPT_LENGTH') OR define('ENTRY_PASSWORD_ERROR_BCRYPT_LENGTH', '&nbsp;<span class="errorText">The password exceeds the 72-byte limit of the active encryption method.</span>');
                           echo $entry_password_bcrypt_error
                             ? ENTRY_PASSWORD_ERROR_BCRYPT_LENGTH
                             : ENTRY_PASSWORD_ERROR;

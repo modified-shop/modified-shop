@@ -450,6 +450,8 @@
               <?php
                 if ($error == true) {
                   if (isset($entry_password_error) && $entry_password_error == true) {
+                    // a language pack without this text gets the English one
+                    defined('ENTRY_PASSWORD_ERROR_BCRYPT_LENGTH') OR define('ENTRY_PASSWORD_ERROR_BCRYPT_LENGTH', '&nbsp;<span class="errorText">The password exceeds the 72-byte limit of the active encryption method.</span>');
                     echo xtc_draw_password_field('customers_password', $cInfo->customers_password, false, 'autocomplete="off" readonly="readonly" onfocus="this.removeAttribute(\'readonly\');" onblur="this.setAttribute(\'readonly\', \'readonly\');"').
                          (!empty($entry_password_bcrypt_error) ? ENTRY_PASSWORD_ERROR_BCRYPT_LENGTH : ENTRY_PASSWORD_ERROR);
                   } else {

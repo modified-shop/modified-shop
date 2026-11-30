@@ -100,6 +100,8 @@ if (isset($cc_amount_min_order_info)) {
 
 // a repeated checkout waits here, this page runs no checkout actions
 if (isset($_GET['checkout_error']) && $_GET['checkout_error'] == 'running') {
+  // a language pack without this text gets the English one
+  defined('TEXT_CHECKOUT_ALREADY_RUNNING') OR define('TEXT_CHECKOUT_ALREADY_RUNNING', 'Your order is being processed already. Please wait a moment and try again.');
   $messageStack->add('shopping_cart', TEXT_CHECKOUT_ALREADY_RUNNING, 'info');
 }
 
