@@ -28,6 +28,9 @@ if (!function_exists('xtc_date_long')) {
 	require_once (DIR_FS_INC.'xtc_date_long.inc.php');
 }
 
+// include needed classes
+require_once (DIR_WS_CLASSES.'modified_captcha.php');
+
 if (isset($_SESSION['customer_id'])) {
   $_SESSION['customer_id_download'] = $_SESSION['customer_id'];
 }
@@ -35,6 +38,8 @@ if (isset($_SESSION['customer_id'])) {
 if (isset ($_GET['action']) && ($_GET['action'] == 'process')) {
 	$email_address = xtc_db_prepare_input(isset($_POST['email_address']) ? $_POST['email_address'] : '');
   $check_email = false;
+  $check_locked = false;
+  $check_captcha_error = false;
   // check the email address only for an existing download link
   if (isset($_GET['order']) && isset($_GET['id']) && isset($_GET['key']) && is_string($_GET['key']) && strlen($_GET['key']) == 32) {
     $check_email_query = xtc_db_query("SELECT o.customers_email_address,
@@ -47,10 +52,48 @@ if (isset ($_GET['action']) && ($_GET['action'] == 'process')) {
                                           AND opd.download_key = '".xtc_db_input($_GET['key'])."'");
     $check_email = xtc_db_fetch_array($check_email_query);
   }
-	if (is_array($check_email) && is_string($email_address) && $email_address != '' && $email_address == $check_email['customers_email_address']) {
+  // only a sent form counts, a plain call of the address must not use up the attempts
+  if (is_array($check_email) && isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] == 'POST') {
+    // count the attempt before the comparison, 5 failed checks per link and 60 minutes
+    // one statement, so parallel requests cannot pass the limit without a transaction
+    // UTC in SQL only, a local time is ambiguous when daylight saving time ends
+    $window_over = "(download_check_time IS NULL OR TIMESTAMPDIFF(SECOND, download_check_time, UTC_TIMESTAMP()) >= 3600)";
+    xtc_db_query("UPDATE ".TABLE_ORDERS_PRODUCTS_DOWNLOAD."
+                     SET download_check_count = LAST_INSERT_ID(IF(".$window_over.", 1, download_check_count + 1)),
+                         download_check_time = UTC_TIMESTAMP()
+                   WHERE orders_products_download_id = '".(int)$_GET['id']."'
+                     AND orders_id = '".(int)$_GET['order']."'
+                     AND download_key = '".xtc_db_input($_GET['key'])."'
+                     AND (".$window_over." OR download_check_count < 5)", 'db_link', $check_info);
+    if (!is_array($check_info) || $check_info['affected_rows'] != 1) {
+      $check_locked = true;
+    } else {
+      // the captcha is required once 2 checks of the link failed, the count reserved by this attempt
+      // comes from LAST_INSERT_ID(), parallel attempts cannot change it
+      // validated only here, so a pending captcha of another form stays valid
+      if ((int)$check_info['insert_id'] >= 3) {
+        $mod_captcha = $_mod_captcha_class::getInstance();
+        if ($mod_captcha->validate(isset($_POST['vvcode']) ? $_POST['vvcode'] : '') !== true) {
+          $check_captcha_error = true;
+        }
+      }
+    }
+  }
+	if (is_array($check_email) && $check_locked === false && $check_captcha_error === false && is_string($email_address) && $email_address != '' && $email_address == $check_email['customers_email_address']) {
+    xtc_db_query("UPDATE ".TABLE_ORDERS_PRODUCTS_DOWNLOAD."
+                     SET download_check_count = 0,
+                         download_check_time = NULL
+                   WHERE orders_products_download_id = '".(int)$_GET['id']."'");
     $_SESSION['customer_id_download'] = $check_email['customers_id'];
   } else {
-		$messageStack->add_session('download', ENTRY_EMAIL_ADDRESS_CHECK_ERROR, 'error');
+    if ($check_locked === true) {
+      defined('TEXT_DOWNLOAD_CHECK_LOCKED') OR define('TEXT_DOWNLOAD_CHECK_LOCKED', 'Too many failed attempts for this download link. Please try again in 60 minutes.');
+      $messageStack->add_session('download', TEXT_DOWNLOAD_CHECK_LOCKED, 'error');
+    } elseif ($check_captcha_error === true) {
+      $messageStack->add_session('download', TEXT_WRONG_CODE, 'error');
+    } else {
+      $messageStack->add_session('download', ENTRY_EMAIL_ADDRESS_CHECK_ERROR, 'error');
+    }
 		xtc_redirect(xtc_href_link(FILENAME_DOWNLOAD, xtc_get_all_get_params(array('action')), 'SSL'));
   }
 }
@@ -65,6 +108,20 @@ if (isset ($_GET['order']) && is_numeric($_GET['order']) && isset ($_GET['id']) 
     $smarty->assign('INPUT_MAIL', xtc_draw_input_field('email_address'));
     $smarty->assign('FORM_END', '</form>');
     $smarty->assign('BUTTON_LOGIN', xtc_image_submit('button_confirm.gif', IMAGE_BUTTON_CONFIRM));
+
+    // captcha from the 2nd failed check of this link within the last 60 minutes
+    $check_captcha_query = xtc_db_query("SELECT download_check_count
+                                           FROM ".TABLE_ORDERS_PRODUCTS_DOWNLOAD."
+                                          WHERE orders_products_download_id = '".(int)$_GET['id']."'
+                                            AND orders_id = '".(int)$_GET['order']."'
+                                            AND download_key = '".xtc_db_input($_GET['key'])."'
+                                            AND TIMESTAMPDIFF(SECOND, download_check_time, UTC_TIMESTAMP()) < 3600");
+    $check_captcha = xtc_db_fetch_array($check_captcha_query);
+    if (is_array($check_captcha) && $check_captcha['download_check_count'] >= 2) {
+      $mod_captcha = $_mod_captcha_class::getInstance();
+      $smarty->assign('VVIMG', $mod_captcha->get_image_code());
+      $smarty->assign('INPUT_CODE', $mod_captcha->get_input_code());
+    }
   } else {
     // Check that order_id, download_id and key match
     $check_status_query = xtc_db_query("SELECT o.orders_id,

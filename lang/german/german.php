@@ -589,6 +589,7 @@ define('ERROR_SQL_DB_QUERY_REDIRECT','Sie werden in %s Sekunden auf unsere Homep
 define('TEXT_AGB_CHECKOUT','Bitte nehmen Sie unsere AGB und Kundeninformation %s sowie unsere Datenschutzerkl&auml;rung %s zur Kenntnis.');
 define('TEXT_REVOCATION_CHECKOUT', ', unsere Widerrufsbelehrung %s');
 define('DOWNLOAD_NOT_ALLOWED', '<h1>Unzul&auml;ssig</h1>Dieser Server konnte nicht überpr&uuml;fen, ob Sie zum Zugriff auf das angeforderte Dokument berechtigt sind. Entweder haben Sie die falschen Anmeldedaten angegeben (z. B. ein falsches Passwort) oder Ihr Browser erkennt nicht, wie die erforderlichen Anmeldedaten einzugeben sind.');
+define('TEXT_DOWNLOAD_CHECK_LOCKED', 'Zu viele fehlgeschlagene Eingaben f&uuml;r diesen Download-Link. Bitte versuchen Sie es in 60 Minuten erneut.');
 
 define('TEXT_INFO_DETAILS', ' Details');
 define('TEXT_SAVED_BASKET', 'Bitte &uuml;berpr&uuml;fen Sie Ihren Warenkorb. Dieser enth&auml;lt noch Artikel von einem fr&uuml;heren Besuch.');

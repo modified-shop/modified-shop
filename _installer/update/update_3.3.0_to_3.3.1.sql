@@ -267,5 +267,10 @@ DELETE FROM `configuration` WHERE `configuration_key` IN ('TRACKING_ECONDA_ACTIV
 DELETE FROM `configuration_group` WHERE `configuration_group_id` = 23;
 ALTER TABLE `admin_access` DROP `econda`;
 
+#GTB - 2026-11-29 - count the failed e-mail checks of a guest download link
+ALTER TABLE `orders_products_download`
+  ADD `download_check_count` INT(11) NOT NULL DEFAULT 0 AFTER `download_key`,
+  ADD `download_check_time` DATETIME DEFAULT NULL AFTER `download_check_count`;
+
 # Keep an empty line at the end of this file for the db_updater to work properly
 
