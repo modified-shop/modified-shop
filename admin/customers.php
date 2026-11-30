@@ -763,10 +763,9 @@
             xtc_db_perform(TABLE_ADDRESS_BOOK, $sql_data_array, 'update', "customers_id = '".$customers_id."' AND address_book_id = '".xtc_db_input($address_book_id)."'");
           }
           if (isset($own_session_unconfirmed) && $own_session_unconfirmed === true) {
-            // the session ends with the next request and takes a session message along, so the notice is shown on this page
+            // the session ends with the next request and takes a session message along, so the notice is shown on this page;
+            // without $cInfo the edit view loads the saved record, the posted form holds arrays the view cannot show
             $messageStack->add((defined('WARNING_CUSTOMERS_OWN_SESSION_VERSION') ? WARNING_CUSTOMERS_OWN_SESSION_VERSION : 'The change was saved, but the new session version could not be confirmed. You may have to sign in again.'), 'warning');
-            $cInfo = new objectInfo($_POST);
-            $processed = true;
           } else {
             xtc_redirect(xtc_href_link(FILENAME_CUSTOMERS, xtc_get_all_get_params(array ('cID', 'action', 'saction', 'edit')).'cID='.$customers_id.(($saction) ? '&action=address_book' : '')));
           }
