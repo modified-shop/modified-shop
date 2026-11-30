@@ -772,8 +772,6 @@ define('CSV_TEXTSIGN_TITLE','Text qualifier');
 define('CSV_TEXTSIGN_DESC','eg. " &nbsp; | &nbsp; <span style="color:#c00;">With semicolon as delimiter the text qualifier should be set to "!</span>');
 define('CSV_SEPERATOR_TITLE','Delimiter');
 define('CSV_SEPERATOR_DESC','eg. ; &nbsp; | &nbsp;<span Style="color:#c00;">If the input field is left empty, \\t (= tab) is used by default during export/import!</span> ');
-define('COMPRESS_EXPORT_TITLE','Compression');
-define('COMPRESS_EXPORT_DESC','Compress export file');
 define('CSV_CATEGORY_DEFAULT_TITLE','Category for Import');
 define('CSV_CATEGORY_DEFAULT_DESC','All products in the csv-importfile that do <b>not</b> have a category defined will be imported into this category.<br/><b>Attention:</b> If you do not want to import products which have no category defined, then select category "Top" as it is not possible to import into this category.');
 define('CSV_CAT_DEPTH_TITLE','Category depth');

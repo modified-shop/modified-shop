@@ -24,8 +24,6 @@ define('CSV_TEXTSIGN_TITLE','Text qualifier');
 define('CSV_TEXTSIGN_DESC','eg. " &nbsp; | &nbsp; <span style="color:#c00;">With semicolon as delimiter the text qualifier should be set to "!</span>');
 define('CSV_SEPERATOR_TITLE','Delimiter');
 define('CSV_SEPERATOR_DESC','eg. ; &nbsp; | &nbsp;<span Style="color:#c00;">If the input field is left empty, \\t (= tab) is used by default during export/import!</span> ');
-define('COMPRESS_EXPORT_TITLE','Compression');
-define('COMPRESS_EXPORT_DESC','Compress export file');
 define('CSV_SETUP','Config');
 define('TEXT_IMPORT','');
 define('TEXT_PRODUCTS','Products');
