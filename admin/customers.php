@@ -713,11 +713,16 @@
               $sql_data_array['customers_dob'] = xtc_date_raw($customers_dob);
             }
 
-            if ($password != '') {
-              // a new password version ends the sessions of the account, an admin who changes the own password goes on
+            if ($password != '' || $customers_email_changed === true) {
+              // a new password or login address ends the sessions of the account, an admin who changes the own account goes on
               $customer_time = xtc_password_time_update($customers_id, $sql_data_array, "customers_default_address_id = '".$address_book_id."'");
               if ($customer_time !== false && $_SESSION['customer_id'] == $customers_id) {
-                $_SESSION['customer_time'] = $customer_time;
+                if ((int)$customer_time > 0) {
+                  $_SESSION['customer_time'] = $customer_time;
+                } else {
+                  // a version that could not be read must not replace the session value, 0 would end this session
+                  $own_session_unconfirmed = true;
+                }
               }
             } else {
               xtc_db_perform(TABLE_CUSTOMERS, $sql_data_array, 'update', "customers_id = '".$customers_id."' AND customers_default_address_id = '".$address_book_id."'");
@@ -757,7 +762,13 @@
           } else {
             xtc_db_perform(TABLE_ADDRESS_BOOK, $sql_data_array, 'update', "customers_id = '".$customers_id."' AND address_book_id = '".xtc_db_input($address_book_id)."'");
           }
-          xtc_redirect(xtc_href_link(FILENAME_CUSTOMERS, xtc_get_all_get_params(array ('cID', 'action', 'saction', 'edit')).'cID='.$customers_id.(($saction) ? '&action=address_book' : '')));
+          if (isset($own_session_unconfirmed) && $own_session_unconfirmed === true) {
+            // the session ends with the next request and takes a session message along, so the notice is shown on this page;
+            // without $cInfo the edit view loads the saved record, the posted form holds arrays the view cannot show
+            $messageStack->add((defined('WARNING_CUSTOMERS_OWN_SESSION_VERSION') ? WARNING_CUSTOMERS_OWN_SESSION_VERSION : 'The change was saved, but the new session version could not be confirmed. You may have to sign in again.'), 'warning');
+          } else {
+            xtc_redirect(xtc_href_link(FILENAME_CUSTOMERS, xtc_get_all_get_params(array ('cID', 'action', 'saction', 'edit')).'cID='.$customers_id.(($saction) ? '&action=address_book' : '')));
+          }
 
         }  elseif ($error == true) {
 
