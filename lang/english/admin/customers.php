@@ -70,6 +70,7 @@ define('TEXT_INFO_DELETE_DEFAULT', '<b>The address book entry can not be deleted
 
 define('TABLE_HEADING_AMOUNT','Credit');
 define('WARNING_CUSTOMER_ALREADY_EXISTS', 'Customer group can not be changed. This email address is already in use for a customer account.');
+define('WARNING_CUSTOMERS_OWN_SESSION_VERSION', 'The change was saved, but the new session version could not be confirmed. You may have to sign in again.');
 
 define('TEXT_INFO_HEADING_STATUS_NEW_ORDER','New order');
 define('TEXT_INFO_PAYMENT','Payment:');
