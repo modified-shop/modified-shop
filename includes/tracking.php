@@ -68,10 +68,11 @@ if (isset($_GET['refID'])
 }
 
 // request 
-// history and referer are stored in the session and in the database, a session id in the url must not reach them
+// the history keeps the link key, the login redirect needs it, the database writers strip it
 require_once (DIR_FS_INC.'strip_session_id_from_url.inc.php');
 $req_url = strip_session_id_from_url(strip_tags($_SERVER['REQUEST_URI']));
-if (in_array(basename($PHP_SELF), array(FILENAME_LOGIN, FILENAME_LOGOFF))) {
+// the reset link carries the key that sets a new password
+if (in_array(basename($PHP_SELF), array(FILENAME_LOGIN, FILENAME_LOGOFF, FILENAME_PASSWORD_DOUBLE_OPT))) {
   $req_url = basename($PHP_SELF);
 }
 
@@ -82,10 +83,28 @@ if (!isset($_SESSION['tracking']['http_referer'])) {
     'url' => '---',
   );
   if (isset($_SERVER['HTTP_REFERER'])) {
-    $tracking_referer = strip_session_id_from_url(strip_tags($_SERVER['HTTP_REFERER']));
+    $tracking_referer = strip_session_id_from_url(strip_tags($_SERVER['HTTP_REFERER']), array('key'));
     $_SESSION['tracking']['http_referer'] = parse_url($tracking_referer);
     $_SESSION['tracking']['http_referer']['url'] = $tracking_referer;
   }
+}
+// a session from before the update may hold a link key in its referer, the parsed fields follow the cleaned url
+if (isset($_SESSION['tracking']['http_referer']['url'])) {
+  $tracking_referer = strip_session_id_from_url((string)$_SESSION['tracking']['http_referer']['url'], array('key'));
+  if ($tracking_referer != $_SESSION['tracking']['http_referer']['url']) {
+    $_SESSION['tracking']['http_referer'] = parse_url($tracking_referer);
+    $_SESSION['tracking']['http_referer']['url'] = $tracking_referer;
+  }
+}
+// a session that starts on a click from the reset page must not keep its key, also one stored before the update
+if (isset($_SESSION['tracking']['http_referer']['url'])
+    && basename((string)parse_url((string)$_SESSION['tracking']['http_referer']['url'], PHP_URL_PATH)) == FILENAME_PASSWORD_DOUBLE_OPT
+    && preg_match('/[?#]/', $_SESSION['tracking']['http_referer']['url'])
+    )
+{
+  $tracking_referer = preg_replace('/[?#].*$/s', '', $_SESSION['tracking']['http_referer']['url']);
+  $_SESSION['tracking']['http_referer'] = parse_url($tracking_referer);
+  $_SESSION['tracking']['http_referer']['url'] = $tracking_referer;
 }
 
 // datetime
@@ -101,6 +120,12 @@ if (!isset($_SESSION['tracking']['browser']) && isset($_SERVER['HTTP_USER_AGENT'
 // pageview history
 if (!isset($_SESSION['tracking']['pageview_history'])) {
   $_SESSION['tracking']['pageview_history'] = array();
+}
+// a reset address stored before the update keeps only the page name, pages outside the history show the last entry
+foreach ($_SESSION['tracking']['pageview_history'] as $history_key => $history_url) {
+  if (basename((string)parse_url((string)$history_url, PHP_URL_PATH)) == FILENAME_PASSWORD_DOUBLE_OPT) {
+    $_SESSION['tracking']['pageview_history'][$history_key] = FILENAME_PASSWORD_DOUBLE_OPT;
+  }
 }
 
 if (!isset($forbidden_history_sites) || !is_array($forbidden_history_sites)) $forbidden_history_sites = array();
