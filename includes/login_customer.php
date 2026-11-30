@@ -71,10 +71,6 @@
     $_SESSION['wishlist']->restore_contents();
   }
 
-  if (isset($econda) && is_object($econda)) {
-    $econda->_loginUser();
-  }
-
   foreach(auto_include(DIR_FS_CATALOG.'includes/extra/login/','php') as $file) require_once ($file);
 
   // redirect to last viewed page

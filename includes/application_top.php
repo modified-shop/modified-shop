@@ -297,13 +297,6 @@ if (defined('MODULE_WISHLIST_SYSTEM_STATUS') && MODULE_WISHLIST_SYSTEM_STATUS ==
   }
 }
 
-// econda tracking
-if (TRACKING_ECONDA_ACTIVE == 'true') {
-  require(DIR_FS_EXTERNAL . 'econda/class.econda.php');
-  require(DIR_FS_EXTERNAL . 'econda/emos.php');
-  $econda = new econda();
-}
-
 // initialize the message stack for output messages
 require_once (DIR_WS_CLASSES.'message_stack.php');
 $messageStack = new messageStack;

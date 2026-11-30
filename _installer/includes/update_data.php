@@ -28,6 +28,7 @@
           'cache',
           'define_language',
           'easymarketing',
+          'econda',
           'fck_wrapper',
           'module_paypal_install',
           'popup_image',
