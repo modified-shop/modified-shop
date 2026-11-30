@@ -42,5 +42,7 @@ define('CSV_EXPORT_FILENAME_DESC','Nur bei Dateiname des Exports <b>fixed</b>. E
 define('ERROR_EXPORT_FILENAME','Der Dateiname f&uuml;r den Export ist ung&uuml;ltig. Erlaubt ist ein einfacher Name mit der Endung .csv. Namen aus export_ und 32 Zeichen (0-9, a-f) sind f&uuml;r den zuf&auml;lligen Export reserviert.');
 define('ERROR_EXPORT_FILE_TYPE','Unter diesem Namen liegt im Verzeichnis export/ ein Link oder Ordner. Er wird nicht &uuml;berschrieben.');
 define('WARNING_EXPORT_OLD_FILES','Die fr&uuml;heren Exportdateien konnten nicht gel&ouml;scht werden und bleiben im Verzeichnis export/: %s. Beim n&auml;chsten Export wird es erneut versucht.');
-define('ERROR_EXPORT_SAVE_NAME','Der Name der Exportdatei konnte nicht gespeichert werden. Der neue Export wurde verworfen, der vorherige bleibt erhalten.');
+define('ERROR_EXPORT_SAVE_NAME','Der Name der Exportdatei konnte nicht gespeichert werden. Der Export ist fehlgeschlagen, der vorherige bleibt erhalten.');
+define('ERROR_EXPORT_FILENAME_MODULE','Der Dateiname %s ist die Datei eines Export-Moduls im Verzeichnis export/. W&auml;hlen Sie einen anderen eigenen Namen. Es wurde nichts geschrieben.');
+define('WARNING_EXPORT_NEW_FILE','Die Exportdatei %s konnte nicht gel&ouml;scht und nicht vorgemerkt werden. L&ouml;schen Sie sie im Verzeichnis export/.');
 ?>

@@ -28,9 +28,44 @@
   defined('CSV_EXPORT_FILENAME_DESC') OR define('CSV_EXPORT_FILENAME_DESC', 'Only with file name of the export <b>fixed</b>. A plain name with the extension .csv, e.g. export.csv. Names like export_ plus 32 characters (0-9, a-f) are reserved for the random export.');
   defined('TEXT_EXPORT_FILE') OR define('TEXT_EXPORT_FILE', 'The file is saved as');
   defined('ERROR_EXPORT_FILENAME') OR define('ERROR_EXPORT_FILENAME', 'The file name for the export is invalid. Allowed is a plain name with the extension .csv. Names like export_ plus 32 characters (0-9, a-f) are reserved for the random export.');
-  defined('ERROR_EXPORT_SAVE_NAME') OR define('ERROR_EXPORT_SAVE_NAME', 'The name of the export file could not be saved. The new export was discarded and the previous one is kept.');
+  defined('ERROR_EXPORT_SAVE_NAME') OR define('ERROR_EXPORT_SAVE_NAME', 'The name of the export file could not be saved. The export failed, the previous one is kept.');
+  defined('ERROR_EXPORT_FILENAME_MODULE') OR define('ERROR_EXPORT_FILENAME_MODULE', 'The file name %s is the file of an export module in the export/ directory. Choose another own name. Nothing was written.');
+  defined('WARNING_EXPORT_NEW_FILE') OR define('WARNING_EXPORT_NEW_FILE', 'The export file %s could not be deleted and could not be remembered. Delete it from the export/ directory.');
   defined('WARNING_EXPORT_OLD_FILES') OR define('WARNING_EXPORT_OLD_FILES', 'The earlier export files could not be deleted and stay in the export/ directory: %s. They are tried again with the next export.');
   defined('ERROR_EXPORT_FILE_TYPE') OR define('ERROR_EXPORT_FILE_TYPE', 'A link or folder with this name exists in the export/ directory. It is not overwritten.');
+
+  // deletes a new random export file, a file that stays is added to the list the next export cleans up
+  function csv_export_discard_file($filename) {
+    global $messageStack;
+
+    $file = DIR_FS_CATALOG.'export/'.$filename;
+    if (@unlink($file)) {
+      return true;
+    }
+    clearstatcache();
+    if (!file_exists($file) && !is_link($file)) {
+      return true;
+    }
+    $remembered = false;
+    $last_query = xtc_db_query("select configuration_value from ".TABLE_CONFIGURATION." where configuration_key = 'CSV_EXPORT_LAST_FILE'");
+    if ($last_query !== false && ($last = xtc_db_fetch_array($last_query))) {
+      $entries = array();
+      foreach (explode(',', $last['configuration_value']) as $entry) {
+        $entry = trim($entry);
+        if ($entry != '' && !in_array($entry, $entries)) {
+          $entries[] = $entry;
+        }
+      }
+      if (!in_array($filename, $entries)) {
+        $entries[] = $filename;
+      }
+      $update_info = null;
+      xtc_db_query("update ".TABLE_CONFIGURATION." set configuration_value = '".xtc_db_input(implode(',', $entries))."' where configuration_key = 'CSV_EXPORT_LAST_FILE'", 'db_link', $update_info);
+      $remembered = (is_array($update_info) && $update_info['success'] === true);
+    }
+    $messageStack->add(sprintf(($remembered ? WARNING_EXPORT_OLD_FILES : WARNING_EXPORT_NEW_FILE), $filename), 'warning');
+    return false;
+  }
 
   switch ($action) {
     case 'upload':
@@ -68,9 +103,28 @@
       } else {
         $export_filename = (defined('CSV_EXPORT_FILENAME') ? trim(CSV_EXPORT_FILENAME) : 'export.csv');
       }
+      // an own name must not be the file of an installed export module, that would overwrite its feed
+      $module_file = false;
+      if (!$export_random) {
+        $module_query = xtc_db_query("select configuration_value from ".TABLE_CONFIGURATION." where configuration_group_id = '6' and configuration_key like 'MODULE\\_%\\_FILE'");
+        if ($module_query === false) {
+          $module_file = true;
+        } else {
+          while ($module = xtc_db_fetch_array($module_query)) {
+            // a value can hold one name per language, like DE::a.csv||EN::b.csv
+            foreach (preg_split('/\|\||::/', $module['configuration_value']) as $module_name) {
+              if (trim($module_name) === $export_filename) {
+                $module_file = true;
+              }
+            }
+          }
+        }
+      }
       // the random names are reserved for the random export
       if (!check_export_filename($export_filename, array('csv')) || (!$export_random && preg_match($export_pattern, $export_filename))) {
         $import = array(array(), array('<b>ERROR:</b> '.ERROR_EXPORT_FILENAME), '');
+      } elseif ($module_file === true) {
+        $import = array(array(), array('<b>ERROR:</b> '.sprintf(ERROR_EXPORT_FILENAME_MODULE, '<b>'.encode_htmlspecialchars($export_filename).'</b>')), '');
       } elseif (!check_export_target(DIR_FS_CATALOG.'export/'.$export_filename)) {
         $import = array(array(), array('<b>ERROR:</b> '.ERROR_EXPORT_FILE_TYPE), '');
       } else {
@@ -116,13 +170,13 @@
             }
             if ($save_failed) {
               // not remembered, so no later export could find the file
-              @unlink(DIR_FS_CATALOG.'export/'.$export_filename);
+              csv_export_discard_file($export_filename);
               $import = array(array(), array('<b>ERROR:</b> '.ERROR_EXPORT_SAVE_NAME), '');
             }
           }
         } elseif ($export_random && is_file(DIR_FS_CATALOG.'export/'.$export_filename) && !is_link(DIR_FS_CATALOG.'export/'.$export_filename)) {
           // the failed export left an incomplete file, the earlier one stays
-          @unlink(DIR_FS_CATALOG.'export/'.$export_filename);
+          csv_export_discard_file($export_filename);
         }
       }
     break;
