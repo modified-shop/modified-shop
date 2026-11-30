@@ -185,13 +185,20 @@ function xtc_php_mail($from_email_address, $from_email_name,
     $mail->Host = SMTP_MAIN_SERVER.';'.SMTP_BACKUP_SERVER;
     $mail->SMTPAutoTLS = (defined('SMTP_AUTO_TLS') && SMTP_AUTO_TLS == 'true') ? true : false;
     $mail->SMTPDebug = (defined('SMTP_DEBUG')) ? (int)SMTP_DEBUG : 0;
-    $mail->SMTPOptions = array(
-      'ssl' => array(
-        'verify_peer' => false,
-        'verify_peer_name' => false,
-        'allow_self_signed' => true
-      )
-    );
+
+    // a remote server must show a valid certificate for its name, a server on this machine cannot be impersonated
+    if (!defined('SMTP_VERIFY_CERTIFICATE') || SMTP_VERIFY_CERTIFICATE != 'false') {
+      require_once (DIR_FS_CATALOG.'includes/classes/modified_smtp.php');
+      $mail->setSMTPInstance(new modified_smtp());
+    } else {
+      $mail->SMTPOptions = array(
+        'ssl' => array(
+          'verify_peer' => false,
+          'verify_peer_name' => false,
+          'allow_self_signed' => true
+        )
+      );
+    }
   }
 
   if (EMAIL_TRANSPORT == 'sendmail') {
