@@ -237,6 +237,8 @@ function mod_error_url() {
     
     if (isset($params_array['MODsid'])) unset($params_array['MODsid']);
     if (isset($params_array['sec'])) unset($params_array['sec']);
+    // the access value of reset, confirmation and download links
+    if (isset($params_array['key'])) unset($params_array['key']);
     
     $params[1] = http_build_query($params_array, '', '&');
     $uri = implode('?', $params);

@@ -22,7 +22,7 @@ if (STORE_PAGE_PARSE_TIME == 'true') {
   if ($parse_time >= STORE_PAGE_PARSE_TIME_THRESHOLD) {
     // keep the session id and access values out of the log, as mod_error_url() does
     require_once (DIR_FS_INC.'strip_session_id_from_url.inc.php');
-    error_log(date(STORE_PARSE_DATE_TIME_FORMAT) . ' [' . $parse_time . 's] ' . strip_session_id_from_url((string)getenv('REQUEST_URI'), array('sec')) . "\n", 3, DIR_FS_LOG.'mod_parsetime_'. date('Y-m-d') .'.log');
+    error_log(date(STORE_PARSE_DATE_TIME_FORMAT) . ' [' . $parse_time . 's] ' . strip_session_id_from_url((string)getenv('REQUEST_URI'), array('sec', 'key')) . "\n", 3, DIR_FS_LOG.'mod_parsetime_'. date('Y-m-d') .'.log');
   }
 }
 if (DISPLAY_PAGE_PARSE_TIME == 'all') {
