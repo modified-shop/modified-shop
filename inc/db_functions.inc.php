@@ -143,12 +143,73 @@
   }
 
 
+  // quoted values of a statement become '?', unquoted numbers stay; diagnostics keep the form of the statement
+  // a scan instead of a regular expression, which fails on long values and would drop the whole statement
+  function xtc_db_mask_values($text) {
+    $text = (string)$text;
+    $length = strlen($text);
+    $masked = '';
+    $i = 0;
+    while ($i < $length) {
+      $plain = strcspn($text, '\'"', $i);
+      $masked .= substr($text, $i, $plain);
+      $i += $plain;
+      if ($i >= $length) {
+        break;
+      }
+      // the value ends at its quote, a backslash escapes the next character and a doubled quote stays inside
+      $quote = $text[$i];
+      $i ++;
+      while ($i < $length) {
+        $i += strcspn($text, '\\'.$quote, $i);
+        if ($i >= $length) {
+          break;
+        }
+        if ($text[$i] == '\\' || ($i + 1 < $length && $text[$i + 1] == $quote)) {
+          $i += 2;
+        } else {
+          break;
+        }
+      }
+      $i ++;
+      $masked .= '\'?\'';
+    }
+    return $masked;
+  }
+
+
+  // a driver message quotes values without escaping them, an apostrophe of a value looks like the end of the quote;
+  // so everything from the first to the last enclosing quote becomes '?', an apostrophe inside a word like doesn't stays
+  function xtc_db_mask_error($text) {
+    $text = (string)$text;
+    $length = strlen($text);
+    $first = -1;
+    $last = -1;
+    for ($i = 0; $i < $length; $i ++) {
+      if ($text[$i] != '\'' && $text[$i] != '"') {
+        continue;
+      }
+      if ($i > 0 && $i + 1 < $length && ctype_alpha($text[$i - 1]) && ctype_alpha($text[$i + 1])) {
+        continue;
+      }
+      if ($first < 0) {
+        $first = $i;
+      }
+      $last = $i;
+    }
+    if ($first < 0) {
+      return $text;
+    }
+    return substr($text, 0, $first).'\'?\''.(($last > $first) ? substr($text, $last + 1) : '');
+  }
+
+
   function xtc_db_slow_query_log($processTime, $query, $type) {
     $backtrace = debug_backtrace();
     
     $filename = DIR_FS_LOG.'mod_sql_'.((defined('RUN_MODE_ADMIN')) ? 'admin_' : '').strtolower(str_replace(' ', '_', $type)).'_'. date('Y-m-d') .'.log';
     error_log(date(STORE_PARSE_DATE_TIME_FORMAT) . ' ' . $type . ' found for URL: ' . mod_error_url(). "\n", 3, $filename);
-    error_log(date(STORE_PARSE_DATE_TIME_FORMAT) . ' ' . $type . ' [' . $processTime . 's] ' . $query . "\n", 3, $filename);
+    error_log(date(STORE_PARSE_DATE_TIME_FORMAT) . ' ' . $type . ' [' . $processTime . 's] ' . (($type == 'ERROR') ? xtc_db_mask_error($query) : xtc_db_mask_values($query)) . "\n", 3, $filename);
     $err = 0;
     for ($i=0, $n=count($backtrace); $i<$n; $i++) {
       if (isset($backtrace[$i]['file'])) {

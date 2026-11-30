@@ -26,8 +26,8 @@
       'customers_ip_date' => 'now()',
       'customers_host' => $_SESSION['tracking']['http_referer']['host'],
       'customers_advertiser' => ((isset($_SESSION['tracking']['refID'])) ? $_SESSION['tracking']['refID'] : ''),
-      // sessions from before the update may still hold a session id in the referer
-      'customers_referer_url' => strip_session_id_from_url((string)$_SESSION['tracking']['http_referer']['url']),
+      // sessions from before the update may still hold a session id or a link key in the referer
+      'customers_referer_url' => strip_session_id_from_url((string)$_SESSION['tracking']['http_referer']['url'], array('key')),
     );
 
     xtc_db_perform(TABLE_CUSTOMERS_IP, $sql_data_array);

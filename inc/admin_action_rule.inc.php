@@ -40,7 +40,6 @@
         'currencies' => $list,
         'customers_group' => $none,
         'customers_status' => $list,
-        'econda' => $none,
         'geo_zones' => array('action' => array('delete_zone', 'edit_zone', 'list', 'new_zone'), 'saction' => array('delete', 'edit', 'new')),
         'gv_mail' => $none,
         'languages' => $list,

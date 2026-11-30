@@ -66,17 +66,4 @@
       return $trail_string;
     }
     
-
-    function econda() {
-      $econda_string = '';
-
-      for ($i=1, $n=sizeof($this->_trail); $i<$n; $i++) {
-        $econda_string .= $this->_trail[$i]['title'];
-
-        if (($i+1) < $n) $econda_string .= '/';
-      }
-
-      return $econda_string;
-    }
-    
   }

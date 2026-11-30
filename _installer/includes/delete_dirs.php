@@ -59,6 +59,7 @@
     'includes/external/billsafe', 
     'includes/external/easybill', 
     'includes/external/easycredit', 
+    'includes/external/econda',
     'includes/external/findologic',
     'includes/external/internetmarke',
     'includes/external/klarna/KITT',

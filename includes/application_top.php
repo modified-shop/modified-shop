@@ -202,6 +202,11 @@ if(!defined('SECURITY_CODE_LENGTH')) {
 function CacheCheck() {
   if (USE_CACHE == 'false'
       || !isset($_COOKIE['MODsid'])
+      // xtc_hide_session_id() and, with separate domains, xtc_href_link() put the session id into the output,
+      // a cached copy would hand it to other visitors
+      || (SESSION_FORCE_COOKIE_USE == 'False'
+          && !empty($GLOBALS['session_started'])
+          )
       || (isset($GLOBALS['disable_smarty_cache']) 
           && $GLOBALS['disable_smarty_cache'] === true
           )
@@ -295,13 +300,6 @@ if (defined('MODULE_WISHLIST_SYSTEM_STATUS') && MODULE_WISHLIST_SYSTEM_STATUS ==
   if (!isset($_SESSION['wishlist']) || !is_object($_SESSION['wishlist'])) {
     $_SESSION['wishlist'] = new shoppingCart('wishlist');
   }
-}
-
-// econda tracking
-if (TRACKING_ECONDA_ACTIVE == 'true') {
-  require(DIR_FS_EXTERNAL . 'econda/class.econda.php');
-  require(DIR_FS_EXTERNAL . 'econda/emos.php');
-  $econda = new econda();
 }
 
 // initialize the message stack for output messages
