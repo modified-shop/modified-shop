@@ -187,6 +187,8 @@ switch ($action) {
 
     // neither status nor history may claim a mail the customer never got
     if ($order_mail_sent !== true) {
+      // a language pack without this text gets the English one
+      defined('ERROR_ORDER_SEND') OR define('ERROR_ORDER_SEND', 'The e-mail to the customer could not be sent');
       $messageStack->add_session(ERROR_ORDER_SEND, 'error');
       if (isset($_GET['site']) && $_GET['site'] == 1) {
         xtc_redirect(xtc_href_link(FILENAME_ORDERS, 'oID='.$oID.'&action=edit'));
