@@ -249,10 +249,16 @@ require (DIR_WS_INCLUDES.'head.php');
               if (strpos($value_field,'cfg_so_k') !== false) $value_field=preg_replace('/\b(id|for)="cfg_so_k/', '${1}="'.strtolower($configuration['configuration_key']), $value_field);
               if (strpos($value_field,'configuration_value') !== false) $value_field=str_replace('configuration_value',$configuration['configuration_key'],$value_field);
 
+              // a row without language texts, e.g. before the database update removed it, shows its key
+              $configuration_key_title = strtoupper($configuration['configuration_key'].'_TITLE');
+              $configuration_key_desc = strtoupper($configuration['configuration_key'].'_DESC');
+              $configuration_key_title = (defined($configuration_key_title) ? constant($configuration_key_title) : $configuration['configuration_key']);
+              $configuration_key_desc = (defined($configuration_key_desc) ? constant($configuration_key_desc) : '&nbsp;');
+
               echo '<tr>
-                      <td class="dataTableConfig col-left">'.constant(strtoupper($configuration['configuration_key'].'_TITLE')).'</td>
+                      <td class="dataTableConfig col-left">'.$configuration_key_title.'</td>
                       <td class="dataTableConfig col-middle">'.$value_field.'</td>
-                      <td class="dataTableConfig col-right">'.constant(strtoupper( $configuration['configuration_key'].'_DESC')).'</td>
+                      <td class="dataTableConfig col-right">'.$configuration_key_desc.'</td>
                     </tr>';
             }
           ?>

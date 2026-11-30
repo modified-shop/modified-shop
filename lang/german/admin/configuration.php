@@ -774,8 +774,6 @@ define('CSV_TEXTSIGN_TITLE','Texterkennungszeichen');
 define('CSV_TEXTSIGN_DESC','Z.B. " &nbsp; | &nbsp;<span style="color:#c00;">Bei Semikolon als Trennzeichen sollte das Texterkennungszeichen auf " gesetzt werden!</span>');
 define('CSV_SEPERATOR_TITLE','Trennzeichen');
 define('CSV_SEPERATOR_DESC','Z.B. ; &nbsp; | &nbsp;<span style="color:#c00;">Wird das Eingabefeld leer gelassen wird beim Export/Import standardm&auml;&szlig;ig \\t (= Tab) benutzt!</span>');
-define('COMPRESS_EXPORT_TITLE','Kompression');
-define('COMPRESS_EXPORT_DESC','Kompression der exportierten Daten');
 define('CSV_CATEGORY_DEFAULT_TITLE','Kategorie f&uuml;r den Import');
 define('CSV_CATEGORY_DEFAULT_DESC','Alle Artikel, die in der CSV-Importdatei <b>keine</b> Kategorie zugeordnet haben und noch nicht im Shop vorhanden sind, werden in diese Kategorie importiert.<br/><b>Wichtig:</b> Wenn Sie Artikel ohne Kategorie in der CSV-Importdatei nicht importieren m&ouml;chten, dann w&auml;hlen Sie Kategorie "Top" aus, da in diese Kategorie keine Artikel importiert werden.');
 define('CSV_CAT_DEPTH_TITLE','Kategorietiefe');
