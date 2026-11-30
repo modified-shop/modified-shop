@@ -245,8 +245,8 @@ require (DIR_WS_INCLUDES.'head.php');
                 $value_field = xtc_draw_input_field($configuration['configuration_key'], $configuration['configuration_value'],'size=40');
               }
 
-              // two switches in this group would share the label ids otherwise
-              if (strpos($value_field,'cfg_so_k') !== false) $value_field=str_replace('cfg_so_k',strtolower($configuration['configuration_key']),$value_field);
+              // two switches in this group would share the label ids otherwise; only the ids change, a value may hold the same text
+              if (strpos($value_field,'cfg_so_k') !== false) $value_field=preg_replace('/\b(id|for)="cfg_so_k/', '${1}="'.strtolower($configuration['configuration_key']), $value_field);
               if (strpos($value_field,'configuration_value') !== false) $value_field=str_replace('configuration_value',$configuration['configuration_key'],$value_field);
 
               echo '<tr>
