@@ -194,16 +194,22 @@
           $admin_log_keys = array();
           admin_log_collect_keys($log_data, $admin_log_keys);
           $admin_log_password_keys = array();
+          // values chosen from a list and the password length limits are no secrets, whatever their name says
+          $admin_log_plain_keys = array('ENTRY_PASSWORD_MIN_LENGTH' => true, 'ENTRY_PASSWORD_MAX_LENGTH' => true);
           if (count($admin_log_keys) > 0) {
-            $admin_log_query = xtc_db_query("SELECT configuration_key
+            $admin_log_query = xtc_db_query("SELECT configuration_key,
+                                                    set_function
                                                FROM " . TABLE_CONFIGURATION . "
-                                              WHERE LOCATE('password_field', set_function) > 0
-                                                AND configuration_key IN ('" . implode("', '", array_map('xtc_db_input', array_keys($admin_log_keys))) . "')");
+                                              WHERE configuration_key IN ('" . implode("', '", array_map('xtc_db_input', array_keys($admin_log_keys))) . "')");
             while ($admin_log_row = xtc_db_fetch_array($admin_log_query)) {
-              $admin_log_password_keys[$admin_log_row['configuration_key']] = true;
+              if (strpos((string)$admin_log_row['set_function'], 'password_field') !== false) {
+                $admin_log_password_keys[$admin_log_row['configuration_key']] = true;
+              } elseif (preg_match('/^xtc_cfg_(select_|pull_down_|multi_checkbox|checkbox_unallowed_module)/', (string)$admin_log_row['set_function'])) {
+                $admin_log_plain_keys[$admin_log_row['configuration_key']] = true;
+              }
             }
           }
-          $log_data = admin_log_mask_secrets($log_data, $admin_log_password_keys);
+          $log_data = admin_log_mask_secrets($log_data, $admin_log_password_keys, $admin_log_plain_keys);
         }
         // a posted link carries its change in the address
         if (count($log_data) < 1) {
@@ -244,18 +250,20 @@
   }
 
   // a key is secret by its password field in the configuration or by its name, also for everything below it;
-  // the MODULE_API_ prefix of a module is no API setting
-  function admin_log_mask_secrets($data, $password_keys, $secret = false) {
+  // the name rule does not apply to known plain keys; the MODULE_API_ prefix of a module is no API setting
+  function admin_log_mask_secrets($data, $password_keys, $plain_keys = array(), $secret = false) {
     foreach ($data as $key => $value) {
       $is_secret = ($secret === true
                     || (is_string($key)
                         && (isset($password_keys[$key])
-                            || preg_match('/SECRET|PASS|PWD|TOKEN|API_KEY|APIKEY|ACCESS_KEY|SIGNATURE|KEY_PHASE|PRIVATE|(?<!^MODULE)_API(?:_|$)/i', $key)
+                            || (!isset($plain_keys[$key])
+                                && preg_match('/SECRET|PASS|PWD|TOKEN|API_KEY|APIKEY|ACCESS_KEY|SIGNATURE|KEY_PHASE|PRIVATE|(?<!^MODULE)_API(?:_|$)/i', $key)
+                                )
                             )
                         )
                     );
       if (is_array($value)) {
-        $data[$key] = admin_log_mask_secrets($value, $password_keys, $is_secret);
+        $data[$key] = admin_log_mask_secrets($value, $password_keys, $plain_keys, $is_secret);
       } elseif ($is_secret === true && (string)$value !== '') {
         $data[$key] = '***';
       }
