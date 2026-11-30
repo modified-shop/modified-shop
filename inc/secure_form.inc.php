@@ -14,6 +14,21 @@
 require_once (DIR_FS_INC . 'xtc_create_password.inc.php');
 
 function secure_form($case = '') {
+  // the delete confirmation has its own token, so it leaves the token of the other forms alone
+  if ($case == 'address_book_delete') {
+    $data = array(
+      'n' => xtc_RandomString(6),
+      'k' => xtc_RandomString(32),
+      'f' => time(),
+      't' => time() + SESSION_LIFE_CUSTOMERS,
+    );
+    
+    $_SESSION['SFDName'] = $data['n'];
+    $_SESSION['SFDToken'] = base64_encode(json_encode($data));
+    
+    return xtc_draw_hidden_field($_SESSION['SFDName'], $_SESSION['SFDToken']);
+  }
+  
   // create CSRF Token
   if (!isset($_SESSION['SFName'])
       || !isset($_SESSION['SFToken'])
@@ -53,27 +68,29 @@ function secure_form($case = '') {
 function check_secure_form($params, $case = '') {
   $valid = true;
   
-  if (!isset($_SESSION['SFName'])) {
+  $prefix = ($case == 'address_book_delete' ? 'SFD' : 'SF');
+  
+  if (!isset($_SESSION[$prefix.'Name'])) {
     $valid = false;
   }
 
-  if (!isset($_SESSION['SFToken'])) {
+  if (!isset($_SESSION[$prefix.'Token'])) {
     $valid = false;
   }
 
-  if (!isset($_SESSION['SFUsed'])) {
+  if ($prefix == 'SF' && !isset($_SESSION['SFUsed'])) {
     $valid = false;
   }
   
   if ($valid === true
-      && !isset($params[$_SESSION['SFName']])
+      && !isset($params[$_SESSION[$prefix.'Name']])
       )
   {
     $valid = false;
   }
 
   if ($valid === true
-      && $params[$_SESSION['SFName']] != $_SESSION['SFToken']
+      && $params[$_SESSION[$prefix.'Name']] != $_SESSION[$prefix.'Token']
       )
   {
     $valid = false;
@@ -87,10 +104,9 @@ function check_secure_form($params, $case = '') {
   }
   
   if ($valid === true) {
-    $data = json_decode(base64_decode($_SESSION['SFToken']), true);
+    $data = json_decode(base64_decode($_SESSION[$prefix.'Token']), true);
     
-    // the token is shared by all forms, so the delete confirmation of a signed-in customer skips the wait when it is sent
-    if ($data['f'] > time() && $case != 'address_book_delete') {
+    if ($data['f'] > time()) {
       $valid = false;
     }
 
@@ -99,12 +115,12 @@ function check_secure_form($params, $case = '') {
     }
   }
   
-  if ($valid === true) {
+  if ($valid === true && $prefix == 'SF') {
     unset($_SESSION['SFUsed']);
   }
   
-  unset($_SESSION['SFName']);
-  unset($_SESSION['SFToken']);
+  unset($_SESSION[$prefix.'Name']);
+  unset($_SESSION[$prefix.'Token']);
 
   return $valid;
 }

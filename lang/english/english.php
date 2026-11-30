@@ -309,6 +309,7 @@ define('SUCCESS_ADDRESS_BOOK_ENTRY_DELETED', 'The selected entry has been delete
 define('SUCCESS_ADDRESS_BOOK_ENTRY_UPDATED', 'Your address book has been updated successfully!');
 define('WARNING_PRIMARY_ADDRESS_DELETION', 'The standard postal address can not be deleted. Please create another address and define it as standard postal address first. Then this entry can be deleted.');
 define('ERROR_NONEXISTING_ADDRESS_BOOK_ENTRY', 'This address book entry is not available.');
+define('ERROR_ADDRESS_BOOK_ENTRY_DELETE_FAILED', 'The entry could not be deleted. Please try again.');
 define('ERROR_ADDRESS_BOOK_FULL', 'Your addressbook is full. In order to add new addresses, please erase previous ones first.');
 define('ERROR_CHECKOUT_SHIPPING_NO_METHOD', 'No shipping method selected.');
 define('ERROR_CHECKOUT_SHIPPING_NO_MODULE', 'No shipping method available.');

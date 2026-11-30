@@ -56,18 +56,30 @@ if (isset ($_POST['action']) && ($_POST['action'] == 'deleteconfirm') && isset (
                                                      WHERE customers_id = '".(int)$_SESSION['customer_id']."')", 'db_link', $delete_query_info);
 
   // the count of this statement, a db_query hook runs its own queries after it
-  if (is_array($delete_query_info) && $delete_query_info['affected_rows'] == 1) {
+  if (!is_array($delete_query_info) || $delete_query_info['success'] !== true) {
+    $delete_failed = true;
+  } elseif ($delete_query_info['affected_rows'] == 1) {
+    $delete_failed = false;
     $messageStack->add_session('addressbook', SUCCESS_ADDRESS_BOOK_ENTRY_DELETED, 'success');
   } else {
+    $delete_failed = false;
     $default_query = xtc_db_query("SELECT customers_default_address_id
                                      FROM ".TABLE_CUSTOMERS."
                                     WHERE customers_id = '".(int)$_SESSION['customer_id']."'");
-    $default = xtc_db_fetch_array($default_query);
-    if (is_array($default) && $default['customers_default_address_id'] == (int)$_POST['delete']) {
+    $default = (is_object($default_query) ? xtc_db_fetch_array($default_query) : null);
+    if (!is_array($default)) {
+      $delete_failed = true;
+    } elseif ($default['customers_default_address_id'] == (int)$_POST['delete']) {
       $messageStack->add_session('addressbook', WARNING_PRIMARY_ADDRESS_DELETION, 'error');
     } else {
       $messageStack->add_session('addressbook', ERROR_NONEXISTING_ADDRESS_BOOK_ENTRY);
     }
+  }
+
+  if ($delete_failed === true) {
+    // a language pack without this text gets the English one
+    defined('ERROR_ADDRESS_BOOK_ENTRY_DELETE_FAILED') OR define('ERROR_ADDRESS_BOOK_ENTRY_DELETE_FAILED', 'The entry could not be deleted. Please try again.');
+    $messageStack->add_session('addressbook', ERROR_ADDRESS_BOOK_ENTRY_DELETE_FAILED);
   }
 
   xtc_redirect(xtc_href_link(FILENAME_ADDRESS_BOOK, '', 'SSL'));
@@ -356,7 +368,7 @@ require (DIR_FS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/source/boxes.php');
 if (!isset($_GET['delete'])) {
   $action = xtc_draw_form('addressbook', xtc_href_link(FILENAME_ADDRESS_BOOK_PROCESS, (isset ($_GET['edit']) ? 'edit='.$_GET['edit'] : ''), 'SSL')).secure_form('address_book_process');
 } else {
-  $action = xtc_draw_form('addressbook', xtc_href_link(FILENAME_ADDRESS_BOOK_PROCESS, '', 'SSL')).secure_form('address_book_process');
+  $action = xtc_draw_form('addressbook', xtc_href_link(FILENAME_ADDRESS_BOOK_PROCESS, '', 'SSL')).secure_form('address_book_delete');
 }
 
 $smarty->assign('FORM_ACTION', $action);
