@@ -299,11 +299,12 @@ class paypalpui extends PayPalPaymentV2 {
       sleep(2);
       $result = $this->CreateOrder($payment_source, true);
 
-      // only a refusal PayPal gives a reason for settles the first request, a limit, a lock, a bare answer or these issues leave it open
+      // only a refusal PayPal gives a reason for settles the first request, a limit, a lock, a bare answer or these issues leave it open;
+      // missing device data was reported for an invoice PayPal had taken (#3035), so it does not prove the first request failed
       if (is_array($result)
           && (!in_array($result['status_code'], array(400, 422), true)
               || !isset($result['details'][0]['issue'])
-              || in_array($result['details'][0]['issue'], array('PREVIOUS_REQUEST_IN_PROGRESS', 'DUPLICATE_INVOICE_ID', 'PUI_DUPLICATE_ORDER'), true)
+              || in_array($result['details'][0]['issue'], array('PREVIOUS_REQUEST_IN_PROGRESS', 'DUPLICATE_INVOICE_ID', 'PUI_DUPLICATE_ORDER', 'DEVICE_DATA_NOT_AVAILABLE'), true)
               )
           )
       {
