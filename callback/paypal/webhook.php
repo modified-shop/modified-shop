@@ -83,6 +83,15 @@ function paypal_webhook_event($event_id, $orders_id, $create_time) {
 }
 
 
+// the checkout completes a linked order seconds after the capture, an event PayPal created before that waits;
+// a later one finds a checkout that stopped and completes the order
+function paypal_webhook_checkout_running($send_order, $create_time) {
+  $created = strtotime((string)$create_time);
+
+  return ((int)$send_order < 0 && $created !== false && $created > time() - 600);
+}
+
+
 // writes status and history entry of an open event and marks it handled; returns the history id, 0 on failure
 function paypal_webhook_event_status($paypal, $event_id, $event, $comment, $orders_status_id, $current_status, $orders_id, $notified = 0) {
   if ($event['reopened'] === true) {
@@ -217,11 +226,14 @@ if (is_array($request)
       $mail_output = '';
       $event_id = ((isset($request['id'])) ? (string)$request['id'] : '');
 
-      // PayPal repeats an event for up to three days, its status is written only once
-      $event = paypal_webhook_event($event_id, $check['orders_id'], ((isset($request['create_time'])) ? $request['create_time'] : ''));
+      $event = false;
+      if (!paypal_webhook_checkout_running($check['send_order'], ((isset($request['create_time'])) ? $request['create_time'] : ''))) {
+        // PayPal repeats an event for up to three days, its status is written only once
+        $event = paypal_webhook_event($event_id, $check['orders_id'], ((isset($request['create_time'])) ? $request['create_time'] : ''));
+      }
 
       if ($event === false) {
-        // a simultaneous delivery of this event writes its record, PayPal delivers it again
+        // the checkout or a simultaneous delivery of this event is still running, PayPal delivers it again
         header("HTTP/1.0 503 Service Unavailable");
         header("Status: 503 Service Unavailable");
       } elseif ($version == 1) {
@@ -365,7 +377,10 @@ if (is_array($request)
           }
           
           $event_id = ((isset($request['id'])) ? (string)$request['id'] : '');
-          $event = paypal_webhook_event($event_id, $check['orders_id'], ((isset($request['create_time'])) ? $request['create_time'] : ''));
+          $event = false;
+          if (!paypal_webhook_checkout_running($check['send_order'], ((isset($request['create_time'])) ? $request['create_time'] : ''))) {
+            $event = paypal_webhook_event($event_id, $check['orders_id'], ((isset($request['create_time'])) ? $request['create_time'] : ''));
+          }
           if ($event === false
               || ($event['history_id'] == 0
                   && paypal_webhook_event_status($paypal, $event_id, $event, $request['summary'], $orders_status_id, $check['orders_status'], $check['orders_id']) < 1
