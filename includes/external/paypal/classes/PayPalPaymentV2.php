@@ -1156,11 +1156,12 @@
           );
           xtc_db_perform(TABLE_PAYPAL_PAYMENT, $sql_data_array);
         } else {
-          // linked before the capture, the confirmation is still left to the webhook
+          // linked before the capture, the confirmation is still left to the webhook; a mail state the webhook set stays
           xtc_db_query("UPDATE ".TABLE_PAYPAL_PAYMENT."
                            SET send_order = 1
                          WHERE payment_id = '".xtc_db_input($OrderID)."'
-                           AND orders_id = '".(int)$insert_id."'", 'db_link', $send_info);
+                           AND orders_id = '".(int)$insert_id."'
+                           AND send_order = '-1'", 'db_link', $send_info);
           if (!is_array($send_info) || $send_info['success'] !== true) {
             $this->LoggingManager->log('ERROR', 'Payment link not updated', array(
               'order_id' => $OrderID,
@@ -1345,8 +1346,9 @@
         if ($this->is_payment_confirmed($EarlierOrder)) {
           $_SESSION['paypal']['OrderID'] = $earlier['payment_id'];
           $PayPalOrder = $EarlierOrder;
-        } else {
-          $this->unlink_payment($earlier['payment_id'], $order_id);
+        } elseif ($this->retire_payment($earlier['payment_id'], $order_id) !== true) {
+          // PayPal shows no payment for it, but its link stays: the order is not paid a second way
+          $this->keep_unconfirmed_order($earlier['payment_id']);
         }
       }
 
@@ -1389,8 +1391,12 @@
       if ($result === false) {
         $abort = '';
         if ($this->PatchOrder($OrderID) !== true) {
-          // PayPal refuses to patch a completed order, a payment it confirmed is taken over as it is
+          // PayPal refuses to patch a completed order, a payment it confirmed is taken over as it is;
+          // an order PayPal does not show keeps its outcome open for the webhook
           $PayPalOrder = $this->GetOrder($OrderID);
+          if (!is_object($PayPalOrder) || !isset($PayPalOrder->status)) {
+            $this->keep_unconfirmed_order($OrderID);
+          }
           if ($this->is_payment_confirmed($PayPalOrder)) {
             $result = $this->confirmed_payment($PayPalOrder, $order_id);
           } else {
@@ -1461,12 +1467,13 @@
         $this->update_order('Order ID: '.$_SESSION['paypal']['OrderID'], $status_id, $order_id);
       }
 
-      $sql_data_array = array(
-        'payer_id' => ((isset($_SESSION['paypal']['PayerID'])) ? $_SESSION['paypal']['PayerID'] : ''),
-        'transaction_id' => $result->transaction_id,
-        'send_order' => 0,
-      );
-      if (xtc_db_perform(TABLE_PAYPAL_PAYMENT, $sql_data_array, 'update', "payment_id = '".xtc_db_input($_SESSION['paypal']['OrderID'])."'") === false) {
+      // a mail state the webhook set (2 retry, 3 going out) stays
+      xtc_db_query("UPDATE ".TABLE_PAYPAL_PAYMENT."
+                       SET payer_id = '".xtc_db_input((isset($_SESSION['paypal']['PayerID'])) ? $_SESSION['paypal']['PayerID'] : '')."',
+                           transaction_id = '".xtc_db_input($result->transaction_id)."',
+                           send_order = IF(send_order IN (2, 3), send_order, 0)
+                     WHERE payment_id = '".xtc_db_input($_SESSION['paypal']['OrderID'])."'", 'db_link', $reference_info);
+      if (!is_array($reference_info) || $reference_info['success'] !== true) {
         // the link stays, the webhook learns the transaction id from PayPal
         $this->LoggingManager->log('ERROR', 'Payment reference not saved', array(
           'order_id' => $_SESSION['paypal']['OrderID'],
@@ -1504,6 +1511,17 @@
       }
 
       return $PayPalOrder;
+    }
+
+
+    // a PayPal order of this shop order that PayPal shows unpaid gives way to a new one, whatever its link state;
+    // true once its link is gone
+    private function retire_payment($OrderID, $order_id) {
+      xtc_db_query("DELETE FROM ".TABLE_PAYPAL_PAYMENT."
+                          WHERE payment_id = '".xtc_db_input($OrderID)."'
+                            AND orders_id = '".(int)$order_id."'", 'db_link', $retire_info);
+
+      return (is_array($retire_info) && $retire_info['success'] === true);
     }
 
 
