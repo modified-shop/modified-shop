@@ -1368,6 +1368,15 @@
         xtc_db_perform(TABLE_ORDERS, $sql_data_array, 'update', "orders_id = '".(int)$order_id."'");
       }
 
+      $status_id = $this->order_status_pending;
+      if ($result->status == 'COMPLETED') {
+        if ($result->transaction_status == 'COMPLETED') {
+          $status_id = $this->order_status_success;
+        }
+      }
+      // the status first, send_order 0 releases the order to the webhook
+      $this->update_order('Order ID: '.$_SESSION['paypal']['OrderID'], $status_id, $order_id);
+
       $sql_data_array = array(
         'payer_id' => ((isset($_SESSION['paypal']['PayerID'])) ? $_SESSION['paypal']['PayerID'] : ''),
         'transaction_id' => $result->transaction_id,
@@ -1382,13 +1391,6 @@
         ));
       }
 
-      $status_id = $this->order_status_pending;
-      if ($result->status == 'COMPLETED') {
-        if ($result->transaction_status == 'COMPLETED') {
-          $status_id = $this->order_status_success;
-        }
-      }
-      $this->update_order('Order ID: '.$_SESSION['paypal']['OrderID'], $status_id, $order_id);
       unset($_SESSION['paypal']);
 
       return $result;
