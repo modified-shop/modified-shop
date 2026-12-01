@@ -292,6 +292,28 @@ class paypalpui extends PayPalPaymentV2 {
       $result = $this->CreateOrder($payment_source, true);
     }
 
+    // without an answer PayPal may have taken the order, the same request id returns it instead of a second one
+    if (!is_array($result) && $result == '') {
+      $this->LoggingManager->log('WARNING', 'PUI CreateOrder retry', array('reason' => 'no answer'));
+      sleep(2);
+      $result = $this->CreateOrder($payment_source, true);
+
+      // these refusals of the repeated request show that the first one arrived
+      if (is_array($result)
+          && isset($result['details'][0]['issue'])
+          && in_array($result['details'][0]['issue'], array('PREVIOUS_REQUEST_IN_PROGRESS', 'DUPLICATE_INVOICE_ID', 'PUI_DUPLICATE_ORDER'), true)
+          )
+      {
+        $result = '';
+      }
+
+      if (!is_array($result) && $result == '') {
+        // PayPal may still complete the order, so it keeps its bookings and the same attempt cannot pay twice
+        $_SESSION['paypal_payment_forbidden'][] = $this->code;
+        $this->keep_unconfirmed_order('', 'PayPal-Request-Id: '.$this->get_order_request_id().', Invoice ID: '.$this->get_config('PAYPAL_CONFIG_INVOICE_PREFIX').$_SESSION['tmp_oID'].' - order creation not confirmed, please check this order in PayPal');
+      }
+    }
+
     if (is_array($result)) {
       $disable = false;
       if (isset($result['details'])
@@ -316,6 +338,7 @@ class paypalpui extends PayPalPaymentV2 {
       xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
     }
 
+    $refused = false;
     $wait = 0;
     for ($i = 0; $i <= 10; $i ++) {
       $wait += $i * 0.5;
@@ -336,13 +359,20 @@ class paypalpui extends PayPalPaymentV2 {
         }
 
         xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PROCESS, '', 'SSL'));
-      } elseif (in_array($PayPalOrder->status, array('DENIED', 'REVERSED'), true)) {
+      } elseif (in_array($PayPalOrder->status, array('DENIED', 'REVERSED', 'VOIDED'), true)) {
+        $refused = true;
         break;
       }
     }
 
-    // cancel pp order
     $_SESSION['paypal_payment_forbidden'][] = $this->code;
+
+    // PayPal took the order, only a refusal shows that it will not complete it
+    if ($refused === false) {
+      $this->keep_unconfirmed_order($_SESSION['paypal']['OrderID']);
+    }
+
+    // cancel pp order
     $this->remove_order($_SESSION['tmp_oID']);
     xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
   }
@@ -404,6 +434,18 @@ class paypalpui extends PayPalPaymentV2 {
   function get_error() {
     global $messageStack;
     
+    // a kept order brings its reason from the PayPal class, this module has its own text for it
+    if (isset($_GET['payment_error'])
+        && $_GET['payment_error'] == $this->code
+        && isset($_SESSION['paypal_payment_error'])
+        )
+    {
+      if (defined('MODULE_PAYMENT_PAYPALPUI_'.$_SESSION['paypal_payment_error'])) {
+        $messageStack->add('paypalerror', constant('MODULE_PAYMENT_PAYPALPUI_'.$_SESSION['paypal_payment_error']));
+      }
+      unset($_SESSION['paypal_payment_error']);
+    }
+
     $error = false;
     if ($messageStack->size('paypalerror') > 0) {
       $error = array(
