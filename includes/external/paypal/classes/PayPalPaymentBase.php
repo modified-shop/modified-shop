@@ -1238,10 +1238,13 @@ class PayPalPaymentBase extends PayPalCommon {
 
 
   // id of the new history entry or false; the status goes first, writing it twice does no harm;
-  // with $together a failed entry sets the previous status again, for a caller that is called again for both
-  function update_order($comment, $orders_status, $orders_id, $notified = 0, $together = false) {
+  // with $together a failed entry sets the previous status again, for a caller that is called again for both;
+  // with $expected_status the status is written only while the order still has it, -1 and nothing written otherwise
+  function update_order($comment, $orders_status, $orders_id, $notified = 0, $together = false, $expected_status = null) {
     $previous = false;
-    if ($together === true) {
+    if ($expected_status !== null) {
+      $previous = array('orders_status' => (int)$expected_status);
+    } elseif ($together === true) {
       $status_query = xtc_db_query("SELECT orders_status
                                       FROM ".TABLE_ORDERS."
                                      WHERE orders_id = '".(int)$orders_id."'");
@@ -1252,11 +1255,17 @@ class PayPalPaymentBase extends PayPalCommon {
     $status_restored = false;
     $history_info = null;
     if ($together === false || is_array($previous)) {
+      $guarded = ($expected_status !== null && (int)$expected_status != (int)$orders_status);
       xtc_db_query("UPDATE ".TABLE_ORDERS."
-                       SET orders_status = '".(int)$orders_status."', 
-                           last_modified = now() 
-                     WHERE orders_id = '".(int)$orders_id."'", 'db_link', $status_info);
+                       SET orders_status = '".(int)$orders_status."',
+                           last_modified = now()
+                     WHERE orders_id = '".(int)$orders_id."'".
+                           (($guarded === true) ? " AND orders_status = '".(int)$expected_status."'" : ""), 'db_link', $status_info);
       $status_saved = (is_array($status_info) && $status_info['success'] === true);
+      if ($status_saved === true && $guarded === true && (int)$status_info['affected_rows'] < 1) {
+        // the status changed since it was read, it stays
+        return -1;
+      }
     }
 
     if ($status_saved === true) {
@@ -1284,6 +1293,31 @@ class PayPalPaymentBase extends PayPalCommon {
         'orders_status' => (int)$orders_status,
         'status_saved' => $status_saved,
         'status_restored' => $status_restored,
+        'comment' => (string)$comment,
+      ));
+
+      return false;
+    }
+
+    return (int)$history_info['insert_id'];
+  }
+
+
+  // id of a new history entry with the status the order has at this moment, or false; the status itself stays
+  function add_order_history($comment, $orders_id, $notified = 0) {
+    xtc_db_query("INSERT INTO ".TABLE_ORDERS_STATUS_HISTORY."
+                              (orders_id, orders_status_id, date_added, customer_notified, comments)
+                       SELECT orders_id, orders_status, now(), '".(int)$notified."', '".xtc_db_input((string)$comment)."'
+                         FROM ".TABLE_ORDERS."
+                        WHERE orders_id = '".(int)$orders_id."'", 'db_link', $history_info);
+
+    if (!is_array($history_info)
+        || $history_info['success'] !== true
+        || (int)$history_info['insert_id'] < 1
+        )
+    {
+      $this->LoggingManager->log('ERROR', 'Order history not saved', array(
+        'orders_id' => (int)$orders_id,
         'comment' => (string)$comment,
       ));
 
@@ -1942,8 +1976,8 @@ class PayPalPaymentBase extends PayPalCommon {
   }
 
 
-  // the event records of callback/paypal/webhook.php; the webhook calls it again when its record cannot be written,
-  // so a step that failed during the update is repeated there
+  // the event records of callback/paypal/webhook.php; true once table, columns and index are in place,
+  // until then the webhook calls it again, so a step that failed during the update is repeated there
   function webhook_event_table() {
     xtc_db_query("CREATE TABLE IF NOT EXISTS ".TABLE_PAYPAL_WEBHOOK_EVENT." (
                    event_id varchar(128) NOT NULL,
@@ -1952,6 +1986,7 @@ class PayPalPaymentBase extends PayPalCommon {
                    date_added datetime NOT NULL,
                    create_time bigint(20) DEFAULT NULL,
                    last_entry int(11) NOT NULL DEFAULT '0',
+                   write_after int(11) NOT NULL DEFAULT '0',
                    orders_status int(11) NOT NULL DEFAULT '-1',
                    notified tinyint(1) NOT NULL DEFAULT '0',
                    summary text,
@@ -1961,23 +1996,44 @@ class PayPalPaymentBase extends PayPalCommon {
                  );");
 
     // the webhook created this table before with four columns, its records keep create_time empty
+    $complete = true;
     $table_array = array(
       array('column' => 'create_time', 'default' => "bigint(20) DEFAULT NULL"),
       array('column' => 'last_entry', 'default' => "int(11) NOT NULL DEFAULT '0'"),
+      array('column' => 'write_after', 'default' => "int(11) NOT NULL DEFAULT '0'"),
       array('column' => 'orders_status', 'default' => "int(11) NOT NULL DEFAULT '-1'"),
       array('column' => 'notified', 'default' => "tinyint(1) NOT NULL DEFAULT '0'"),
       array('column' => 'summary', 'default' => "text"),
     );
     foreach ($table_array as $table) {
       $check_query = xtc_db_query("SHOW COLUMNS FROM ".TABLE_PAYPAL_WEBHOOK_EVENT." LIKE '".xtc_db_input($table['column'])."'");
-      if ($check_query !== false && xtc_db_num_rows($check_query) < 1) {
-        xtc_db_query("ALTER TABLE ".TABLE_PAYPAL_WEBHOOK_EVENT." ADD ".$table['column']." ".$table['default']."");
+      if ($check_query === false) {
+        return false;
+      }
+      if (xtc_db_num_rows($check_query) < 1) {
+        xtc_db_query("ALTER TABLE ".TABLE_PAYPAL_WEBHOOK_EVENT." ADD ".$table['column']." ".$table['default']."", 'db_link', $alter_info);
+        $complete = ($complete && is_array($alter_info) && $alter_info['success'] === true);
       }
     }
     $check_query = xtc_db_query("SHOW INDEX FROM ".TABLE_PAYPAL_WEBHOOK_EVENT." WHERE Key_name = 'idx_orders_id'");
-    if ($check_query !== false && xtc_db_num_rows($check_query) < 1) {
-      xtc_db_query("ALTER TABLE ".TABLE_PAYPAL_WEBHOOK_EVENT." ADD KEY idx_orders_id (orders_id)");
+    if ($check_query === false) {
+      return false;
     }
+    if (xtc_db_num_rows($check_query) < 1) {
+      xtc_db_query("ALTER TABLE ".TABLE_PAYPAL_WEBHOOK_EVENT." ADD KEY idx_orders_id (orders_id)", 'db_link', $alter_info);
+      $complete = ($complete && is_array($alter_info) && $alter_info['success'] === true);
+    }
+
+    if ($complete === true) {
+      $this->save_config(array(
+        array(
+          'config_key' => 'PAYPAL_WEBHOOK_EVENT_TABLE',
+          'config_value' => '1',
+        ),
+      ));
+    }
+
+    return $complete;
   }
 
 
@@ -2242,7 +2298,7 @@ class PayPalPaymentBase extends PayPalCommon {
       }
     }
     
-    // reset zones
+    // reset zones, once for installations from before 1.87; a later update keeps the zones the merchant set
     $fixed_zones_modules_array = array(
       'paypalacdc',
       'paypalpui',
@@ -2256,10 +2312,12 @@ class PayPalPaymentBase extends PayPalCommon {
       'paypalblik',
       'paypalbancontact',
     );
-    foreach ($fixed_zones_modules_array as $zones_modules) {
-      xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
-                       SET configuration_value = ''
-                     WHERE configuration_key = 'MODULE_PAYMENT_".strtoupper($zones_modules)."_ZONE'");
+    if (version_compare($installed_paypal_version, '1.87', '<')) {
+      foreach ($fixed_zones_modules_array as $zones_modules) {
+        xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
+                         SET configuration_value = ''
+                       WHERE configuration_key = 'MODULE_PAYMENT_".strtoupper($zones_modules)."_ZONE'");
+      }
     }
     
     // set all files to be deleted                     

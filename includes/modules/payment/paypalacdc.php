@@ -297,11 +297,7 @@ class paypalacdc extends PayPalPaymentV2 {
   function payment_action() {
     global $insert_id, $tmp;
 
-    // enforce the configured liability-shift policy for card fields and vault cards
-    if (!isset($_SESSION['paypal']['OrderID'])
-        || $this->CheckLiabilityShift($_SESSION['paypal']['OrderID']) !== true
-        )
-    {
+    if (!isset($_SESSION['paypal']['OrderID'])) {
       // cancel pp order
       unset($_SESSION['paypal']);
       $this->remove_order($_SESSION['tmp_oID']);
@@ -319,6 +315,24 @@ class paypalacdc extends PayPalPaymentV2 {
     unset($_SESSION['paypal']);
     $this->remove_order($_SESSION['tmp_oID']);
     xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
+  }
+
+
+  // the configured liability-shift policy for card fields and vault cards, checked by FinishOrder() right before
+  // PayPal captures; a payment PayPal confirmed already is not checked again
+  protected function capture_allowed($OrderID) {
+    return ($this->CheckLiabilityShift($OrderID) === true);
+  }
+
+
+  // a checkout called again for its kept order skips payment_action(), the payment of a request that ended
+  // before its completion is finished here
+  function before_send_order() {
+    if (isset($_SESSION['paypal']['OrderID'])) {
+      $this->payment_action();
+    }
+
+    return false;
   }
 
 
