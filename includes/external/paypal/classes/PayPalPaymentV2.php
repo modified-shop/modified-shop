@@ -1138,7 +1138,7 @@
 
 
     // the money may have moved, so the order stays for the webhook or the merchant
-    protected function keep_unconfirmed_order($OrderID, $comment = '', $message = '') {
+    protected function keep_unconfirmed_order($OrderID, $comment = '', $message = '', $close_checkout = false) {
       global $insert_id, $tmp, $order_total_modules, $messageStack;
 
       $this->LoggingManager->log('WARNING', 'Payment not confirmed, order kept', array(
@@ -1187,6 +1187,19 @@
         $_SESSION['paypal_payment_error'] = 'PAYMENT_UNCONFIRMED';
       }
       unset($_SESSION['paypal']);
+
+      // the kept order holds the cart and its checkout choices, so neither an old confirmation form nor another payment method orders it again
+      if ($close_checkout === true) {
+        $_SESSION['cart']->reset(true);
+        unset($_SESSION['sendto']);
+        unset($_SESSION['billto']);
+        unset($_SESSION['shipping']);
+        unset($_SESSION['comments']);
+        unset($_SESSION['payment']);
+        unset($_SESSION['payment_nonce']);
+        unset($_SESSION['tmp_oID']);
+        xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, '', 'SSL'));
+      }
 
       xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
     }

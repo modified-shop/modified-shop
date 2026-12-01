@@ -299,12 +299,11 @@ class paypalpui extends PayPalPaymentV2 {
       sleep(2);
       $result = $this->CreateOrder($payment_source, true);
 
-      // only an invalid or refused request settles the first one, a limit, a lock or these issues leave it open
+      // only a refusal PayPal gives a reason for settles the first request, a limit, a lock, a bare answer or these issues leave it open
       if (is_array($result)
           && (!in_array($result['status_code'], array(400, 422), true)
-              || (isset($result['details'][0]['issue'])
-                  && in_array($result['details'][0]['issue'], array('PREVIOUS_REQUEST_IN_PROGRESS', 'DUPLICATE_INVOICE_ID', 'PUI_DUPLICATE_ORDER'), true)
-                  )
+              || !isset($result['details'][0]['issue'])
+              || in_array($result['details'][0]['issue'], array('PREVIOUS_REQUEST_IN_PROGRESS', 'DUPLICATE_INVOICE_ID', 'PUI_DUPLICATE_ORDER'), true)
               )
           )
       {
@@ -312,11 +311,9 @@ class paypalpui extends PayPalPaymentV2 {
       }
 
       if (!is_array($result) && $result == '') {
-        // PayPal may still complete the order, so it keeps its bookings and the same attempt cannot pay twice;
-        // without a payment a resubmitted confirmation can neither complete the kept order nor write another one
+        // PayPal may still complete the order, so it keeps its bookings and the same attempt cannot pay twice
         $_SESSION['paypal_payment_forbidden'][] = $this->code;
-        unset($_SESSION['payment']);
-        $this->keep_unconfirmed_order('', 'PayPal-Request-Id: '.$this->get_order_request_id().', Invoice ID: '.$this->get_config('PAYPAL_CONFIG_INVOICE_PREFIX').$_SESSION['tmp_oID'].' - order creation not confirmed, please check this order in PayPal', MODULE_PAYMENT_PAYPALPUI_PAYMENT_UNCONFIRMED);
+        $this->keep_unconfirmed_order('', 'PayPal-Request-Id: '.$this->get_order_request_id().', Invoice ID: '.$this->get_config('PAYPAL_CONFIG_INVOICE_PREFIX').$_SESSION['tmp_oID'].' - order creation not confirmed, please check this order in PayPal', MODULE_PAYMENT_PAYPALPUI_PAYMENT_UNCONFIRMED, true);
       }
     }
 
@@ -378,8 +375,7 @@ class paypalpui extends PayPalPaymentV2 {
 
     // PayPal took the order, only a refusal shows that it will not complete it
     if ($refused === false) {
-      unset($_SESSION['payment']);
-      $this->keep_unconfirmed_order($_SESSION['paypal']['OrderID'], '', MODULE_PAYMENT_PAYPALPUI_PAYMENT_UNCONFIRMED);
+      $this->keep_unconfirmed_order($_SESSION['paypal']['OrderID'], '', MODULE_PAYMENT_PAYPALPUI_PAYMENT_UNCONFIRMED, true);
     }
 
     // cancel pp order
