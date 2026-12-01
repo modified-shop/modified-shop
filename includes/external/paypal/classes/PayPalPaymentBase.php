@@ -1334,11 +1334,6 @@ class PayPalPaymentBase extends PayPalCommon {
     if (xtc_db_num_rows($check_query) > 0) {
       $check = xtc_db_fetch_array($check_query);
       if ($_SESSION['customer_id'] == $check['customers_id']) {
-        // the link from before the capture, no payment was confirmed for it
-        xtc_db_query("DELETE FROM ".TABLE_PAYPAL_PAYMENT."
-                            WHERE orders_id = '".(int)$orders_id."'
-                              AND send_order = '-1'");
-
         if ($this->get_config('PAYPAL_REMOVE_ORDER_TMP') == '1') {
           require_once(DIR_FS_INC.'xtc_remove_order.inc.php');
           xtc_remove_order((int)$orders_id, ((STOCK_LIMITED == 'true') ? 'on' : false), true, true);

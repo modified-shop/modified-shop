@@ -732,6 +732,7 @@
       }
 
       if (isset($insert_id) && (int)$insert_id > 0) {
+        $this->unlink_payment($OrderID, $insert_id);
         $this->remove_order($insert_id);
       }
 
@@ -811,6 +812,7 @@
       }
 
       if (isset($insert_id) && (int)$insert_id > 0) {
+        $this->unlink_payment($OrderID, $insert_id);
         $this->remove_order($insert_id);
       }
 
@@ -1394,6 +1396,15 @@
       unset($_SESSION['paypal']);
 
       return $result;
+    }
+
+
+    // PayPal shows no payment for this order, the link written before the capture goes with the shop order
+    private function unlink_payment($OrderID, $order_id) {
+      xtc_db_query("DELETE FROM ".TABLE_PAYPAL_PAYMENT."
+                          WHERE payment_id = '".xtc_db_input($OrderID)."'
+                            AND orders_id = '".(int)$order_id."'
+                            AND send_order = '-1'");
     }
 
 
