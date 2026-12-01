@@ -301,6 +301,16 @@ class paypalpui extends PayPalPaymentV2 {
 
       // an error on the repeat may concern the repeat itself (#3035 shows one next to a taken invoice), only an order id settles the first request
       if (is_array($result) || $result == '') {
+        // Ratepay requires its notice for these refusals, also when they answer the repeat
+        if (is_array($result)
+            && isset($result['details'][0]['issue'])
+            && in_array($result['details'][0]['issue'], array('PAYMENT_SOURCE_INFO_CANNOT_BE_VERIFIED', 'PAYMENT_SOURCE_DECLINED_BY_PROCESSOR', 'PAYMENT_SOURCE_CANNOT_BE_USED'), true)
+            && defined('MODULE_PAYMENT_PAYPALPUI_'.$result['details'][0]['issue'])
+            )
+        {
+          $messageStack->add_session('global', constant('MODULE_PAYMENT_PAYPALPUI_'.$result['details'][0]['issue']));
+        }
+
         // PayPal may still complete the order, so it keeps its bookings and the same attempt cannot pay twice
         $_SESSION['paypal_payment_forbidden'][] = $this->code;
         $this->keep_unconfirmed_order('', 'PayPal-Request-Id: '.$this->get_order_request_id().', Invoice ID: '.$this->get_config('PAYPAL_CONFIG_INVOICE_PREFIX').$_SESSION['tmp_oID'].' - order creation not confirmed, please check this order in PayPal', MODULE_PAYMENT_PAYPALPUI_PAYMENT_UNCONFIRMED, true);
