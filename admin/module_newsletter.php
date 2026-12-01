@@ -22,6 +22,7 @@
 
   require_once (DIR_FS_INC.'xtc_php_mail.inc.php');
   require_once (DIR_FS_INC.'xtc_wysiwyg.inc.php');
+  require_once (DIR_FS_INC.'admin_form_posted.inc.php');
   
   require_once (DIR_FS_CATALOG.DIR_WS_CLASSES.'class.newsletter.php');
   
@@ -129,6 +130,11 @@
       break;
 
     case 'delete':
+      // deleting needs the posted link with the token, a plain link is not enough
+      if (!admin_form_posted()) {
+        $messageStack->add_session(ERROR_ADMIN_ACTION_TOKEN, 'warning');
+        xtc_redirect(xtc_href_link(FILENAME_MODULE_NEWSLETTER));
+      }
       xtc_db_query("DELETE FROM ".TABLE_MODULE_NEWSLETTER." WHERE newsletter_id = '".(int)$_GET['ID']."'");
       xtc_db_query("DROP TABLE IF EXISTS module_newsletter_temp_".(int)$_GET['ID']);
       xtc_redirect(xtc_href_link(FILENAME_MODULE_NEWSLETTER));
@@ -340,7 +346,7 @@
                       <td class="dataTableContent txta-c">
                         <a href="<?php echo xtc_href_link(FILENAME_MODULE_NEWSLETTER,'action=edit&ID='.$news_data[$i]['id']); ?>">
                         <?php echo xtc_image(DIR_WS_ICONS.'icon_edit.gif', ICON_EDIT,'','').'</a>&nbsp;'; ?>
-                        <a href="<?php echo xtc_href_link(FILENAME_MODULE_NEWSLETTER,'action=delete&ID='.$news_data[$i]['id']); ?>" onclick="return confirmLink('<?php echo DELETE_ENTRY; ?>', '', this)">
+                        <a href="<?php echo xtc_href_link(FILENAME_MODULE_NEWSLETTER,'action=delete&ID='.$news_data[$i]['id']); ?>" onclick="return confirmPostLink('<?php echo DELETE_ENTRY; ?>', '', this)">
                         <?php echo xtc_image(DIR_WS_ICONS.'delete.gif', ICON_DELETE,'','','style="cursor:pointer"').'</a>&nbsp;&nbsp;'; ?>
                       </td>
                     </tr>
@@ -427,7 +433,7 @@
                           <td class="dataTableContent txta-c" style="border-bottom: 1px solid; border-color: #f1f1f1;">
                             <a href="<?php echo xtc_href_link(FILENAME_MODULE_NEWSLETTER,'action=edit&ID='.$news_data[$i]['id']); ?>">
                             <?php echo xtc_image(DIR_WS_ICONS.'icon_edit.gif', ICON_EDIT,'','').'</a>&nbsp;'; ?>
-                            <a href="<?php echo xtc_href_link(FILENAME_MODULE_NEWSLETTER,'action=delete&ID='.$news_data[$i]['id']); ?>" onclick="return confirmLink('<?php echo DELETE_ENTRY; ?>', '', this)">
+                            <a href="<?php echo xtc_href_link(FILENAME_MODULE_NEWSLETTER,'action=delete&ID='.$news_data[$i]['id']); ?>" onclick="return confirmPostLink('<?php echo DELETE_ENTRY; ?>', '', this)">
                             <?php echo xtc_image(DIR_WS_ICONS.'delete.gif', ICON_DELETE,'','','style="cursor:pointer"').'</a>&nbsp;&nbsp;'; ?>
                           </td>
                         </tr>
