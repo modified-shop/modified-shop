@@ -27,11 +27,11 @@ defined('TABLE_PAYPAL_WEBHOOK_EVENT') OR define('TABLE_PAYPAL_WEBHOOK_EVENT', 'p
 
 
 // the record of a PayPal event: history_id once its status is written; an open record holds the newest history entry
-// of the order from its first delivery as a negative id and the time PayPal created the event;
+// of the order from its first delivery as a negative id and the time PayPal created the event in shop time;
 // false while another delivery writes the record
 function paypal_webhook_event($event_id, $orders_id, $create_time) {
   $created = ((strtotime((string)$create_time) !== false) ? strtotime((string)$create_time) : time());
-  $event = array('history_id' => 0, 'recorded' => false, 'reopened' => false, 'last_entry' => 0, 'created' => gmdate('Y-m-d H:i:s', $created));
+  $event = array('history_id' => 0, 'recorded' => false, 'reopened' => false, 'last_entry' => 0, 'created' => date('Y-m-d H:i:s', $created));
   if ($event_id == '') {
     return $event;
   }
@@ -77,7 +77,8 @@ function paypal_webhook_event($event_id, $orders_id, $create_time) {
     $event['recorded'] = true;
   }
 
-  // without its record the event is handled as before, only without the check for repeats
+  // without its record the event is handled as before: no check for repeats, and no 503 for a failed write,
+  // because a later delivery could not tell which events came after it
   return $event;
 }
 
@@ -268,7 +269,10 @@ if (is_array($request)
           $orders_status_id = $check['orders_status'];
         }
 
-        if (paypal_webhook_event_status($paypal, $event_id, $event, $request['summary'], $orders_status_id, $check['orders_status'], $check['orders_id'], $notified) < 1) {
+        if (paypal_webhook_event_status($paypal, $event_id, $event, $request['summary'], $orders_status_id, $check['orders_status'], $check['orders_id'], $notified) < 1
+            && $event['recorded'] === true
+            )
+        {
           // the event stays open, PayPal delivers it again
           header("HTTP/1.0 503 Service Unavailable");
           header("Status: 503 Service Unavailable");
@@ -341,6 +345,7 @@ if (is_array($request)
           if ($event === false
               || ($event['history_id'] == 0
                   && paypal_webhook_event_status($paypal, $event_id, $event, $request['summary'], $orders_status_id, $check['orders_status'], $check['orders_id']) < 1
+                  && $event['recorded'] === true
                   )
               )
           {
