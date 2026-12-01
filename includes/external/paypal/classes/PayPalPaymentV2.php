@@ -1357,7 +1357,14 @@
         'payer_id' => ((isset($_SESSION['paypal']['PayerID'])) ? $_SESSION['paypal']['PayerID'] : ''),
         'transaction_id' => $result->transaction_id,
       );
-      xtc_db_perform(TABLE_PAYPAL_PAYMENT, $sql_data_array);
+      if (xtc_db_perform(TABLE_PAYPAL_PAYMENT, $sql_data_array) === false) {
+        // the webhook finds the order only through this row, the log keeps the paid reference
+        $this->LoggingManager->log('ERROR', 'Payment reference not saved', array(
+          'order_id' => $_SESSION['paypal']['OrderID'],
+          'transaction_id' => $result->transaction_id,
+          'orders_id' => (int)$order_id,
+        ));
+      }
 
       $status_id = $this->order_status_pending;
       if ($result->status == 'COMPLETED') {

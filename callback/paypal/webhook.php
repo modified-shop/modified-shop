@@ -71,7 +71,6 @@ if (is_array($request)
     if (xtc_db_num_rows($check_query) > 0) {
       $check = xtc_db_fetch_array($check_query);
       
-      $notified = 0;
       $event_id = ((isset($request['id'])) ? (string)$request['id'] : '');
 
       if ($version == 1) {
@@ -92,49 +91,6 @@ if (is_array($request)
               break;
             }
           }
-        }
-
-        if (is_object($PayPalOrder)
-            && isset($PayPalOrder->status)
-            && $PayPalOrder->status == 'COMPLETED'
-            && $check['send_order'] >= 1
-            )
-        {
-          // send_order 2: the merchant copy went out already, retry the customer mail only
-          $customer_mail_sent = false;
-          $mail_output_level = ob_get_level();
-          ob_start();
-          try {
-            $mail_processed = send_order_mail($check['orders_id'], false, ($check['send_order'] == 2), $customer_mail_sent);
-          } finally {
-            // buffered so a mail warning cannot send the headers before the 503
-            $mail_output = '';
-            while (ob_get_level() > $mail_output_level) {
-              $mail_output = ob_get_clean().$mail_output;
-            }
-          }
-
-          if ($customer_mail_sent === true) {
-            $notified = 1;
-          }
-
-          if ($mail_processed === true) {
-            xtc_db_query("UPDATE ".TABLE_PAYPAL_PAYMENT."
-                             SET send_order = 0
-                           WHERE paypal_id = '".(int)$check['paypal_id']."'");
-          } else {
-            xtc_db_query("UPDATE ".TABLE_PAYPAL_PAYMENT."
-                             SET send_order = 2
-                           WHERE paypal_id = '".(int)$check['paypal_id']."'");
-
-            header("HTTP/1.0 503 Service Unavailable");
-            header("Status: 503 Service Unavailable");
-          }
-          echo $mail_output;
-        } elseif ($check['send_order'] >= 1 && !isset($PayPalOrder->status)) {
-          // without the order the pending mail stays undecided, PayPal has to deliver the event again
-          header("HTTP/1.0 503 Service Unavailable");
-          header("Status: 503 Service Unavailable");
         }
       }
 
@@ -166,23 +122,70 @@ if (is_array($request)
       }
 
       if ($recorded_event == 0) {
-        $paypal->update_order($request['summary'], $orders_status_id, $check['orders_id'], $notified);
+        // the event counts as handled only with status and history entry written
+        $recorded_event = (int)$paypal->update_order($request['summary'], $orders_status_id, $check['orders_id']);
 
-        if ($event_id != '') {
+        if ($recorded_event > 0 && $event_id != '') {
           xtc_db_query("INSERT IGNORE INTO ".TABLE_PAYPAL_WEBHOOK_EVENT."
                                     (event_id, orders_id, orders_status_history_id, date_added)
-                             SELECT '".xtc_db_input($event_id)."', '".(int)$check['orders_id']."', MAX(orders_status_history_id), now()
-                               FROM ".TABLE_ORDERS_STATUS_HISTORY."
-                              WHERE orders_id = '".(int)$check['orders_id']."'");
+                             VALUES ('".xtc_db_input($event_id)."', '".(int)$check['orders_id']."', '".$recorded_event."', now())");
 
           xtc_db_query("DELETE FROM ".TABLE_PAYPAL_WEBHOOK_EVENT."
                               WHERE date_added < DATE_SUB(now(), INTERVAL 30 DAY)");
         }
-      } elseif ($notified == 1) {
-        // the order may have moved on since the event, only the notification is new
-        xtc_db_query("UPDATE ".TABLE_ORDERS_STATUS_HISTORY."
-                         SET customer_notified = 1
-                       WHERE orders_status_history_id = '".$recorded_event."'");
+      }
+
+      if ($recorded_event == 0) {
+        // nothing is marked as handled and a pending mail waits, PayPal delivers the event again
+        header("HTTP/1.0 503 Service Unavailable");
+        header("Status: 503 Service Unavailable");
+      } elseif ($version == 2) {
+        // after the status, so a repeated event neither sends the mail twice nor loses its notification
+        if (is_object($PayPalOrder)
+            && isset($PayPalOrder->status)
+            && $PayPalOrder->status == 'COMPLETED'
+            && $check['send_order'] >= 1
+            )
+        {
+          // send_order 2: the merchant copy went out already, retry the customer mail only
+          $customer_mail_sent = false;
+          $mail_output_level = ob_get_level();
+          ob_start();
+          try {
+            $mail_processed = send_order_mail($check['orders_id'], false, ($check['send_order'] == 2), $customer_mail_sent);
+          } finally {
+            // buffered so a mail warning cannot send the headers before the 503
+            $mail_output = '';
+            while (ob_get_level() > $mail_output_level) {
+              $mail_output = ob_get_clean().$mail_output;
+            }
+          }
+
+          if ($customer_mail_sent === true) {
+            // the entry of this event, the order may have moved on since
+            xtc_db_query("UPDATE ".TABLE_ORDERS_STATUS_HISTORY."
+                             SET customer_notified = 1
+                           WHERE orders_status_history_id = '".$recorded_event."'");
+          }
+
+          if ($mail_processed === true) {
+            xtc_db_query("UPDATE ".TABLE_PAYPAL_PAYMENT."
+                             SET send_order = 0
+                           WHERE paypal_id = '".(int)$check['paypal_id']."'");
+          } else {
+            xtc_db_query("UPDATE ".TABLE_PAYPAL_PAYMENT."
+                             SET send_order = 2
+                           WHERE paypal_id = '".(int)$check['paypal_id']."'");
+
+            header("HTTP/1.0 503 Service Unavailable");
+            header("Status: 503 Service Unavailable");
+          }
+          echo $mail_output;
+        } elseif ($check['send_order'] >= 1 && !isset($PayPalOrder->status)) {
+          // without the order the pending mail stays undecided, PayPal has to deliver the event again
+          header("HTTP/1.0 503 Service Unavailable");
+          header("Status: 503 Service Unavailable");
+        }
       }
     } else {
       // order is missing
@@ -238,7 +241,11 @@ if (is_array($request)
             $orders_status_id = $check['orders_status'];
           }
           
-          $paypal->update_order($request['summary'], $orders_status_id, $check['orders_id']);
+          if ($paypal->update_order($request['summary'], $orders_status_id, $check['orders_id']) === false) {
+            // PayPal delivers the event again
+            header("HTTP/1.0 503 Service Unavailable");
+            header("Status: 503 Service Unavailable");
+          }
         }
         break;
     }

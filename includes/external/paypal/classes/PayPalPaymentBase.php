@@ -1236,20 +1236,37 @@ class PayPalPaymentBase extends PayPalCommon {
 
 
 
+  // id of the new history entry or false; the status goes first, writing it twice does no harm
   function update_order($comment, $orders_status, $orders_id, $notified = 0) {
-    $order_history_data = array(
-      'orders_id' => (int)$orders_id,
-      'orders_status_id' => (int)$orders_status,
-      'date_added' => 'now()',
-      'customer_notified' => $notified,
-      'comments' => $comment,
-    );
-    xtc_db_perform(TABLE_ORDERS_STATUS_HISTORY, $order_history_data);
-  
     xtc_db_query("UPDATE ".TABLE_ORDERS."
                      SET orders_status = '".(int)$orders_status."', 
                          last_modified = now() 
-                   WHERE orders_id = '".(int)$orders_id."'");
+                   WHERE orders_id = '".(int)$orders_id."'", 'db_link', $status_info);
+    $status_saved = (is_array($status_info) && $status_info['success'] === true);
+
+    $history_info = null;
+    if ($status_saved === true) {
+      xtc_db_query("INSERT INTO ".TABLE_ORDERS_STATUS_HISTORY."
+                                (orders_id, orders_status_id, date_added, customer_notified, comments)
+                         VALUES ('".(int)$orders_id."', '".(int)$orders_status."', now(), '".(int)$notified."', '".xtc_db_input((string)$comment)."')", 'db_link', $history_info);
+    }
+
+    if (!is_array($history_info)
+        || $history_info['success'] !== true
+        || (int)$history_info['insert_id'] < 1
+        )
+    {
+      $this->LoggingManager->log('ERROR', 'Order status not saved', array(
+        'orders_id' => (int)$orders_id,
+        'orders_status' => (int)$orders_status,
+        'status_saved' => $status_saved,
+        'comment' => (string)$comment,
+      ));
+
+      return false;
+    }
+
+    return (int)$history_info['insert_id'];
   }
 
 
