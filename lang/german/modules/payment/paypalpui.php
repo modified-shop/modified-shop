@@ -38,6 +38,7 @@ $lang_array = array(
   'MODULE_PAYMENT_PAYPALPUI_SHIPPING_ADDRESS_INVALID' => 'Ihre Versandadresse konnte nicht validiert werden.',
   'MODULE_PAYMENT_PAYPALPUI_MIN_MAX_AMOUNT' => 'Der Gesamtbetrag liegt unter dem Mindest- oder &uuml;ber dem H&ouml;chstbetrag f&uuml;r diese Zahlungsmethode.',
   'MODULE_PAYMENT_PAYPALPUI_PAYMENT_UNCONFIRMED' => 'Wir konnten nicht best&auml;tigen, ob PayPal Ihren Kauf auf Rechnung angenommen hat. Ihre Bestellung bleibt vorgemerkt, wir pr&uuml;fen sie und melden uns bei Ihnen. Bitte bestellen Sie nicht erneut.',
+  'MODULE_PAYMENT_PAYPALPUI_PAYMENT_UNCONFIRMED_RETRY_ANSWER' => 'Bei der automatischen Wiederholung Ihrer Zahlungsanfrage hat Ratepay wie folgt geantwortet. Die Bitte, es erneut zu versuchen, gilt nicht, solange wir Ihre bestehende Bestellung pr&uuml;fen. Bitte warten Sie auf unsere R&uuml;ckmeldung.',
   
   'MALFORMED_REQUEST_JSON' => 'Die Kombination aus Ihrem Namen und Ihrer Adresse konnte nicht validiert werden. Bitte korrigieren Sie Ihre Daten und versuchen Sie es erneut. Weitere Informationen finden Sie in der <a target="_blank" href="https://www.ratepay.com/legal-payment-dataprivacy">Ratepay-Datenschutzerkl&auml;rung</a> oder Sie k&ouml;nnen Ratepay &uuml;ber dieses <a target="_blank" href="https://www.ratepay.com/kontakt">Kontaktformular</a> kontaktieren.',
 

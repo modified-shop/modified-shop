@@ -308,6 +308,10 @@ class paypalpui extends PayPalPaymentV2 {
             && defined('MODULE_PAYMENT_PAYPALPUI_'.$result['details'][0]['issue'])
             )
         {
+          // its request to try again answers the repeat, not the kept order
+          if ($result['details'][0]['issue'] == 'PAYMENT_SOURCE_INFO_CANNOT_BE_VERIFIED') {
+            $messageStack->add_session('global', MODULE_PAYMENT_PAYPALPUI_PAYMENT_UNCONFIRMED_RETRY_ANSWER);
+          }
           $messageStack->add_session('global', constant('MODULE_PAYMENT_PAYPALPUI_'.$result['details'][0]['issue']));
         }
 
