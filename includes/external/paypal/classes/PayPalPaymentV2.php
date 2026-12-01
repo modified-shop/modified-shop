@@ -1310,7 +1310,12 @@
 
 
     function FinishOrder($order_id) {
-      if ($this->PatchOrder($_SESSION['paypal']['OrderID']) !== true) {
+      // a checkout called again after its capture finds the payment done; PayPal refuses to patch a completed order,
+      // and the capture below picks up the payment instead of removing the paid order
+      if ($this->PatchOrder($_SESSION['paypal']['OrderID']) !== true
+          && !$this->is_payment_confirmed($this->GetOrder($_SESSION['paypal']['OrderID']))
+          )
+      {
         $this->LoggingManager->log('WARNING', 'FinishOrder aborted', array(
           'reason' => 'PatchOrder failed',
           'order_id' => $_SESSION['paypal']['OrderID'],
