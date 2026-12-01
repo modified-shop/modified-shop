@@ -86,6 +86,30 @@ function paypal_webhook_event($event_id, $orders_id, $create_time) {
 // writes status and history entry of an open event and marks it handled; returns the history id, 0 on failure
 function paypal_webhook_event_status($paypal, $event_id, $event, $comment, $orders_status_id, $current_status, $orders_id, $notified = 0) {
   if ($event['reopened'] === true) {
+    // status and entry were written, only the record failed: the entry of this event is taken over
+    $own_query = xtc_db_query("SELECT osh.orders_status_history_id
+                                 FROM ".TABLE_ORDERS_STATUS_HISTORY." osh
+                            LEFT JOIN ".TABLE_PAYPAL_WEBHOOK_EVENT." pwe
+                                      ON pwe.orders_id = osh.orders_id
+                                         AND pwe.orders_status_history_id = osh.orders_status_history_id
+                                WHERE osh.orders_id = '".(int)$orders_id."'
+                                  AND osh.orders_status_history_id > '".(int)$event['last_entry']."'
+                                  AND osh.comments = '".xtc_db_input((string)$comment)."'
+                                  AND pwe.event_id IS NULL
+                             ORDER BY osh.orders_status_history_id
+                                LIMIT 1");
+    if ($own_query === false) {
+      return 0;
+    }
+    if (xtc_db_num_rows($own_query) > 0) {
+      $own = xtc_db_fetch_array($own_query);
+      xtc_db_query("UPDATE ".TABLE_PAYPAL_WEBHOOK_EVENT."
+                       SET orders_status_history_id = '".(int)$own['orders_status_history_id']."'
+                     WHERE event_id = '".xtc_db_input($event_id)."'");
+
+      return (int)$own['orders_status_history_id'];
+    }
+
     // PayPal created another event of the order at the same time or later
     $later_query = xtc_db_query("SELECT event_id
                                    FROM ".TABLE_PAYPAL_WEBHOOK_EVENT."

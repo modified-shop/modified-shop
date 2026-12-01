@@ -1153,6 +1153,12 @@
             'send_order' => 1,
           );
           xtc_db_perform(TABLE_PAYPAL_PAYMENT, $sql_data_array);
+        } else {
+          // linked before the capture, the confirmation is still left to the webhook
+          xtc_db_query("UPDATE ".TABLE_PAYPAL_PAYMENT."
+                           SET send_order = 1
+                         WHERE payment_id = '".xtc_db_input($OrderID)."'
+                           AND orders_id = '".(int)$insert_id."'");
         }
 
         $this->update_order('Order ID: '.$OrderID.' - payment not confirmed, please check this order in PayPal', $this->order_status_pending, $insert_id);
@@ -1320,6 +1326,17 @@
         xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
       }
 
+      // linked before the money moves, so the webhook finds the order whatever fails after the capture
+      if ($this->link_payment($_SESSION['paypal']['OrderID'], $order_id) !== true) {
+        $this->LoggingManager->log('WARNING', 'FinishOrder aborted', array(
+          'reason' => 'payment link not saved',
+          'order_id' => $_SESSION['paypal']['OrderID'],
+        ));
+        $this->remove_order($order_id);
+        unset($_SESSION['paypal']);
+        xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
+      }
+
       if ($this->intent == 'CAPTURE') {
         $result = $this->CaptureOrder($_SESSION['paypal']['OrderID']);
         $result->transaction_id = $result->purchase_units[0]->payments->captures[0]->id;
@@ -1352,13 +1369,11 @@
       }
 
       $sql_data_array = array(
-        'orders_id' => $order_id,
-        'payment_id' => $_SESSION['paypal']['OrderID'],
         'payer_id' => ((isset($_SESSION['paypal']['PayerID'])) ? $_SESSION['paypal']['PayerID'] : ''),
         'transaction_id' => $result->transaction_id,
       );
-      if (xtc_db_perform(TABLE_PAYPAL_PAYMENT, $sql_data_array) === false) {
-        // the webhook finds the order only through this row, the log keeps the paid reference
+      if (xtc_db_perform(TABLE_PAYPAL_PAYMENT, $sql_data_array, 'update', "payment_id = '".xtc_db_input($_SESSION['paypal']['OrderID'])."'") === false) {
+        // the link stays, the webhook learns the transaction id from PayPal
         $this->LoggingManager->log('ERROR', 'Payment reference not saved', array(
           'order_id' => $_SESSION['paypal']['OrderID'],
           'transaction_id' => $result->transaction_id,
@@ -1376,6 +1391,28 @@
       unset($_SESSION['paypal']);
 
       return $result;
+    }
+
+
+    // true once the PayPal order belongs to this shop order and to no other one
+    private function link_payment($OrderID, $order_id) {
+      $check_query = xtc_db_query("SELECT orders_id
+                                     FROM ".TABLE_PAYPAL_PAYMENT."
+                                    WHERE payment_id = '".xtc_db_input($OrderID)."'");
+      if ($check_query === false) {
+        return false;
+      }
+      if (xtc_db_num_rows($check_query) > 0) {
+        $check = xtc_db_fetch_array($check_query);
+
+        return ((int)$check['orders_id'] == (int)$order_id);
+      }
+
+      xtc_db_query("INSERT INTO ".TABLE_PAYPAL_PAYMENT."
+                                (orders_id, payment_id, payer_id, transaction_id, send_order)
+                         VALUES ('".(int)$order_id."', '".xtc_db_input($OrderID)."', '', '', '0')", 'db_link', $query_info);
+
+      return (is_array($query_info) && $query_info['success'] === true && $query_info['affected_rows'] == 1);
     }
 
 
