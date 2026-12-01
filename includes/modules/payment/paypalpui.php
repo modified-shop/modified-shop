@@ -294,24 +294,13 @@ class paypalpui extends PayPalPaymentV2 {
 
     // without an answer PayPal may have taken the order, the same request id returns it instead of a second one
     if (!is_array($result) && $result == '') {
-      // the log keeps the references even if the order history cannot be written later
+      // the log names both references for the diagnosis of this attempt
       $this->LoggingManager->log('WARNING', 'PUI CreateOrder retry', array('reason' => 'no answer', 'request_id' => $this->get_order_request_id(), 'invoice_id' => $this->get_config('PAYPAL_CONFIG_INVOICE_PREFIX').$_SESSION['tmp_oID']));
       sleep(2);
       $result = $this->CreateOrder($payment_source, true);
 
-      // only a refusal PayPal gives a reason for settles the first request, a limit, a lock, a bare answer or these issues leave it open;
-      // missing device data was reported for an invoice PayPal had taken (#3035), so it does not prove the first request failed
-      if (is_array($result)
-          && (!in_array($result['status_code'], array(400, 422), true)
-              || !isset($result['details'][0]['issue'])
-              || in_array($result['details'][0]['issue'], array('PREVIOUS_REQUEST_IN_PROGRESS', 'DUPLICATE_INVOICE_ID', 'PUI_DUPLICATE_ORDER', 'DEVICE_DATA_NOT_AVAILABLE'), true)
-              )
-          )
-      {
-        $result = '';
-      }
-
-      if (!is_array($result) && $result == '') {
+      // an error on the repeat may concern the repeat itself (#3035 shows one next to a taken invoice), only an order id settles the first request
+      if (is_array($result) || $result == '') {
         // PayPal may still complete the order, so it keeps its bookings and the same attempt cannot pay twice
         $_SESSION['paypal_payment_forbidden'][] = $this->code;
         $this->keep_unconfirmed_order('', 'PayPal-Request-Id: '.$this->get_order_request_id().', Invoice ID: '.$this->get_config('PAYPAL_CONFIG_INVOICE_PREFIX').$_SESSION['tmp_oID'].' - order creation not confirmed, please check this order in PayPal', MODULE_PAYMENT_PAYPALPUI_PAYMENT_UNCONFIRMED, true);

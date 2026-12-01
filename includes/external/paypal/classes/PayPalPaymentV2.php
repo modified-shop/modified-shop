@@ -576,9 +576,7 @@
         // only a 4xx answer proves that PayPal refused the order, without an answer it may exist
         if ($error === true && $ex->statusCode >= 400 && $ex->statusCode < 500) {
           $details = json_decode($ex->getMessage(), true);
-          $details = ((is_array($details)) ? $details : array());
-          $details['status_code'] = (int)$ex->statusCode;
-          return $details;
+          return ((is_array($details)) ? $details : array());
         }
       } catch (PayPalHttp\IOException $ex) {
         $this->logIOException('CreateOrder', $ex);
