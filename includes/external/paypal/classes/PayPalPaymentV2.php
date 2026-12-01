@@ -576,7 +576,9 @@
         // only a 4xx answer proves that PayPal refused the order, without an answer it may exist
         if ($error === true && $ex->statusCode >= 400 && $ex->statusCode < 500) {
           $details = json_decode($ex->getMessage(), true);
-          return ((is_array($details)) ? $details : array());
+          $details = ((is_array($details)) ? $details : array());
+          $details['status_code'] = (int)$ex->statusCode;
+          return $details;
         }
       } catch (PayPalHttp\IOException $ex) {
         $this->logIOException('CreateOrder', $ex);
@@ -1136,8 +1138,8 @@
 
 
     // the money may have moved, so the order stays for the webhook or the merchant
-    protected function keep_unconfirmed_order($OrderID, $comment = '') {
-      global $insert_id, $tmp, $order_total_modules;
+    protected function keep_unconfirmed_order($OrderID, $comment = '', $message = '') {
+      global $insert_id, $tmp, $order_total_modules, $messageStack;
 
       $this->LoggingManager->log('WARNING', 'Payment not confirmed, order kept', array(
         'order_id' => $OrderID,
@@ -1178,7 +1180,12 @@
         }
       }
 
-      $_SESSION['paypal_payment_error'] = 'PAYMENT_UNCONFIRMED';
+      // an own text reaches the customer on any page, also when the kept order left nothing to pay
+      if ($message != '') {
+        $messageStack->add_session('global', $message);
+      } else {
+        $_SESSION['paypal_payment_error'] = 'PAYMENT_UNCONFIRMED';
+      }
       unset($_SESSION['paypal']);
 
       xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
