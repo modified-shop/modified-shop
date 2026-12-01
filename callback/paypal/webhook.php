@@ -25,6 +25,103 @@ require_once(DIR_WS_CLASSES.'order.php');
 
 defined('TABLE_PAYPAL_WEBHOOK_EVENT') OR define('TABLE_PAYPAL_WEBHOOK_EVENT', 'paypal_webhook_event');
 
+
+// the record of a PayPal event: history_id once its status is written; an open record holds the newest history entry
+// of the order from its first delivery as a negative id; false when the record cannot be written or another delivery holds it
+function paypal_webhook_event($event_id, $orders_id) {
+  $event = array('history_id' => 0, 'reopened' => false, 'last_entry' => 0);
+  if ($event_id == '') {
+    return $event;
+  }
+
+  // created here so the check does not wait for a module update
+  xtc_db_query("CREATE TABLE IF NOT EXISTS ".TABLE_PAYPAL_WEBHOOK_EVENT." (
+                  event_id varchar(128) NOT NULL,
+                  orders_id int(11) NOT NULL,
+                  orders_status_history_id int(11) NOT NULL,
+                  date_added datetime NOT NULL,
+                  PRIMARY KEY (event_id),
+                  KEY idx_date_added (date_added)
+                );");
+
+  $event_query = xtc_db_query("SELECT orders_status_history_id
+                                 FROM ".TABLE_PAYPAL_WEBHOOK_EVENT."
+                                WHERE event_id = '".xtc_db_input($event_id)."'");
+  if (xtc_db_num_rows($event_query) > 0) {
+    $recorded = xtc_db_fetch_array($event_query);
+    if ((int)$recorded['orders_status_history_id'] > 0) {
+      $event['history_id'] = (int)$recorded['orders_status_history_id'];
+    } else {
+      $event['reopened'] = true;
+      $event['last_entry'] = -(int)$recorded['orders_status_history_id'];
+    }
+
+    return $event;
+  }
+
+  // recorded before any write, a later delivery then sees which entries came after this one
+  xtc_db_query("INSERT IGNORE INTO ".TABLE_PAYPAL_WEBHOOK_EVENT."
+                            (event_id, orders_id, orders_status_history_id, date_added)
+                     SELECT '".xtc_db_input($event_id)."', '".(int)$orders_id."', -IFNULL(MAX(orders_status_history_id), 0), now()
+                       FROM ".TABLE_ORDERS_STATUS_HISTORY."
+                      WHERE orders_id = '".(int)$orders_id."'", 'db_link', $query_info);
+  if (!is_array($query_info) || $query_info['success'] !== true || $query_info['affected_rows'] != 1) {
+    return false;
+  }
+
+  return $event;
+}
+
+
+// writes status and history entry of an open event and marks it handled; returns the history id, 0 on failure
+function paypal_webhook_event_status($paypal, $event_id, $event, $comment, $orders_status_id, $orders_id, $notified = 0) {
+  if ($event['reopened'] === true) {
+    // an entry after the first delivery is newer than this event, the order keeps its status
+    $current_query = xtc_db_query("SELECT o.orders_status
+                                     FROM ".TABLE_ORDERS." o
+                                     JOIN ".TABLE_ORDERS_STATUS_HISTORY." osh
+                                          ON osh.orders_id = o.orders_id
+                                             AND osh.orders_status_history_id > '".(int)$event['last_entry']."'
+                                    WHERE o.orders_id = '".(int)$orders_id."'
+                                    LIMIT 1");
+    if ($current_query === false) {
+      return 0;
+    }
+    if (xtc_db_num_rows($current_query) > 0) {
+      $current = xtc_db_fetch_array($current_query);
+      $orders_status_id = $current['orders_status'];
+    }
+
+    // the earlier delivery sent the confirmation
+    $notified_query = xtc_db_query("SELECT event_id
+                                      FROM ".TABLE_PAYPAL_WEBHOOK_EVENT."
+                                     WHERE event_id = '".xtc_db_input($event_id.'#notified')."'");
+    if (xtc_db_num_rows($notified_query) > 0) {
+      $notified = 1;
+    }
+  }
+
+  $history_id = (int)$paypal->update_order($comment, $orders_status_id, $orders_id, $notified);
+
+  if ($history_id < 1 && $notified == 1 && $event_id != '') {
+    // the mail is out and goes no more, the next delivery still marks its entry as notified
+    xtc_db_query("INSERT IGNORE INTO ".TABLE_PAYPAL_WEBHOOK_EVENT."
+                              (event_id, orders_id, orders_status_history_id, date_added)
+                       VALUES ('".xtc_db_input($event_id.'#notified')."', '".(int)$orders_id."', '0', now())");
+  }
+
+  if ($history_id > 0 && $event_id != '') {
+    xtc_db_query("UPDATE ".TABLE_PAYPAL_WEBHOOK_EVENT."
+                     SET orders_status_history_id = '".$history_id."'
+                   WHERE event_id = '".xtc_db_input($event_id)."'");
+
+    xtc_db_query("DELETE FROM ".TABLE_PAYPAL_WEBHOOK_EVENT."
+                        WHERE date_added < DATE_SUB(now(), INTERVAL 30 DAY)");
+  }
+
+  return $history_id;
+}
+
 $request_json = get_external_content('php://input', 3, false);
 
 $webhook_headers = array(
@@ -71,9 +168,18 @@ if (is_array($request)
     if (xtc_db_num_rows($check_query) > 0) {
       $check = xtc_db_fetch_array($check_query);
       
+      $notified = 0;
+      $mail_output = '';
       $event_id = ((isset($request['id'])) ? (string)$request['id'] : '');
 
-      if ($version == 1) {
+      // PayPal repeats an event for up to three days, its status is written only once
+      $event = paypal_webhook_event($event_id, $check['orders_id']);
+
+      if ($event === false) {
+        // another delivery of this event is running or its record failed, PayPal delivers it again
+        header("HTTP/1.0 503 Service Unavailable");
+        header("Status: 503 Service Unavailable");
+      } elseif ($version == 1) {
         $paypal = new PayPalPayment($check['payment_class']);
       } else {
         $paypal = new PayPalPaymentV2($check['payment_class']);
@@ -92,55 +198,7 @@ if (is_array($request)
             }
           }
         }
-      }
 
-      $orders_status_id = $paypal->get_config($request['event_type']);
-      if ($orders_status_id < 0) {
-        $orders_status_id = $check['orders_status'];
-      }
-
-      // PayPal repeats an event for up to three days, its status is written only once
-      $recorded_event = 0;
-      if ($event_id != '') {
-        // created here so the check does not wait for a module update
-        xtc_db_query("CREATE TABLE IF NOT EXISTS ".TABLE_PAYPAL_WEBHOOK_EVENT." (
-                        event_id varchar(128) NOT NULL,
-                        orders_id int(11) NOT NULL,
-                        orders_status_history_id int(11) NOT NULL,
-                        date_added datetime NOT NULL,
-                        PRIMARY KEY (event_id),
-                        KEY idx_date_added (date_added)
-                      );");
-
-        $event_query = xtc_db_query("SELECT orders_status_history_id
-                                       FROM ".TABLE_PAYPAL_WEBHOOK_EVENT."
-                                      WHERE event_id = '".xtc_db_input($event_id)."'");
-        if (xtc_db_num_rows($event_query) > 0) {
-          $event = xtc_db_fetch_array($event_query);
-          $recorded_event = (int)$event['orders_status_history_id'];
-        }
-      }
-
-      if ($recorded_event == 0) {
-        // the event counts as handled only with status and history entry written
-        $recorded_event = (int)$paypal->update_order($request['summary'], $orders_status_id, $check['orders_id']);
-
-        if ($recorded_event > 0 && $event_id != '') {
-          xtc_db_query("INSERT IGNORE INTO ".TABLE_PAYPAL_WEBHOOK_EVENT."
-                                    (event_id, orders_id, orders_status_history_id, date_added)
-                             VALUES ('".xtc_db_input($event_id)."', '".(int)$check['orders_id']."', '".$recorded_event."', now())");
-
-          xtc_db_query("DELETE FROM ".TABLE_PAYPAL_WEBHOOK_EVENT."
-                              WHERE date_added < DATE_SUB(now(), INTERVAL 30 DAY)");
-        }
-      }
-
-      if ($recorded_event == 0) {
-        // nothing is marked as handled and a pending mail waits, PayPal delivers the event again
-        header("HTTP/1.0 503 Service Unavailable");
-        header("Status: 503 Service Unavailable");
-      } elseif ($version == 2) {
-        // after the status, so a repeated event neither sends the mail twice nor loses its notification
         if (is_object($PayPalOrder)
             && isset($PayPalOrder->status)
             && $PayPalOrder->status == 'COMPLETED'
@@ -162,10 +220,7 @@ if (is_array($request)
           }
 
           if ($customer_mail_sent === true) {
-            // the entry of this event, the order may have moved on since
-            xtc_db_query("UPDATE ".TABLE_ORDERS_STATUS_HISTORY."
-                             SET customer_notified = 1
-                           WHERE orders_status_history_id = '".$recorded_event."'");
+            $notified = 1;
           }
 
           if ($mail_processed === true) {
@@ -180,13 +235,33 @@ if (is_array($request)
             header("HTTP/1.0 503 Service Unavailable");
             header("Status: 503 Service Unavailable");
           }
-          echo $mail_output;
         } elseif ($check['send_order'] >= 1 && !isset($PayPalOrder->status)) {
           // without the order the pending mail stays undecided, PayPal has to deliver the event again
           header("HTTP/1.0 503 Service Unavailable");
           header("Status: 503 Service Unavailable");
         }
       }
+
+      if ($event !== false && $event['history_id'] == 0) {
+        $orders_status_id = $paypal->get_config($request['event_type']);
+        if ($orders_status_id < 0) {
+          $orders_status_id = $check['orders_status'];
+        }
+
+        if (paypal_webhook_event_status($paypal, $event_id, $event, $request['summary'], $orders_status_id, $check['orders_id'], $notified) < 1) {
+          // the event stays open, PayPal delivers it again
+          header("HTTP/1.0 503 Service Unavailable");
+          header("Status: 503 Service Unavailable");
+        }
+      } elseif ($notified == 1) {
+        // the order may have moved on since the event, only the notification is new
+        xtc_db_query("UPDATE ".TABLE_ORDERS_STATUS_HISTORY."
+                         SET customer_notified = 1
+                       WHERE orders_status_history_id = '".(int)$event['history_id']."'");
+      }
+
+      // only after the status, its write can still answer 503
+      echo $mail_output;
     } else {
       // order is missing
       header("HTTP/1.0 404 Not Found");
@@ -241,8 +316,15 @@ if (is_array($request)
             $orders_status_id = $check['orders_status'];
           }
           
-          if ($paypal->update_order($request['summary'], $orders_status_id, $check['orders_id']) === false) {
-            // PayPal delivers the event again
+          $event_id = ((isset($request['id'])) ? (string)$request['id'] : '');
+          $event = paypal_webhook_event($event_id, $check['orders_id']);
+          if ($event === false
+              || ($event['history_id'] == 0
+                  && paypal_webhook_event_status($paypal, $event_id, $event, $request['summary'], $orders_status_id, $check['orders_id']) < 1
+                  )
+              )
+          {
+            // the event stays open, PayPal delivers it again
             header("HTTP/1.0 503 Service Unavailable");
             header("Status: 503 Service Unavailable");
           }
