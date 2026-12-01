@@ -34,6 +34,7 @@
         'campaigns' => $list,
         'configuration' => $none,
         'content_manager' => array('action' => array('delete', 'edit', 'edit_content_manager_content', 'edit_email_content', 'edit_products_content', 'list', 'new', 'new_content_manager_content', 'new_email_content', 'new_products_content'), 'saction' => array(), 'special' => array('file_flag'), 'id' => array()),
+        'cookie_consent' => array('action' => array('delete_option', 'edit_option', 'list', 'new_option'), 'saction' => array('delete_value', 'edit_value', 'new_value')),
         'countries' => $list,
         'cross_sell_groups' => $list,
         'csv_backend' => $none,
