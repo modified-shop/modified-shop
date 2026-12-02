@@ -1191,11 +1191,23 @@
             $order_total_modules->clear_posts();
           }
         }
+
+        // the payment of the kept order may have gone through, the module does not take a second one in this session
+        if (!isset($_SESSION['paypal_payment_forbidden']) || !is_array($_SESSION['paypal_payment_forbidden'])) {
+          $_SESSION['paypal_payment_forbidden'] = array();
+        }
+        if (!in_array($this->code, $_SESSION['paypal_payment_forbidden'])) {
+          $_SESSION['paypal_payment_forbidden'][] = $this->code;
+        }
+        $close_checkout = true;
       }
 
       // an own text reaches the customer on any page, also when the kept order left nothing to pay
       if ($message != '') {
         $messageStack->add_session('global', $message);
+      } elseif ($close_checkout === true) {
+        // the shopping cart shows no payment error, the text goes along as a message
+        $messageStack->add_session('global', TEXT_PAYPAL_PAYMENT_UNCONFIRMED_ERROR);
       } else {
         $_SESSION['paypal_payment_error'] = 'PAYMENT_UNCONFIRMED';
       }
