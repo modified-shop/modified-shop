@@ -171,29 +171,23 @@ class micropayment_method extends micropayment_helper
         return false;
     }
 
-    // only a notification the shop has processed counts; billing or init release the order, later partial payments
-    // or changes keep that, a cancellation, refund, expiry or error as the latest event ends it
+    // billing or init release the order, a later partial payment keeps that, any other later event ends it;
+    // only notifications the shop has processed count
     function isReleasedByMicropayment($orderId)
     {
-        // the callback adds the column with its first notification, without it nothing was processed
+        // a database where the callback could not add the column has no processed marks, all events count there
         $column_query = xtc_db_query("SHOW COLUMNS FROM `micropayment_log` LIKE 'processed'");
-        if (xtc_db_num_rows($column_query) < 1) {
-            return false;
-        }
+        $processed_where = ((xtc_db_num_rows($column_query) > 0) ? ' AND `processed` = 1' : '');
 
-        $released = false;
-        $last_event = null;
-        $event_query = xtc_db_query(sprintf('SELECT `function` FROM `micropayment_log` WHERE `order_id` = "%s" AND `processed` = 1 ORDER BY `created` DESC, `id` DESC', (int)$orderId));
+        $event_query = xtc_db_query(sprintf('SELECT `function` FROM `micropayment_log` WHERE `order_id` = "%s"'.$processed_where.' ORDER BY `created` DESC, `id` DESC', (int)$orderId));
         while ($event = xtc_db_fetch_array($event_query)) {
-            if ($last_event === null) {
-                $last_event = $event['function'];
+            if ($event['function'] == 'payin') {
+                continue;
             }
-            if (in_array($event['function'], array('billing', 'init'), true)) {
-                $released = true;
-            }
+            return in_array($event['function'], array('billing', 'init'), true);
         }
 
-        return ($released && !in_array($last_event, array('storno', 'refund', 'expire', 'error'), true));
+        return false;
     }
 
     function _after_process()
