@@ -411,7 +411,8 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
   for ($i = 0, $n = sizeof($order->products); $i < $n; $i ++) {
     // Stock Update
     if (STOCK_LIMITED == 'true') {
-      if (DOWNLOAD_ENABLED == 'true' && STOCK_LIMITED_DOWNLOADS == 'false') {
+      $stock_download_check = (DOWNLOAD_ENABLED == 'true' && STOCK_LIMITED_DOWNLOADS == 'false');
+      if ($stock_download_check) {
         $add_stock_query_raw = '';
         $products_attributes = $order->products[$i]['attributes'];
         if (is_array($products_attributes)) {
@@ -435,8 +436,11 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
         $stock_values = false;
       }
 
-      // do not decrement quantities if products_attributes_filename exists
-      if (!is_array($stock_values) || !$stock_values['products_attributes_filename']) {
+      // do not decrement quantities if products_attributes_filename exists, a failed check books nothing
+      if (!$stock_download_check
+          || (is_array($stock_values) && !$stock_values['products_attributes_filename'])
+          )
+      {
         // one statement, so two checkouts at the same time both take their units
         xtc_db_query("UPDATE ".TABLE_PRODUCTS."
                          SET products_quantity = products_quantity - ".(int)$order->products[$i]['qty']."
