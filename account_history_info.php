@@ -51,19 +51,15 @@ if ($customer_info['customers_id'] != $_SESSION['customer_id']) {
   xtc_redirect(xtc_href_link(FILENAME_ACCOUNT_HISTORY, '', 'SSL')); 
 }
 
-// the order is shown in its own context, a running checkout gets its selection back after the payment block
-// the provider sessions are hidden as well, Klarna and PayPal express would drop them for the shown order
-$checkout_session = array();
-$checkout_provider_keys = array('klarna', 'paypal', 'paypal_payment_forbidden');
-foreach (array_merge(array('sendto', 'billto', 'shipping', 'payment', 'delivery_zone', 'billing_zone'), $checkout_provider_keys) as $checkout_key) {
-  if (array_key_exists($checkout_key, $_SESSION)) {
-    $checkout_session[$checkout_key] = $_SESSION[$checkout_key];
-  }
-}
+// the order is shown in its own context: without the selection, the provider sessions and the cart of a running
+// checkout, on which Klarna and PayPal express drop their session and modules recalculate; the session gets its
+// state back after the payment block
+$checkout_session = $_SESSION;
 clear_checkout_session();
-foreach ($checkout_provider_keys as $checkout_key) {
+foreach (array('klarna', 'paypal', 'paypal_payment_forbidden') as $checkout_key) {
   unset($_SESSION[$checkout_key]);
 }
+$_SESSION['cart'] = new shoppingCart();
 
 require_once (DIR_WS_CLASSES.'order.php');
 $order = new order((int)$_GET['order_id']);
@@ -109,14 +105,8 @@ if ($order->info['payment_method'] != '' && $order->info['payment_method'] != 'n
   unset($_SESSION['billing_zone']);
 }
 
-// nothing of the shown order stays in the session
-clear_checkout_session();
-foreach ($checkout_provider_keys as $checkout_key) {
-  unset($_SESSION[$checkout_key]);
-}
-foreach ($checkout_session as $checkout_key => $checkout_value) {
-  $_SESSION[$checkout_key] = $checkout_value;
-}
+// nothing the shown order changed stays in the session
+$_SESSION = $checkout_session;
 
 // Order History
 $history_block = '';
