@@ -736,6 +736,7 @@
       }
 
       if (isset($insert_id) && (int)$insert_id > 0) {
+        $this->unlink_payment($OrderID, $insert_id);
         $this->remove_order($insert_id);
       }
 
@@ -815,6 +816,7 @@
       }
 
       if (isset($insert_id) && (int)$insert_id > 0) {
+        $this->unlink_payment($OrderID, $insert_id);
         $this->remove_order($insert_id);
       }
 
@@ -1095,7 +1097,7 @@
 
 
     // PayPal holds the money although the answer to the request got lost
-    private function is_payment_confirmed($PayPalOrder) {
+    protected function is_payment_confirmed($PayPalOrder) {
       if (!isset($PayPalOrder->status) || $PayPalOrder->status != 'COMPLETED') {
         return false;
       }
@@ -1158,6 +1160,19 @@
             'send_order' => 1,
           );
           xtc_db_perform(TABLE_PAYPAL_PAYMENT, $sql_data_array);
+        } else {
+          // linked before the capture, the confirmation is still left to the webhook; a mail state the webhook set stays
+          xtc_db_query("UPDATE ".TABLE_PAYPAL_PAYMENT."
+                           SET send_order = 1
+                         WHERE payment_id = '".xtc_db_input($OrderID)."'
+                           AND orders_id = '".(int)$insert_id."'
+                           AND send_order = '-1'", 'db_link', $send_info);
+          if (!is_array($send_info) || $send_info['success'] !== true) {
+            $this->LoggingManager->log('ERROR', 'Payment link not updated', array(
+              'order_id' => $OrderID,
+              'orders_id' => (int)$insert_id,
+            ));
+          }
         }
 
         $this->update_order((($comment != '') ? $comment : 'Order ID: '.$OrderID.' - payment not confirmed, please check this order in PayPal'), $this->order_status_pending, $insert_id);
@@ -1333,29 +1348,110 @@
 
 
     function FinishOrder($order_id) {
-      if ($this->PatchOrder($_SESSION['paypal']['OrderID']) !== true) {
-        $this->LoggingManager->log('WARNING', 'FinishOrder aborted', array(
-          'reason' => 'PatchOrder failed',
-          'order_id' => $_SESSION['paypal']['OrderID'],
+      // a shop order has one PayPal order: one linked before (the checkout was started again for the same order) is
+      // taken over when PayPal confirms its payment, an unreadable one keeps the order, an unpaid one gives way;
+      // what cannot be read keeps the order as well, nothing is removed that may be paid
+      $PayPalOrder = null;
+      $earlier_query = xtc_db_query("SELECT payment_id
+                                       FROM ".TABLE_PAYPAL_PAYMENT."
+                                      WHERE orders_id = '".(int)$order_id."'
+                                        AND payment_id <> '".xtc_db_input($_SESSION['paypal']['OrderID'])."'
+                                      LIMIT 1");
+      if ($earlier_query === false) {
+        $this->keep_unconfirmed_order($_SESSION['paypal']['OrderID']);
+      }
+      if (xtc_db_num_rows($earlier_query) > 0) {
+        $earlier = xtc_db_fetch_array($earlier_query);
+        $EarlierOrder = $this->GetOrder($earlier['payment_id']);
+        if (!is_object($EarlierOrder) || !isset($EarlierOrder->status)) {
+          $this->keep_unconfirmed_order($earlier['payment_id']);
+        }
+        if ($this->is_payment_confirmed($EarlierOrder)) {
+          $_SESSION['paypal']['OrderID'] = $earlier['payment_id'];
+          $PayPalOrder = $EarlierOrder;
+        } elseif ($this->retire_payment($earlier['payment_id'], $order_id) !== true) {
+          // PayPal shows no payment for it, but its link stays: the order is not paid a second way
+          $this->keep_unconfirmed_order($earlier['payment_id']);
+        }
+      }
+
+      $OrderID = $_SESSION['paypal']['OrderID'];
+
+      // the PayPal order belongs to this shop order and to no other one before anything changes it at PayPal,
+      // so the webhook finds the order whatever fails after the payment
+      $link = $this->link_payment($OrderID, $order_id);
+      if ($link == 'error') {
+        $this->keep_unconfirmed_order($OrderID);
+      }
+      if ($link === false) {
+        $this->LoggingManager->log('ERROR', 'FinishOrder aborted', array(
+          'reason' => 'payment link not saved',
+          'order_id' => $OrderID,
         ));
         $this->remove_order($order_id);
         unset($_SESSION['paypal']);
         xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
       }
 
-      if ($this->intent == 'CAPTURE') {
-        $result = $this->CaptureOrder($_SESSION['paypal']['OrderID']);
+      // the checkout is called again for its order: what PayPal processed already is taken over, nothing is paid twice
+      $result = false;
+      if ($link == 'existing') {
+        if (!is_object($PayPalOrder)) {
+          $PayPalOrder = $this->GetOrder($OrderID);
+        }
+        if (!is_object($PayPalOrder) || !isset($PayPalOrder->status)) {
+          // the outcome stays unclear, order and link stay for the webhook
+          $this->keep_unconfirmed_order($OrderID);
+        }
+        if ($PayPalOrder->status == 'PAYER_ACTION_REQUIRED') {
+          $this->redirectOrder($PayPalOrder->links, 'payer-action');
+        }
+        if ($this->is_payment_confirmed($PayPalOrder)) {
+          $result = $this->confirmed_payment($PayPalOrder, $order_id);
+        }
+      }
+
+      if ($result === false) {
+        $abort = '';
+        if ($this->PatchOrder($OrderID) !== true) {
+          // PayPal refuses to patch a completed order, a payment it confirmed is taken over as it is;
+          // an order PayPal does not show keeps its outcome open for the webhook
+          $PayPalOrder = $this->GetOrder($OrderID);
+          if (!is_object($PayPalOrder) || !isset($PayPalOrder->status)) {
+            $this->keep_unconfirmed_order($OrderID);
+          }
+          if ($this->is_payment_confirmed($PayPalOrder)) {
+            $result = $this->confirmed_payment($PayPalOrder, $order_id);
+          } else {
+            $abort = 'PatchOrder failed';
+          }
+        } elseif ($this->capture_allowed($OrderID) !== true) {
+          $abort = 'capture not allowed';
+        } elseif ($this->intent == 'CAPTURE') {
+          $result = $this->CaptureOrder($OrderID);
+        } else {
+          $result = $this->AuthorizeOrder($OrderID);
+        }
+
+        if ($abort != '') {
+          $this->LoggingManager->log('WARNING', 'FinishOrder aborted', array(
+            'reason' => $abort,
+            'order_id' => $OrderID,
+          ));
+          // nothing was paid for this order, its link goes with it whatever its state
+          $this->retire_payment($OrderID, $order_id);
+          $this->remove_order($order_id);
+          unset($_SESSION['paypal']);
+          xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
+        }
+      }
+
+      if (isset($result->purchase_units[0]->payments->captures)) {
         $result->transaction_id = $result->purchase_units[0]->payments->captures[0]->id;
         $result->transaction_status = $result->purchase_units[0]->payments->captures[0]->status;
       } else {
-        $result = $this->AuthorizeOrder($_SESSION['paypal']['OrderID']);
-        if (isset($result->purchase_units[0]->payments->captures)) {
-          $result->transaction_id = $result->purchase_units[0]->payments->captures[0]->id;
-          $result->transaction_status = $result->purchase_units[0]->payments->captures[0]->status;
-        } else {
-          $result->transaction_id = $result->purchase_units[0]->payments->authorizations[0]->id;
-          $result->transaction_status = $result->purchase_units[0]->payments->authorizations[0]->status;
-        }
+        $result->transaction_id = $result->purchase_units[0]->payments->authorizations[0]->id;
+        $result->transaction_status = $result->purchase_units[0]->payments->authorizations[0]->status;
       }
 
       if (isset($result->payer->payer_id)) {
@@ -1374,24 +1470,113 @@
         xtc_db_perform(TABLE_ORDERS, $sql_data_array, 'update', "orders_id = '".(int)$order_id."'");
       }
 
-      $sql_data_array = array(
-        'orders_id' => $order_id,
-        'payment_id' => $_SESSION['paypal']['OrderID'],
-        'payer_id' => ((isset($_SESSION['paypal']['PayerID'])) ? $_SESSION['paypal']['PayerID'] : ''),
-        'transaction_id' => $result->transaction_id,
-      );
-      xtc_db_perform(TABLE_PAYPAL_PAYMENT, $sql_data_array);
-
       $status_id = $this->order_status_pending;
       if ($result->status == 'COMPLETED') {
         if ($result->transaction_status == 'COMPLETED') {
           $status_id = $this->order_status_success;
         }
       }
-      $this->update_order('Order ID: '.$_SESSION['paypal']['OrderID'], $status_id, $order_id);
+      // the status first, send_order 0 releases the order to the webhook; a checkout called again after its status
+      // write does not write it twice
+      $entry_query = false;
+      if ($link == 'existing') {
+        $entry_query = xtc_db_query("SELECT orders_status_history_id
+                                       FROM ".TABLE_ORDERS_STATUS_HISTORY."
+                                      WHERE orders_id = '".(int)$order_id."'
+                                        AND comments = '".xtc_db_input('Order ID: '.$_SESSION['paypal']['OrderID'])."'
+                                      LIMIT 1");
+      }
+      if ($entry_query === false || xtc_db_num_rows($entry_query) < 1) {
+        $this->update_order('Order ID: '.$_SESSION['paypal']['OrderID'], $status_id, $order_id);
+      }
+
+      // the checkout sends the confirmation, so a pending webhook retry ends; a mail of unknown outcome (3) stays
+      xtc_db_query("UPDATE ".TABLE_PAYPAL_PAYMENT."
+                       SET payer_id = '".xtc_db_input((isset($_SESSION['paypal']['PayerID'])) ? $_SESSION['paypal']['PayerID'] : '')."',
+                           transaction_id = '".xtc_db_input($result->transaction_id)."',
+                           send_order = IF(send_order = 3, 3, 0)
+                     WHERE payment_id = '".xtc_db_input($_SESSION['paypal']['OrderID'])."'", 'db_link', $reference_info);
+      if (!is_array($reference_info) || $reference_info['success'] !== true) {
+        // the link stays, the webhook learns the transaction id from PayPal
+        $this->LoggingManager->log('ERROR', 'Payment reference not saved', array(
+          'order_id' => $_SESSION['paypal']['OrderID'],
+          'transaction_id' => $result->transaction_id,
+          'orders_id' => (int)$order_id,
+        ));
+      }
+
       unset($_SESSION['paypal']);
 
       return $result;
+    }
+
+
+    // a payment module checks its own conditions here, right before PayPal captures or authorizes the payment
+    protected function capture_allowed($OrderID) {
+      return true;
+    }
+
+
+    // the payment PayPal confirmed for this order without a new request; an authorization is captured
+    // when the module captures at once
+    private function confirmed_payment($PayPalOrder, $order_id) {
+      $this->LoggingManager->log('WARNING', 'FinishOrder resumed', array(
+        'order_id' => $PayPalOrder->id,
+        'orders_id' => (int)$order_id,
+      ));
+
+      if ($this->intent != 'CAPTURE'
+          && $this->get_config('PAYPAL_CAPTURE_MANUELL') == '0'
+          && !isset($PayPalOrder->purchase_units[0]->payments->captures)
+          )
+      {
+        return $this->capture_authorization($PayPalOrder);
+      }
+
+      return $PayPalOrder;
+    }
+
+
+    // a PayPal order of this shop order that PayPal shows unpaid gives way to a new one, whatever its link state;
+    // true once its link is gone
+    private function retire_payment($OrderID, $order_id) {
+      xtc_db_query("DELETE FROM ".TABLE_PAYPAL_PAYMENT."
+                          WHERE payment_id = '".xtc_db_input($OrderID)."'
+                            AND orders_id = '".(int)$order_id."'", 'db_link', $retire_info);
+
+      return (is_array($retire_info) && $retire_info['success'] === true);
+    }
+
+
+    // PayPal shows no payment for this order, the link written before the capture goes with the shop order
+    protected function unlink_payment($OrderID, $order_id) {
+      xtc_db_query("DELETE FROM ".TABLE_PAYPAL_PAYMENT."
+                          WHERE payment_id = '".xtc_db_input($OrderID)."'
+                            AND orders_id = '".(int)$order_id."'
+                            AND send_order = '-1'");
+    }
+
+
+    // 'new' or 'existing' once the PayPal order belongs to this shop order and to no other one, 'error' when the
+    // link cannot be read, false otherwise; send_order -1 tells the webhook that the checkout is still running
+    private function link_payment($OrderID, $order_id) {
+      $check_query = xtc_db_query("SELECT orders_id
+                                     FROM ".TABLE_PAYPAL_PAYMENT."
+                                    WHERE payment_id = '".xtc_db_input($OrderID)."'");
+      if ($check_query === false) {
+        return 'error';
+      }
+      if (xtc_db_num_rows($check_query) > 0) {
+        $check = xtc_db_fetch_array($check_query);
+
+        return (((int)$check['orders_id'] == (int)$order_id) ? 'existing' : false);
+      }
+
+      xtc_db_query("INSERT INTO ".TABLE_PAYPAL_PAYMENT."
+                                (orders_id, payment_id, payer_id, transaction_id, send_order)
+                         VALUES ('".(int)$order_id."', '".xtc_db_input($OrderID)."', '', '', '-1')", 'db_link', $query_info);
+
+      return ((is_array($query_info) && $query_info['success'] === true && $query_info['affected_rows'] == 1) ? 'new' : false);
     }
 
 
