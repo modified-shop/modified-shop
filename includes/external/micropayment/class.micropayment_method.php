@@ -155,7 +155,7 @@ class micropayment_method extends micropayment_helper
 
     function before_process()
     {
-        global $messageStack;
+        global $messageStack, $insert_id;
 
         // a return completes the order only after micropayment reported the payment or the prepayment details
         if (isset($_SESSION['tmp_oID'])
@@ -163,12 +163,33 @@ class micropayment_method extends micropayment_helper
             && !$this->isReleasedByMicropayment((int)$_SESSION['tmp_oID'])
             )
         {
+            // nothing reported yet: the customer pays this order at micropayment, its cancel link gives the order up
+            if ($this->isOnlyHandedOver((int)$_SESSION['tmp_oID'])) {
+                $insert_id = (int)$_SESSION['tmp_oID'];
+                xtc_redirect($this->generateBillingUrl(new order($insert_id)));
+            }
+
             require_once(DIR_FS_CATALOG.'lang/'.$_SESSION['language'].'/modules/payment/mcp_service.php');
             $messageStack->add_session('checkout_payment', MODULE_PAYMENT_MCP_SERVICE_TEXT_PAYMENT_OPEN);
             xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, '', 'SSL'));
         }
 
         return false;
+    }
+
+    // the order was handed over to micropayment and no event of it has arrived yet
+    function isOnlyHandedOver($orderId)
+    {
+        $events = 0;
+        $event_query = xtc_db_query(sprintf('SELECT `function` FROM `micropayment_log` WHERE `order_id` = "%s"', (int)$orderId));
+        while ($event = xtc_db_fetch_array($event_query)) {
+            if ($event['function'] != 'new') {
+                return false;
+            }
+            $events++;
+        }
+
+        return ($events > 0);
     }
 
     // billing or init release the order, a later partial payment keeps that, any other later event ends it;
