@@ -65,6 +65,7 @@ $webhook_active_array = array(
   'PAYMENT.CAPTURE.PENDING',
   'PAYMENT.CAPTURE.REFUNDED',
   'PAYMENT.CAPTURE.REVERSED',
+  'CHECKOUT.PAYMENT-APPROVAL.REVERSED',
 );
 
 if ($paypal->check_webhooks() === true) {

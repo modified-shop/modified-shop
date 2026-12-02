@@ -45,6 +45,111 @@ function paypal_webhook_order($payment_id) {
 }
 
 
+// a Pay upon Invoice order without its link is found through its invoice id: the customer did not come back to
+// the shop, or PayPal did not confirm the creation; the link is written here as the checkout writes it, send_order -1
+// lets a checkout that is still running finish first
+function paypal_webhook_link_invoice($payment_id, $resource) {
+  if ((string)$payment_id == '') {
+    return false;
+  }
+
+  $invoice_id = '';
+  if (isset($resource['invoice_id'])) {
+    $invoice_id = (string)$resource['invoice_id'];
+  } elseif (isset($resource['purchase_units'][0]['invoice_id'])) {
+    $invoice_id = (string)$resource['purchase_units'][0]['invoice_id'];
+  }
+
+  $paypal = new PayPalPaymentV2('paypalpui');
+  $prefix = (string)$paypal->get_config('PAYPAL_CONFIG_INVOICE_PREFIX');
+  if ($invoice_id == '' || ($prefix != '' && strpos($invoice_id, $prefix) !== 0)) {
+    return false;
+  }
+  // PayPal accepts an invoice id once per account, so it names one order of this shop
+  $orders_id = substr($invoice_id, strlen($prefix));
+  if (!preg_match('/^[1-9][0-9]*$/', $orders_id)) {
+    return false;
+  }
+
+  $order_query = xtc_db_query("SELECT orders_id,
+                                      customers_email_address
+                                 FROM ".TABLE_ORDERS."
+                                WHERE orders_id = '".(int)$orders_id."'
+                                  AND payment_class = 'paypalpui'");
+  if ($order_query === false || xtc_db_num_rows($order_query) < 1) {
+    return false;
+  }
+  $order = xtc_db_fetch_array($order_query);
+
+  // an order linked to another PayPal order is not this one
+  $link_query = xtc_db_query("SELECT paypal_id
+                                FROM ".TABLE_PAYPAL_PAYMENT."
+                               WHERE orders_id = '".(int)$orders_id."'");
+  if ($link_query === false || xtc_db_num_rows($link_query) > 0) {
+    return false;
+  }
+
+  // shops with one PayPal app share the events and may share invoice numbers when PayPal allows duplicates:
+  // the PayPal order has to carry this invoice id and the e-mail address of this order
+  $PayPalOrder = $paypal->GetOrder($payment_id);
+  if (!is_object($PayPalOrder)
+      || !isset($PayPalOrder->purchase_units[0]->invoice_id)
+      || (string)$PayPalOrder->purchase_units[0]->invoice_id !== $invoice_id
+      || !isset($PayPalOrder->payment_source->pay_upon_invoice->email)
+      || strtolower(trim((string)$PayPalOrder->payment_source->pay_upon_invoice->email)) !== strtolower(trim((string)$order['customers_email_address']))
+      )
+  {
+    return false;
+  }
+
+  xtc_db_query("INSERT IGNORE INTO ".TABLE_PAYPAL_PAYMENT."
+                            (orders_id, payment_id, payer_id, transaction_id, send_order)
+                     VALUES ('".(int)$orders_id."', '".xtc_db_input($payment_id)."', '', '', '-1')");
+
+  // a delivery in between may have written it, the lookup decides
+  return paypal_webhook_order($payment_id);
+}
+
+
+// the mail state of a link as saved now, null when it cannot be read
+function paypal_webhook_send_order($paypal_id) {
+  $state_query = xtc_db_query("SELECT send_order
+                                 FROM ".TABLE_PAYPAL_PAYMENT."
+                                WHERE paypal_id = '".(int)$paypal_id."'");
+  if ($state_query === false || xtc_db_num_rows($state_query) < 1) {
+    return null;
+  }
+  $state = xtc_db_fetch_array($state_query);
+
+  return (int)$state['send_order'];
+}
+
+
+// books back what the checkout booked for a refused Pay upon Invoice order: stock and sales count, voucher balance,
+// specials and the coupon track; the caller holds the claim send_order 4, so this runs once per order
+function paypal_webhook_book_back($orders_id) {
+  require_once(DIR_FS_INC.'xtc_restock_order.inc.php');
+  require_once(DIR_FS_INC.'xtc_revert_order_bookings.inc.php');
+
+  if (STOCK_LIMITED == 'true') {
+    // a product the checkout switched off comes back on only as the admin storno does it
+    xtc_restock_order((int)$orders_id, ((STOCK_CHECKOUT_UPDATE_PRODUCTS_STATUS == 'true') ? true : false));
+  } else {
+    // without limited stock the checkout counted the sale only
+    $products_query = xtc_db_query("SELECT products_id,
+                                           products_quantity
+                                      FROM ".TABLE_ORDERS_PRODUCTS."
+                                     WHERE orders_id = '".(int)$orders_id."'");
+    while ($products = xtc_db_fetch_array($products_query)) {
+      xtc_db_query("UPDATE ".TABLE_PRODUCTS."
+                       SET products_ordered = products_ordered - ".(int)$products['products_quantity']."
+                     WHERE products_id = '".(int)$products['products_id']."'");
+    }
+  }
+  xtc_revert_order_bookings((int)$orders_id);
+}
+
+
 // one delivery per order at a time; the lock lives on a connection of its own like the checkout lock
 // and ends with the request
 function paypal_webhook_lock($orders_id) {
@@ -405,16 +510,27 @@ if (is_array($request)
     && is_array($request['resource'])
     )
 {
-  if (array_key_exists('parent_payment', $request['resource']) || array_key_exists('supplementary_data', $request['resource'])) {
+  // the reversal of a Pay upon Invoice approval names its PayPal order in order_id
+  $approval_reversed = (isset($request['event_type'])
+                        && $request['event_type'] == 'CHECKOUT.PAYMENT-APPROVAL.REVERSED'
+                        && isset($request['resource']['order_id'])
+                        );
+  if (array_key_exists('parent_payment', $request['resource']) || array_key_exists('supplementary_data', $request['resource']) || $approval_reversed) {
     if (array_key_exists('parent_payment', $request['resource'])) {
       $payment_id = $request['resource']['parent_payment'];
       $version = 1;
+    } elseif ($approval_reversed) {
+      $payment_id = $request['resource']['order_id'];
+      $version = 2;
     } else {
       $payment_id = $request['resource']['supplementary_data']['related_ids']['order_id'];
       $version = 2;
     }
   
     $check = paypal_webhook_order($payment_id);
+    if ($check === false && $version == 2) {
+      $check = paypal_webhook_link_invoice($payment_id, $request['resource']);
+    }
     if (is_array($check) && paypal_webhook_lock($check['orders_id']) !== true) {
       $check = 'locked';
     } elseif (is_array($check)) {
@@ -439,6 +555,29 @@ if (is_array($request)
       }
       $orders_status_id = $paypal->get_config($request['event_type']);
 
+      // PayPal refused the invoice for good: without an own setting the order gets the rejected status of the module
+      $invoice_refused = ($version == 2
+                          && $check['payment_class'] == 'paypalpui'
+                          && in_array($request['event_type'], array('PAYMENT.CAPTURE.DENIED', 'CHECKOUT.PAYMENT-APPROVAL.REVERSED'), true)
+                          );
+      if ($invoice_refused === true
+          && ((string)$orders_status_id == '' || (int)$orders_status_id < 0)
+          )
+      {
+        $orders_status_id = (((int)$paypal->get_config('PAYPAL_ORDER_STATUS_REJECTED_ID') > 0) ? (int)$paypal->get_config('PAYPAL_ORDER_STATUS_REJECTED_ID') : -1);
+      }
+      // an invoice order that was booked back after a refusal keeps its status when PayPal reports more
+      if ($invoice_refused === false
+          && $version == 2
+          && $check['payment_class'] == 'paypalpui'
+          && (int)$check['send_order'] == 4
+          )
+      {
+        $orders_status_id = -1;
+        $paypal->LoggingManager->log('WARNING', 'Event for an invoice order booked back after a refusal', array('orders_id' => (int)$check['orders_id'], 'event_type' => $request['event_type']));
+      }
+
+      $event_comment = ((isset($request['summary'])) ? $request['summary'] : '');
       $event = false;
       if (!paypal_webhook_checkout_running($check['send_order'], ((isset($request['create_time'])) ? $request['create_time'] : ''))) {
         // PayPal repeats an event for up to three days, its status is written only once
@@ -454,8 +593,54 @@ if (is_array($request)
         $PayPalOrder = $paypal->GetOrder($check['payment_id']);
         
         if ($check['payment_class'] == 'paypalpui') {
-          $paypal->FinishOrderPui($check['orders_id'], $PayPalOrder);
-        } elseif ($check['transaction_id'] == '' || (int)$check['send_order'] < 0) {
+          // a refused invoice gets no payment instructions, also not from a later event
+          if ($invoice_refused === false && (int)$check['send_order'] != 4) {
+            $paypal->FinishOrderPui($check['orders_id'], $PayPalOrder);
+          }
+
+          // a checkout that never came back leaves the order mail to the webhook, as after_process() does;
+          // the state is read again, a return in between may have set it
+          if ((int)$check['send_order'] < 0) {
+            xtc_db_query("UPDATE ".TABLE_PAYPAL_PAYMENT."
+                             SET send_order = 1
+                           WHERE paypal_id = '".(int)$check['paypal_id']."'
+                             AND send_order < 0");
+            $check['send_order'] = paypal_webhook_send_order($check['paypal_id']);
+            if ($check['send_order'] === null || $check['send_order'] < 0) {
+              $recovery_pending = true;
+            }
+          }
+
+          // send_order 4: refused and booked back, no mail; only the delivery that sets it books back, before any mail
+          if ($invoice_refused === true && $recovery_pending === false) {
+            if ((int)$check['send_order'] == 1) {
+              xtc_db_query("UPDATE ".TABLE_PAYPAL_PAYMENT."
+                               SET send_order = 4
+                             WHERE paypal_id = '".(int)$check['paypal_id']."'
+                               AND send_order = 1", 'db_link', $refused_info);
+              if (is_array($refused_info) && $refused_info['success'] === true && (int)$refused_info['affected_rows'] == 1) {
+                $check['send_order'] = 4;
+                $paypal->LoggingManager->log('INFO', 'Invoice refused, stock and voucher are booked back', array('orders_id' => (int)$check['orders_id'], 'event_type' => $request['event_type']));
+                paypal_webhook_book_back($check['orders_id']);
+                // a storno with restock in the admin would book back a second time
+                $event_comment = trim($event_comment.' - stock and voucher booked back');
+              } else {
+                $check['send_order'] = paypal_webhook_send_order($check['paypal_id']);
+                if ($check['send_order'] === null || $check['send_order'] == 1) {
+                  // not saved, PayPal delivers the event again
+                  $recovery_pending = true;
+                }
+              }
+            }
+            if ($check['send_order'] !== null && !in_array((int)$check['send_order'], array(1, 4), true)) {
+              // the order was confirmed already: the merchant decides, nothing is booked back
+              $paypal->LoggingManager->log('WARNING', 'Invoice refused after the order mail, nothing booked back', array('orders_id' => (int)$check['orders_id'], 'send_order' => (int)$check['send_order']));
+            }
+          }
+        } elseif ($request['event_type'] != 'CHECKOUT.PAYMENT-APPROVAL.REVERSED'
+                  && ($check['transaction_id'] == '' || (int)$check['send_order'] < 0)
+                  )
+        {
           // a checkout that stopped after the payment or kept its order unconfirmed: the payment reference is
           // completed here, and the link released; the event stays open until PayPal shows the reference and both
           // are saved
@@ -478,6 +663,13 @@ if (is_array($request)
             && isset($PayPalOrder->status)
             && $PayPalOrder->status == 'COMPLETED'
             && in_array((int)$check['send_order'], array(1, 2), true)
+            && $invoice_refused === false
+            // a declined invoice capture can sit in a completed order, only a completed capture confirms the order
+            && ($check['payment_class'] != 'paypalpui'
+                || (isset($PayPalOrder->purchase_units[0]->payments->captures[0]->status)
+                    && $PayPalOrder->purchase_units[0]->payments->captures[0]->status == 'COMPLETED'
+                    )
+                )
             )
         {
           // send_order 3 while the mail goes out, a delivery that ends in between sends no second one;
@@ -538,7 +730,7 @@ if (is_array($request)
 
       if ($event !== false && $event['handled'] === false) {
         if ($recovery_pending === true
-            || paypal_webhook_event_status($paypal, $event_id, $event, $request['summary'], $orders_status_id, $check['orders_id'], $notified) < 1
+            || paypal_webhook_event_status($paypal, $event_id, $event, $event_comment, $orders_status_id, $check['orders_id'], $notified) < 1
             )
         {
           // the event stays open, PayPal delivers it again
@@ -565,9 +757,14 @@ if (is_array($request)
       // only after the status, its write can still answer 503
       echo $mail_output;
     } else {
-      // order is missing
-      header("HTTP/1.0 404 Not Found");
-      header("Status: 404 Not Found");
+      // order is missing; a link whose shop order was removed has nothing left to do, PayPal stops repeating
+      $orphan_query = xtc_db_query("SELECT paypal_id
+                                      FROM ".TABLE_PAYPAL_PAYMENT."
+                                     WHERE payment_id = '".xtc_db_input((string)$payment_id)."'");
+      if ($orphan_query === false || xtc_db_num_rows($orphan_query) < 1) {
+        header("HTTP/1.0 404 Not Found");
+        header("Status: 404 Not Found");
+      }
     }
   } else {
     // webhook action
@@ -615,6 +812,10 @@ if (is_array($request)
           $paypal = new PayPalPaymentV2($check['payment_class']);
                 
           $orders_status_id = $paypal->get_config($request['event_type']);
+          // an invoice order booked back after a refusal keeps its status
+          if ($check['payment_class'] == 'paypalpui' && (int)$check['send_order'] == 4) {
+            $orders_status_id = -1;
+          }
           
           $event_id = ((isset($request['id'])) ? (string)$request['id'] : '');
           $event = false;

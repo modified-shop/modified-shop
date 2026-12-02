@@ -1559,7 +1559,7 @@
 
     // 'new' or 'existing' once the PayPal order belongs to this shop order and to no other one, 'error' when the
     // link cannot be read, false otherwise; send_order -1 tells the webhook that the checkout is still running
-    private function link_payment($OrderID, $order_id) {
+    protected function link_payment($OrderID, $order_id) {
       $check_query = xtc_db_query("SELECT orders_id
                                      FROM ".TABLE_PAYPAL_PAYMENT."
                                     WHERE payment_id = '".xtc_db_input($OrderID)."'");
