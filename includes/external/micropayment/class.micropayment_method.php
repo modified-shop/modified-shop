@@ -155,6 +155,19 @@ class micropayment_method extends micropayment_helper
 
     function before_process()
     {
+        global $messageStack;
+
+        // a return completes the order only after micropayment reported the payment or the prepayment details
+        if (isset($_SESSION['tmp_oID'])
+            && is_numeric($_SESSION['tmp_oID'])
+            && !in_array($this->getLastEventFromMicropaymentLog((int)$_SESSION['tmp_oID']), array('billing', 'init'), true)
+            )
+        {
+            require_once(DIR_FS_CATALOG.'lang/'.$_SESSION['language'].'/modules/payment/mcp_service.php');
+            $messageStack->add_session('checkout_payment', MODULE_PAYMENT_MCP_SERVICE_TEXT_PAYMENT_OPEN);
+            xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, '', 'SSL'));
+        }
+
         return false;
     }
 
