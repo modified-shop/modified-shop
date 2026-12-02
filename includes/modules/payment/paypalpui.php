@@ -430,7 +430,10 @@ class paypalpui extends PayPalPaymentV2 {
                                   FROM ".TABLE_PAYPAL_PAYMENT."
                                  WHERE payment_id = '".xtc_db_input($_SESSION['paypal']['OrderID'])."'
                                    AND orders_id = '".(int)$insert_id."'");
-    if ($link_query !== false && xtc_db_num_rows($link_query) > 0) {
+    if ($link_query === false) {
+      // a second row for the same PayPal order would hide the first one from the webhook
+      $this->LoggingManager->log('WARNING', 'Payment link not read', array('order_id' => $_SESSION['paypal']['OrderID'], 'orders_id' => (int)$insert_id));
+    } elseif (xtc_db_num_rows($link_query) > 0) {
       // the link of the creation gets its references and the mail state of the return
       $link = xtc_db_fetch_array($link_query);
       xtc_db_query("UPDATE ".TABLE_PAYPAL_PAYMENT."
