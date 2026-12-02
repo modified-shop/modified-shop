@@ -122,4 +122,4 @@ define('MODULE_PAYMENT_MCP_SERVICE_ORDER_STATUS_CANCELLED_ENGLISH_TITLE','cancel
 define('MODULE_PAYMENT_MCP_SERVICE_ORDER_STATUS_PAYMENT_REVIEW_ENGLISH_TITLE','payment review');
 define('MODULE_PAYMENT_MCP_SERVICE_ORDER_STATUS_CONFLICT_ENGLISH_TITLE','event-conflict!');
 define('MODULE_PAYMENT_MCP_SERVICE_ORDER_STATUS_REFUNDED_ENGLISH_TITLE','refunded');
-define('MODULE_PAYMENT_MCP_SERVICE_TEXT_PAYMENT_OPEN', 'Ihre Zahlung bei micropayment ist noch nicht bestätigt. Haben Sie bereits bezahlt, erhalten Sie eine Bestätigung per E-Mail. Andernfalls wählen Sie bitte eine Zahlungsart und senden Sie die Bestellung erneut ab.');
+define('MODULE_PAYMENT_MCP_SERVICE_TEXT_PAYMENT_OPEN', 'Ihre Zahlung bei micropayment ist noch nicht best&auml;tigt. Haben Sie bereits bezahlt, erhalten Sie eine Best&auml;tigung per E-Mail. Andernfalls w&auml;hlen Sie bitte eine Zahlungsart und senden Sie die Bestellung erneut ab.');

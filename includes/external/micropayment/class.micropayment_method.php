@@ -160,7 +160,7 @@ class micropayment_method extends micropayment_helper
         // a return completes the order only after micropayment reported the payment or the prepayment details
         if (isset($_SESSION['tmp_oID'])
             && is_numeric($_SESSION['tmp_oID'])
-            && !in_array($this->getLastEventFromMicropaymentLog((int)$_SESSION['tmp_oID']), array('billing', 'init'), true)
+            && !$this->isReleasedByMicropayment((int)$_SESSION['tmp_oID'])
             )
         {
             require_once(DIR_FS_CATALOG.'lang/'.$_SESSION['language'].'/modules/payment/mcp_service.php');
@@ -169,6 +169,31 @@ class micropayment_method extends micropayment_helper
         }
 
         return false;
+    }
+
+    // only a notification the shop has processed counts; billing or init release the order, later partial payments
+    // or changes keep that, a cancellation, refund, expiry or error as the latest event ends it
+    function isReleasedByMicropayment($orderId)
+    {
+        // the callback adds the column with its first notification, without it nothing was processed
+        $column_query = xtc_db_query("SHOW COLUMNS FROM `micropayment_log` LIKE 'processed'");
+        if (xtc_db_num_rows($column_query) < 1) {
+            return false;
+        }
+
+        $released = false;
+        $last_event = null;
+        $event_query = xtc_db_query(sprintf('SELECT `function` FROM `micropayment_log` WHERE `order_id` = "%s" AND `processed` = 1 ORDER BY `created` DESC, `id` DESC', (int)$orderId));
+        while ($event = xtc_db_fetch_array($event_query)) {
+            if ($last_event === null) {
+                $last_event = $event['function'];
+            }
+            if (in_array($event['function'], array('billing', 'init'), true)) {
+                $released = true;
+            }
+        }
+
+        return ($released && !in_array($last_event, array('storno', 'refund', 'expire', 'error'), true));
     }
 
     function _after_process()
