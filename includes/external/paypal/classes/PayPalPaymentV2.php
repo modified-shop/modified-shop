@@ -405,9 +405,6 @@
         }
       }
 
-      // the request id keeps CreateOrder idempotent
-      $request_nonce = ((isset($_SESSION['payment_nonce'])) ? $_SESSION['payment_nonce'] : '');
-
       $experience_context = array(
         'cancel_url' => $this->link_encoding(xtc_href_link('callback/paypal/error.php', 'payment_error='.$this->code.'&'.xtc_session_name().'='.xtc_session_id(), 'SSL', false)),
         'return_url' => $this->link_encoding(xtc_href_link(FILENAME_CHECKOUT_PROCESS, xtc_session_name().'='.xtc_session_id(), 'SSL', false)),
@@ -424,7 +421,7 @@
       }
 
       $request = new OrdersCreateRequest();
-      $request->payPalRequestId(md5($this->code.$_SESSION['cart']->cartID.$request_nonce));
+      $request->payPalRequestId($this->get_order_request_id());
       $request->prefer('return=representation');
       $request->body = array(
         'intent' => $this->intent,
@@ -576,17 +573,24 @@
 
       } catch (PayPalHttp\HttpException $ex) {
         $this->logHttpException('CreateOrder', $ex);
-        if ($error === true) {
-          return json_decode($ex->getMessage(), true);
+        // only a 4xx answer proves that PayPal refused the order, without an answer it may exist
+        if ($error === true && $ex->statusCode >= 400 && $ex->statusCode < 500) {
+          $details = json_decode($ex->getMessage(), true);
+          return ((is_array($details)) ? $details : array());
         }
       } catch (PayPalHttp\IOException $ex) {
         $this->logIOException('CreateOrder', $ex);
       } catch (Exception $ex) {
         $this->LoggingManager->log('DEBUG', 'CreateOrder', array('exception' => $ex));
-        if ($error === true) {
-          return json_decode($ex->getMessage(), true);
-        }
       }
+    }
+
+
+    // the request id keeps CreateOrder idempotent, a repeated request returns the order of the first one
+    function get_order_request_id() {
+      $request_nonce = ((isset($_SESSION['payment_nonce'])) ? $_SESSION['payment_nonce'] : '');
+
+      return md5($this->code.$_SESSION['cart']->cartID.$request_nonce);
     }
 
 
@@ -1132,8 +1136,8 @@
 
 
     // the money may have moved, so the order stays for the webhook or the merchant
-    private function keep_unconfirmed_order($OrderID) {
-      global $insert_id, $tmp, $order_total_modules;
+    protected function keep_unconfirmed_order($OrderID, $comment = '', $message = '', $close_checkout = false) {
+      global $insert_id, $tmp, $order_total_modules, $messageStack;
 
       $this->LoggingManager->log('WARNING', 'Payment not confirmed, order kept', array(
         'order_id' => $OrderID,
@@ -1144,7 +1148,8 @@
         $check_query = xtc_db_query("SELECT paypal_id
                                        FROM ".TABLE_PAYPAL_PAYMENT."
                                       WHERE payment_id = '".xtc_db_input($OrderID)."'");
-        if (xtc_db_num_rows($check_query) < 1) {
+        // a creation without an answer has no PayPal order id to store yet
+        if ($OrderID != '' && xtc_db_num_rows($check_query) < 1) {
           $sql_data_array = array(
             'orders_id' => (int)$insert_id,
             'payment_id' => $OrderID,
@@ -1155,7 +1160,7 @@
           xtc_db_perform(TABLE_PAYPAL_PAYMENT, $sql_data_array);
         }
 
-        $this->update_order('Order ID: '.$OrderID.' - payment not confirmed, please check this order in PayPal', $this->order_status_pending, $insert_id);
+        $this->update_order((($comment != '') ? $comment : 'Order ID: '.$OrderID.' - payment not confirmed, please check this order in PayPal'), $this->order_status_pending, $insert_id);
 
         // a module that pays before the completion block has not done its steps yet
         if (!empty($tmp)) {
@@ -1173,8 +1178,26 @@
         }
       }
 
-      $_SESSION['paypal_payment_error'] = 'PAYMENT_UNCONFIRMED';
+      // an own text reaches the customer on any page, also when the kept order left nothing to pay
+      if ($message != '') {
+        $messageStack->add_session('global', $message);
+      } else {
+        $_SESSION['paypal_payment_error'] = 'PAYMENT_UNCONFIRMED';
+      }
       unset($_SESSION['paypal']);
+
+      // the kept order holds the cart and its checkout choices, so neither an old confirmation form nor another payment method orders it again
+      if ($close_checkout === true) {
+        $_SESSION['cart']->reset(true);
+        unset($_SESSION['sendto']);
+        unset($_SESSION['billto']);
+        unset($_SESSION['shipping']);
+        unset($_SESSION['comments']);
+        unset($_SESSION['payment']);
+        unset($_SESSION['payment_nonce']);
+        unset($_SESSION['tmp_oID']);
+        xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, '', 'SSL'));
+      }
 
       xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
     }

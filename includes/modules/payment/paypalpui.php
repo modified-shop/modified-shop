@@ -292,6 +292,35 @@ class paypalpui extends PayPalPaymentV2 {
       $result = $this->CreateOrder($payment_source, true);
     }
 
+    // without an answer PayPal may have taken the order, the same request id returns it instead of a second one
+    if (!is_array($result) && $result == '') {
+      // the log names both references for the diagnosis of this attempt
+      $this->LoggingManager->log('WARNING', 'PUI CreateOrder retry', array('reason' => 'no answer', 'request_id' => $this->get_order_request_id(), 'invoice_id' => $this->get_config('PAYPAL_CONFIG_INVOICE_PREFIX').$_SESSION['tmp_oID']));
+      sleep(2);
+      $result = $this->CreateOrder($payment_source, true);
+
+      // an error on the repeat may concern the repeat itself (#3035 shows one next to a taken invoice), only an order id settles the first request
+      if (is_array($result) || $result == '') {
+        // Ratepay requires its notice for these refusals, also when they answer the repeat
+        if (is_array($result)
+            && isset($result['details'][0]['issue'])
+            && in_array($result['details'][0]['issue'], array('PAYMENT_SOURCE_INFO_CANNOT_BE_VERIFIED', 'PAYMENT_SOURCE_DECLINED_BY_PROCESSOR', 'PAYMENT_SOURCE_CANNOT_BE_USED'), true)
+            && defined('MODULE_PAYMENT_PAYPALPUI_'.$result['details'][0]['issue'])
+            )
+        {
+          // its request to try again answers the repeat, not the kept order
+          if ($result['details'][0]['issue'] == 'PAYMENT_SOURCE_INFO_CANNOT_BE_VERIFIED') {
+            $messageStack->add_session('global', MODULE_PAYMENT_PAYPALPUI_PAYMENT_UNCONFIRMED_RETRY_ANSWER);
+          }
+          $messageStack->add_session('global', constant('MODULE_PAYMENT_PAYPALPUI_'.$result['details'][0]['issue']));
+        }
+
+        // PayPal may still complete the order, so it keeps its bookings and the same attempt cannot pay twice
+        $_SESSION['paypal_payment_forbidden'][] = $this->code;
+        $this->keep_unconfirmed_order('', 'PayPal-Request-Id: '.$this->get_order_request_id().', Invoice ID: '.$this->get_config('PAYPAL_CONFIG_INVOICE_PREFIX').$_SESSION['tmp_oID'].' - order creation not confirmed, please check this order in PayPal', MODULE_PAYMENT_PAYPALPUI_PAYMENT_UNCONFIRMED, true);
+      }
+    }
+
     if (is_array($result)) {
       $disable = false;
       if (isset($result['details'])
@@ -316,6 +345,7 @@ class paypalpui extends PayPalPaymentV2 {
       xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
     }
 
+    $refused = false;
     $wait = 0;
     for ($i = 0; $i <= 10; $i ++) {
       $wait += $i * 0.5;
@@ -335,14 +365,24 @@ class paypalpui extends PayPalPaymentV2 {
           $this->FinishOrderPui($_SESSION['tmp_oID'], $PayPalOrder);
         }
 
+        // a customer who never arrives at the return cannot start a second PayPal order, after_process() lifts it;
+        // checkout_process.php builds the module without update_status(), so the return itself still completes
+        $_SESSION['paypal_payment_forbidden'][] = $this->code;
         xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PROCESS, '', 'SSL'));
-      } elseif (in_array($PayPalOrder->status, array('DENIED', 'REVERSED'), true)) {
+      } elseif (in_array($PayPalOrder->status, array('DENIED', 'REVERSED', 'VOIDED'), true)) {
+        $refused = true;
         break;
       }
     }
 
-    // cancel pp order
     $_SESSION['paypal_payment_forbidden'][] = $this->code;
+
+    // PayPal took the order, only a refusal shows that it will not complete it
+    if ($refused === false) {
+      $this->keep_unconfirmed_order($_SESSION['paypal']['OrderID'], '', MODULE_PAYMENT_PAYPALPUI_PAYMENT_UNCONFIRMED, true);
+    }
+
+    // cancel pp order
     $this->remove_order($_SESSION['tmp_oID']);
     xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
   }
