@@ -337,7 +337,7 @@ class paypalpui extends PayPalPaymentV2 {
       $_SESSION['paypal']['OrderID'] = $result;
 
       // linked before the wait for the decision, so the webhook finds the order also when the customer does not
-      // come back; without the link it finds the order through its invoice id
+      // come back
       $link = $this->link_payment($result, $_SESSION['tmp_oID']);
       if ($link !== 'new' && $link !== 'existing') {
         $this->LoggingManager->log('WARNING', 'Payment link not saved', array('order_id' => $result, 'orders_id' => (int)$_SESSION['tmp_oID']));
@@ -389,68 +389,9 @@ class paypalpui extends PayPalPaymentV2 {
       $this->keep_unconfirmed_order($_SESSION['paypal']['OrderID'], '', MODULE_PAYMENT_PAYPALPUI_PAYMENT_UNCONFIRMED, true);
     }
 
-    // the refusal books back once: whoever sets send_order 4 on the link books back, also when the link was not
-    // saved before; a webhook that set it already has booked back, and a later one books back nothing more
-    xtc_db_query("UPDATE ".TABLE_PAYPAL_PAYMENT."
-                     SET send_order = 4
-                   WHERE payment_id = '".xtc_db_input($_SESSION['paypal']['OrderID'])."'
-                     AND orders_id = '".(int)$_SESSION['tmp_oID']."'
-                     AND send_order IN (-1, 1)", 'db_link', $refused_info);
-    $book_back = (is_array($refused_info) && $refused_info['success'] === true && (int)$refused_info['affected_rows'] == 1);
-    if ($book_back === false) {
-      $link_query = xtc_db_query("SELECT paypal_id,
-                                         send_order
-                                    FROM ".TABLE_PAYPAL_PAYMENT."
-                                   WHERE payment_id = '".xtc_db_input($_SESSION['paypal']['OrderID'])."'");
-      $link = (($link_query !== false && xtc_db_num_rows($link_query) > 0) ? xtc_db_fetch_array($link_query) : false);
-      if ($link !== false && in_array((int)$link['send_order'], array(-1, 1), true)) {
-        // the mark was not saved, one more try; otherwise the webhook books back later
-        xtc_db_query("UPDATE ".TABLE_PAYPAL_PAYMENT."
-                         SET send_order = 4
-                       WHERE paypal_id = '".(int)$link['paypal_id']."'
-                         AND send_order IN (-1, 1)", 'db_link', $refused_info);
-        $book_back = (is_array($refused_info) && $refused_info['success'] === true && (int)$refused_info['affected_rows'] == 1);
-      } elseif ($link_query !== false && $link === false) {
-        xtc_db_query("INSERT IGNORE INTO ".TABLE_PAYPAL_PAYMENT."
-                                  (orders_id, payment_id, payer_id, transaction_id, send_order)
-                           VALUES ('".(int)$_SESSION['tmp_oID']."', '".xtc_db_input($_SESSION['paypal']['OrderID'])."', '', '', '4')", 'db_link', $refused_info);
-        $book_back = (is_array($refused_info) && $refused_info['success'] === true && (int)$refused_info['affected_rows'] == 1);
-      }
-    }
-
-    if ($book_back === true) {
-      // cancel pp order
-      $this->remove_order($_SESSION['tmp_oID']);
-    } else {
-      $this->LoggingManager->log('WARNING', 'Invoice refused, booked back elsewhere or link not saved', array('order_id' => $_SESSION['paypal']['OrderID'], 'orders_id' => (int)$_SESSION['tmp_oID']));
-    }
+    // cancel pp order
+    $this->remove_order($_SESSION['tmp_oID']);
     xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
-  }
-
-
-  // a return to an order whose invoice PayPal refused meanwhile completes nothing, the refusal booked it back
-  function before_process() {
-    global $messageStack;
-
-    if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
-      $refused_query = xtc_db_query("SELECT paypal_id
-                                       FROM ".TABLE_PAYPAL_PAYMENT."
-                                      WHERE orders_id = '".(int)$_SESSION['tmp_oID']."'
-                                        AND send_order = '4'");
-      if ($refused_query === false) {
-        // without the answer the return does not complete, the customer tries again
-        xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=running', 'SSL'));
-      }
-      if (xtc_db_num_rows($refused_query) > 0) {
-        unset($_SESSION['paypal']);
-        unset($_SESSION['tmp_oID']);
-        unset($_SESSION['payment_nonce']);
-        $messageStack->add_session('paypalerror', MODULE_PAYMENT_PAYPALPUI_PAYMENT_SOURCE_DECLINED_BY_PROCESSOR);
-        xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
-      }
-    }
-
-    return parent::before_process();
   }
 
 
@@ -485,18 +426,13 @@ class paypalpui extends PayPalPaymentV2 {
       }
     }
     
-    $webhook_done = false;
-    $link_query = xtc_db_query("SELECT paypal_id,
-                                       send_order
+    $link_query = xtc_db_query("SELECT paypal_id
                                   FROM ".TABLE_PAYPAL_PAYMENT."
                                  WHERE payment_id = '".xtc_db_input($_SESSION['paypal']['OrderID'])."'
                                    AND orders_id = '".(int)$insert_id."'");
     if ($link_query !== false && xtc_db_num_rows($link_query) > 0) {
-      // the link of the creation gets its references; a mail state the webhook moved on stays
+      // the link of the creation gets its references and the mail state of the return
       $link = xtc_db_fetch_array($link_query);
-      // the webhook handled the decision before the customer came back (mail sent or under way, or refused),
-      // its status stays; a pending mail (1) leaves the status to this return
-      $webhook_done = in_array((int)$link['send_order'], array(0, 2, 3, 4), true);
       xtc_db_query("UPDATE ".TABLE_PAYPAL_PAYMENT."
                        SET payer_id = '".xtc_db_input($_SESSION['paypal']['PayerID'])."',
                            transaction_id = IF(transaction_id = '', '".xtc_db_input($transaction_id)."', transaction_id),
@@ -513,11 +449,7 @@ class paypalpui extends PayPalPaymentV2 {
       xtc_db_perform(TABLE_PAYPAL_PAYMENT, $sql_data_array);
     }
 
-    if ($webhook_done === true) {
-      $this->add_order_history('Order ID: '.$_SESSION['paypal']['OrderID'], $insert_id);
-    } else {
-      $this->update_order('Order ID: '.$_SESSION['paypal']['OrderID'], $status_id, $insert_id);
-    }
+    $this->update_order('Order ID: '.$_SESSION['paypal']['OrderID'], $status_id, $insert_id);
     unset($_SESSION['paypal']);
     unset($_SESSION['paypal_payment_forbidden']);
   }
