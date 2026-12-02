@@ -167,6 +167,12 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
     xtc_db_close('checkout_lock_link');
     $checkout_lock = '';
 
+    // a failed read decides nothing, the session keeps the order for the next try
+    if ($check_query === false) {
+      session_abort();
+      xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=running', 'SSL'));
+    }
+
     unset($_SESSION['tmp_oID']);
     unset($_SESSION['payment_nonce']);
     unset($_SESSION['disable_products']);
