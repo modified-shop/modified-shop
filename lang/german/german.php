@@ -315,7 +315,7 @@ define('ERROR_CHECKOUT_SHIPPING_NO_METHOD', 'Es wurde keine Versandart ausgew&au
 define('ERROR_CHECKOUT_SHIPPING_NO_MODULE', 'Es ist keine Versandart vorhanden.');
 define('ERROR_CHECKOUT_SHIPPING_COUNTRY_DISABLED', 'Wir liefern nicht in das Land der gew&auml;hlten Lieferadresse. Bitte w&auml;hlen Sie eine andere Adresse.');
 define('TEXT_CHECKOUT_ALREADY_RUNNING', 'Ihre Bestellung wird bereits bearbeitet. Bitte warten Sie einen Moment und versuchen Sie es dann erneut.');
-define('TEXT_CHECKOUT_ORDER_NOT_FOUND', 'Ihre Bestellung konnte nicht abgeschlossen werden. Falls Sie die Zahlung bereits ausgef&uuml;hrt oder einen Kauf auf Rechnung abgeschlossen haben, wenden Sie sich bitte an uns, bevor Sie erneut bestellen. Ihr Warenkorb ist unver&auml;ndert.');
+define('TEXT_CHECKOUT_ORDER_NOT_FOUND', 'Ihre Bestellung konnte nicht abgeschlossen werden. Falls Sie die Zahlung bereits ausgef&uuml;hrt oder bei einem Zahlungsanbieter best&auml;tigt haben, wenden Sie sich bitte an uns, bevor Sie erneut bestellen. Ihr Warenkorb ist unver&auml;ndert.');
 
 //  conditions check
 
