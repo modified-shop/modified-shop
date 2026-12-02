@@ -1415,8 +1415,8 @@
             'reason' => $abort,
             'order_id' => $OrderID,
           ));
-          // nothing was paid for this order, its link goes with it
-          $this->unlink_payment($OrderID, $order_id);
+          // nothing was paid for this order, its link goes with it whatever its state
+          $this->retire_payment($OrderID, $order_id);
           $this->remove_order($order_id);
           unset($_SESSION['paypal']);
           xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
@@ -1467,11 +1467,11 @@
         $this->update_order('Order ID: '.$_SESSION['paypal']['OrderID'], $status_id, $order_id);
       }
 
-      // a mail state the webhook set (2 retry, 3 going out) stays
+      // the checkout sends the confirmation, so a pending webhook retry ends; a mail of unknown outcome (3) stays
       xtc_db_query("UPDATE ".TABLE_PAYPAL_PAYMENT."
                        SET payer_id = '".xtc_db_input((isset($_SESSION['paypal']['PayerID'])) ? $_SESSION['paypal']['PayerID'] : '')."',
                            transaction_id = '".xtc_db_input($result->transaction_id)."',
-                           send_order = IF(send_order IN (2, 3), send_order, 0)
+                           send_order = IF(send_order = 3, 3, 0)
                      WHERE payment_id = '".xtc_db_input($_SESSION['paypal']['OrderID'])."'", 'db_link', $reference_info);
       if (!is_array($reference_info) || $reference_info['success'] !== true) {
         // the link stays, the webhook learns the transaction id from PayPal

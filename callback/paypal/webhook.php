@@ -74,7 +74,7 @@ function paypal_webhook_event($paypal, $event_id, $orders_id, $create_time, $sum
     'created' => (int)$time->format('U') * 1000000 + (int)$time->format('u'),
     'orders_status' => (($orders_status < 0) ? -1 : (int)$orders_status),
     'notified' => 0,
-    'write_after' => 0,
+    'write_after' => -1,
   );
   if ($event_id == '') {
     return $event;
@@ -110,7 +110,7 @@ function paypal_webhook_event($paypal, $event_id, $orders_id, $create_time, $sum
   // recorded before any write, a later delivery then sees which entries and events came after this one
   $claim_query = "INSERT IGNORE INTO ".TABLE_PAYPAL_WEBHOOK_EVENT."
                              (event_id, orders_id, orders_status_history_id, date_added, create_time, last_entry, write_after, orders_status, notified, summary)
-                      SELECT '".xtc_db_input($event_id)."', '".(int)$orders_id."', 0, now(), '".$event['created']."', IFNULL(MAX(orders_status_history_id), 0), 0, '".$event['orders_status']."', 0, '".xtc_db_input((string)$summary)."'
+                      SELECT '".xtc_db_input($event_id)."', '".(int)$orders_id."', 0, now(), '".$event['created']."', IFNULL(MAX(orders_status_history_id), 0), -1, '".$event['orders_status']."', 0, '".xtc_db_input((string)$summary)."'
                         FROM ".TABLE_ORDERS_STATUS_HISTORY."
                        WHERE orders_id = '".(int)$orders_id."'";
   xtc_db_query($claim_query, 'db_link', $query_info);
@@ -129,6 +129,16 @@ function paypal_webhook_event($paypal, $event_id, $orders_id, $create_time, $sum
     return false;
   }
   $event['recorded'] = true;
+
+  // the newest history entry the claim stored, later entries are new to this event
+  $claim_query = xtc_db_query("SELECT last_entry
+                                 FROM ".TABLE_PAYPAL_WEBHOOK_EVENT."
+                                WHERE event_id = '".xtc_db_input($event_id)."'");
+  if ($claim_query === false || xtc_db_num_rows($claim_query) < 1) {
+    return false;
+  }
+  $claim = xtc_db_fetch_array($claim_query);
+  $event['last_entry'] = (int)$claim['last_entry'];
 
   return $event;
 }
@@ -168,8 +178,8 @@ function paypal_webhook_event_status($paypal, $event_id, $event, $comment, $orde
     }
 
     // status and entry were written, only the record failed: the entry after this event's write point is its own;
-    // a record without write point never tried to write
-    if ((int)$event['write_after'] > 0) {
+    // a write point of -1 means the event never wrote or its write failed, 0 is the point of an empty history
+    if ((int)$event['write_after'] >= 0) {
       $own_query = xtc_db_query("SELECT osh.orders_status_history_id,
                                         osh.orders_status_id
                                    FROM ".TABLE_ORDERS_STATUS_HISTORY." osh
@@ -246,15 +256,15 @@ function paypal_webhook_event_status($paypal, $event_id, $event, $comment, $orde
     }
     $newer = (xtc_db_num_rows($later_query) > 0);
 
-    // a status change no PayPal event wrote counts after this event's first delivery and after the first delivery of
-    // an event PayPal created later, e.g. from the merchant; notes without a status change do not count
-    $changed_after = (($event['reopened'] === true) ? (int)$event['last_entry'] : null);
+    // a status change no PayPal event wrote counts after this event's first delivery began and after the first
+    // delivery of an event PayPal created later, e.g. from the merchant; notes without a status change do not count
+    $changed_after = (int)$event['last_entry'];
     $open_events = array();
     while ($other = xtc_db_fetch_array($others_query)) {
       if ((int)$other['create_time'] > (int)$event['created']) {
-        $changed_after = (($changed_after === null) ? (int)$other['last_entry'] : min($changed_after, (int)$other['last_entry']));
+        $changed_after = min($changed_after, (int)$other['last_entry']);
       }
-      if ((int)$other['orders_status_history_id'] == 0 && (int)$other['write_after'] > 0) {
+      if ((int)$other['orders_status_history_id'] == 0 && (int)$other['write_after'] >= 0) {
         $open_events[] = $other;
       }
     }
@@ -293,7 +303,6 @@ function paypal_webhook_event_status($paypal, $event_id, $event, $comment, $orde
           }
         }
         if ($open_entry === false
-            && $changed_after !== null
             && (int)$entry['orders_status_history_id'] > $changed_after
             && ($previous_status === null || (int)$entry['orders_status_id'] != $previous_status)
             )
@@ -350,7 +359,7 @@ function paypal_webhook_event_status($paypal, $event_id, $event, $comment, $orde
     if ($history_id < 1) {
       // nothing was written, the next delivery must not take an entry after this point for its own
       xtc_db_query("UPDATE ".TABLE_PAYPAL_WEBHOOK_EVENT."
-                       SET write_after = 0
+                       SET write_after = -1
                      WHERE event_id = '".xtc_db_input($event_id)."'");
 
       return 0;

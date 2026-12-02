@@ -1986,7 +1986,7 @@ class PayPalPaymentBase extends PayPalCommon {
                    date_added datetime NOT NULL,
                    create_time bigint(20) DEFAULT NULL,
                    last_entry int(11) NOT NULL DEFAULT '0',
-                   write_after int(11) NOT NULL DEFAULT '0',
+                   write_after int(11) NOT NULL DEFAULT '-1',
                    orders_status int(11) NOT NULL DEFAULT '-1',
                    notified tinyint(1) NOT NULL DEFAULT '0',
                    summary text,
@@ -2000,7 +2000,7 @@ class PayPalPaymentBase extends PayPalCommon {
     $table_array = array(
       array('column' => 'create_time', 'default' => "bigint(20) DEFAULT NULL"),
       array('column' => 'last_entry', 'default' => "int(11) NOT NULL DEFAULT '0'"),
-      array('column' => 'write_after', 'default' => "int(11) NOT NULL DEFAULT '0'"),
+      array('column' => 'write_after', 'default' => "int(11) NOT NULL DEFAULT '-1'"),
       array('column' => 'orders_status', 'default' => "int(11) NOT NULL DEFAULT '-1'"),
       array('column' => 'notified', 'default' => "tinyint(1) NOT NULL DEFAULT '0'"),
       array('column' => 'summary', 'default' => "text"),
