@@ -51,15 +51,20 @@ if ($customer_info['customers_id'] != $_SESSION['customer_id']) {
   xtc_redirect(xtc_href_link(FILENAME_ACCOUNT_HISTORY, '', 'SSL')); 
 }
 
-// the order is shown in its own context: without the selection, the provider sessions and the cart of a running
-// checkout, on which Klarna and PayPal express drop their session and modules recalculate; the session gets its
-// state back after the payment block
+// the order is shown in its own context: without the selection and the provider sessions of a running checkout,
+// on which Klarna and PayPal express drop their session; the session gets its state back after the payment block
 $checkout_session = $_SESSION;
 clear_checkout_session();
 foreach (array('klarna', 'paypal', 'paypal_payment_forbidden') as $checkout_key) {
   unset($_SESSION[$checkout_key]);
 }
-$_SESSION['cart'] = new shoppingCart();
+// a PayPal plan in the cart limits the payment modules to the subscription module, the shown order needs its own;
+// the cart is the same object as in the kept session, so its plans are kept apart
+$checkout_plans = null;
+if (isset($_SESSION['cart']->plans)) {
+  $checkout_plans = $_SESSION['cart']->plans;
+  $_SESSION['cart']->plans = array();
+}
 
 require_once (DIR_WS_CLASSES.'order.php');
 $order = new order((int)$_GET['order_id']);
@@ -94,19 +99,31 @@ if (defined('MODULE_GUARANTEE_LABELS_STATUS') && MODULE_GUARANTEE_LABELS_STATUS 
   unset($guarantee_labels_notice);
 }
 
-// Payment Method
-if ($order->info['payment_method'] != '' && $order->info['payment_method'] != 'no_payment') {  
-  $_SESSION['billing_zone'] = $order->billing['country_iso_2'];
-  $last_order = $order->info['order_id'];
-  require_once (DIR_WS_CLASSES . 'payment.php');
-  $payment_modules = new payment($order->info['payment_class']);
-  $smarty->assign('PAYMENT_INFO', $payment_modules->success());
-  $smarty->assign('PAYMENT_METHOD', $payment_modules::payment_title($order->info['payment_method'], $order->info['order_id']));
-  unset($_SESSION['billing_zone']);
+try {
+  // Payment Method
+  if ($order->info['payment_method'] != '' && $order->info['payment_method'] != 'no_payment') {  
+    $_SESSION['billing_zone'] = $order->billing['country_iso_2'];
+    $last_order = $order->info['order_id'];
+    require_once (DIR_WS_CLASSES . 'payment.php');
+    $payment_modules = new payment($order->info['payment_class']);
+    $smarty->assign('PAYMENT_INFO', $payment_modules->success());
+    $smarty->assign('PAYMENT_METHOD', $payment_modules::payment_title($order->info['payment_method'], $order->info['order_id']));
+    unset($_SESSION['billing_zone']);
+  }
+} finally {
+  // nothing the shown order changed stays in the session, also when its payment module fails;
+  // messages this page has shown stay shown
+  $checkout_messages = ((isset($_SESSION['messageToStack'])) ? $_SESSION['messageToStack'] : null);
+  $_SESSION = $checkout_session;
+  if ($checkout_messages === null) {
+    unset($_SESSION['messageToStack']);
+  } else {
+    $_SESSION['messageToStack'] = $checkout_messages;
+  }
+  if ($checkout_plans !== null) {
+    $_SESSION['cart']->plans = $checkout_plans;
+  }
 }
-
-// nothing the shown order changed stays in the session
-$_SESSION = $checkout_session;
 
 // Order History
 $history_block = '';
