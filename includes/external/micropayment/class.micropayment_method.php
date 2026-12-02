@@ -163,6 +163,9 @@ class micropayment_method extends micropayment_helper
             && !$this->isReleasedByMicropayment((int)$_SESSION['tmp_oID'])
             )
         {
+            // the payment page starts a new checkout, a later return from micropayment needs the customer's choice
+            unset($_SESSION['payment']);
+
             require_once(DIR_FS_CATALOG.'lang/'.$_SESSION['language'].'/modules/payment/mcp_service.php');
             $messageStack->add_session('checkout_payment', MODULE_PAYMENT_MCP_SERVICE_TEXT_PAYMENT_OPEN);
             xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, '', 'SSL'));
