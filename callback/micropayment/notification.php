@@ -629,10 +629,6 @@ class micropayment_callback
         if (xtc_db_num_rows($check_query) < 1) {
             xtc_db_query("ALTER TABLE `micropayment_log` ADD `processed` TINYINT(1) NOT NULL DEFAULT 0");
             $check_query = xtc_db_query("SHOW COLUMNS FROM `micropayment_log` LIKE 'processed'");
-            if (xtc_db_num_rows($check_query) > 0) {
-                // events logged before the column existed were handled by then, a checkout return still counts them
-                xtc_db_query("UPDATE `micropayment_log` SET `processed` = 1");
-            }
         }
         return (xtc_db_num_rows($check_query) > 0);
     }
