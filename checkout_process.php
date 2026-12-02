@@ -446,11 +446,15 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
                          SET products_quantity = products_quantity - ".(int)$order->products[$i]['qty']."
                        WHERE products_id = '".xtc_get_prid($order->products[$i]['id'])."'");
 
-        // read after the update, so the last of two checkouts at the same time sees the sell-out
-        $stock_query = xtc_db_query("SELECT products_quantity
-                                       FROM ".TABLE_PRODUCTS."
-                                      WHERE products_id = '".xtc_get_prid($order->products[$i]['id'])."'");
-        $stock_values = xtc_db_fetch_array($stock_query);
+        // read after the update, so the last of two checkouts at the same time sees the sell-out; only the
+        // switch-off of a sold-out product needs the rest
+        $stock_values = false;
+        if (STOCK_CHECKOUT_UPDATE_PRODUCTS_STATUS == 'true') {
+          $stock_query = xtc_db_query("SELECT products_quantity
+                                         FROM ".TABLE_PRODUCTS."
+                                        WHERE products_id = '".xtc_get_prid($order->products[$i]['id'])."'");
+          $stock_values = xtc_db_fetch_array($stock_query);
+        }
       }
 
       if (is_array($stock_values)) {
