@@ -67,6 +67,7 @@ $database_table_array = array(
   'TABLE_ORDERS_PRODUCTS_ATTRIBUTES' => 'orders_products_attributes',
   'TABLE_ORDERS_PRODUCTS_DOWNLOAD' => 'orders_products_download',
   'TABLE_ORDERS_RECALCULATE' => 'orders_recalculate',
+  'TABLE_ORDERS_STATE_LOG' => 'orders_state_log',
   'TABLE_ORDERS_STATUS' => 'orders_status',
   'TABLE_ORDERS_STATUS_HISTORY' => 'orders_status_history',
   'TABLE_ORDERS_TOTAL' => 'orders_total',
