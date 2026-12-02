@@ -170,6 +170,8 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
     unset($_SESSION['tmp_oID']);
     unset($_SESSION['payment_nonce']);
     unset($_SESSION['disable_products']);
+    // a repeated call of the return goes to the shipping page, not into a new order
+    unset($_SESSION['shipping']);
 
     $messageStack->add_session('shopping_cart', TEXT_CHECKOUT_ORDER_NOT_FOUND, 'info');
     xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, '', 'SSL'));
