@@ -315,6 +315,7 @@ define('ERROR_CHECKOUT_SHIPPING_NO_METHOD', 'No shipping method selected.');
 define('ERROR_CHECKOUT_SHIPPING_NO_MODULE', 'No shipping method available.');
 define('ERROR_CHECKOUT_SHIPPING_COUNTRY_DISABLED', 'We do not ship to the country of the selected shipping address. Please choose another address.');
 define('TEXT_CHECKOUT_ALREADY_RUNNING', 'Your order is being processed already. Please wait a moment and try again.');
+define('TEXT_CHECKOUT_ORDER_NOT_FOUND', 'Your order could not be completed. If you have already made the payment or confirmed it with a payment provider, please contact us before you order again. Your shopping cart is unchanged.');
 
 //  conditions check
 
