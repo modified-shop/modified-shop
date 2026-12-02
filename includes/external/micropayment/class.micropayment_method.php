@@ -196,11 +196,14 @@ class micropayment_method extends micropayment_helper
     // only notifications the shop has processed count
     function isReleasedByMicropayment($orderId)
     {
-        // a database where the callback could not add the column has no processed marks, all events count there
+        // the callback adds the column with its first notification; without it no event counts as processed, the
+        // merchant completes such an order
         $column_query = xtc_db_query("SHOW COLUMNS FROM `micropayment_log` LIKE 'processed'");
-        $processed_where = ((xtc_db_num_rows($column_query) > 0) ? ' AND `processed` = 1' : '');
+        if ($column_query === false || xtc_db_num_rows($column_query) < 1) {
+            return false;
+        }
 
-        $event_query = xtc_db_query(sprintf('SELECT `function` FROM `micropayment_log` WHERE `order_id` = "%s"'.$processed_where.' ORDER BY `created` DESC, `id` DESC', (int)$orderId));
+        $event_query = xtc_db_query(sprintf('SELECT `function` FROM `micropayment_log` WHERE `order_id` = "%s" AND `processed` = 1 ORDER BY `created` DESC, `id` DESC', (int)$orderId));
         while ($event = xtc_db_fetch_array($event_query)) {
             if ($event['function'] == 'payin') {
                 continue;
