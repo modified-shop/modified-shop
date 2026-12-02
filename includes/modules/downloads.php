@@ -42,10 +42,12 @@ if (isset($send_order)) {
   }
 } elseif (basename($PHP_SELF) != FILENAME_ACCOUNT_HISTORY_INFO) {
   // Get last order id for checkout_success, a checkout stopped at its voucher debit is none
+  // the success page has chosen its order already
   $orders_query = xtc_db_query("SELECT orders_id, 
                                        orders_status 
                                   FROM ".TABLE_ORDERS." 
                                  WHERE customers_id = '".(int)$customer_id."' 
+                                   ".((isset($last_order) && (int)$last_order > 0) ? "AND orders_id = '".(int)$last_order."'" : '')."
                                    AND NOT (orders_status = '0' AND orders_date_finished IS NULL)
                               ORDER BY orders_id desc limit 1");
   $orders = xtc_db_fetch_array($orders_query);
