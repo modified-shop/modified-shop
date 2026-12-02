@@ -1150,8 +1150,9 @@
         $check_query = xtc_db_query("SELECT paypal_id
                                        FROM ".TABLE_PAYPAL_PAYMENT."
                                       WHERE payment_id = '".xtc_db_input($OrderID)."'");
-        // a creation without an answer has no PayPal order id to store yet
-        if ($OrderID != '' && xtc_db_num_rows($check_query) < 1) {
+        // a creation without an answer has no PayPal order id to store yet; a failed read only updates, a second
+        // row for the same PayPal order would hide the first one from the webhook
+        if ($OrderID != '' && $check_query !== false && xtc_db_num_rows($check_query) < 1) {
           $sql_data_array = array(
             'orders_id' => (int)$insert_id,
             'payment_id' => $OrderID,
