@@ -436,23 +436,28 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
       }
       if (xtc_db_num_rows($stock_query) > 0) {
         $stock_values = xtc_db_fetch_array($stock_query);
+        $stock_left = $stock_values['products_quantity'];
         // do not decrement quantities if products_attributes_filename exists
         if ((DOWNLOAD_ENABLED != 'true') || (!$stock_values['products_attributes_filename'])) {
+          // one statement, so two checkouts at the same time both take their units
+          xtc_db_query("UPDATE ".TABLE_PRODUCTS."
+                           SET products_quantity = products_quantity - ".(int)$order->products[$i]['qty']."
+                         WHERE products_id = '".xtc_get_prid($order->products[$i]['id'])."'");
+
           $stock_left = $stock_values['products_quantity'] - $order->products[$i]['qty'];
-        } else {
-          $stock_left = $stock_values['products_quantity'];
+          // read after the update, so the last of two checkouts at the same time sees the sell-out
+          $stock_left_query = xtc_db_query("SELECT products_quantity
+                                              FROM ".TABLE_PRODUCTS."
+                                             WHERE products_id = '".xtc_get_prid($order->products[$i]['id'])."'");
+          $stock_left_array = xtc_db_fetch_array($stock_left_query);
+          if (is_array($stock_left_array)) {
+            $stock_left = $stock_left_array['products_quantity'];
+          }
         }
-        
-        $stock_set = " products_quantity = '".$stock_left."' ";
-        
+
         if (($stock_left < 1) && (STOCK_CHECKOUT_UPDATE_PRODUCTS_STATUS == 'true')) {
           $_SESSION['disable_products'][] = xtc_get_prid($order->products[$i]['id']);
         }
-
-        // update product quantity
-        xtc_db_query("UPDATE ".TABLE_PRODUCTS."
-                         SET ".$stock_set."
-                       WHERE products_id = '".xtc_get_prid($order->products[$i]['id'])."'");
       }
     }
 
