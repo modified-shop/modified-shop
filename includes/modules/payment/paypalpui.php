@@ -398,10 +398,19 @@ class paypalpui extends PayPalPaymentV2 {
                      AND send_order IN (-1, 1)", 'db_link', $refused_info);
     $book_back = (is_array($refused_info) && $refused_info['success'] === true && (int)$refused_info['affected_rows'] == 1);
     if ($book_back === false) {
-      $link_query = xtc_db_query("SELECT paypal_id
+      $link_query = xtc_db_query("SELECT paypal_id,
+                                         send_order
                                     FROM ".TABLE_PAYPAL_PAYMENT."
                                    WHERE payment_id = '".xtc_db_input($_SESSION['paypal']['OrderID'])."'");
-      if ($link_query !== false && xtc_db_num_rows($link_query) < 1) {
+      $link = (($link_query !== false && xtc_db_num_rows($link_query) > 0) ? xtc_db_fetch_array($link_query) : false);
+      if ($link !== false && in_array((int)$link['send_order'], array(-1, 1), true)) {
+        // the mark was not saved, one more try; otherwise the webhook books back later
+        xtc_db_query("UPDATE ".TABLE_PAYPAL_PAYMENT."
+                         SET send_order = 4
+                       WHERE paypal_id = '".(int)$link['paypal_id']."'
+                         AND send_order IN (-1, 1)", 'db_link', $refused_info);
+        $book_back = (is_array($refused_info) && $refused_info['success'] === true && (int)$refused_info['affected_rows'] == 1);
+      } elseif ($link_query !== false && $link === false) {
         xtc_db_query("INSERT IGNORE INTO ".TABLE_PAYPAL_PAYMENT."
                                   (orders_id, payment_id, payer_id, transaction_id, send_order)
                            VALUES ('".(int)$_SESSION['tmp_oID']."', '".xtc_db_input($_SESSION['paypal']['OrderID'])."', '', '', '4')", 'db_link', $refused_info);
@@ -421,16 +430,22 @@ class paypalpui extends PayPalPaymentV2 {
 
   // a return to an order whose invoice PayPal refused meanwhile completes nothing, the refusal booked it back
   function before_process() {
+    global $messageStack;
+
     if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
       $refused_query = xtc_db_query("SELECT paypal_id
                                        FROM ".TABLE_PAYPAL_PAYMENT."
                                       WHERE orders_id = '".(int)$_SESSION['tmp_oID']."'
                                         AND send_order = '4'");
-      if ($refused_query !== false && xtc_db_num_rows($refused_query) > 0) {
+      if ($refused_query === false) {
+        // without the answer the return does not complete, the customer tries again
+        xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=running', 'SSL'));
+      }
+      if (xtc_db_num_rows($refused_query) > 0) {
         unset($_SESSION['paypal']);
         unset($_SESSION['tmp_oID']);
         unset($_SESSION['payment_nonce']);
-        $_SESSION['paypal_payment_error'] = 'INSTRUMENT_DECLINED';
+        $messageStack->add_session('paypalerror', MODULE_PAYMENT_PAYPALPUI_PAYMENT_SOURCE_DECLINED_BY_PROCESSOR);
         xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
       }
     }
@@ -479,8 +494,9 @@ class paypalpui extends PayPalPaymentV2 {
     if ($link_query !== false && xtc_db_num_rows($link_query) > 0) {
       // the link of the creation gets its references; a mail state the webhook moved on stays
       $link = xtc_db_fetch_array($link_query);
-      // the webhook handled the decision before the customer came back, its status stays
-      $webhook_done = ((int)$link['send_order'] >= 0);
+      // the webhook handled the decision before the customer came back (mail sent or under way, or refused),
+      // its status stays; a pending mail (1) leaves the status to this return
+      $webhook_done = in_array((int)$link['send_order'], array(0, 2, 3, 4), true);
       xtc_db_query("UPDATE ".TABLE_PAYPAL_PAYMENT."
                        SET payer_id = '".xtc_db_input($_SESSION['paypal']['PayerID'])."',
                            transaction_id = IF(transaction_id = '', '".xtc_db_input($transaction_id)."', transaction_id),

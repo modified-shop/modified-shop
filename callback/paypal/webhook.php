@@ -134,8 +134,8 @@ function paypal_webhook_book_back($orders_id) {
   if (STOCK_LIMITED == 'true') {
     // a product the checkout switched off comes back on only as the admin storno does it
     xtc_restock_order((int)$orders_id, ((STOCK_CHECKOUT_UPDATE_PRODUCTS_STATUS == 'true') ? true : false));
-  } else {
-    // without limited stock the checkout counted the sale only
+  } elseif (!defined('MODULE_PRODUCTS_PURCHASED_HISTORY_STATUS') || MODULE_PRODUCTS_PURCHASED_HISTORY_STATUS != 'false') {
+    // without limited stock the checkout counted the sale only, and only with the purchase history on
     $products_query = xtc_db_query("SELECT products_id,
                                            products_quantity
                                       FROM ".TABLE_ORDERS_PRODUCTS."
@@ -555,15 +555,13 @@ if (is_array($request)
       }
       $orders_status_id = $paypal->get_config($request['event_type']);
 
-      // PayPal refused the invoice for good: without an own setting the order gets the rejected status of the module
+      // PayPal refused the invoice for good: without any setting for the event the order gets the rejected status of
+      // the module, a setting "no change" (-1) is kept
       $invoice_refused = ($version == 2
                           && $check['payment_class'] == 'paypalpui'
-                          && in_array($request['event_type'], array('PAYMENT.CAPTURE.DENIED', 'CHECKOUT.PAYMENT-APPROVAL.REVERSED'), true)
+                          && in_array($request['event_type'], array('PAYMENT.CAPTURE.DENIED', 'PAYMENT.CAPTURE.DECLINED', 'CHECKOUT.PAYMENT-APPROVAL.REVERSED'), true)
                           );
-      if ($invoice_refused === true
-          && ((string)$orders_status_id == '' || (int)$orders_status_id < 0)
-          )
-      {
+      if ($invoice_refused === true && (string)$orders_status_id == '') {
         $orders_status_id = (((int)$paypal->get_config('PAYPAL_ORDER_STATUS_REJECTED_ID') > 0) ? (int)$paypal->get_config('PAYPAL_ORDER_STATUS_REJECTED_ID') : -1);
       }
       // an invoice order that was booked back after a refusal keeps its status when PayPal reports more
@@ -758,12 +756,26 @@ if (is_array($request)
       echo $mail_output;
     } else {
       // order is missing; a link whose shop order was removed has nothing left to do, PayPal stops repeating
-      $orphan_query = xtc_db_query("SELECT paypal_id
-                                      FROM ".TABLE_PAYPAL_PAYMENT."
-                                     WHERE payment_id = '".xtc_db_input((string)$payment_id)."'");
-      if ($orphan_query === false || xtc_db_num_rows($orphan_query) < 1) {
+      $orphan_query = xtc_db_query("SELECT p.orders_id,
+                                           o.orders_id AS order_found
+                                      FROM ".TABLE_PAYPAL_PAYMENT." p
+                                 LEFT JOIN ".TABLE_ORDERS." o
+                                           ON o.orders_id = p.orders_id
+                                     WHERE p.payment_id = '".xtc_db_input((string)$payment_id)."'");
+      if ($orphan_query === false) {
+        // a failed read decides nothing, PayPal delivers the event again
+        header("HTTP/1.0 503 Service Unavailable");
+        header("Status: 503 Service Unavailable");
+      } elseif (xtc_db_num_rows($orphan_query) < 1) {
         header("HTTP/1.0 404 Not Found");
         header("Status: 404 Not Found");
+      } else {
+        $orphan = xtc_db_fetch_array($orphan_query);
+        if ($orphan['order_found'] !== null) {
+          // the order is there, its lookup failed; PayPal delivers the event again
+          header("HTTP/1.0 503 Service Unavailable");
+          header("Status: 503 Service Unavailable");
+        }
       }
     }
   } else {
