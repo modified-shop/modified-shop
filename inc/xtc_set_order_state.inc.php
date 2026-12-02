@@ -56,7 +56,7 @@
     foreach ($states as $key => $values) {
       if (isset($from[$key])) {
         // a value in $from that is no state matches nothing
-        $start[$key] = array_map($state_value, (array)$from[$key]);
+        $start[$key] = array_map($state_value, (is_array($from[$key]) ? $from[$key] : array($from[$key])));
       }
       if (isset($to[$key])) {
         $target[$key] = $state_value($to[$key]);
