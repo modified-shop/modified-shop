@@ -52,13 +52,18 @@ if ($customer_info['customers_id'] != $_SESSION['customer_id']) {
 }
 
 // the order is shown in its own context, a running checkout gets its selection back after the payment block
+// the provider sessions are hidden as well, Klarna and PayPal express would drop them for the shown order
 $checkout_session = array();
-foreach (array('sendto', 'billto', 'shipping', 'payment', 'delivery_zone', 'billing_zone') as $checkout_key) {
+$checkout_provider_keys = array('klarna', 'paypal', 'paypal_payment_forbidden');
+foreach (array_merge(array('sendto', 'billto', 'shipping', 'payment', 'delivery_zone', 'billing_zone'), $checkout_provider_keys) as $checkout_key) {
   if (array_key_exists($checkout_key, $_SESSION)) {
     $checkout_session[$checkout_key] = $_SESSION[$checkout_key];
   }
 }
 clear_checkout_session();
+foreach ($checkout_provider_keys as $checkout_key) {
+  unset($_SESSION[$checkout_key]);
+}
 
 require_once (DIR_WS_CLASSES.'order.php');
 $order = new order((int)$_GET['order_id']);
@@ -106,6 +111,9 @@ if ($order->info['payment_method'] != '' && $order->info['payment_method'] != 'n
 
 // nothing of the shown order stays in the session
 clear_checkout_session();
+foreach ($checkout_provider_keys as $checkout_key) {
+  unset($_SESSION[$checkout_key]);
+}
 foreach ($checkout_session as $checkout_key => $checkout_value) {
   $_SESSION[$checkout_key] = $checkout_value;
 }
