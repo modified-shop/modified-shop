@@ -237,6 +237,10 @@
               )
           {
             foreach ($quote['methods'] as $methods) {
+              // a method without cost would reach PayPal as a free option
+              if (!isset($methods['cost'])) {
+                continue;
+              }
               if ($_SESSION['customers_status']['customers_status_show_price_tax'] == 0 || !isset($quote['tax'])) {
                 $quote['tax'] = 0;
               }
