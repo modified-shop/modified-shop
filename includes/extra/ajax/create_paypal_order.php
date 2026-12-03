@@ -36,6 +36,11 @@
       return false;
     }
     
+    // a page loaded before the block still shows the button
+    if ($paypal->is_payment_forbidden()) {
+      return false;
+    }
+
     if (!isset($_SESSION['cart'])
         || $_SESSION['cart']->count_contents() <= 0
         )

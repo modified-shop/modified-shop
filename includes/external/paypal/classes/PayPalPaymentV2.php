@@ -1205,10 +1205,7 @@
       // an own text reaches the customer on any page, also when the kept order left nothing to pay
       if ($message != '') {
         $messageStack->add_session('global', $message);
-      } elseif ($close_checkout === true) {
-        // the shopping cart shows no payment error, the text goes along as a message
-        $messageStack->add_session('global', TEXT_PAYPAL_PAYMENT_UNCONFIRMED_ERROR);
-      } else {
+      } elseif ($close_checkout !== true) {
         $_SESSION['paypal_payment_error'] = 'PAYMENT_UNCONFIRMED';
       }
       unset($_SESSION['paypal']);
@@ -1223,7 +1220,8 @@
         unset($_SESSION['payment']);
         unset($_SESSION['payment_nonce']);
         unset($_SESSION['tmp_oID']);
-        xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, '', 'SSL'));
+        // the notice goes in the link, so the shopping cart shows it also when the return came without the session cookie
+        xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, (($message == '') ? 'checkout_error=payment_unconfirmed' : ''), 'SSL'));
       }
 
       xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));

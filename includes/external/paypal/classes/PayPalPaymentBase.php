@@ -149,7 +149,7 @@ class PayPalPaymentBase extends PayPalCommon {
       $_SESSION['paypal_payment_forbidden'] = array();
     }
     
-    if (in_array($this->code, $_SESSION['paypal_payment_forbidden'])) {
+    if ($this->is_payment_forbidden()) {
       $this->enabled = false;
     }
     
@@ -180,6 +180,15 @@ class PayPalPaymentBase extends PayPalCommon {
   }
 
   
+  // a module that kept an order with an unconfirmed payment takes no further payment in this session
+  function is_payment_forbidden() {
+    return (isset($_SESSION['paypal_payment_forbidden'])
+            && is_array($_SESSION['paypal_payment_forbidden'])
+            && in_array($this->code, $_SESSION['paypal_payment_forbidden'])
+            );
+  }
+
+
   function is_enabled() {
     global $product;
 
@@ -223,7 +232,11 @@ class PayPalPaymentBase extends PayPalCommon {
       }      
     }
     
-    if ($this->enabled === true) {
+    // the buttons outside the checkout follow the same block as the checkout
+    if ($this->enabled === true
+        && !$this->is_payment_forbidden()
+        )
+    {
       $unallowed_modules_string = $_SESSION['customers_status']['customers_status_payment_unallowed'];
       $unallowed_modules_string = preg_replace("'[\r\n\s]+'", '', $unallowed_modules_string);
       $unallowed_modules = explode(',', strtoupper($unallowed_modules_string));
