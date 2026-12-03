@@ -63,7 +63,13 @@
     
     $express_payments = array('paypalexpress', 'paypalapplepay', 'paypalgooglepay');
 
-    $order = $paypal->set_order_object();
+    if (in_array($paypal->code, array('paypalapplepay', 'paypalgooglepay'), true)) {
+      $wallet_session = PayPalPaymentBase::begin_wallet_context($paypal->code);
+      $order = $paypal->set_order_object();
+      PayPalPaymentBase::end_wallet_context($wallet_session);
+    } else {
+      $order = $paypal->set_order_object();
+    }
 
     // rotate the nonce so every express attempt creates a fresh PayPal order
     if (in_array($paypal->code, $express_payments)) {

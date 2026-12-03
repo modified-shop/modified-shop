@@ -294,6 +294,40 @@ class PayPalPaymentBase extends PayPalCommon {
   }
 
 
+  // the wallet sheet is priced with its own payment method and the shipping quoted in it, a checkout running in
+  // the same session keeps its choices; end_wallet_context() restores them
+  static function begin_wallet_context($payment_method) {
+    $checkout_session = array();
+    foreach (array('sendto', 'billto', 'shipping', 'payment', 'delivery_zone', 'billing_zone') as $checkout_key) {
+      if (array_key_exists($checkout_key, $_SESSION)) {
+        $checkout_session[$checkout_key] = $_SESSION[$checkout_key];
+      }
+    }
+
+    $_SESSION['payment'] = $payment_method;
+    unset($_SESSION['shipping']);
+    if (isset($_SESSION['paypal'])
+        && is_array($_SESSION['paypal'])
+        && array_key_exists('shipping', $_SESSION['paypal'])
+        )
+    {
+      $_SESSION['shipping'] = $_SESSION['paypal']['shipping'];
+    }
+
+    return $checkout_session;
+  }
+
+
+  static function end_wallet_context($checkout_session) {
+    foreach (array('sendto', 'billto', 'shipping', 'payment', 'delivery_zone', 'billing_zone') as $checkout_key) {
+      unset($_SESSION[$checkout_key]);
+      if (array_key_exists($checkout_key, $checkout_session)) {
+        $_SESSION[$checkout_key] = $checkout_session[$checkout_key];
+      }
+    }
+  }
+
+
   function pre_confirmation_check() {
     global $order, $smarty, $total_weight, $total_count, $free_shipping;
     

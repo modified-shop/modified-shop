@@ -165,8 +165,12 @@ if ($payment_method != ''
       xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'payment_error=' . $paypal->code, 'NONSSL'));
     }
 
-    // sendto (shipping was already chosen interactively in the wallet sheet,
-    // $_SESSION['shipping'] is already set by ajax.php?ext=get_shipping_methods)
+    // the wallet paid, its sheet's shipping (ajax.php?ext=get_shipping_methods) becomes the one of the checkout
+    if (array_key_exists('shipping', $_SESSION['paypal'])) {
+      $_SESSION['shipping'] = $_SESSION['paypal']['shipping'];
+    }
+
+    // sendto
     $_SESSION['sendto'] = $paypal->get_shipping_address($_SESSION['customer_id'], $customers_data['delivery']);
     $_SESSION['delivery_zone'] = $shipping_address['country_iso_code_2'];
 

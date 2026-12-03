@@ -105,11 +105,20 @@
       }
     }
 
+    $wallet_session = null;
     try {
       unset($_SESSION['customer_id']);
       unset($_SESSION['sendto']);
       unset($_SESSION['billto']);
       unset($_SESSION['country_zone']);
+
+      // a wallet quotes with its own payment method, its shipping stays apart from a running checkout
+      if (isset($_SESSION['paypal']['payment_method'])
+          && in_array($_SESSION['paypal']['payment_method'], array('paypalapplepay', 'paypalgooglepay'), true)
+          )
+      {
+        $wallet_session = PayPalPaymentBase::begin_wallet_context($_SESSION['paypal']['payment_method']);
+      }
 
       // only PayPal's own callback understands a decline response, the wallets expect a purchase unit
       $is_paypal_callback = false;
@@ -343,6 +352,17 @@
         )
       );
     } finally {
+      if (is_array($wallet_session)) {
+        // the checkout takes the shipping chosen in the sheet only once the wallet paid
+        if (isset($_SESSION['paypal'])
+            && is_array($_SESSION['paypal'])
+            && array_key_exists('shipping', $_SESSION)
+            )
+        {
+          $_SESSION['paypal']['shipping'] = $_SESSION['shipping'];
+        }
+        PayPalPaymentBase::end_wallet_context($wallet_session);
+      }
       foreach (array('customer_id', 'sendto', 'billto', 'country_zone') as $session_key) {
         unset($_SESSION[$session_key]);
         if (array_key_exists($session_key, $session_backup)) {

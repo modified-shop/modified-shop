@@ -265,7 +265,9 @@
         $success_url = str_replace('&amp;', '&', xtc_href_link('callback/paypal/paypalwalletexpress.php', 'payment_method='.$paypal->code.'&'.xtc_session_name().'='.xtc_session_id(), 'SSL', false));
         $error_url = str_replace('&amp;', '&', xtc_href_link(FILENAME_SHOPPING_CART, 'payment_error='.$paypal->code, 'NONSSL'));
 
+        $wallet_session = PayPalPaymentBase::begin_wallet_context($paypal->code);
         $total = $paypal->calculate_total(1);
+        PayPalPaymentBase::end_wallet_context($wallet_session);
 
         if ($total > 0) {
           echo '
@@ -336,7 +338,9 @@
         $success_url = str_replace('&amp;', '&', xtc_href_link('callback/paypal/paypalwalletexpress.php', 'payment_method='.$paypal->code.'&'.xtc_session_name().'='.xtc_session_id(), 'SSL', false));
         $error_url = str_replace('&amp;', '&', xtc_href_link(FILENAME_SHOPPING_CART, 'payment_error='.$paypal->code, 'NONSSL'));
 
+        $wallet_session = PayPalPaymentBase::begin_wallet_context($paypal->code);
         $total = $paypal->calculate_total(1);
+        PayPalPaymentBase::end_wallet_context($wallet_session);
 
         if ($total > 0) {
             echo '
