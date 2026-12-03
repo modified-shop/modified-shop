@@ -36,6 +36,24 @@
       return false;
     }
     
+    // card and SEPA start their order without payment_method, the block applies to the module the customer selected
+    $selected_paypal = $paypal;
+    if (!isset($_GET['payment_method'])
+        && !isset($_POST['payment_method'])
+        && isset($_SESSION['payment'])
+        && is_string($_SESSION['payment'])
+        && $_SESSION['payment'] != $paypal->code
+        && in_array($_SESSION['payment'], $allowed_payment_methods, true)
+        )
+    {
+      $selected_paypal = new PayPalPaymentV2($_SESSION['payment']);
+    }
+
+    // a page loaded before the block still shows the button
+    if ($selected_paypal->is_payment_forbidden()) {
+      return false;
+    }
+
     if (!isset($_SESSION['cart'])
         || $_SESSION['cart']->count_contents() <= 0
         )

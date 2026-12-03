@@ -184,7 +184,8 @@ if (is_array($payment_modules->modules)) {
 
 // load the selected shipping module
 require_once (DIR_WS_CLASSES . 'shipping.php');
-$shipping_modules = new shipping($_SESSION['shipping']);
+// a rejected shipping quote of this request leaves the key unset
+$shipping_modules = new shipping((isset($_SESSION['shipping']) ? $_SESSION['shipping'] : ''));
 
 if (xtc_not_null(MODULE_ORDER_TOTAL_INSTALLED)) {
   $order_total_modules->process();
@@ -203,7 +204,7 @@ if (SHOW_IP_LOG == 'true') {
 //allow duty-note in checkout_confirmation
 $smarty->assign('DELIVERY_DUTY_INFO', $main->getDeliveryDutyInfo($order->delivery['country']['iso_code_2']));
 
-if ($_SESSION['shipping'] !== false) {
+if (!isset($_SESSION['shipping']) || $_SESSION['shipping'] !== false) {
   $smarty->assign('DELIVERY_LABEL', xtc_address_format($order->delivery['format_id'], $order->delivery, 1, ' ', '<br />'));
   $smarty->assign('SHIPPING_ADDRESS_EDIT', xtc_href_link(FILENAME_CHECKOUT_SHIPPING_ADDRESS, '', 'SSL'));
 }
