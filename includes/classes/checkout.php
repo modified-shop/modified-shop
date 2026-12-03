@@ -18,10 +18,10 @@
    */
   class checkout {
 
-    // forms of $_SESSION['shipping']
+    // forms of $_SESSION['shipping'], they say what is stored, not whether the cart needs shipping
     const SHIPPING_OPEN = 'open';         // not set, nothing chosen
-    const SHIPPING_NONE = 'none';         // false, the order needs no shipping
-    const SHIPPING_PENDING = 'pending';   // '', shipping is needed and PayPal chooses it later
+    const SHIPPING_NONE = 'none';         // false: a virtual cart, or no module serves the address
+    const SHIPPING_PENDING = 'pending';   // '': placeholder of the PayPal and Klarna flows, nothing selected
     const SHIPPING_SELECTED = 'selected'; // array with id, title and cost
 
     /**
@@ -83,7 +83,7 @@
     /**
      * Which form the shipping key has
      *
-     * Any other value counts as open, for example a bare shipping id without a quote.
+     * Any other value counts as open, for example a shipping id without a quote.
      *
      * @return string one of the SHIPPING_* constants
      */
@@ -97,7 +97,12 @@
       if ($_SESSION['shipping'] === '') {
         return self::SHIPPING_PENDING;
       }
-      if (is_array($_SESSION['shipping'])) {
+      if (is_array($_SESSION['shipping'])
+          && isset($_SESSION['shipping']['id'])
+          && isset($_SESSION['shipping']['title'])
+          && isset($_SESSION['shipping']['cost'])
+          )
+      {
         return self::SHIPPING_SELECTED;
       }
       return self::SHIPPING_OPEN;
@@ -140,7 +145,7 @@
      * @return string|null 'no_payment' if the credit covers the order, null if none is chosen
      */
     function get_payment() {
-      if (!isset($_SESSION['payment'])) {
+      if (!isset($_SESSION['payment']) || !is_scalar($_SESSION['payment'])) {
         return null;
       }
       return (string)$_SESSION['payment'];
@@ -158,11 +163,11 @@
     }
 
     /**
-     * @return string empty if the customer wrote none
+     * @return string|null null if none is stored
      */
     function get_comments() {
-      if (!isset($_SESSION['comments'])) {
-        return '';
+      if (!isset($_SESSION['comments']) || !is_scalar($_SESSION['comments'])) {
+        return null;
       }
       return (string)$_SESSION['comments'];
     }
