@@ -185,13 +185,17 @@ class micropayment_method extends micropayment_helper
         return false;
     }
 
-    // the payment state the callback set; false when the order does not exist, null when it cannot be read
+    // the payment state the callback set, for an order without one, as from before the update, the state its logged
+    // events stand for; false when the order does not exist, null when it cannot be read
     function getPaymentState($orderId)
     {
         require_once(DIR_FS_INC.'xtc_get_order_state.inc.php');
 
         $state = xtc_get_order_state($orderId);
         if ($state !== false) {
+            if ($state['payment'] === (int)ORDER_PAYMENT_STATE_NONE) {
+                return micropayment_helper::getLoggedPaymentState($orderId);
+            }
             return $state['payment'];
         }
 

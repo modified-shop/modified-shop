@@ -273,4 +273,47 @@ class micropayment_helper
         return null;
     }
 
+    // the payment state the processed events of an order stand for: billing is the payment, a storno ends an init,
+    // whatever order they came in; none without such an event, null when the log cannot be read. Without the processed
+    // column every logged event counts, the versions before it handled each event they logged. Only the events after
+    // the handover count, an order removed without its log may have left rows under the same id
+    static function getLoggedPaymentState($orderId)
+    {
+        require_once(DIR_FS_INC.'xtc_get_order_state.inc.php');
+
+        $column_query = xtc_db_query("SHOW COLUMNS FROM `micropayment_log` LIKE 'processed'");
+        if ($column_query === false) {
+            return null;
+        }
+        $processed = (xtc_db_num_rows($column_query) > 0);
+
+        $event_query = xtc_db_query(
+            sprintf(
+                'SELECT `function` FROM `micropayment_log` WHERE `order_id` = "%1$s" AND `function` IN ("billing", "init", "storno")%2$s AND `id` > (SELECT IFNULL(MAX(`id`), 0) FROM `micropayment_log` WHERE `order_id` = "%1$s" AND `function` = "new")',
+                (int)$orderId,
+                ($processed ? ' AND `processed` = 1' : '')
+            )
+        );
+        if ($event_query === false) {
+            return null;
+        }
+
+        $events = array();
+        while ($event = xtc_db_fetch_array($event_query)) {
+            $events[$event['function']] = true;
+        }
+
+        if (isset($events['billing'])) {
+            return (int)ORDER_PAYMENT_STATE_CAPTURED;
+        }
+        if (isset($events['storno'])) {
+            return (int)ORDER_PAYMENT_STATE_DECLINED;
+        }
+        if (isset($events['init'])) {
+            return (int)ORDER_PAYMENT_STATE_AUTHORIZED;
+        }
+
+        return (int)ORDER_PAYMENT_STATE_NONE;
+    }
+
 }
