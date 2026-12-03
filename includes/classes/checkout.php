@@ -15,19 +15,21 @@
    *
    * The class has no data of its own. Every method reads or writes $_SESSION, so code that
    * still uses the keys directly sees the same values as code that uses this class.
+   * A value that is not scalar, such as an array from POST data, counts as not set when it is
+   * read, and a setter given one removes the key.
    */
   class checkout {
 
     // forms of $_SESSION['shipping'], they say what is stored, not whether the cart needs shipping
     const SHIPPING_OPEN = 'open';         // not set, nothing chosen
-    const SHIPPING_NONE = 'none';         // false: a virtual cart, or no module serves the address
+    const SHIPPING_NONE = 'none';         // false: no shipping stored, as for a virtual cart; methods may still be offered
     const SHIPPING_PENDING = 'pending';   // '': placeholder of the PayPal and Klarna flows, nothing selected
     const SHIPPING_SELECTED = 'selected'; // array with id, title and cost
 
     /**
      * Address book id of the delivery address
      *
-     * @return integer|boolean|null false if the order needs no delivery address, null if none is chosen
+     * @return integer|boolean|null false as the shop stores it for a virtual cart, null if none is chosen
      */
     function get_delivery_address() {
       if (!isset($_SESSION['sendto'])) {
@@ -36,6 +38,9 @@
       if ($_SESSION['sendto'] === false) {
         return false;
       }
+      if (!is_scalar($_SESSION['sendto'])) {
+        return null;
+      }
       return (int)$_SESSION['sendto'];
     }
 
@@ -43,6 +48,10 @@
      * @param integer $address_book_id
      */
     function set_delivery_address($address_book_id) {
+      if (!is_scalar($address_book_id)) {
+        unset($_SESSION['sendto']);
+        return;
+      }
       $_SESSION['sendto'] = (int)$address_book_id;
     }
 
@@ -63,7 +72,7 @@
      * @return integer|null null if none is chosen
      */
     function get_billing_address() {
-      if (!isset($_SESSION['billto'])) {
+      if (!isset($_SESSION['billto']) || !is_scalar($_SESSION['billto'])) {
         return null;
       }
       return (int)$_SESSION['billto'];
@@ -73,6 +82,10 @@
      * @param integer $address_book_id
      */
     function set_billing_address($address_book_id) {
+      if (!is_scalar($address_book_id)) {
+        unset($_SESSION['billto']);
+        return;
+      }
       $_SESSION['billto'] = (int)$address_book_id;
     }
 
@@ -124,6 +137,10 @@
      * @param array $shipping id, title and cost
      */
     function set_shipping($shipping) {
+      if (!is_array($shipping)) {
+        unset($_SESSION['shipping']);
+        return;
+      }
       $_SESSION['shipping'] = $shipping;
     }
 
@@ -155,6 +172,10 @@
      * @param string $payment class name of the payment module
      */
     function set_payment($payment) {
+      if (!is_scalar($payment)) {
+        unset($_SESSION['payment']);
+        return;
+      }
       $_SESSION['payment'] = (string)$payment;
     }
 
@@ -176,6 +197,10 @@
      * @param string $comments prepared input
      */
     function set_comments($comments) {
+      if (!is_scalar($comments)) {
+        unset($_SESSION['comments']);
+        return;
+      }
       $_SESSION['comments'] = (string)$comments;
     }
 
@@ -187,7 +212,7 @@
      * @return integer|null id of the redeemed coupon
      */
     function get_coupon_id() {
-      if (!isset($_SESSION['cc_id'])) {
+      if (!isset($_SESSION['cc_id']) || !is_scalar($_SESSION['cc_id'])) {
         return null;
       }
       return (int)$_SESSION['cc_id'];
@@ -199,7 +224,7 @@
      * @return string|null
      */
     function get_attempt_key() {
-      if (!isset($_SESSION['payment_nonce'])) {
+      if (!isset($_SESSION['payment_nonce']) || !is_scalar($_SESSION['payment_nonce'])) {
         return null;
       }
       return (string)$_SESSION['payment_nonce'];
@@ -221,6 +246,10 @@
      * @param integer $orders_id
      */
     function set_order_id($orders_id) {
+      if (!is_scalar($orders_id)) {
+        unset($_SESSION['tmp_oID']);
+        return;
+      }
       $_SESSION['tmp_oID'] = (int)$orders_id;
     }
 
