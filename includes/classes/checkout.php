@@ -16,7 +16,8 @@
    * The class has no data of its own. Every method reads or writes $_SESSION, so code that
    * still uses the keys directly sees the same values as code that uses this class.
    * A value that is not scalar, such as an array from POST data, counts as not set when it is
-   * read, and a setter given one removes the key.
+   * read, and a setter given one removes the key. The shipping key holds an array and follows
+   * get_shipping_state() instead.
    */
   class checkout {
 
@@ -48,6 +49,10 @@
      * @param integer $address_book_id
      */
     function set_delivery_address($address_book_id) {
+      if ($address_book_id === false) {
+        $this->set_no_delivery_address();
+        return;
+      }
       if (!is_scalar($address_book_id)) {
         unset($_SESSION['sendto']);
         return;
@@ -246,7 +251,8 @@
      * @param integer $orders_id
      */
     function set_order_id($orders_id) {
-      if (!is_scalar($orders_id)) {
+      // the same check as get_order_id(), so an empty value is not stored as order 0
+      if (!is_numeric($orders_id)) {
         unset($_SESSION['tmp_oID']);
         return;
       }
