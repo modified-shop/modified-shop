@@ -463,6 +463,19 @@ if (is_array($request)
         
         if ($check['payment_class'] == 'paypalpui') {
           $paypal->FinishOrderPui($check['orders_id'], $PayPalOrder);
+
+          // a late return may have completed the checkout since the order was read; it reads the records after its
+          // own write, this delivery reads the mail state after its record, so one of both sends the mail
+          $send_query = xtc_db_query("SELECT send_order
+                                        FROM ".TABLE_PAYPAL_PAYMENT."
+                                       WHERE paypal_id = '".(int)$check['paypal_id']."'");
+          if ($send_query !== false && xtc_db_num_rows($send_query) > 0) {
+            $send = xtc_db_fetch_array($send_query);
+            $check['send_order'] = $send['send_order'];
+          } else {
+            // without the mail state neither side may send, PayPal delivers the event again
+            $recovery_pending = true;
+          }
         } elseif ($request['event_type'] != 'CHECKOUT.PAYMENT-APPROVAL.REVERSED'
                   && ($check['transaction_id'] == '' || (int)$check['send_order'] < 0)
                   )

@@ -426,6 +426,7 @@ class paypalpui extends PayPalPaymentV2 {
       }
     }
     
+    $link = false;
     $link_query = xtc_db_query("SELECT paypal_id
                                   FROM ".TABLE_PAYPAL_PAYMENT."
                                  WHERE payment_id = '".xtc_db_input($_SESSION['paypal']['OrderID'])."'
@@ -452,9 +453,78 @@ class paypalpui extends PayPalPaymentV2 {
       xtc_db_perform(TABLE_PAYPAL_PAYMENT, $sql_data_array);
     }
 
-    $this->update_order('Order ID: '.$_SESSION['paypal']['OrderID'], $status_id, $insert_id);
+    // a late return: the webhook recorded an event of this order already and PayPal does not deliver it again, so an
+    // event that sets a status decides it and the order mail goes out here; read after the link update, while the
+    // webhook reads the mail state after its record, so one of both sends the mail
+    $notified = 0;
+    $keep_status = false;
+    $events = (is_array($link) ? $this->webhook_events($insert_id) : false);
+    if ($events === null) {
+      // the return decides as before, a decision the webhook handled already stays unseen
+      $this->LoggingManager->log('WARNING', 'Webhook events not read', array('orders_id' => (int)$insert_id));
+    } elseif (is_array($events) && (int)$events['events'] > 0) {
+      $keep_status = ((int)$events['deciding'] > 0);
+
+      if (is_object($PayPalOrder)
+          && isset($PayPalOrder->status)
+          && $PayPalOrder->status == 'COMPLETED'
+          && isset($PayPalOrder->purchase_units[0]->payments->captures[0]->status)
+          && $PayPalOrder->purchase_units[0]->payments->captures[0]->status == 'COMPLETED'
+          )
+      {
+        // the same claim as in the webhook, only one of both sends
+        xtc_db_query("UPDATE ".TABLE_PAYPAL_PAYMENT."
+                         SET send_order = 3
+                       WHERE paypal_id = '".(int)$link['paypal_id']."'
+                         AND send_order = 1", 'db_link', $sending_info);
+        if (is_array($sending_info) && $sending_info['success'] === true && (int)$sending_info['affected_rows'] == 1) {
+          require_once(DIR_FS_INC.'send_order_mail.inc.php');
+          $customer_mail_sent = false;
+          $mail_processed = send_order_mail($insert_id, false, false, $customer_mail_sent);
+          xtc_db_query("UPDATE ".TABLE_PAYPAL_PAYMENT."
+                           SET send_order = '".(($mail_processed === true) ? 0 : 2)."'
+                         WHERE paypal_id = '".(int)$link['paypal_id']."'");
+          $notified = (($customer_mail_sent === true) ? 1 : 0);
+          if ($mail_processed !== true) {
+            // no delivery of a handled event follows, the merchant sends the mail
+            $this->LoggingManager->log('ERROR', 'Order mail not sent', array('orders_id' => (int)$insert_id));
+          }
+        } elseif (!is_array($sending_info) || $sending_info['success'] !== true) {
+          $this->LoggingManager->log('ERROR', 'Order mail not sent', array('orders_id' => (int)$insert_id));
+        }
+      } elseif (!is_object($PayPalOrder) || !isset($PayPalOrder->status)) {
+        // without the order the mail stays pending, a later capture event still sends it
+        $this->LoggingManager->log('ERROR', 'Order mail pending', array('orders_id' => (int)$insert_id));
+      }
+    }
+
+    if ($keep_status === true) {
+      // the status is the webhook's, applied or about to be applied; the return only adds its entry
+      $this->add_order_history('Order ID: '.$_SESSION['paypal']['OrderID'], $insert_id, $notified);
+    } else {
+      $this->update_order('Order ID: '.$_SESSION['paypal']['OrderID'], $status_id, $insert_id, $notified);
+    }
     unset($_SESSION['paypal']);
     unset($_SESSION['paypal_payment_forbidden']);
+  }
+
+
+  // the events of the order the webhook recorded, which it does only after the checkout window; null when they cannot
+  // be read. deciding counts those that set a status, applied or still being applied
+  private function webhook_events($orders_id) {
+    if ($this->get_config('PAYPAL_WEBHOOK_EVENT_TABLE', false) != '1') {
+      return false;
+    }
+
+    $events_query = xtc_db_query("SELECT COUNT(*) AS events,
+                                         IFNULL(SUM(orders_status >= 0), 0) AS deciding
+                                    FROM ".TABLE_PAYPAL_WEBHOOK_EVENT."
+                                   WHERE orders_id = '".(int)$orders_id."'");
+    if ($events_query === false || xtc_db_num_rows($events_query) < 1) {
+      return null;
+    }
+
+    return xtc_db_fetch_array($events_query);
   }
 
 
