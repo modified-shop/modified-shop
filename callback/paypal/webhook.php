@@ -460,7 +460,8 @@ if (is_array($request)
         header("Status: 503 Service Unavailable");
       } elseif ($version == 2) {
         $PayPalOrder = $paypal->GetOrder($check['payment_id']);
-        
+        $mail_blocked = false;
+
         if ($check['payment_class'] == 'paypalpui') {
           $paypal->FinishOrderPui($check['orders_id'], $PayPalOrder);
 
@@ -474,7 +475,24 @@ if (is_array($request)
             $check['send_order'] = $send['send_order'];
           } else {
             // without the mail state neither side may send, PayPal delivers the event again
+            $mail_blocked = true;
             $recovery_pending = true;
+          }
+
+          if ($mail_blocked === false
+              && is_object($PayPalOrder)
+              && isset($PayPalOrder->status)
+              && $PayPalOrder->status == 'COMPLETED'
+              && in_array((int)$check['send_order'], array(1, 2), true)
+              && $paypal->pui_instructions_saved($check['orders_id']) !== true
+              )
+          {
+            // the mail shows the bank details and waits for them, the status does not; PayPal delivers the event
+            // again, as after a failed mail
+            $paypal->LoggingManager->log('ERROR', 'Order mail pending', array('orders_id' => (int)$check['orders_id'], 'reason' => 'payment instructions not saved'));
+            $mail_blocked = true;
+            header("HTTP/1.0 503 Service Unavailable");
+            header("Status: 503 Service Unavailable");
           }
         } elseif ($request['event_type'] != 'CHECKOUT.PAYMENT-APPROVAL.REVERSED'
                   && ($check['transaction_id'] == '' || (int)$check['send_order'] < 0)
@@ -498,7 +516,9 @@ if (is_array($request)
           }
         }
 
-        if (is_object($PayPalOrder)
+        if ($mail_blocked === true) {
+          // a later delivery sends the mail
+        } elseif (is_object($PayPalOrder)
             && isset($PayPalOrder->status)
             && $PayPalOrder->status == 'COMPLETED'
             && in_array((int)$check['send_order'], array(1, 2), true)

@@ -1585,7 +1585,8 @@
       $check_query = xtc_db_query("SELECT *
                                      FROM ".TABLE_PAYPAL_INSTRUCTIONS."
                                     WHERE orders_id = '".(int)$order_id."'");
-      if (xtc_db_num_rows($check_query) < 1) {
+      // a failed read stores nothing, a second row would follow
+      if ($check_query !== false && xtc_db_num_rows($check_query) < 1) {
         if (!is_object($PayPalOrder)) {
           $OrderID = $this->getOrderID($order_id);
           if ($OrderID != '') {
@@ -1623,6 +1624,17 @@
           return $PayPalOrder;
         }
       }
+    }
+
+
+    // the order mail of Pay upon Invoice shows the stored bank details, false also when they cannot be read
+    function pui_instructions_saved($order_id) {
+      $check_query = xtc_db_query("SELECT orders_id
+                                     FROM ".TABLE_PAYPAL_INSTRUCTIONS."
+                                    WHERE orders_id = '".(int)$order_id."'
+                                    LIMIT 1");
+
+      return ($check_query !== false && xtc_db_num_rows($check_query) > 0);
     }
 
 
