@@ -1162,7 +1162,8 @@
           if (isset($_SESSION['disable_products']) && count($_SESSION['disable_products']) > 0) {
             xtc_db_query("UPDATE ".TABLE_PRODUCTS."
                              SET products_status = '0'
-                           WHERE products_id IN (".implode(', ', array_map('intval', $_SESSION['disable_products'])).")");
+                           WHERE products_id IN (".implode(', ', array_map('intval', $_SESSION['disable_products'])).")
+                             AND products_quantity < 1");
           }
           $_SESSION['disable_products'] = array();
 

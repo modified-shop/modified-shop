@@ -432,34 +432,21 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
         $stock_query = xtc_db_query($stock_query_raw);
         $stock_values = xtc_db_fetch_array($stock_query);
       } else {
-        // without the download check the update below books the line and its rest is read after it
         $stock_values = false;
       }
 
-      // do not decrement quantities if products_attributes_filename exists, a failed check books nothing
-      if (!$stock_download_check
-          || (is_array($stock_values) && !$stock_values['products_attributes_filename'])
-          )
-      {
-        // one statement, so two checkouts at the same time both take their units
-        xtc_db_query("UPDATE ".TABLE_PRODUCTS."
-                         SET products_quantity = products_quantity - ".(int)$order->products[$i]['qty']."
-                       WHERE products_id = '".xtc_get_prid($order->products[$i]['id'])."'");
-
-        // read after the update, so the last of two checkouts at the same time sees the sell-out; only the
-        // switch-off of a sold-out product needs the rest
-        $stock_values = false;
-        if (STOCK_CHECKOUT_UPDATE_PRODUCTS_STATUS == 'true') {
-          $stock_query = xtc_db_query("SELECT products_quantity
-                                         FROM ".TABLE_PRODUCTS."
-                                        WHERE products_id = '".xtc_get_prid($order->products[$i]['id'])."'");
-          $stock_values = xtc_db_fetch_array($stock_query);
+      // a failed download check books nothing
+      if (!$stock_download_check || is_array($stock_values)) {
+        // do not decrement quantities if products_attributes_filename exists
+        if (!$stock_download_check || !$stock_values['products_attributes_filename']) {
+          // one statement, so two checkouts at the same time both take their units
+          xtc_db_query("UPDATE ".TABLE_PRODUCTS."
+                           SET products_quantity = products_quantity - ".(int)$order->products[$i]['qty']."
+                         WHERE products_id = '".xtc_get_prid($order->products[$i]['id'])."'");
         }
-      }
 
-      if (is_array($stock_values)) {
-        $stock_left = $stock_values['products_quantity'];
-        if (($stock_left < 1) && (STOCK_CHECKOUT_UPDATE_PRODUCTS_STATUS == 'true')) {
+        // the switch-off checks the stock in its own statement, so no separate read decides it
+        if (STOCK_CHECKOUT_UPDATE_PRODUCTS_STATUS == 'true') {
           $_SESSION['disable_products'][] = xtc_get_prid($order->products[$i]['id']);
         }
       }
@@ -674,7 +661,8 @@ if (!$tmp) {
   if (count($_SESSION['disable_products']) > 0) {
     xtc_db_query("UPDATE ".TABLE_PRODUCTS."
                      SET products_status = '0'
-                   WHERE products_id IN (".implode(', ', $_SESSION['disable_products']).")");
+                   WHERE products_id IN (".implode(', ', $_SESSION['disable_products']).")
+                     AND products_quantity < 1");
   }
   
   // apply customers gv
