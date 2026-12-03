@@ -155,7 +155,56 @@ class micropayment_method extends micropayment_helper
 
     function before_process()
     {
+        global $messageStack;
+
+        // a return completes the order only after the callback processed the payment or the prepayment details
+        if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
+            $payment_state = $this->getPaymentState((int)$_SESSION['tmp_oID']);
+
+            if ($payment_state === null) {
+                // the order and the choice stay, sending the confirmation again only reads the state again
+                require_once(DIR_FS_CATALOG.'lang/'.$_SESSION['language'].'/modules/payment/mcp_service.php');
+                $messageStack->add_session('checkout_confirmation', MODULE_PAYMENT_MCP_SERVICE_TEXT_PAYMENT_CHECK_FAILED);
+                xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_CONFIRMATION, 'conditions=true', 'SSL'));
+            }
+
+            // a missing order is left to checkout_process.php
+            if ($payment_state !== false
+                && !in_array($payment_state, array((int)ORDER_PAYMENT_STATE_AUTHORIZED, (int)ORDER_PAYMENT_STATE_CAPTURED), true)
+                )
+            {
+                // the payment page starts a new checkout, a later return from micropayment needs the customer's choice
+                unset($_SESSION['payment']);
+
+                require_once(DIR_FS_CATALOG.'lang/'.$_SESSION['language'].'/modules/payment/mcp_service.php');
+                $messageStack->add_session('checkout_payment', MODULE_PAYMENT_MCP_SERVICE_TEXT_PAYMENT_OPEN);
+                xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, '', 'SSL'));
+            }
+        }
+
         return false;
+    }
+
+    // the payment state the callback set, for an order without one, as from before the update, the state its logged
+    // events stand for; false when the order does not exist, null when it cannot be read
+    function getPaymentState($orderId)
+    {
+        require_once(DIR_FS_INC.'xtc_get_order_state.inc.php');
+
+        $state = xtc_get_order_state($orderId);
+        if ($state !== false) {
+            if ($state['payment'] === (int)ORDER_PAYMENT_STATE_NONE) {
+                return micropayment_helper::getLoggedPaymentState($orderId);
+            }
+            return $state['payment'];
+        }
+
+        $check_query = xtc_db_query("SELECT orders_id FROM ".TABLE_ORDERS." WHERE orders_id = '".(int)$orderId."'");
+        if ($check_query !== false && xtc_db_num_rows($check_query) < 1) {
+            return false;
+        }
+
+        return null;
     }
 
     function _after_process()

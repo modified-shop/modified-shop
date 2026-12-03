@@ -371,7 +371,15 @@ class micropayment_callback
 
         // a redelivery gets the same answer, its effects are not repeated
         $processed_column = $this->checkProcessedColumn();
+        if ($processed_column === null) {
+            // without the check a redelivery would be handled again
+            $this->exitWithError(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_DATABASE_ERROR);
+        }
         if ($processed_column && $this->isProcessedEvent($function)) {
+            // a delivery after a failed state write sets it now, history and mails are not repeated
+            if (!$this->setPaymentState($function, true)) {
+                $this->exitWithError(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_DATABASE_ERROR);
+            }
             $this->returnStatus = self::STATUS_OK;
             if (in_array($function, array(self::FUNCTION_BILLING, self::FUNCTION_INIT), true)) {
                 $this->returnUrl = xtc_href_link(FILENAME_CHECKOUT_PROCESS, '', 'SSL',true);
@@ -380,7 +388,7 @@ class micropayment_callback
         }
 
         // logged before it is handled, cleanup and payment selection keep an order with a running event
-        $log_id = $this->addToMicropaymentLog();
+        $log_id = $this->addToMicropaymentLog($processed_column);
         if ($log_id === false) {
             $this->exitWithError(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_DATABASE_ERROR);
         }
@@ -588,22 +596,30 @@ class micropayment_callback
         if ($this->writeFailed) {
             $this->exitWithError(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_DATABASE_ERROR);
         }
+        // the return completes the checkout only with this state, see micropayment_method::before_process()
+        $state_saved = ($this->returnStatus != self::STATUS_OK || $this->setPaymentState($function));
         // expire removed the log
         if ($processed_column && $this->returnStatus == self::STATUS_OK && $function != self::FUNCTION_EXPIRE) {
             xtc_db_query(sprintf('UPDATE `micropayment_log` SET `processed` = 1 WHERE `id` = "%s"', (int)$log_id));
         }
+        // the event is marked, its next delivery only sets the state
+        if ($processed_column && $state_saved !== true) {
+            $this->exitWithError(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_DATABASE_ERROR);
+        }
         return true;
     }
 
-    function addToMicropaymentLog()
+    function addToMicropaymentLog($processed_column = false)
     {
         $log_query = xtc_db_query(
             sprintf(
-                'INSERT INTO micropayment_log (`order_id`,`auth`,`amount`,`function`) VALUES ("%s","%s","%s","%s")',
+                'INSERT INTO micropayment_log (`order_id`,`auth`,`amount`,`function`%s) VALUES ("%s","%s","%s","%s"%s)',
+                ($processed_column ? ',`processed`' : ''),
                 xtc_db_prepare_input($this->getParam('orderid',self::REGEX_INTEGER)),
                 xtc_db_prepare_input($this->getParam('auth',self::REGEX_SIMPLE_TEXT)),
                 xtc_db_prepare_input($this->getParam('amount',self::REGEX_INTEGER)),
-                xtc_db_prepare_input($this->getParam('function',$this->allowedFunctions))
+                xtc_db_prepare_input($this->getParam('function',$this->allowedFunctions)),
+                ($processed_column ? ',0' : '')
             )
         );
         return ($log_query !== false) ? xtc_db_insert_id() : false;
@@ -622,15 +638,31 @@ class micropayment_callback
         return null;
     }
 
-    // older rows record attempts, the column marks the handled events
+    // older rows record attempts, the column marks the handled events; null when the table cannot be read
     function checkProcessedColumn()
     {
         $check_query = xtc_db_query("SHOW COLUMNS FROM `micropayment_log` LIKE 'processed'");
-        if (xtc_db_num_rows($check_query) < 1) {
-            xtc_db_query("ALTER TABLE `micropayment_log` ADD `processed` TINYINT(1) NOT NULL DEFAULT 0");
-            $check_query = xtc_db_query("SHOW COLUMNS FROM `micropayment_log` LIKE 'processed'");
+        if ($check_query === false) {
+            return null;
         }
-        return (xtc_db_num_rows($check_query) > 0);
+        if (xtc_db_num_rows($check_query) < 1) {
+            // the versions before the column logged an event before they handled it, without checking the writes;
+            // the default marks their rows in the same statement: reported, but a redelivery is handled again
+            xtc_db_query("ALTER TABLE `micropayment_log` ADD `processed` TINYINT(1) NOT NULL DEFAULT 2");
+            $check_query = xtc_db_query("SHOW COLUMNS FROM `micropayment_log` LIKE 'processed'");
+            if ($check_query === false) {
+                return null;
+            }
+        }
+        $column = xtc_db_fetch_array($check_query);
+        if (!is_array($column)) {
+            return false;
+        }
+        // a row written without the column is not handled
+        if ((string)$column['Default'] !== '0') {
+            xtc_db_query("ALTER TABLE `micropayment_log` ALTER `processed` SET DEFAULT 0");
+        }
+        return true;
     }
 
     // the event workflow allows these once per transaction, an identical one is a redelivery
@@ -744,6 +776,62 @@ class micropayment_callback
             $this->getParam('function',self::REGEX_SIMPLE_TEXT)
         );
         exit();
+    }
+
+    // billing is the payment, init the prepayment micropayment accepted, storno ends one before its payment;
+    // a captured payment keeps its state, the other events change only the order status. The state is the one the
+    // event and the processed events of the order stand for, a repair takes only the processed ones. False when the
+    // order does not have the state afterwards
+    function setPaymentState($function, $repair = false)
+    {
+        require_once(DIR_FS_INC.'xtc_set_order_state.inc.php');
+
+        $states = array(
+            self::FUNCTION_BILLING => ORDER_PAYMENT_STATE_CAPTURED,
+            self::FUNCTION_INIT    => ORDER_PAYMENT_STATE_AUTHORIZED,
+            self::FUNCTION_STORNO  => ORDER_PAYMENT_STATE_DECLINED,
+        );
+        if (!isset($states[$function])) {
+            return true;
+        }
+
+        $order_id = $this->getParam('orderid',self::REGEX_INTEGER);
+        $reference = 'micropayment '.$function.' '.$this->getParam('auth',self::REGEX_SIMPLE_TEXT);
+        // the processed events count as well, also one whose state is still missing; a redelivery is one of them
+        $target = micropayment_helper::getLoggedPaymentState($order_id, (($repair === true) ? '' : $function));
+        if ($target === null) {
+            return false;
+        }
+        if ($target === (int)ORDER_PAYMENT_STATE_NONE) {
+            return true;
+        }
+        if ($repair === true || $target !== (int)$states[$function]) {
+            $reference .= ' (state from the processed events)';
+        }
+
+        // a storno ends the prepayment, an init delivered after it does not open it again
+        $from = array();
+        $accepted = array($target, (int)ORDER_PAYMENT_STATE_CAPTURED);
+        if ($target === (int)ORDER_PAYMENT_STATE_AUTHORIZED) {
+            $from = array('payment' => array(
+                ORDER_PAYMENT_STATE_NONE,
+                ORDER_PAYMENT_STATE_REQUESTED,
+                ORDER_PAYMENT_STATE_CUSTOMER_ACTION,
+                ORDER_PAYMENT_STATE_UNKNOWN,
+                ORDER_PAYMENT_STATE_IN_REVIEW,
+                ORDER_PAYMENT_STATE_AUTHORIZED,
+            ));
+            $accepted[] = (int)ORDER_PAYMENT_STATE_DECLINED;
+        }
+        xtc_set_order_state($order_id, $from, array('payment' => $target), 'callback', $reference);
+
+        // read back, the setter also answers false for a state that was there already
+        $state = xtc_get_order_state($order_id);
+        if ($state === false) {
+            return false;
+        }
+
+        return in_array($state['payment'], $accepted, true);
     }
 
     // xtc_db_query() reports a failed statement only by its result
