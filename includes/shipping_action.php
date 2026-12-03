@@ -74,6 +74,10 @@
               if (isset($redirect_link) && $redirect_link != '') {
                 xtc_redirect($redirect_link);
               }
+            } else {
+              // without title and cost the posted id would stay and pass as a selection
+              unset ($_SESSION['shipping']);
+              $smarty->assign('error_message', ERROR_CHECKOUT_SHIPPING_NO_METHOD);
             }
           }
         } else {
