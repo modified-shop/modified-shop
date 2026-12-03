@@ -1252,8 +1252,9 @@ class PayPalPaymentBase extends PayPalCommon {
 
   // id of the new history entry or false; the status goes first, writing it twice does no harm;
   // with $together a failed entry sets the previous status again, for a caller that is called again for both;
-  // with $expected_status the status is written only while the order still has it, -1 and nothing written otherwise
-  function update_order($comment, $orders_status, $orders_id, $notified = 0, $together = false, $expected_status = null) {
+  // with $expected_status the status is written only while the order still has it, -1 and nothing written otherwise;
+  // $unless_decided adds that no webhook event that sets a status is recorded for the order
+  function update_order($comment, $orders_status, $orders_id, $notified = 0, $together = false, $expected_status = null, $unless_decided = false) {
     $previous = false;
     if ($expected_status !== null) {
       $previous = array('orders_status' => (int)$expected_status);
@@ -1269,14 +1270,23 @@ class PayPalPaymentBase extends PayPalCommon {
     $history_info = null;
     if ($together === false || is_array($previous)) {
       $guarded = ($expected_status !== null && (int)$expected_status != (int)$orders_status);
+      $guard = '';
+      if ($guarded === true) {
+        $guard = " AND orders_status = '".(int)$expected_status."'";
+        if ($unless_decided === true) {
+          $guard .= " AND NOT EXISTS (SELECT 1
+                                        FROM ".TABLE_PAYPAL_WEBHOOK_EVENT."
+                                       WHERE orders_id = '".(int)$orders_id."'
+                                         AND orders_status >= 0)";
+        }
+      }
       xtc_db_query("UPDATE ".TABLE_ORDERS."
                        SET orders_status = '".(int)$orders_status."',
                            last_modified = now()
-                     WHERE orders_id = '".(int)$orders_id."'".
-                           (($guarded === true) ? " AND orders_status = '".(int)$expected_status."'" : ""), 'db_link', $status_info);
+                     WHERE orders_id = '".(int)$orders_id."'".$guard, 'db_link', $status_info);
       $status_saved = (is_array($status_info) && $status_info['success'] === true);
       if ($status_saved === true && $guarded === true && (int)$status_info['affected_rows'] < 1) {
-        // the status changed since it was read, it stays
+        // the status changed since it was read or an event decides it, it stays
         return -1;
       }
     }

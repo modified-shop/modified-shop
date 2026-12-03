@@ -465,12 +465,12 @@ class paypalpui extends PayPalPaymentV2 {
     $keep_status = false;
     $events = (($linked === true) ? $this->webhook_events($insert_id) : false);
     if ($events === null) {
-      // the webhook may have handled an event already: the mail goes out under the claim, the status is set below
-      // only while the order still has the status of its creation
+      // the webhook may have handled an event already, even with the status of the creation: the mail goes out under
+      // the claim, the status stays
       $this->LoggingManager->log('WARNING', 'Webhook events not read', array('orders_id' => (int)$insert_id));
     }
     if ($events === null || (is_array($events) && (int)$events['events'] > 0)) {
-      $keep_status = (is_array($events) && (int)$events['deciding'] > 0);
+      $keep_status = ($events === null || (int)$events['deciding'] > 0);
 
       if (is_object($PayPalOrder)
           && isset($PayPalOrder->status)
@@ -516,11 +516,11 @@ class paypalpui extends PayPalPaymentV2 {
       }
     }
 
-    // the status moves only from the status of the creation, a decision the webhook applied stays also when its
-    // events could not be read or it came after the read
+    // the status moves only from the status of the creation and only while no event that sets a status is recorded,
+    // which also holds for an event recorded after the read
     $status_entry = -1;
     if ($keep_status !== true && (int)$status_id != (int)$this->tmpStatus) {
-      $status_entry = $this->update_order('Order ID: '.$_SESSION['paypal']['OrderID'], $status_id, $insert_id, $notified, false, $this->tmpStatus);
+      $status_entry = $this->update_order('Order ID: '.$_SESSION['paypal']['OrderID'], $status_id, $insert_id, $notified, false, $this->tmpStatus, is_array($events));
     }
     if ($status_entry === -1) {
       // the status is the webhook's, applied or about to be applied, or stays the one of the creation
@@ -534,10 +534,15 @@ class paypalpui extends PayPalPaymentV2 {
   }
 
 
-  // the events of the order the webhook recorded, which it does only after the checkout window; null when they cannot
-  // be read. deciding counts those that set a status, applied or still being applied
+  // the events of the order the webhook recorded, which it does only after the checkout window; false without the
+  // table, as the webhook records an event before it handles it; null when they cannot be read. deciding counts those
+  // that set a status, applied or still being applied
   private function webhook_events($orders_id) {
-    if ($this->get_config('PAYPAL_WEBHOOK_EVENT_TABLE', false) != '1') {
+    $table_query = xtc_db_query("SHOW TABLES LIKE '".TABLE_PAYPAL_WEBHOOK_EVENT."'");
+    if ($table_query === false) {
+      return null;
+    }
+    if (xtc_db_num_rows($table_query) < 1) {
       return false;
     }
 
