@@ -199,6 +199,18 @@ if ($checkout_position[$current_page] >= 4) {
   }
 }
 
+// a new order that needs shipping only with a shipping cost; a return to an existing order is not checked
+if ($current_page == FILENAME_CHECKOUT_PROCESS
+    && (!isset($_SESSION['tmp_oID']) || !is_numeric($_SESSION['tmp_oID']))
+    && !in_array($_SESSION['cart']->get_content_type(), array('virtual', 'virtual_weight'))
+    && $_SESSION['cart']->count_contents_virtual() > 0
+    && (!isset($_SESSION['shipping']) || !is_array($_SESSION['shipping']) || !isset($_SESSION['shipping']['cost']))
+    )
+{
+  $messageStack->add_session('checkout_shipping', ERROR_NO_SHIPPING_MODULE_SELECTED);
+  xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_SHIPPING, '', 'SSL'));
+}
+
 // a given up handover must not let the next attempt find its own order again
 if (isset($checkout_position[$current_page])
     && ($checkout_position[$current_page] == 1 || $checkout_position[$current_page] == 2)
