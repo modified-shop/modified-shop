@@ -274,9 +274,10 @@ class micropayment_helper
     }
 
     // the payment state the processed events of an order stand for: billing is the payment, a storno ends an init,
-    // whatever order they came in; none without such an event, null when the log cannot be read. Only the events after
-    // the handover count, an order removed without its log may have left rows under the same id. With $function the
-    // event being handled counts as well
+    // whatever order they came in; none without such an event, null when the log cannot be read. A row of the versions
+    // before the processed column (2, or every row without the column) counts as reported: those versions logged each
+    // event they received. Only the events after the handover count, an order removed without its log may have left
+    // rows under the same id. With $function the event being handled counts as well
     static function getLoggedPaymentState($orderId, $function = '')
     {
         require_once(DIR_FS_INC.'xtc_get_order_state.inc.php');
@@ -289,9 +290,9 @@ class micropayment_helper
 
         $event_query = xtc_db_query(
             sprintf(
-                'SELECT l.`function` FROM `micropayment_log` l WHERE l.`order_id` = "%1$s" AND l.`function` IN ("billing", "init", "storno") AND %2$s AND l.`id` > (SELECT IFNULL(MAX(`id`), 0) FROM `micropayment_log` WHERE `order_id` = "%1$s" AND `function` = "new")',
+                'SELECT `function` FROM `micropayment_log` WHERE `order_id` = "%1$s" AND `function` IN ("billing", "init", "storno")%2$s AND `id` > (SELECT IFNULL(MAX(`id`), 0) FROM `micropayment_log` WHERE `order_id` = "%1$s" AND `function` = "new")',
                 (int)$orderId,
-                self::getProcessedEventCondition($processed)
+                ($processed ? ' AND `processed` IN (1, 2)' : '')
             )
         );
         if ($event_query === false) {
@@ -317,35 +318,6 @@ class micropayment_helper
         }
 
         return (int)ORDER_PAYMENT_STATE_NONE;
-    }
-
-    // the condition for a log row l whose event took effect: the callback marks it 1. The versions before the processed
-    // column logged an event before they handled it, so a row of theirs, marked 2 by the migration or any row without
-    // the column, counts only with the status entry of its event after it
-    static function getProcessedEventCondition($processed)
-    {
-        $status_array = array(
-            'billing' => 'MODULE_PAYMENT_MCP_SERVICE_ORDER_STATUS_PROCESSING_ID',
-            'init'    => 'MODULE_PAYMENT_MCP_SERVICE_ORDER_STATUS_PENDING_PAYMENT_ID',
-            'storno'  => 'MODULE_PAYMENT_MCP_SERVICE_ORDER_STATUS_CANCELLED_ID',
-            'refund'  => 'MODULE_PAYMENT_MCP_SERVICE_ORDER_STATUS_REFUNDED_ID',
-        );
-        $status_case = '';
-        foreach ($status_array as $function => $constant) {
-            $status_id = (defined($constant) ? (int)constant($constant) : 0);
-            $status_case .= " WHEN '".$function."' THEN '".(($status_id > 0) ? $status_id : -1)."'";
-        }
-        $status_entry = "EXISTS (SELECT 1
-                                   FROM ".TABLE_ORDERS_STATUS_HISTORY." h
-                                  WHERE h.orders_id = l.`order_id`
-                                    AND h.date_added >= l.`created`
-                                    AND h.orders_status_id = CASE l.`function`".$status_case." ELSE -1 END)";
-
-        if ($processed !== true) {
-            return $status_entry;
-        }
-
-        return "(l.`processed` = 1 OR (l.`processed` = 2 AND ".$status_entry."))";
     }
 
 }

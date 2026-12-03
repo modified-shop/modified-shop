@@ -646,8 +646,8 @@ class micropayment_callback
             return null;
         }
         if (xtc_db_num_rows($check_query) < 1) {
-            // the versions before the column logged an event before they handled it, the default marks their rows in
-            // the same statement, see micropayment_helper::getProcessedEventCondition()
+            // the versions before the column logged an event before they handled it, without checking the writes;
+            // the default marks their rows in the same statement: reported, but a redelivery is handled again
             xtc_db_query("ALTER TABLE `micropayment_log` ADD `processed` TINYINT(1) NOT NULL DEFAULT 2");
             $check_query = xtc_db_query("SHOW COLUMNS FROM `micropayment_log` LIKE 'processed'");
             if ($check_query === false) {
@@ -677,10 +677,9 @@ class micropayment_callback
 
         $event_query = xtc_db_query(
             sprintf(
-                'SELECT l.`auth`, l.`amount` FROM `micropayment_log` l WHERE l.`order_id` = "%s" AND l.`function` = "%s" AND %s',
+                'SELECT `auth`, `amount` FROM `micropayment_log` WHERE `order_id` = "%s" AND `function` = "%s" AND `processed` = 1',
                 (int)$this->getParam('orderid',self::REGEX_INTEGER),
-                xtc_db_input($function),
-                micropayment_helper::getProcessedEventCondition(true)
+                xtc_db_input($function)
             )
         );
         while ($event = xtc_db_fetch_array($event_query)) {
