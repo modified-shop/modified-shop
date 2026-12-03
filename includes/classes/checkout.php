@@ -46,7 +46,7 @@
     }
 
     /**
-     * @param integer $address_book_id
+     * @param integer|false $address_book_id false for an order without delivery address
      */
     function set_delivery_address($address_book_id) {
       if ($address_book_id === false) {
