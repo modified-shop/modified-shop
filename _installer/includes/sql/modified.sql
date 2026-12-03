@@ -908,6 +908,9 @@ CREATE TABLE orders (
   date_purchased DATETIME,
   orders_status INT(5) NOT NULL,
   orders_date_finished DATETIME,
+  orders_checkout_state INT(3) NOT NULL DEFAULT 0,
+  orders_payment_state INT(3) NOT NULL DEFAULT 0,
+  orders_payment_state_date DATETIME DEFAULT NULL,
   currency CHAR(3),
   currency_value DECIMAL(14,6),
   account_type INT(1) DEFAULT 0 NOT NULL,
@@ -931,7 +934,9 @@ CREATE TABLE orders (
   KEY idx_date_purchased (date_purchased),
   KEY idx_customers_status (customers_status),
   KEY idx_payment_class (payment_class),
-  KEY idx_orders_source (orders_source)
+  KEY idx_orders_source (orders_source),
+  KEY idx_orders_checkout_state (orders_checkout_state),
+  KEY idx_orders_payment_state (orders_payment_state)
 );
 
 DROP TABLE IF EXISTS orders_bookings;
@@ -1020,6 +1025,21 @@ CREATE TABLE orders_recalculate (
   tax_rate DECIMAL(7,4) NOT NULL,
   class VARCHAR(32) NOT NULL DEFAULT '',
   PRIMARY KEY (orders_recalculate_id)
+);
+
+DROP TABLE IF EXISTS orders_state_log;
+CREATE TABLE orders_state_log (
+  orders_state_log_id INT(11) NOT NULL AUTO_INCREMENT,
+  orders_id INT(11) NOT NULL,
+  date_added DATETIME NOT NULL,
+  actor VARCHAR(32) NOT NULL,
+  checkout_state_old INT(3) NOT NULL,
+  checkout_state_new INT(3) NOT NULL,
+  payment_state_old INT(3) NOT NULL,
+  payment_state_new INT(3) NOT NULL,
+  reference VARCHAR(255) NOT NULL DEFAULT '',
+  PRIMARY KEY (orders_state_log_id),
+  KEY idx_orders_id (orders_id)
 );
 
 DROP TABLE IF EXISTS orders_status;

@@ -111,7 +111,8 @@ if (isset($_SESSION['paypal'])
         if (!isset($quote['error'])) {
           foreach ($quote['methods'] as $methods) {
             $id = sprintf("%u", crc32($quote['id'].'_'.$methods['id']));
-            if ($PayPalOrder->purchase_units[0]->shipping->options[0]->id == $id) {
+            // a method without cost is no selection, shipping stays open as for an unknown option
+            if ($PayPalOrder->purchase_units[0]->shipping->options[0]->id == $id && isset($methods['cost'])) {
               $title = $quote['module'];
               if (!defined('SHOW_SHIPPING_MODULE_TITLE') || SHOW_SHIPPING_MODULE_TITLE == 'shipping_default') {
                 $title .= ((trim($methods['title']) != '') ? ' ('.$methods['title'].')' : '');

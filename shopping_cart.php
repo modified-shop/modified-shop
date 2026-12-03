@@ -103,6 +103,11 @@ if (isset($_GET['checkout_error']) && $_GET['checkout_error'] == 'running') {
   $messageStack->add('shopping_cart', TEXT_CHECKOUT_ALREADY_RUNNING, 'info');
 }
 
+// a kept order with an unconfirmed payment; the notice goes in the link, the return may have come without the session cookie
+if (isset($_GET['checkout_error']) && $_GET['checkout_error'] == 'payment_unconfirmed') {
+  $messageStack->add('shopping_cart', TEXT_CHECKOUT_PAYMENT_UNCONFIRMED);
+}
+
 if ($messageStack->size('shopping_cart') > 0) {
   $smarty->assign('error_message', $messageStack->output('shopping_cart'));
 }

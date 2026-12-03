@@ -149,7 +149,13 @@ if (defined('MODULE_CHECKOUT_EXPRESS_STATUS') && MODULE_CHECKOUT_EXPRESS_STATUS 
         // get all available shipping quotes
         $quotes = $shipping_modules->quote();
         $cheapest = $shipping_modules->cheapest();
-        $express['checkout_shipping'] = $cheapest['id'];
+        if (is_array($cheapest)) {
+          $express['checkout_shipping'] = $cheapest['id'];
+        } else {
+          // no quote with a cost, a former selection must not stay
+          $express['checkout_shipping'] = '';
+          unset($_SESSION['shipping']);
+        }
       }
       $_POST['action'] = 'process';
       $_POST['shipping'] = (($free_shipping === true) ? 'free_free' : $express['checkout_shipping']);
