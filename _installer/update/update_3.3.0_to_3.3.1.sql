@@ -275,5 +275,27 @@ ALTER TABLE `orders_products_download`
   ADD `download_check_count` INT(11) NOT NULL DEFAULT 0 AFTER `download_key`,
   ADD `download_check_time` DATETIME DEFAULT NULL AFTER `download_check_count`;
 
+#GTB - 2026-12-02 - record the checkout and the payment state of an order and log their changes
+ALTER TABLE `orders`
+  ADD `orders_checkout_state` INT(3) NOT NULL DEFAULT 0 AFTER `orders_date_finished`,
+  ADD `orders_payment_state` INT(3) NOT NULL DEFAULT 0 AFTER `orders_checkout_state`,
+  ADD `orders_payment_state_date` DATETIME DEFAULT NULL AFTER `orders_payment_state`,
+  ADD KEY `idx_orders_checkout_state` (`orders_checkout_state`),
+  ADD KEY `idx_orders_payment_state` (`orders_payment_state`);
+
+CREATE TABLE IF NOT EXISTS `orders_state_log` (
+  `orders_state_log_id` INT(11) NOT NULL AUTO_INCREMENT,
+  `orders_id` INT(11) NOT NULL,
+  `date_added` DATETIME NOT NULL,
+  `actor` VARCHAR(32) NOT NULL,
+  `checkout_state_old` INT(3) NOT NULL,
+  `checkout_state_new` INT(3) NOT NULL,
+  `payment_state_old` INT(3) NOT NULL,
+  `payment_state_new` INT(3) NOT NULL,
+  `reference` VARCHAR(255) NOT NULL DEFAULT '',
+  PRIMARY KEY (`orders_state_log_id`),
+  KEY `idx_orders_id` (`orders_id`)
+);
+
 # Keep an empty line at the end of this file for the db_updater to work properly
 

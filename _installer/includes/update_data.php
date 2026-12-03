@@ -213,6 +213,7 @@
     ),
     'orders_products_download' => array(),
     'orders_recalculate' => array(),
+    'orders_state_log' => array(),
     'orders_status' => array(),
     'orders_status_history' => array(),
     'orders_total' => array(

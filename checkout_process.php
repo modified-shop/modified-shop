@@ -161,6 +161,24 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
 
     xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_SUCCESS, '', 'SSL'));
   }
+
+  // the order of this return is gone or not the customer's, nothing may be completed for it;
+  // a failed read decides nothing and the return goes on as before
+  if ($check === false && $check_query !== false) {
+    xtc_db_close('checkout_lock_link');
+    $checkout_lock = '';
+
+    unset($_SESSION['tmp_oID']);
+    unset($_SESSION['payment_nonce']);
+    unset($_SESSION['disable_products']);
+    // a repeated call of the return needs a new selection, not a new order; the shipping page can pick a
+    // shipping method on its own, the payment method only the customer
+    unset($_SESSION['shipping']);
+    unset($_SESSION['payment']);
+
+    $messageStack->add_session('shopping_cart', TEXT_CHECKOUT_ORDER_NOT_FOUND, 'info');
+    xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, '', 'SSL'));
+  }
 } else {
   // check if tmp order need to be created
   if (isset(${$_SESSION['payment']}->form_action_url) && ${$_SESSION['payment']}->tmpOrders) {
@@ -334,6 +352,9 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
   $insert_id = xtc_db_insert_id();
   $_SESSION['tmp_oID'] = $insert_id;
   $order_created = true;
+
+  // the result of an earlier checkout is no longer the one to show
+  unset($_SESSION['last_order']);
 
   // the order has its id, but nothing is booked yet
   foreach(auto_include(DIR_FS_CATALOG.'includes/extra/checkout/checkout_process_order_insert/','php') as $file) require ($file);
@@ -707,7 +728,8 @@ if (!$tmp) {
   unset($_SESSION['payment']);
   unset($_SESSION['payment_nonce']);
   unset($_SESSION['comments']);
-  unset($_SESSION['last_order']);
+  // the success page shows this order, not the newest one of the customer
+  $_SESSION['last_order'] = (int)$insert_id;
   unset($_SESSION['tmp_oID']);
   unset($_SESSION['cc']);
   unset($_SESSION['disable_products']);

@@ -32,16 +32,29 @@ if ($_SESSION['cart']->count_contents() < 1) {
       )
   {
     // the order the success page takes, a checkout stopped at its voucher debit is none
-    $finished_query = xtc_db_query("SELECT orders_date_finished
+    // a running attempt has its key, then only its own order counts
+    if (isset($_SESSION['payment_nonce']) && $_SESSION['payment_nonce'] != '') {
+      $finished_where = "AND orders_ident_key = '".xtc_db_input($_SESSION['payment_nonce'])."'";
+    } elseif (isset($_SESSION['last_order']) && (int)$_SESSION['last_order'] > 0) {
+      $finished_where = "AND orders_id = '".(int)$_SESSION['last_order']."'";
+    } else {
+      $finished_where = "AND unix_timestamp(date_purchased) > (unix_timestamp(now()) - '".(int)SESSION_LIFE_CUSTOMERS."')";
+    }
+    $finished_query = xtc_db_query("SELECT orders_id,
+                                           orders_date_finished
                                       FROM ".TABLE_ORDERS."
                                      WHERE customers_id = '".(int)$_SESSION['customer_id']."'
-                                       AND unix_timestamp(date_purchased) > (unix_timestamp(now()) - '".(int)SESSION_LIFE_CUSTOMERS."')
+                                       ".$finished_where."
                                        AND NOT (orders_status = '0' AND orders_date_finished IS NULL)
                                   ORDER BY orders_id DESC
                                      LIMIT 1");
     if (xtc_db_num_rows($finished_query) > 0) {
       $finished = xtc_db_fetch_array($finished_query);
       if (xtc_not_null($finished['orders_date_finished'])) {
+        // the success page shows the order of the attempt, not another one of the customer
+        if (isset($_SESSION['payment_nonce']) && $_SESSION['payment_nonce'] != '') {
+          $_SESSION['last_order'] = (int)$finished['orders_id'];
+        }
         xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_SUCCESS, '', 'SSL'));
       }
     }
