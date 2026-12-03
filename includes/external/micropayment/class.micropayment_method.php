@@ -157,35 +157,50 @@ class micropayment_method extends micropayment_helper
     {
         global $messageStack;
 
-        // a return completes the order only after micropayment reported the payment or the prepayment details
-        if (isset($_SESSION['tmp_oID'])
-            && is_numeric($_SESSION['tmp_oID'])
-            && !$this->isReleasedByMicropayment((int)$_SESSION['tmp_oID'])
-            )
-        {
-            // the payment page starts a new checkout, a later return from micropayment needs the customer's choice
-            unset($_SESSION['payment']);
+        // a return completes the order only after the callback processed the payment or the prepayment details
+        if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
+            $payment_state = $this->getPaymentState((int)$_SESSION['tmp_oID']);
 
-            require_once(DIR_FS_CATALOG.'lang/'.$_SESSION['language'].'/modules/payment/mcp_service.php');
-            $messageStack->add_session('checkout_payment', MODULE_PAYMENT_MCP_SERVICE_TEXT_PAYMENT_OPEN);
-            xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, '', 'SSL'));
+            if ($payment_state === null) {
+                // the order and the choice stay, sending the confirmation again only reads the state again
+                require_once(DIR_FS_CATALOG.'lang/'.$_SESSION['language'].'/modules/payment/mcp_service.php');
+                $messageStack->add_session('checkout_confirmation', MODULE_PAYMENT_MCP_SERVICE_TEXT_PAYMENT_CHECK_FAILED);
+                xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_CONFIRMATION, 'conditions=true', 'SSL'));
+            }
+
+            // a missing order is left to checkout_process.php
+            if ($payment_state !== false
+                && !in_array($payment_state, array((int)ORDER_PAYMENT_STATE_AUTHORIZED, (int)ORDER_PAYMENT_STATE_CAPTURED), true)
+                )
+            {
+                // the payment page starts a new checkout, a later return from micropayment needs the customer's choice
+                unset($_SESSION['payment']);
+
+                require_once(DIR_FS_CATALOG.'lang/'.$_SESSION['language'].'/modules/payment/mcp_service.php');
+                $messageStack->add_session('checkout_payment', MODULE_PAYMENT_MCP_SERVICE_TEXT_PAYMENT_OPEN);
+                xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, '', 'SSL'));
+            }
         }
 
         return false;
     }
 
-    // billing or init release the order, a later partial payment keeps that, any other later event ends it
-    function isReleasedByMicropayment($orderId)
+    // the payment state the callback set; false when the order does not exist, null when it cannot be read
+    function getPaymentState($orderId)
     {
-        $event_query = xtc_db_query(sprintf('SELECT `function` FROM `micropayment_log` WHERE `order_id` = "%s" ORDER BY `created` DESC, `id` DESC', (int)$orderId));
-        while ($event = xtc_db_fetch_array($event_query)) {
-            if ($event['function'] == 'payin') {
-                continue;
-            }
-            return in_array($event['function'], array('billing', 'init'), true);
+        require_once(DIR_FS_INC.'xtc_get_order_state.inc.php');
+
+        $state = xtc_get_order_state($orderId);
+        if ($state !== false) {
+            return $state['payment'];
         }
 
-        return false;
+        $check_query = xtc_db_query("SELECT orders_id FROM ".TABLE_ORDERS." WHERE orders_id = '".(int)$orderId."'");
+        if ($check_query !== false && xtc_db_num_rows($check_query) < 1) {
+            return false;
+        }
+
+        return null;
     }
 
     function _after_process()

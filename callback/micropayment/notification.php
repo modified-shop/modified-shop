@@ -372,6 +372,10 @@ class micropayment_callback
         // a redelivery gets the same answer, its effects are not repeated
         $processed_column = $this->checkProcessedColumn();
         if ($processed_column && $this->isProcessedEvent($function)) {
+            // a delivery after a failed state write sets it now, history and mails are not repeated
+            if (!$this->setPaymentState($function, true)) {
+                $this->exitWithError(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_DATABASE_ERROR);
+            }
             $this->returnStatus = self::STATUS_OK;
             if (in_array($function, array(self::FUNCTION_BILLING, self::FUNCTION_INIT), true)) {
                 $this->returnUrl = xtc_href_link(FILENAME_CHECKOUT_PROCESS, '', 'SSL',true);
@@ -588,9 +592,15 @@ class micropayment_callback
         if ($this->writeFailed) {
             $this->exitWithError(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_DATABASE_ERROR);
         }
+        // the return completes the checkout only with this state, see micropayment_method::before_process()
+        $state_saved = ($this->returnStatus != self::STATUS_OK || $this->setPaymentState($function));
         // expire removed the log
         if ($processed_column && $this->returnStatus == self::STATUS_OK && $function != self::FUNCTION_EXPIRE) {
             xtc_db_query(sprintf('UPDATE `micropayment_log` SET `processed` = 1 WHERE `id` = "%s"', (int)$log_id));
+        }
+        // the event is marked, its next delivery only sets the state
+        if ($processed_column && $state_saved !== true) {
+            $this->exitWithError(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_DATABASE_ERROR);
         }
         return true;
     }
@@ -744,6 +754,43 @@ class micropayment_callback
             $this->getParam('function',self::REGEX_SIMPLE_TEXT)
         );
         exit();
+    }
+
+    // billing is the payment, init the prepayment micropayment accepted, storno ends one before its payment;
+    // a captured payment keeps its state, the other events change only the order status. A repair sets only an
+    // order without a state. False when the order does not have the state afterwards
+    function setPaymentState($function, $repair = false)
+    {
+        require_once(DIR_FS_INC.'xtc_set_order_state.inc.php');
+
+        $states = array(
+            self::FUNCTION_BILLING => ORDER_PAYMENT_STATE_CAPTURED,
+            self::FUNCTION_INIT    => ORDER_PAYMENT_STATE_AUTHORIZED,
+            self::FUNCTION_STORNO  => ORDER_PAYMENT_STATE_DECLINED,
+        );
+        if (!isset($states[$function])) {
+            return true;
+        }
+
+        $order_id = $this->getParam('orderid',self::REGEX_INTEGER);
+        xtc_set_order_state(
+            $order_id,
+            (($repair === true) ? array('payment' => ORDER_PAYMENT_STATE_NONE) : array()),
+            array('payment' => $states[$function]),
+            'callback',
+            'micropayment '.$function.' '.$this->getParam('auth',self::REGEX_SIMPLE_TEXT)
+        );
+
+        // read back, the setter also answers false for a state that was there already
+        $state = xtc_get_order_state($order_id);
+        if ($state === false) {
+            return false;
+        }
+        if ($repair === true) {
+            return ($state['payment'] !== (int)ORDER_PAYMENT_STATE_NONE);
+        }
+
+        return in_array($state['payment'], array((int)$states[$function], (int)ORDER_PAYMENT_STATE_CAPTURED), true);
     }
 
     // xtc_db_query() reports a failed statement only by its result
