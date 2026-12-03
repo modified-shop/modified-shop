@@ -276,8 +276,9 @@ class micropayment_helper
     // the payment state the processed events of an order stand for: billing is the payment, a storno ends an init,
     // whatever order they came in; none without such an event, null when the log cannot be read. Without the processed
     // column every logged event counts, the versions before it handled each event they logged. Only the events after
-    // the handover count, an order removed without its log may have left rows under the same id
-    static function getLoggedPaymentState($orderId)
+    // the handover count, an order removed without its log may have left rows under the same id. With $function the
+    // event being handled counts as well
+    static function getLoggedPaymentState($orderId, $function = '')
     {
         require_once(DIR_FS_INC.'xtc_get_order_state.inc.php');
 
@@ -299,6 +300,9 @@ class micropayment_helper
         }
 
         $events = array();
+        if ($function != '') {
+            $events[$function] = true;
+        }
         while ($event = xtc_db_fetch_array($event_query)) {
             $events[$event['function']] = true;
         }

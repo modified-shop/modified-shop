@@ -371,6 +371,10 @@ class micropayment_callback
 
         // a redelivery gets the same answer, its effects are not repeated
         $processed_column = $this->checkProcessedColumn();
+        if ($processed_column === null) {
+            // without the check a redelivery would be handled again
+            $this->exitWithError(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_DATABASE_ERROR);
+        }
         if ($processed_column && $this->isProcessedEvent($function)) {
             // a delivery after a failed state write sets it now, history and mails are not repeated
             if (!$this->setPaymentState($function, true)) {
@@ -634,17 +638,31 @@ class micropayment_callback
         return null;
     }
 
-    // older rows record attempts, the column marks the handled events
+    // older rows record attempts, the column marks the handled events; null when the table cannot be read
     function checkProcessedColumn()
     {
         $check_query = xtc_db_query("SHOW COLUMNS FROM `micropayment_log` LIKE 'processed'");
+        if ($check_query === false) {
+            return null;
+        }
         if (xtc_db_num_rows($check_query) < 1) {
             // the versions before the column handled each event they logged, the default marks them in the same
-            // statement; the callback logs its own events with 0
+            // statement
             xtc_db_query("ALTER TABLE `micropayment_log` ADD `processed` TINYINT(1) NOT NULL DEFAULT 1");
             $check_query = xtc_db_query("SHOW COLUMNS FROM `micropayment_log` LIKE 'processed'");
+            if ($check_query === false) {
+                return null;
+            }
         }
-        return (xtc_db_num_rows($check_query) > 0);
+        $column = xtc_db_fetch_array($check_query);
+        if (!is_array($column)) {
+            return false;
+        }
+        // a row written without the column is not handled
+        if ((string)$column['Default'] !== '0') {
+            xtc_db_query("ALTER TABLE `micropayment_log` ALTER `processed` SET DEFAULT 0");
+        }
+        return true;
     }
 
     // the event workflow allows these once per transaction, an identical one is a redelivery
@@ -761,8 +779,9 @@ class micropayment_callback
     }
 
     // billing is the payment, init the prepayment micropayment accepted, storno ends one before its payment;
-    // a captured payment keeps its state, the other events change only the order status. A repair sets the state
-    // the processed events of the order stand for. False when the order does not have the state afterwards
+    // a captured payment keeps its state, the other events change only the order status. The state is the one the
+    // event and the processed events of the order stand for, a repair takes only the processed ones. False when the
+    // order does not have the state afterwards
     function setPaymentState($function, $repair = false)
     {
         require_once(DIR_FS_INC.'xtc_set_order_state.inc.php');
@@ -777,17 +796,16 @@ class micropayment_callback
         }
 
         $order_id = $this->getParam('orderid',self::REGEX_INTEGER);
-        $target = (int)$states[$function];
         $reference = 'micropayment '.$function.' '.$this->getParam('auth',self::REGEX_SIMPLE_TEXT);
-        if ($repair === true) {
-            // a redelivery can come after a later event of the order, the log knows the processed ones
-            $target = micropayment_helper::getLoggedPaymentState($order_id);
-            if ($target === null) {
-                return false;
-            }
-            if ($target === (int)ORDER_PAYMENT_STATE_NONE) {
-                return true;
-            }
+        // the processed events count as well, also one whose state is still missing; a redelivery is one of them
+        $target = micropayment_helper::getLoggedPaymentState($order_id, (($repair === true) ? '' : $function));
+        if ($target === null) {
+            return false;
+        }
+        if ($target === (int)ORDER_PAYMENT_STATE_NONE) {
+            return true;
+        }
+        if ($repair === true || $target !== (int)$states[$function]) {
             $reference .= ' (state from the processed events)';
         }
 
