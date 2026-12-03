@@ -430,14 +430,20 @@ class paypalpui extends PayPalPaymentV2 {
     
     $link_where = "payment_id = '".xtc_db_input($_SESSION['paypal']['OrderID'])."'
                    AND orders_id = '".(int)$insert_id."'";
-    $link_query = xtc_db_query("SELECT paypal_id
-                                  FROM ".TABLE_PAYPAL_PAYMENT."
-                                 WHERE ".$link_where);
+    $link_sql = "SELECT paypal_id
+                   FROM ".TABLE_PAYPAL_PAYMENT."
+                  WHERE ".$link_where;
+    $link_query = xtc_db_query($link_sql);
+    if ($link_query === false) {
+      // read once more, a failed read cannot tell a missing link from an existing one
+      $link_query = xtc_db_query($link_sql);
+    }
     $linked = ($link_query === false || xtc_db_num_rows($link_query) > 0);
     if ($linked === true) {
       if ($link_query === false) {
-        // only an update, a second row for the same PayPal order would hide the first one from the webhook
-        $this->LoggingManager->log('WARNING', 'Payment link not read', array('order_id' => $_SESSION['paypal']['OrderID'], 'orders_id' => (int)$insert_id));
+        // only an update, a second row for the same PayPal order would hide the first one from the webhook; without a
+        // link from the creation the order stays unlinked, the merchant links it
+        $this->LoggingManager->log('ERROR', 'Payment link not read', array('order_id' => $_SESSION['paypal']['OrderID'], 'orders_id' => (int)$insert_id));
       }
       // the link of the creation gets its references and the mail state of the return
       xtc_db_query("UPDATE ".TABLE_PAYPAL_PAYMENT."

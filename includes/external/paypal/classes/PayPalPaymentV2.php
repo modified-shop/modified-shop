@@ -1147,11 +1147,23 @@
       ));
 
       if (isset($insert_id) && (int)$insert_id > 0) {
-        $check_query = xtc_db_query("SELECT paypal_id
-                                       FROM ".TABLE_PAYPAL_PAYMENT."
-                                      WHERE payment_id = '".xtc_db_input($OrderID)."'");
+        $check_sql = "SELECT paypal_id
+                        FROM ".TABLE_PAYPAL_PAYMENT."
+                       WHERE payment_id = '".xtc_db_input($OrderID)."'";
+        $check_query = xtc_db_query($check_sql);
+        if ($check_query === false) {
+          // read once more, a failed read cannot tell a missing link from an existing one
+          $check_query = xtc_db_query($check_sql);
+        }
         // a creation without an answer has no PayPal order id to store yet; a failed read only updates, a second
         // row for the same PayPal order would hide the first one from the webhook
+        if ($OrderID != '' && $check_query === false) {
+          // without a link from the creation the order stays unlinked, the merchant links it
+          $this->LoggingManager->log('ERROR', 'Payment link not read', array(
+            'order_id' => $OrderID,
+            'orders_id' => (int)$insert_id,
+          ));
+        }
         if ($OrderID != '' && $check_query !== false && xtc_db_num_rows($check_query) < 1) {
           $sql_data_array = array(
             'orders_id' => (int)$insert_id,
