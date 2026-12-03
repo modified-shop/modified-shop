@@ -405,10 +405,18 @@ if (is_array($request)
     && is_array($request['resource'])
     )
 {
-  if (array_key_exists('parent_payment', $request['resource']) || array_key_exists('supplementary_data', $request['resource'])) {
+  // the reversal of a Pay upon Invoice approval names its PayPal order in order_id
+  $approval_reversed = (isset($request['event_type'])
+                        && $request['event_type'] == 'CHECKOUT.PAYMENT-APPROVAL.REVERSED'
+                        && isset($request['resource']['order_id'])
+                        );
+  if (array_key_exists('parent_payment', $request['resource']) || array_key_exists('supplementary_data', $request['resource']) || $approval_reversed) {
     if (array_key_exists('parent_payment', $request['resource'])) {
       $payment_id = $request['resource']['parent_payment'];
       $version = 1;
+    } elseif ($approval_reversed) {
+      $payment_id = $request['resource']['order_id'];
+      $version = 2;
     } else {
       $payment_id = $request['resource']['supplementary_data']['related_ids']['order_id'];
       $version = 2;
@@ -452,10 +460,44 @@ if (is_array($request)
         header("Status: 503 Service Unavailable");
       } elseif ($version == 2) {
         $PayPalOrder = $paypal->GetOrder($check['payment_id']);
-        
+        $mail_blocked = false;
+
         if ($check['payment_class'] == 'paypalpui') {
           $paypal->FinishOrderPui($check['orders_id'], $PayPalOrder);
-        } elseif ($check['transaction_id'] == '' || (int)$check['send_order'] < 0) {
+
+          // a late return may have completed the checkout since the order was read; it reads the records after its
+          // own write, this delivery reads the mail state after its record, so one of both sends the mail
+          $send_query = xtc_db_query("SELECT send_order
+                                        FROM ".TABLE_PAYPAL_PAYMENT."
+                                       WHERE paypal_id = '".(int)$check['paypal_id']."'");
+          if ($send_query !== false && xtc_db_num_rows($send_query) > 0) {
+            $send = xtc_db_fetch_array($send_query);
+            $check['send_order'] = $send['send_order'];
+          } else {
+            // without the mail state neither side may send, PayPal delivers the event again
+            $mail_blocked = true;
+            $recovery_pending = true;
+          }
+
+          if ($mail_blocked === false
+              && is_object($PayPalOrder)
+              && isset($PayPalOrder->status)
+              && $PayPalOrder->status == 'COMPLETED'
+              && in_array((int)$check['send_order'], array(1, 2), true)
+              && $paypal->pui_instructions_saved($check['orders_id']) !== true
+              )
+          {
+            // the mail shows the bank details and waits for them, the status does not; PayPal delivers the event
+            // again, as after a failed mail
+            $paypal->LoggingManager->log('ERROR', 'Order mail pending', array('orders_id' => (int)$check['orders_id'], 'reason' => 'payment instructions not saved'));
+            $mail_blocked = true;
+            header("HTTP/1.0 503 Service Unavailable");
+            header("Status: 503 Service Unavailable");
+          }
+        } elseif ($request['event_type'] != 'CHECKOUT.PAYMENT-APPROVAL.REVERSED'
+                  && ($check['transaction_id'] == '' || (int)$check['send_order'] < 0)
+                  )
+        {
           // a checkout that stopped after the payment or kept its order unconfirmed: the payment reference is
           // completed here, and the link released; the event stays open until PayPal shows the reference and both
           // are saved
@@ -474,7 +516,9 @@ if (is_array($request)
           }
         }
 
-        if (is_object($PayPalOrder)
+        if ($mail_blocked === true) {
+          // a later delivery sends the mail
+        } elseif (is_object($PayPalOrder)
             && isset($PayPalOrder->status)
             && $PayPalOrder->status == 'COMPLETED'
             && in_array((int)$check['send_order'], array(1, 2), true)

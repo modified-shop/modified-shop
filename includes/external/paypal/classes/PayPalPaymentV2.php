@@ -1147,11 +1147,24 @@
       ));
 
       if (isset($insert_id) && (int)$insert_id > 0) {
-        $check_query = xtc_db_query("SELECT paypal_id
-                                       FROM ".TABLE_PAYPAL_PAYMENT."
-                                      WHERE payment_id = '".xtc_db_input($OrderID)."'");
-        // a creation without an answer has no PayPal order id to store yet
-        if ($OrderID != '' && xtc_db_num_rows($check_query) < 1) {
+        $check_sql = "SELECT paypal_id
+                        FROM ".TABLE_PAYPAL_PAYMENT."
+                       WHERE payment_id = '".xtc_db_input($OrderID)."'";
+        $check_query = xtc_db_query($check_sql);
+        if ($check_query === false) {
+          // read once more, a failed read cannot tell a missing link from an existing one
+          $check_query = xtc_db_query($check_sql);
+        }
+        // a creation without an answer has no PayPal order id to store yet; a failed read only updates, a second
+        // row for the same PayPal order would hide the first one from the webhook
+        if ($OrderID != '' && $check_query === false) {
+          // without a link from the creation the order stays unlinked, the merchant links it
+          $this->LoggingManager->log('ERROR', 'Payment link not read', array(
+            'order_id' => $OrderID,
+            'orders_id' => (int)$insert_id,
+          ));
+        }
+        if ($OrderID != '' && $check_query !== false && xtc_db_num_rows($check_query) < 1) {
           $sql_data_array = array(
             'orders_id' => (int)$insert_id,
             'payment_id' => $OrderID,
@@ -1570,7 +1583,7 @@
 
     // 'new' or 'existing' once the PayPal order belongs to this shop order and to no other one, 'error' when the
     // link cannot be read, false otherwise; send_order -1 tells the webhook that the checkout is still running
-    private function link_payment($OrderID, $order_id) {
+    protected function link_payment($OrderID, $order_id) {
       $check_query = xtc_db_query("SELECT orders_id
                                      FROM ".TABLE_PAYPAL_PAYMENT."
                                     WHERE payment_id = '".xtc_db_input($OrderID)."'");
@@ -1595,7 +1608,8 @@
       $check_query = xtc_db_query("SELECT *
                                      FROM ".TABLE_PAYPAL_INSTRUCTIONS."
                                     WHERE orders_id = '".(int)$order_id."'");
-      if (xtc_db_num_rows($check_query) < 1) {
+      // a failed read stores nothing, a second row would follow
+      if ($check_query !== false && xtc_db_num_rows($check_query) < 1) {
         if (!is_object($PayPalOrder)) {
           $OrderID = $this->getOrderID($order_id);
           if ($OrderID != '') {
@@ -1633,6 +1647,17 @@
           return $PayPalOrder;
         }
       }
+    }
+
+
+    // the order mail of Pay upon Invoice shows the stored bank details, false also when they cannot be read
+    function pui_instructions_saved($order_id) {
+      $check_query = xtc_db_query("SELECT orders_id
+                                     FROM ".TABLE_PAYPAL_INSTRUCTIONS."
+                                    WHERE orders_id = '".(int)$order_id."'
+                                    LIMIT 1");
+
+      return ($check_query !== false && xtc_db_num_rows($check_query) > 0);
     }
 
 
