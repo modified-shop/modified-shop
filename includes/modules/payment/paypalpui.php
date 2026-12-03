@@ -430,7 +430,10 @@ class paypalpui extends PayPalPaymentV2 {
 
     $this->update_order('Order ID: '.$_SESSION['paypal']['OrderID'], $status_id, $insert_id);
     unset($_SESSION['paypal']);
-    unset($_SESSION['paypal_payment_forbidden']);
+    // only the own block is lifted, another module stays blocked after its unconfirmed payment
+    if (isset($_SESSION['paypal_payment_forbidden']) && is_array($_SESSION['paypal_payment_forbidden'])) {
+      $_SESSION['paypal_payment_forbidden'] = array_values(array_diff($_SESSION['paypal_payment_forbidden'], array($this->code)));
+    }
   }
 
 
