@@ -152,7 +152,7 @@ if (defined('MODULE_CHECKOUT_EXPRESS_STATUS') && MODULE_CHECKOUT_EXPRESS_STATUS 
         if (is_array($cheapest)) {
           $express['checkout_shipping'] = $cheapest['id'];
         } else {
-          // no quote with a cost, the customer chooses and a former selection must not stay
+          // no quote with a cost, a former selection must not stay
           $express['checkout_shipping'] = '';
           unset($_SESSION['shipping']);
         }
