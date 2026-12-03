@@ -337,10 +337,12 @@ class paypalpui extends PayPalPaymentV2 {
       $_SESSION['paypal']['OrderID'] = $result;
 
       // linked before the wait for the decision, so the webhook finds the order also when the customer does not
-      // come back
-      $link = $this->link_payment($result, $_SESSION['tmp_oID']);
-      if ($link !== 'new' && $link !== 'existing') {
-        $this->LoggingManager->log('WARNING', 'Payment link not saved', array('order_id' => $result, 'orders_id' => (int)$_SESSION['tmp_oID']));
+      // come back; only once the module update completed the event table, whose records the return checks
+      if ($this->get_config('PAYPAL_WEBHOOK_EVENT_TABLE', false) == '1') {
+        $link = $this->link_payment($result, $_SESSION['tmp_oID']);
+        if ($link !== 'new' && $link !== 'existing') {
+          $this->LoggingManager->log('WARNING', 'Payment link not saved', array('order_id' => $result, 'orders_id' => (int)$_SESSION['tmp_oID']));
+        }
       }
     }
 
@@ -534,18 +536,10 @@ class paypalpui extends PayPalPaymentV2 {
   }
 
 
-  // the events of the order the webhook recorded, which it does only after the checkout window; false without the
-  // table, as the webhook records an event before it handles it; null when they cannot be read. deciding counts those
-  // that set a status, applied or still being applied
+  // the events of the order the webhook recorded, which it does only after the checkout window and before it handles
+  // one; read only for an order linked at its creation, which has the event table; null when they cannot be read.
+  // deciding counts those that set a status, applied or still being applied
   private function webhook_events($orders_id) {
-    $table_query = xtc_db_query("SHOW TABLES LIKE '".TABLE_PAYPAL_WEBHOOK_EVENT."'");
-    if ($table_query === false) {
-      return null;
-    }
-    if (xtc_db_num_rows($table_query) < 1) {
-      return false;
-    }
-
     $events_query = xtc_db_query("SELECT COUNT(*) AS events,
                                          IFNULL(SUM(orders_status >= 0), 0) AS deciding
                                     FROM ".TABLE_PAYPAL_WEBHOOK_EVENT."
