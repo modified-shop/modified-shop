@@ -392,6 +392,9 @@ class PayPalPaymentBase extends PayPalCommon {
       // an own price class: the page's took its tax rates from the checkout's address, and a pickup quoted in the
       // sheet writes the rates of its location into the one the calculation uses
       if ($price_class === true) {
+        // the order writes its tax country into the session while it calculates; the page and the next wallet
+        // calculation keep the country and region they had
+        $checkout_session['country'] = self::save_session_keys(array('country', 'country_zone'));
         $xtPrice = new xtcPrice($_SESSION['currency'], $_SESSION['customers_status']['customers_status_id']);
 
         // a cart without shipping, downloads or gift vouchers only, is taxed by the default address the success
@@ -405,7 +408,6 @@ class PayPalPaymentBase extends PayPalCommon {
                 )
             )
         {
-          $checkout_session['country'] = self::save_session_keys(array('country', 'country_zone'));
           $_SESSION['billto'] = $_SESSION['customer_default_address_id'];
           $_SESSION['sendto'] = $_SESSION['customer_default_address_id'];
           $xtPrice = new xtcPrice($_SESSION['currency'], $_SESSION['customers_status']['customers_status_id']);
@@ -467,7 +469,18 @@ class PayPalPaymentBase extends PayPalCommon {
       unset($_SESSION['shipping']);
     }
     
+    // the check runs the order totals without the shipping; a coupon the wallet sheet counted with its shipping
+    // would be dropped for the confirmation
+    $wallet_confirmation = in_array($this->code, array('paypalapplepay', 'paypalgooglepay'), true);
+    if ($wallet_confirmation === true) {
+      $order_total_session = self::save_session_keys(self::order_total_keys());
+    }
+
     $this->free_shipping = $this->calculate_total(3);
+
+    if ($wallet_confirmation === true) {
+      self::restore_session_keys(self::order_total_keys(), $order_total_session);
+    }
     
     if (isset($shipping)) {
       $_SESSION['shipping'] = $shipping;
