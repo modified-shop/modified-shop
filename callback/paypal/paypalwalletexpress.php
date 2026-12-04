@@ -194,8 +194,9 @@ if ($payment_method != ''
     // against alterations in the shopping cart contents
     $_SESSION['cartID'] = $_SESSION['cart']->cartID;
 
-    // payment
+    // payment; a coverage from an earlier checkout would discard the paid wallet on the confirmation page
     $_SESSION['payment'] = $paypal->code;
+    unset($_SESSION['credit_covers']);
 
     // billto
     $_SESSION['billto'] = $_SESSION['customer_default_address_id'];

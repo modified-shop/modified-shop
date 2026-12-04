@@ -229,9 +229,22 @@
       $xtPrice = new xtcPrice($_SESSION['currency'], $_SESSION['customers_status']['customers_status_id']);
       $_SESSION['cart']->calculate();
 
+      // a wallet quotes its shipping like the shipping page, before a payment is chosen; what the order totals
+      // change without a shipping yet, like a coupon below its minimum, stays out of the totals below
+      $quote_keys = array_merge(array('payment'), PayPalPaymentBase::order_total_keys());
+      $quote_session = null;
+      if (is_array($wallet_session)) {
+        $quote_session = PayPalPaymentBase::save_session_keys($quote_keys);
+        unset($_SESSION['payment']);
+      }
+
       $order = $paypal->apply_address_to_delivery($paypal->set_order_object(), $shipping_address);
 
       $quotes = $paypal->get_shipping_data(true);
+
+      if (is_array($quote_session)) {
+        PayPalPaymentBase::restore_session_keys($quote_keys, $quote_session);
+      }
 
       // the payment method is fixed before the buyer picks a shipping option, so offer no excluded one
       $payment_code = ((isset($_SESSION['paypal']['payment_method'])) ? $_SESSION['paypal']['payment_method'] : $paypal->code);

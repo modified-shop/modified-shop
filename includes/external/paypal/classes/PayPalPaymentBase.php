@@ -294,35 +294,78 @@ class PayPalPaymentBase extends PayPalCommon {
   }
 
 
+  // what the order total modules write while calculating
+  static function order_total_keys() {
+    return array('cc_id', 'cot_gv', 'credit_covers', 'error_invalid_coupon_minimum_order');
+  }
+
+
   // the checkout's choices and what the order total modules write while calculating
   static function wallet_context_keys() {
-    return array(
-      'sendto', 'billto', 'shipping', 'payment', 'delivery_zone', 'billing_zone',
-      'cc_id', 'cot_gv', 'credit_covers', 'error_invalid_coupon_minimum_order',
+    return array_merge(
+      array('sendto', 'billto', 'shipping', 'payment', 'delivery_zone', 'billing_zone'),
+      self::order_total_keys()
     );
+  }
+
+
+  static function save_session_keys($session_keys) {
+    $saved_session = array();
+    foreach ($session_keys as $session_key) {
+      if (array_key_exists($session_key, $_SESSION)) {
+        $saved_session[$session_key] = $_SESSION[$session_key];
+      }
+    }
+
+    return $saved_session;
+  }
+
+
+  static function restore_session_keys($session_keys, $saved_session) {
+    foreach ($session_keys as $session_key) {
+      unset($_SESSION[$session_key]);
+      if (array_key_exists($session_key, $saved_session)) {
+        $_SESSION[$session_key] = $saved_session[$session_key];
+      }
+    }
   }
 
 
   // the wallet sheet is priced like a session without a checkout, with its own payment method and the shipping and
   // destination quoted in it; end_wallet_context() gives a running checkout its state back
   static function begin_wallet_context($payment_method) {
-    $checkout_session = array();
-    foreach (self::wallet_context_keys() as $checkout_key) {
-      if (array_key_exists($checkout_key, $_SESSION)) {
-        $checkout_session[$checkout_key] = $_SESSION[$checkout_key];
-      }
-    }
+    global $xtPrice;
+
+    $checkout_session = array(
+      'session' => self::save_session_keys(self::wallet_context_keys()),
+      'xtPrice' => null,
+    );
 
     // the wallet completes with the customer's default address, not with the addresses of the checkout
     unset($_SESSION['sendto']);
     unset($_SESSION['billto']);
     unset($_SESSION['billing_zone']);
 
+    // the price class took its tax rates from the checkout's address
+    if (isset($checkout_session['session']['sendto'])
+        || isset($checkout_session['session']['billto'])
+        )
+    {
+      $checkout_session['xtPrice'] = $xtPrice;
+      $xtPrice = new xtcPrice($_SESSION['currency'], $_SESSION['customers_status']['customers_status_id']);
+    }
+
     $_SESSION['payment'] = $payment_method;
+
+    // a quote is only valid for the cart it was made for
+    $wallet_quote = (isset($_SESSION['paypal']['cartID'])
+                     && isset($_SESSION['cart'])
+                     && is_object($_SESSION['cart'])
+                     && $_SESSION['paypal']['cartID'] == $_SESSION['cart']->cartID);
+
     foreach (array('shipping', 'delivery_zone') as $wallet_key) {
       unset($_SESSION[$wallet_key]);
-      if (isset($_SESSION['paypal'])
-          && is_array($_SESSION['paypal'])
+      if ($wallet_quote === true
           && array_key_exists($wallet_key, $_SESSION['paypal'])
           )
       {
@@ -335,11 +378,12 @@ class PayPalPaymentBase extends PayPalCommon {
 
 
   static function end_wallet_context($checkout_session) {
-    foreach (self::wallet_context_keys() as $checkout_key) {
-      unset($_SESSION[$checkout_key]);
-      if (array_key_exists($checkout_key, $checkout_session)) {
-        $_SESSION[$checkout_key] = $checkout_session[$checkout_key];
-      }
+    global $xtPrice;
+
+    self::restore_session_keys(self::wallet_context_keys(), $checkout_session['session']);
+
+    if (is_object($checkout_session['xtPrice'])) {
+      $xtPrice = $checkout_session['xtPrice'];
     }
   }
 
