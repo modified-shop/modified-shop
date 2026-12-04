@@ -142,6 +142,9 @@ if ($payment_method != ''
       xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'payment_error=' . $paypal->code, 'NONSSL'));
     }
 
+    // a quote is only valid for the cart it was made for; a guest account below gives the cart a new ID
+    $wallet_quote = (isset($_SESSION['paypal']['cartID']) && $_SESSION['paypal']['cartID'] == $_SESSION['cart']->cartID);
+
     if (!isset($_SESSION['customer_id'])
         && $customers_data['info']['email_address'] != ''
         )
@@ -165,8 +168,11 @@ if ($payment_method != ''
       xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'payment_error=' . $paypal->code, 'NONSSL'));
     }
 
-    // the wallet paid, its sheet's shipping (ajax.php?ext=get_shipping_methods) becomes the one of the checkout
-    if (array_key_exists('shipping', $_SESSION['paypal'])) {
+    // the wallet paid, its sheet's shipping (ajax.php?ext=get_shipping_methods) becomes the one of the checkout;
+    // a quote for another cart leaves the choice to the shipping page
+    if ($wallet_quote !== true) {
+      unset($_SESSION['shipping']);
+    } elseif (array_key_exists('shipping', $_SESSION['paypal'])) {
       $_SESSION['shipping'] = $_SESSION['paypal']['shipping'];
     }
 

@@ -857,11 +857,16 @@ class shoppingCart {
                                       WHERE products_id = '".(int)$products_id."'");
       if (xtc_db_num_rows($product_query) > 0) {
         $products_array[(int)$products_id] = xtc_db_fetch_array($product_query);
-        $products_array[(int)$products_id]['products_tax_class_id'] = $xtPrice->xtc_get_tax_class($products_id, $products_array[(int)$products_id]['products_tax_class_id']);
       }
     }
     
-    return $products_array[(int)$products_id];
+    // the tax class follows the tax region of the current price class, a wallet calculation uses its own
+    $product = $products_array[(int)$products_id];
+    if ($product !== false) {
+      $product['products_tax_class_id'] = $xtPrice->xtc_get_tax_class($products_id, $product['products_tax_class_id']);
+    }
+    
+    return $product;
   }
 
   /**
