@@ -43,6 +43,9 @@ class PayPalPaymentBase extends PayPalCommon {
   var $loglevel;
   var $LoggingManager;
 
+  // set while a wallet calculation runs for Google Pay, see wallet_coupon_minimum()
+  static $wallet_coupon_check = false;
+
   // request state of the index retry, shared by every PayPal module class
   static $index_retry_since = null;
   static $index_retry_tried = false;
@@ -331,10 +334,12 @@ class PayPalPaymentBase extends PayPalCommon {
   }
 
 
-  // the confirmation drops a coupon redeemed in the cart once the goods alone miss its minimum order (gift_cart.php),
-  // also where the coupon counts the shipping; a wallet calculation leaves it out the same way
+  // Google Pay continues to the confirmation page, which drops a coupon redeemed in the cart once the goods alone miss
+  // its minimum order (gift_cart.php), also where the coupon counts the shipping; Apple Pay completes without it.
+  // The calculations call it once the order has cleaned the cart and taken the tax rates of a pickup location
   static function wallet_coupon_minimum() {
-    if (isset($_SESSION['cc_post'])
+    if (self::$wallet_coupon_check === true
+        && isset($_SESSION['cc_post'])
         && isset($_SESSION['cart'])
         && is_object($_SESSION['cart'])
         && !(isset($_SESSION['cc_amount_min_order'])
@@ -368,6 +373,7 @@ class PayPalPaymentBase extends PayPalCommon {
     $checkout_session = array(
       'session' => self::save_session_keys(self::wallet_context_keys()),
       'xtPrice' => $xtPrice,
+      'coupon_check' => self::$wallet_coupon_check,
     );
 
     // a context that fails to begin gives the checkout its state back, the callers' finally does not run yet
@@ -379,6 +385,7 @@ class PayPalPaymentBase extends PayPalCommon {
       unset($_SESSION['billing_zone']);
 
       $_SESSION['payment'] = $payment_method;
+      self::$wallet_coupon_check = ($payment_method == 'paypalgooglepay');
 
       $wallet_quote = self::wallet_quote_valid();
       foreach (array('shipping', 'delivery_zone') as $wallet_key) {
@@ -430,8 +437,6 @@ class PayPalPaymentBase extends PayPalCommon {
             );
           }
         }
-
-        self::wallet_coupon_minimum();
       }
 
       $begun = true;
@@ -453,6 +458,7 @@ class PayPalPaymentBase extends PayPalCommon {
       self::restore_session_keys(array('country', 'country_zone'), $checkout_session['country']);
     }
     $xtPrice = $checkout_session['xtPrice'];
+    self::$wallet_coupon_check = $checkout_session['coupon_check'];
 
     // an order total module like ot_coupon calculates the cart with the wallet's price class, and a product the
     // calculation dropped from the cart changes its sums; the cart keeps the sums of the page's price class
@@ -1701,6 +1707,8 @@ class PayPalPaymentBase extends PayPalCommon {
     if (isset($order->delivery['delivery_zone']) && $order->delivery['delivery_zone'] != '') {
       $_SESSION['delivery_zone'] = $order->delivery['delivery_zone'];
     }
+
+    self::wallet_coupon_minimum();
 
     if (xtc_not_null(MODULE_ORDER_TOTAL_INSTALLED)) {
       require_once (DIR_WS_CLASSES . 'order_total.php');
