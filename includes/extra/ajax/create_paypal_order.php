@@ -71,8 +71,8 @@
         PayPalPaymentBase::end_wallet_context($wallet_session);
       }
 
-      // the context drops products that are no longer available, this may have been the last one
-      if ($_SESSION['cart']->count_contents() <= 0) {
+      // the order leaves out products it cannot sell, it may have none left
+      if (empty($order->products)) {
         return;
       }
     } else {

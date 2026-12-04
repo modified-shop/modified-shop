@@ -369,31 +369,35 @@
         )
       );
     } finally {
-      if (is_array($wallet_session)) {
-        // the checkout takes the shipping chosen in the sheet only once the wallet paid; its zone stays with it,
-        // a shipping module limited to some zones is loaded only for an allowed one
-        if (isset($_SESSION['paypal'])
-            && is_array($_SESSION['paypal'])
-            )
-        {
-          foreach (array('shipping', 'delivery_zone') as $wallet_key) {
-            if (array_key_exists($wallet_key, $_SESSION)) {
-              $_SESSION['paypal'][$wallet_key] = $_SESSION[$wallet_key];
+      // the customer and the addresses come back also when the wallet context fails to end
+      try {
+        if (is_array($wallet_session)) {
+          // the checkout takes the shipping chosen in the sheet only once the wallet paid; its zone stays with it,
+          // a shipping module limited to some zones is loaded only for an allowed one
+          if (isset($_SESSION['paypal'])
+              && is_array($_SESSION['paypal'])
+              )
+          {
+            foreach (array('shipping', 'delivery_zone') as $wallet_key) {
+              if (array_key_exists($wallet_key, $_SESSION)) {
+                $_SESSION['paypal'][$wallet_key] = $_SESSION[$wallet_key];
+              }
+            }
+            // the quote holds for the cart and the coupon it was calculated with, also after a cart change in the
+            // open sheet; a coupon changes the subtotal of price based shipping tiers
+            if (array_key_exists('shipping', $_SESSION)) {
+              $_SESSION['paypal']['shipping_cartID'] = $_SESSION['cart']->cartID;
+              $_SESSION['paypal']['shipping_cc_id'] = $quote_cc_id;
             }
           }
-          // the quote holds for the cart and the coupon it was calculated with, also after a cart change in the
-          // open sheet; a coupon changes the subtotal of price based shipping tiers
-          if (array_key_exists('shipping', $_SESSION)) {
-            $_SESSION['paypal']['shipping_cartID'] = $_SESSION['cart']->cartID;
-            $_SESSION['paypal']['shipping_cc_id'] = $quote_cc_id;
-          }
+          PayPalPaymentBase::end_wallet_context($wallet_session);
         }
-        PayPalPaymentBase::end_wallet_context($wallet_session);
-      }
-      foreach (array('customer_id', 'sendto', 'billto', 'country_zone') as $session_key) {
-        unset($_SESSION[$session_key]);
-        if (array_key_exists($session_key, $session_backup)) {
-          $_SESSION[$session_key] = $session_backup[$session_key];
+      } finally {
+        foreach (array('customer_id', 'sendto', 'billto', 'country_zone') as $session_key) {
+          unset($_SESSION[$session_key]);
+          if (array_key_exists($session_key, $session_backup)) {
+            $_SESSION[$session_key] = $session_backup[$session_key];
+          }
         }
       }
     }
