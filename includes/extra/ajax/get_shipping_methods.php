@@ -105,6 +105,9 @@
       }
     }
 
+    // the coupon as the checkout has it, the order totals of the quote may drop it for this request
+    $quote_cc_id = (isset($_SESSION['cc_id']) ? $_SESSION['cc_id'] : null);
+
     $wallet_session = null;
     try {
       unset($_SESSION['customer_id']);
@@ -378,9 +381,11 @@
               $_SESSION['paypal'][$wallet_key] = $_SESSION[$wallet_key];
             }
           }
-          // the quote holds for the cart it was calculated with, also after a cart change in the open sheet
+          // the quote holds for the cart and the coupon it was calculated with, also after a cart change in the
+          // open sheet; a coupon changes the subtotal of price based shipping tiers
           if (array_key_exists('shipping', $_SESSION)) {
             $_SESSION['paypal']['shipping_cartID'] = $_SESSION['cart']->cartID;
+            $_SESSION['paypal']['shipping_cc_id'] = $quote_cc_id;
           }
         }
         PayPalPaymentBase::end_wallet_context($wallet_session);

@@ -331,13 +331,15 @@ class PayPalPaymentBase extends PayPalCommon {
   }
 
 
-  // a shipping quoted in the wallet sheet is only valid for the cart it was quoted for
+  // a shipping quoted in the wallet sheet is only valid for the cart and the coupon it was quoted for
   static function wallet_quote_valid() {
     return (isset($_SESSION['paypal']['shipping_cartID'])
             && array_key_exists('shipping', $_SESSION['paypal'])
+            && array_key_exists('shipping_cc_id', $_SESSION['paypal'])
             && isset($_SESSION['cart'])
             && is_object($_SESSION['cart'])
-            && $_SESSION['paypal']['shipping_cartID'] == $_SESSION['cart']->cartID);
+            && $_SESSION['paypal']['shipping_cartID'] == $_SESSION['cart']->cartID
+            && $_SESSION['paypal']['shipping_cc_id'] == (isset($_SESSION['cc_id']) ? $_SESSION['cc_id'] : null));
   }
 
 
@@ -379,7 +381,8 @@ class PayPalPaymentBase extends PayPalCommon {
         $xtPrice = new xtcPrice($_SESSION['currency'], $_SESSION['customers_status']['customers_status_id']);
 
         // a cart without shipping, downloads or gift vouchers only, is taxed by the default address the success
-        // callback sets for it
+        // callback sets for it; as the delivery address it makes the price class read the address book, the
+        // customer's country in the session stays old after an edit of that address
         if (isset($_SESSION['customer_id'])
             && isset($_SESSION['customer_default_address_id'])
             && isset($xtPrice->content_type)
@@ -390,7 +393,7 @@ class PayPalPaymentBase extends PayPalCommon {
         {
           $checkout_session['country'] = self::save_session_keys(array('country', 'country_zone'));
           $_SESSION['billto'] = $_SESSION['customer_default_address_id'];
-          $_SESSION['sendto'] = false;
+          $_SESSION['sendto'] = $_SESSION['customer_default_address_id'];
           $xtPrice = new xtcPrice($_SESSION['currency'], $_SESSION['customers_status']['customers_status_id']);
 
           // outside the checkout pages the order takes its tax country from the session
