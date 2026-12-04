@@ -335,10 +335,15 @@ class PayPalPaymentBase extends PayPalCommon {
 
 
   // Google Pay continues to the confirmation page, which drops a coupon redeemed in the cart once the goods alone miss
-  // its minimum order (gift_cart.php), also where the coupon counts the shipping; Apple Pay completes without it.
-  // The calculations call it once the order has cleaned the cart and taken the tax rates of a pickup location
+  // its minimum order (gift_cart.php, under the same condition), also where the coupon counts the shipping; Apple Pay
+  // completes without it. The calculations call it once the order has taken the tax rates of a pickup location
   static function wallet_coupon_minimum() {
     if (self::$wallet_coupon_check === true
+        && defined('ACTIVATE_GIFT_SYSTEM')
+        && ACTIVATE_GIFT_SYSTEM == 'true'
+        && ((defined('MODULE_ORDER_TOTAL_GV_STATUS') && MODULE_ORDER_TOTAL_GV_STATUS == 'true')
+            || (defined('MODULE_ORDER_TOTAL_COUPON_STATUS') && MODULE_ORDER_TOTAL_COUPON_STATUS == 'true')
+            )
         && isset($_SESSION['cc_post'])
         && isset($_SESSION['cart'])
         && is_object($_SESSION['cart'])
@@ -386,6 +391,12 @@ class PayPalPaymentBase extends PayPalCommon {
 
       $_SESSION['payment'] = $payment_method;
       self::$wallet_coupon_check = ($payment_method == 'paypalgooglepay');
+
+      // the order drops products that are no longer available and gives the cart a new ID; dropped up front, the
+      // quote check and the choice of the tax address below see the cart the calculation prices
+      if (isset($_SESSION['cart']) && is_object($_SESSION['cart'])) {
+        $_SESSION['cart']->get_products(false);
+      }
 
       $wallet_quote = self::wallet_quote_valid();
       foreach (array('shipping', 'delivery_zone') as $wallet_key) {
