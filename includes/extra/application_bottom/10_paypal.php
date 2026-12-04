@@ -266,8 +266,11 @@
         $error_url = str_replace('&amp;', '&', xtc_href_link(FILENAME_SHOPPING_CART, 'payment_error='.$paypal->code, 'NONSSL'));
 
         $wallet_session = PayPalPaymentBase::begin_wallet_context($paypal->code);
-        $total = $paypal->calculate_total(1);
-        PayPalPaymentBase::end_wallet_context($wallet_session);
+        try {
+          $total = $paypal->calculate_total(1);
+        } finally {
+          PayPalPaymentBase::end_wallet_context($wallet_session);
+        }
 
         if ($total > 0) {
           echo '
@@ -339,8 +342,11 @@
         $error_url = str_replace('&amp;', '&', xtc_href_link(FILENAME_SHOPPING_CART, 'payment_error='.$paypal->code, 'NONSSL'));
 
         $wallet_session = PayPalPaymentBase::begin_wallet_context($paypal->code);
-        $total = $paypal->calculate_total(1);
-        PayPalPaymentBase::end_wallet_context($wallet_session);
+        try {
+          $total = $paypal->calculate_total(1);
+        } finally {
+          PayPalPaymentBase::end_wallet_context($wallet_session);
+        }
 
         if ($total > 0) {
             echo '

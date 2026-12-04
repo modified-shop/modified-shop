@@ -353,13 +353,17 @@
       );
     } finally {
       if (is_array($wallet_session)) {
-        // the checkout takes the shipping chosen in the sheet only once the wallet paid
+        // the checkout takes the shipping chosen in the sheet only once the wallet paid; its zone stays with it,
+        // a shipping module limited to some zones is loaded only for an allowed one
         if (isset($_SESSION['paypal'])
             && is_array($_SESSION['paypal'])
-            && array_key_exists('shipping', $_SESSION)
             )
         {
-          $_SESSION['paypal']['shipping'] = $_SESSION['shipping'];
+          foreach (array('shipping', 'delivery_zone') as $wallet_key) {
+            if (array_key_exists($wallet_key, $_SESSION)) {
+              $_SESSION['paypal'][$wallet_key] = $_SESSION[$wallet_key];
+            }
+          }
         }
         PayPalPaymentBase::end_wallet_context($wallet_session);
       }

@@ -47,8 +47,11 @@
     // rebuild the order object with the shipping chosen in the sheet, so the
     // patched amount matches the sheet total
     $wallet_session = PayPalPaymentBase::begin_wallet_context($paypal->code);
-    $order = $paypal->set_order_object();
-    PayPalPaymentBase::end_wallet_context($wallet_session);
+    try {
+      $order = $paypal->set_order_object();
+    } finally {
+      PayPalPaymentBase::end_wallet_context($wallet_session);
+    }
 
     // fill the delivery address from the wallet contact if available
     if (isset($_SESSION['paypal']['contact']['shipping'])

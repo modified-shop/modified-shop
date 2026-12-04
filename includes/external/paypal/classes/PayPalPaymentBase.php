@@ -294,24 +294,40 @@ class PayPalPaymentBase extends PayPalCommon {
   }
 
 
-  // the wallet sheet is priced with its own payment method and the shipping quoted in it, a checkout running in
-  // the same session keeps its choices; end_wallet_context() restores them
+  // the checkout's choices and what the order total modules write while calculating
+  static function wallet_context_keys() {
+    return array(
+      'sendto', 'billto', 'shipping', 'payment', 'delivery_zone', 'billing_zone',
+      'cc_id', 'cot_gv', 'credit_covers', 'error_invalid_coupon_minimum_order',
+    );
+  }
+
+
+  // the wallet sheet is priced like a session without a checkout, with its own payment method and the shipping and
+  // destination quoted in it; end_wallet_context() gives a running checkout its state back
   static function begin_wallet_context($payment_method) {
     $checkout_session = array();
-    foreach (array('sendto', 'billto', 'shipping', 'payment', 'delivery_zone', 'billing_zone') as $checkout_key) {
+    foreach (self::wallet_context_keys() as $checkout_key) {
       if (array_key_exists($checkout_key, $_SESSION)) {
         $checkout_session[$checkout_key] = $_SESSION[$checkout_key];
       }
     }
 
+    // the wallet completes with the customer's default address, not with the addresses of the checkout
+    unset($_SESSION['sendto']);
+    unset($_SESSION['billto']);
+    unset($_SESSION['billing_zone']);
+
     $_SESSION['payment'] = $payment_method;
-    unset($_SESSION['shipping']);
-    if (isset($_SESSION['paypal'])
-        && is_array($_SESSION['paypal'])
-        && array_key_exists('shipping', $_SESSION['paypal'])
-        )
-    {
-      $_SESSION['shipping'] = $_SESSION['paypal']['shipping'];
+    foreach (array('shipping', 'delivery_zone') as $wallet_key) {
+      unset($_SESSION[$wallet_key]);
+      if (isset($_SESSION['paypal'])
+          && is_array($_SESSION['paypal'])
+          && array_key_exists($wallet_key, $_SESSION['paypal'])
+          )
+      {
+        $_SESSION[$wallet_key] = $_SESSION['paypal'][$wallet_key];
+      }
     }
 
     return $checkout_session;
@@ -319,7 +335,7 @@ class PayPalPaymentBase extends PayPalCommon {
 
 
   static function end_wallet_context($checkout_session) {
-    foreach (array('sendto', 'billto', 'shipping', 'payment', 'delivery_zone', 'billing_zone') as $checkout_key) {
+    foreach (self::wallet_context_keys() as $checkout_key) {
       unset($_SESSION[$checkout_key]);
       if (array_key_exists($checkout_key, $checkout_session)) {
         $_SESSION[$checkout_key] = $checkout_session[$checkout_key];

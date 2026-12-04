@@ -65,8 +65,11 @@
 
     if (in_array($paypal->code, array('paypalapplepay', 'paypalgooglepay'), true)) {
       $wallet_session = PayPalPaymentBase::begin_wallet_context($paypal->code);
-      $order = $paypal->set_order_object();
-      PayPalPaymentBase::end_wallet_context($wallet_session);
+      try {
+        $order = $paypal->set_order_object();
+      } finally {
+        PayPalPaymentBase::end_wallet_context($wallet_session);
+      }
     } else {
       $order = $paypal->set_order_object();
     }
