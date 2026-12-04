@@ -360,18 +360,6 @@ class PayPalPaymentBase extends PayPalCommon {
       unset($_SESSION['billto']);
       unset($_SESSION['billing_zone']);
 
-      // a download-only cart is taxed by its billing address, the success callback sets the default address
-      if (isset($_SESSION['customer_id'])
-          && isset($_SESSION['customer_default_address_id'])
-          && isset($_SESSION['cart'])
-          && is_object($_SESSION['cart'])
-          && $_SESSION['cart']->get_content_type() == 'virtual'
-          )
-      {
-        $_SESSION['billto'] = $_SESSION['customer_default_address_id'];
-        $_SESSION['sendto'] = false;
-      }
-
       $_SESSION['payment'] = $payment_method;
 
       $wallet_quote = self::wallet_quote_valid();
@@ -389,6 +377,25 @@ class PayPalPaymentBase extends PayPalCommon {
       // sheet writes the rates of its location into the one the calculation uses
       if ($price_class === true) {
         $xtPrice = new xtcPrice($_SESSION['currency'], $_SESSION['customers_status']['customers_status_id']);
+
+        // a download-only cart is taxed by its billing address, the success callback sets the default address
+        if (isset($_SESSION['customer_id'])
+            && isset($_SESSION['customer_default_address_id'])
+            && $xtPrice->content_type == 'virtual'
+            )
+        {
+          $checkout_session['country'] = self::save_session_keys(array('country', 'country_zone'));
+          $_SESSION['billto'] = $_SESSION['customer_default_address_id'];
+          $_SESSION['sendto'] = false;
+          $xtPrice = new xtcPrice($_SESSION['currency'], $_SESSION['customers_status']['customers_status_id']);
+
+          // outside the checkout pages the order takes its tax country from the session
+          $_SESSION['country'] = $xtPrice->country_id;
+          $_SESSION['country_zone'] = array(
+            'country_id' => $xtPrice->country_id,
+            'zone_id' => (int)$xtPrice->zone_id,
+          );
+        }
       }
 
       $begun = true;
@@ -406,6 +413,9 @@ class PayPalPaymentBase extends PayPalCommon {
     global $xtPrice;
 
     self::restore_session_keys(self::wallet_context_keys(), $checkout_session['session']);
+    if (array_key_exists('country', $checkout_session)) {
+      self::restore_session_keys(array('country', 'country_zone'), $checkout_session['country']);
+    }
     $xtPrice = $checkout_session['xtPrice'];
   }
 
