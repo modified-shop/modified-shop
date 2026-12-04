@@ -207,6 +207,12 @@ if ($payment_method != ''
     // billto
     $_SESSION['billto'] = $_SESSION['customer_default_address_id'];
 
+    // as the payment page does it, a cart without shipping gets the billing address as delivery address; without
+    // one the price class falls back to the customer's country in the session, old after an edit of the address
+    if (!isset($_SESSION['sendto']) || $_SESSION['sendto'] == '') {
+      $_SESSION['sendto'] = $_SESSION['billto'];
+    }
+
     if ($order->billing['country']['iso_code_2'] != '') {
       $_SESSION['billing_zone'] = $order->billing['country']['iso_code_2'];
     }

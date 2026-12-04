@@ -309,6 +309,12 @@ class PayPalPaymentBase extends PayPalCommon {
   }
 
 
+  // the sums calculate() leaves in the cart, the cart keeps those of the page after a wallet calculation
+  static function cart_sum_keys() {
+    return array('total', 'total_netto', 'weight', 'tax', 'tax_discount');
+  }
+
+
   static function save_session_keys($session_keys) {
     $saved_session = array();
     foreach ($session_keys as $session_key) {
@@ -352,7 +358,15 @@ class PayPalPaymentBase extends PayPalCommon {
     $checkout_session = array(
       'session' => self::save_session_keys(self::wallet_context_keys()),
       'xtPrice' => $xtPrice,
+      'cart' => array(),
     );
+    if (isset($_SESSION['cart']) && is_object($_SESSION['cart'])) {
+      foreach (self::cart_sum_keys() as $cart_key) {
+        if (property_exists($_SESSION['cart'], $cart_key)) {
+          $checkout_session['cart'][$cart_key] = $_SESSION['cart']->{$cart_key};
+        }
+      }
+    }
 
     // a context that fails to begin gives the checkout its state back, the callers' finally does not run yet
     $begun = false;
@@ -396,12 +410,21 @@ class PayPalPaymentBase extends PayPalCommon {
           $_SESSION['sendto'] = $_SESSION['customer_default_address_id'];
           $xtPrice = new xtcPrice($_SESSION['currency'], $_SESSION['customers_status']['customers_status_id']);
 
-          // outside the checkout pages the order takes its tax country from the session
-          $_SESSION['country'] = $xtPrice->country_id;
-          $_SESSION['country_zone'] = array(
-            'country_id' => $xtPrice->country_id,
-            'zone_id' => (int)$xtPrice->zone_id,
-          );
+          // outside the checkout pages the order takes its country from the session; the price class reads the
+          // address only for a tax class, without one it keeps the customer's country of the session
+          $address_query = xtc_db_query("SELECT entry_country_id,
+                                                entry_zone_id
+                                           FROM ".TABLE_ADDRESS_BOOK."
+                                          WHERE address_book_id = '".(int)$_SESSION['customer_default_address_id']."'
+                                            AND customers_id = '".(int)$_SESSION['customer_id']."'");
+          if (xtc_db_num_rows($address_query) == 1) {
+            $address = xtc_db_fetch_array($address_query);
+            $_SESSION['country'] = (int)$address['entry_country_id'];
+            $_SESSION['country_zone'] = array(
+              'country_id' => (int)$address['entry_country_id'],
+              'zone_id' => (int)$address['entry_zone_id'],
+            );
+          }
         }
       }
 
@@ -422,6 +445,11 @@ class PayPalPaymentBase extends PayPalCommon {
     self::restore_session_keys(self::wallet_context_keys(), $checkout_session['session']);
     if (array_key_exists('country', $checkout_session)) {
       self::restore_session_keys(array('country', 'country_zone'), $checkout_session['country']);
+    }
+    if (isset($_SESSION['cart']) && is_object($_SESSION['cart'])) {
+      foreach ($checkout_session['cart'] as $cart_key => $cart_value) {
+        $_SESSION['cart']->{$cart_key} = $cart_value;
+      }
     }
     $xtPrice = $checkout_session['xtPrice'];
   }
