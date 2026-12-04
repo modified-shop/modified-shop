@@ -378,10 +378,14 @@ class PayPalPaymentBase extends PayPalCommon {
       if ($price_class === true) {
         $xtPrice = new xtcPrice($_SESSION['currency'], $_SESSION['customers_status']['customers_status_id']);
 
-        // a download-only cart is taxed by its billing address, the success callback sets the default address
+        // a cart without shipping, downloads or gift vouchers only, is taxed by the default address the success
+        // callback sets for it
         if (isset($_SESSION['customer_id'])
             && isset($_SESSION['customer_default_address_id'])
-            && $xtPrice->content_type == 'virtual'
+            && isset($xtPrice->content_type)
+            && (in_array($xtPrice->content_type, array('virtual', 'virtual_weight'), true)
+                || $_SESSION['cart']->count_contents_virtual() == 0
+                )
             )
         {
           $checkout_session['country'] = self::save_session_keys(array('country', 'country_zone'));
