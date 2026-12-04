@@ -309,12 +309,6 @@ class PayPalPaymentBase extends PayPalCommon {
   }
 
 
-  // the sums calculate() leaves in the cart, the cart keeps those of the page after a wallet calculation
-  static function cart_sum_keys() {
-    return array('total', 'total_netto', 'weight', 'tax', 'tax_discount');
-  }
-
-
   static function save_session_keys($session_keys) {
     $saved_session = array();
     foreach ($session_keys as $session_key) {
@@ -333,6 +327,22 @@ class PayPalPaymentBase extends PayPalCommon {
       if (array_key_exists($session_key, $saved_session)) {
         $_SESSION[$session_key] = $saved_session[$session_key];
       }
+    }
+  }
+
+
+  // the confirmation drops a coupon redeemed in the cart once the goods alone miss its minimum order (gift_cart.php),
+  // also where the coupon counts the shipping; a wallet calculation leaves it out the same way
+  static function wallet_coupon_minimum() {
+    if (isset($_SESSION['cc_post'])
+        && isset($_SESSION['cart'])
+        && is_object($_SESSION['cart'])
+        && !(isset($_SESSION['cc_amount_min_order'])
+             && $_SESSION['cc_amount_min_order'] <= $_SESSION['cart']->show_total()
+             )
+        )
+    {
+      unset($_SESSION['cc_id']);
     }
   }
 
@@ -358,15 +368,7 @@ class PayPalPaymentBase extends PayPalCommon {
     $checkout_session = array(
       'session' => self::save_session_keys(self::wallet_context_keys()),
       'xtPrice' => $xtPrice,
-      'cart' => array(),
     );
-    if (isset($_SESSION['cart']) && is_object($_SESSION['cart'])) {
-      foreach (self::cart_sum_keys() as $cart_key) {
-        if (property_exists($_SESSION['cart'], $cart_key)) {
-          $checkout_session['cart'][$cart_key] = $_SESSION['cart']->{$cart_key};
-        }
-      }
-    }
 
     // a context that fails to begin gives the checkout its state back, the callers' finally does not run yet
     $begun = false;
@@ -428,6 +430,8 @@ class PayPalPaymentBase extends PayPalCommon {
             );
           }
         }
+
+        self::wallet_coupon_minimum();
       }
 
       $begun = true;
@@ -448,12 +452,17 @@ class PayPalPaymentBase extends PayPalCommon {
     if (array_key_exists('country', $checkout_session)) {
       self::restore_session_keys(array('country', 'country_zone'), $checkout_session['country']);
     }
-    if (isset($_SESSION['cart']) && is_object($_SESSION['cart'])) {
-      foreach ($checkout_session['cart'] as $cart_key => $cart_value) {
-        $_SESSION['cart']->{$cart_key} = $cart_value;
-      }
-    }
     $xtPrice = $checkout_session['xtPrice'];
+
+    // an order total module like ot_coupon calculates the cart with the wallet's price class, and a product the
+    // calculation dropped from the cart changes its sums; the cart keeps the sums of the page's price class
+    if (isset($_SESSION['cart'])
+        && is_object($_SESSION['cart'])
+        && is_object($xtPrice)
+        )
+    {
+      $_SESSION['cart']->calculate();
+    }
   }
 
 
@@ -474,12 +483,24 @@ class PayPalPaymentBase extends PayPalCommon {
     $wallet_confirmation = in_array($this->code, array('paypalapplepay', 'paypalgooglepay'), true);
     if ($wallet_confirmation === true) {
       $order_total_session = self::save_session_keys(self::order_total_keys());
+
+      // the check builds its own order total modules, which keep their sums of a calculation without the shipping;
+      // the confirmation calculates with the modules of the page
+      $order_total_instances = array();
+      foreach ($GLOBALS as $global_key => $global_value) {
+        if (strpos($global_key, 'ot_') === 0 && is_object($global_value)) {
+          $order_total_instances[$global_key] = $global_value;
+        }
+      }
     }
 
     $this->free_shipping = $this->calculate_total(3);
 
     if ($wallet_confirmation === true) {
       self::restore_session_keys(self::order_total_keys(), $order_total_session);
+      foreach ($order_total_instances as $global_key => $global_value) {
+        $GLOBALS[$global_key] = $global_value;
+      }
     }
     
     if (isset($shipping)) {

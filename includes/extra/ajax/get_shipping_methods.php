@@ -233,6 +233,10 @@
       $xtPrice = new xtcPrice($_SESSION['currency'], $_SESSION['customers_status']['customers_status_id']);
       $_SESSION['cart']->calculate();
 
+      if (is_array($wallet_session)) {
+        PayPalPaymentBase::wallet_coupon_minimum();
+      }
+
       // a wallet quotes its shipping like the shipping page, before a payment is chosen; what the order totals
       // change without a shipping yet, like a coupon below its minimum, stays out of the totals below
       $quote_keys = array_merge(array('payment'), PayPalPaymentBase::order_total_keys());
