@@ -44,9 +44,20 @@
       return array('success' => false);
     }
 
-    // rebuild the order object (uses $_SESSION['shipping'] set during the
-    // shipping selection) so the patched amount matches the sheet total
-    $order = $paypal->set_order_object();
+    // rebuild the order object with the shipping chosen in the sheet, so the
+    // patched amount matches the sheet total
+    $wallet_session = PayPalPaymentBase::begin_wallet_context($paypal->code);
+    try {
+      $order = $paypal->set_order_object();
+    } finally {
+      PayPalPaymentBase::end_wallet_context($wallet_session);
+    }
+
+    // the order leaves out products it cannot sell, it may have none left
+    if (empty($order->products)) {
+      $paypal->LoggingManager->log('WARNING', 'Wallet PatchOrder aborted', array('reason' => 'no products'));
+      return array('success' => false);
+    }
 
     // fill the delivery address from the wallet contact if available
     if (isset($_SESSION['paypal']['contact']['shipping'])

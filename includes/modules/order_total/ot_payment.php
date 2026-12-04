@@ -208,7 +208,7 @@ class ot_payment {
         if ($do) {
           $values[$j]['discount'] = $this->get_discount($this->amount, $values[$j]['percent']) + $values[$j]['fee'];
           // Calculate tax reduction if necessary
-          if ($this->calculate_tax == 'true') {
+          if ($this->calculate_tax == 'true' && $this->amount != 0) {
             //Reduzierung/Aufschlag Faktor berechnen
             $discount = ($this->amount - $values[$j]['discount']) / $this->amount;
             // Calculate tax group deductions

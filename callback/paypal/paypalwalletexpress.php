@@ -142,6 +142,13 @@ if ($payment_method != ''
       xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'payment_error=' . $paypal->code, 'NONSSL'));
     }
 
+    // the order below drops products that are no longer available and gives the cart a new ID; dropped first, the
+    // checks of the quote and of the cart see the cart the order is built from
+    $_SESSION['cart']->get_products();
+
+    // whether the sheet's quote belongs to this cart, decided before a guest account below gives the cart a new ID
+    $wallet_quote = PayPalPaymentBase::wallet_quote_valid();
+
     if (!isset($_SESSION['customer_id'])
         && $customers_data['info']['email_address'] != ''
         )
@@ -165,8 +172,15 @@ if ($payment_method != ''
       xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'payment_error=' . $paypal->code, 'NONSSL'));
     }
 
-    // sendto (shipping was already chosen interactively in the wallet sheet,
-    // $_SESSION['shipping'] is already set by ajax.php?ext=get_shipping_methods)
+    // the wallet paid, its sheet's shipping (ajax.php?ext=get_shipping_methods) becomes the one of the checkout;
+    // without a quote for this cart the shipping page asks, a download-only cart gets none below
+    if ($wallet_quote === true) {
+      $_SESSION['shipping'] = $_SESSION['paypal']['shipping'];
+    } else {
+      unset($_SESSION['shipping']);
+    }
+
+    // sendto
     $_SESSION['sendto'] = $paypal->get_shipping_address($_SESSION['customer_id'], $customers_data['delivery']);
     $_SESSION['delivery_zone'] = $shipping_address['country_iso_code_2'];
 
@@ -190,11 +204,18 @@ if ($payment_method != ''
     // against alterations in the shopping cart contents
     $_SESSION['cartID'] = $_SESSION['cart']->cartID;
 
-    // payment
+    // payment; a coverage from an earlier checkout would discard the paid wallet on the confirmation page
     $_SESSION['payment'] = $paypal->code;
+    unset($_SESSION['credit_covers']);
 
     // billto
     $_SESSION['billto'] = $_SESSION['customer_default_address_id'];
+
+    // as the payment page does it, a cart without shipping gets the billing address as delivery address; without
+    // one the price class falls back to the customer's country in the session, old after an edit of the address
+    if (!isset($_SESSION['sendto']) || $_SESSION['sendto'] == '') {
+      $_SESSION['sendto'] = $_SESSION['billto'];
+    }
 
     if ($order->billing['country']['iso_code_2'] != '') {
       $_SESSION['billing_zone'] = $order->billing['country']['iso_code_2'];

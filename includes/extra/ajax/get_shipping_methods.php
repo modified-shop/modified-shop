@@ -105,11 +105,27 @@
       }
     }
 
+    // the coupon as the checkout has it, the order totals of the quote may drop it for this request
+    $quote_cc_id = (isset($_SESSION['cc_id']) ? $_SESSION['cc_id'] : null);
+
+    $wallet_session = null;
+    // only a quote whose calculation completed becomes the wallet's, a failed one gives the country back
+    $quote_calculated = false;
+    $quote_country = (array_key_exists('country', $_SESSION) ? array('country' => $_SESSION['country']) : array());
     try {
       unset($_SESSION['customer_id']);
       unset($_SESSION['sendto']);
       unset($_SESSION['billto']);
       unset($_SESSION['country_zone']);
+
+      // a wallet quotes with its own payment method, its shipping stays apart from a running checkout
+      if (isset($_SESSION['paypal']['payment_method'])
+          && in_array($_SESSION['paypal']['payment_method'], array('paypalapplepay', 'paypalgooglepay'), true)
+          )
+      {
+        // the price class is built below, once the sheet's address is known
+        $wallet_session = PayPalPaymentBase::begin_wallet_context($_SESSION['paypal']['payment_method'], false);
+      }
 
       // only PayPal's own callback understands a decline response, the wallets expect a purchase unit
       $is_paypal_callback = false;
@@ -220,9 +236,22 @@
       $xtPrice = new xtcPrice($_SESSION['currency'], $_SESSION['customers_status']['customers_status_id']);
       $_SESSION['cart']->calculate();
 
+      // a wallet quotes its shipping like the shipping page, before a payment is chosen; what the order totals
+      // change without a shipping yet, like a coupon below its minimum, stays out of the totals below
+      $quote_keys = array_merge(array('payment'), PayPalPaymentBase::order_total_keys());
+      $quote_session = null;
+      if (is_array($wallet_session)) {
+        $quote_session = PayPalPaymentBase::save_session_keys($quote_keys);
+        unset($_SESSION['payment']);
+      }
+
       $order = $paypal->apply_address_to_delivery($paypal->set_order_object(), $shipping_address);
 
       $quotes = $paypal->get_shipping_data(true);
+
+      if (is_array($quote_session)) {
+        PayPalPaymentBase::restore_session_keys($quote_keys, $quote_session);
+      }
 
       // the payment method is fixed before the buyer picks a shipping option, so offer no excluded one
       $payment_code = ((isset($_SESSION['paypal']['payment_method'])) ? $_SESSION['paypal']['payment_method'] : $paypal->code);
@@ -281,6 +310,7 @@
         // the last successfully quoted address stays as it is, a retry has to stay the same event
         $_SESSION['shipping'] = false;
         $order = $paypal->apply_address_to_delivery($paypal->set_order_object(), $shipping_address);
+        $quote_calculated = true;
 
         if ($is_paypal_callback === true && $requires_shipping === true) {
           $issue = ($address_changed === false && isset($shipping_option_id)) ? 'METHOD_UNAVAILABLE' : 'ADDRESS_ERROR';
@@ -312,9 +342,10 @@
         }
 
         $_SESSION['shipping'] = $shipping_session[$shipping_option_id];
+        $order = $paypal->apply_address_to_delivery($paypal->set_order_object(), $shipping_address);
+        $quote_calculated = true;
         $_SESSION['paypal']['contact']['shipping_quoted_address'] = $shipping_contact;
         unset($_SESSION['paypal']['contact']['shipping_declined_address']);
-        $order = $paypal->apply_address_to_delivery($paypal->set_order_object(), $shipping_address);
       }
 
       $total = $order->info['total'];
@@ -343,10 +374,43 @@
         )
       );
     } finally {
-      foreach (array('customer_id', 'sendto', 'billto', 'country_zone') as $session_key) {
-        unset($_SESSION[$session_key]);
-        if (array_key_exists($session_key, $session_backup)) {
-          $_SESSION[$session_key] = $session_backup[$session_key];
+      // the customer and the addresses come back also when the wallet context fails to end
+      try {
+        if (is_array($wallet_session)) {
+          // the checkout takes the shipping chosen in the sheet only once the wallet paid; its zone stays with it,
+          // a shipping module limited to some zones is loaded only for an allowed one
+          if ($quote_calculated === true
+              && isset($_SESSION['paypal'])
+              && is_array($_SESSION['paypal'])
+              )
+          {
+            foreach (array('shipping', 'delivery_zone') as $wallet_key) {
+              if (array_key_exists($wallet_key, $_SESSION)) {
+                $_SESSION['paypal'][$wallet_key] = $_SESSION[$wallet_key];
+              }
+            }
+            // the quote holds for the cart and the coupon it was calculated with, also after a cart change in the
+            // open sheet; a coupon changes the subtotal of price based shipping tiers
+            if (array_key_exists('shipping', $_SESSION)) {
+              $_SESSION['paypal']['shipping_cartID'] = $_SESSION['cart']->cartID;
+              $_SESSION['paypal']['shipping_cc_id'] = $quote_cc_id;
+            }
+          }
+          // a failed calculation keeps the last quote together with the country it was quoted for
+          if ($quote_calculated !== true) {
+            unset($_SESSION['country']);
+            if (array_key_exists('country', $quote_country)) {
+              $_SESSION['country'] = $quote_country['country'];
+            }
+          }
+          PayPalPaymentBase::end_wallet_context($wallet_session);
+        }
+      } finally {
+        foreach (array('customer_id', 'sendto', 'billto', 'country_zone') as $session_key) {
+          unset($_SESSION[$session_key]);
+          if (array_key_exists($session_key, $session_backup)) {
+            $_SESSION[$session_key] = $session_backup[$session_key];
+          }
         }
       }
     }

@@ -43,6 +43,9 @@ class PayPalPaymentBase extends PayPalCommon {
   var $loglevel;
   var $LoggingManager;
 
+  // set while a wallet calculation runs for Google Pay, see wallet_coupon_minimum()
+  static $wallet_coupon_check = false;
+
   // request state of the index retry, shared by every PayPal module class
   static $index_retry_since = null;
   static $index_retry_tried = false;
@@ -294,6 +297,193 @@ class PayPalPaymentBase extends PayPalCommon {
   }
 
 
+  // what the order total modules write while calculating
+  static function order_total_keys() {
+    return array('cc_id', 'cot_gv', 'credit_covers', 'error_invalid_coupon_minimum_order');
+  }
+
+
+  // the checkout's choices and what the order total modules write while calculating
+  static function wallet_context_keys() {
+    return array_merge(
+      array('sendto', 'billto', 'shipping', 'payment', 'delivery_zone', 'billing_zone'),
+      self::order_total_keys()
+    );
+  }
+
+
+  static function save_session_keys($session_keys) {
+    $saved_session = array();
+    foreach ($session_keys as $session_key) {
+      if (array_key_exists($session_key, $_SESSION)) {
+        $saved_session[$session_key] = $_SESSION[$session_key];
+      }
+    }
+
+    return $saved_session;
+  }
+
+
+  static function restore_session_keys($session_keys, $saved_session) {
+    foreach ($session_keys as $session_key) {
+      unset($_SESSION[$session_key]);
+      if (array_key_exists($session_key, $saved_session)) {
+        $_SESSION[$session_key] = $saved_session[$session_key];
+      }
+    }
+  }
+
+
+  // Google Pay continues to the confirmation page, which drops a coupon redeemed in the cart once the goods alone miss
+  // its minimum order (gift_cart.php, under the same condition), also where the coupon counts the shipping; Apple Pay
+  // completes without it. The calculations call it once the order has taken the tax rates of a pickup location
+  static function wallet_coupon_minimum() {
+    if (self::$wallet_coupon_check === true
+        && defined('ACTIVATE_GIFT_SYSTEM')
+        && ACTIVATE_GIFT_SYSTEM == 'true'
+        && ((defined('MODULE_ORDER_TOTAL_GV_STATUS') && MODULE_ORDER_TOTAL_GV_STATUS == 'true')
+            || (defined('MODULE_ORDER_TOTAL_COUPON_STATUS') && MODULE_ORDER_TOTAL_COUPON_STATUS == 'true')
+            )
+        && isset($_SESSION['cc_post'])
+        && isset($_SESSION['cart'])
+        && is_object($_SESSION['cart'])
+        && !(isset($_SESSION['cc_amount_min_order'])
+             && $_SESSION['cc_amount_min_order'] <= $_SESSION['cart']->show_total()
+             )
+        )
+    {
+      unset($_SESSION['cc_id']);
+    }
+  }
+
+
+  // a shipping quoted in the wallet sheet is only valid for the cart and the coupon it was quoted for
+  static function wallet_quote_valid() {
+    return (isset($_SESSION['paypal']['shipping_cartID'])
+            && array_key_exists('shipping', $_SESSION['paypal'])
+            && array_key_exists('shipping_cc_id', $_SESSION['paypal'])
+            && isset($_SESSION['cart'])
+            && is_object($_SESSION['cart'])
+            && $_SESSION['paypal']['shipping_cartID'] == $_SESSION['cart']->cartID
+            && $_SESSION['paypal']['shipping_cc_id'] == (isset($_SESSION['cc_id']) ? $_SESSION['cc_id'] : null));
+  }
+
+
+  // the wallet sheet is priced like a session without a checkout, with its own payment method and the shipping and
+  // destination quoted in it; end_wallet_context() gives a running checkout its state back.
+  // Without $price_class the caller builds the price class itself, the shipping quote once the address is known
+  static function begin_wallet_context($payment_method, $price_class = true) {
+    global $xtPrice;
+
+    $checkout_session = array(
+      'session' => self::save_session_keys(self::wallet_context_keys()),
+      'xtPrice' => $xtPrice,
+      'coupon_check' => self::$wallet_coupon_check,
+    );
+
+    // a context that fails to begin gives the checkout its state back, the callers' finally does not run yet
+    $begun = false;
+    try {
+      // the wallet completes with the customer's default address, not with the addresses of the checkout
+      unset($_SESSION['sendto']);
+      unset($_SESSION['billto']);
+      unset($_SESSION['billing_zone']);
+
+      $_SESSION['payment'] = $payment_method;
+      self::$wallet_coupon_check = ($payment_method == 'paypalgooglepay');
+
+      // the order drops products that are no longer available and gives the cart a new ID; dropped up front, the
+      // quote check and the choice of the tax address below see the cart the calculation prices. A product list the
+      // request already loaded has dropped them then
+      if (isset($_SESSION['cart']) && is_object($_SESSION['cart'])) {
+        $_SESSION['cart']->get_products();
+      }
+
+      $wallet_quote = self::wallet_quote_valid();
+      foreach (array('shipping', 'delivery_zone') as $wallet_key) {
+        unset($_SESSION[$wallet_key]);
+        if ($wallet_quote === true
+            && array_key_exists($wallet_key, $_SESSION['paypal'])
+            )
+        {
+          $_SESSION[$wallet_key] = $_SESSION['paypal'][$wallet_key];
+        }
+      }
+
+      // an own price class: the page's took its tax rates from the checkout's address, and a pickup quoted in the
+      // sheet writes the rates of its location into the one the calculation uses
+      if ($price_class === true) {
+        // the order writes its tax country into the session while it calculates; the page and the next wallet
+        // calculation keep the country and region they had
+        $checkout_session['country'] = self::save_session_keys(array('country', 'country_zone'));
+        $xtPrice = new xtcPrice($_SESSION['currency'], $_SESSION['customers_status']['customers_status_id']);
+
+        // a cart without shipping, downloads or gift vouchers only, is taxed by the default address the success
+        // callback sets for it; as the delivery address it makes the price class read the address book, the
+        // customer's country in the session stays old after an edit of that address
+        if (isset($_SESSION['customer_id'])
+            && isset($_SESSION['customer_default_address_id'])
+            && isset($xtPrice->content_type)
+            && (in_array($xtPrice->content_type, array('virtual', 'virtual_weight'), true)
+                || $_SESSION['cart']->count_contents_virtual() == 0
+                )
+            )
+        {
+          $_SESSION['billto'] = $_SESSION['customer_default_address_id'];
+          $_SESSION['sendto'] = $_SESSION['customer_default_address_id'];
+          $xtPrice = new xtcPrice($_SESSION['currency'], $_SESSION['customers_status']['customers_status_id']);
+
+          // outside the checkout pages the order takes its country from the session; the price class reads the
+          // address only for a tax class, without one it keeps the customer's country of the session
+          $address_query = xtc_db_query("SELECT entry_country_id,
+                                                entry_zone_id
+                                           FROM ".TABLE_ADDRESS_BOOK."
+                                          WHERE address_book_id = '".(int)$_SESSION['customer_default_address_id']."'
+                                            AND customers_id = '".(int)$_SESSION['customer_id']."'");
+          if (xtc_db_num_rows($address_query) == 1) {
+            $address = xtc_db_fetch_array($address_query);
+            $_SESSION['country'] = (int)$address['entry_country_id'];
+            $_SESSION['country_zone'] = array(
+              'country_id' => (int)$address['entry_country_id'],
+              'zone_id' => (int)$address['entry_zone_id'],
+            );
+          }
+        }
+      }
+
+      $begun = true;
+    } finally {
+      if ($begun !== true) {
+        self::end_wallet_context($checkout_session);
+      }
+    }
+
+    return $checkout_session;
+  }
+
+
+  static function end_wallet_context($checkout_session) {
+    global $xtPrice;
+
+    self::restore_session_keys(self::wallet_context_keys(), $checkout_session['session']);
+    if (array_key_exists('country', $checkout_session)) {
+      self::restore_session_keys(array('country', 'country_zone'), $checkout_session['country']);
+    }
+    $xtPrice = $checkout_session['xtPrice'];
+    self::$wallet_coupon_check = $checkout_session['coupon_check'];
+
+    // an order total module like ot_coupon calculates the cart with the wallet's price class, and a product the
+    // calculation dropped from the cart changes its sums; the cart keeps the sums of the page's price class
+    if (isset($_SESSION['cart'])
+        && is_object($_SESSION['cart'])
+        && is_object($xtPrice)
+        )
+    {
+      $_SESSION['cart']->calculate();
+    }
+  }
+
+
   function pre_confirmation_check() {
     global $order, $smarty, $total_weight, $total_count, $free_shipping;
     
@@ -306,7 +496,30 @@ class PayPalPaymentBase extends PayPalCommon {
       unset($_SESSION['shipping']);
     }
     
+    // the check runs the order totals without the shipping; a coupon the wallet sheet counted with its shipping
+    // would be dropped for the confirmation
+    $wallet_confirmation = in_array($this->code, array('paypalapplepay', 'paypalgooglepay'), true);
+    if ($wallet_confirmation === true) {
+      $order_total_session = self::save_session_keys(self::order_total_keys());
+
+      // the check builds its own order total modules, which keep their sums of a calculation without the shipping;
+      // the confirmation calculates with the modules of the page
+      $order_total_instances = array();
+      foreach ($GLOBALS as $global_key => $global_value) {
+        if (strpos($global_key, 'ot_') === 0 && is_object($global_value)) {
+          $order_total_instances[$global_key] = $global_value;
+        }
+      }
+    }
+
     $this->free_shipping = $this->calculate_total(3);
+
+    if ($wallet_confirmation === true) {
+      self::restore_session_keys(self::order_total_keys(), $order_total_session);
+      foreach ($order_total_instances as $global_key => $global_value) {
+        $GLOBALS[$global_key] = $global_value;
+      }
+    }
     
     if (isset($shipping)) {
       $_SESSION['shipping'] = $shipping;
@@ -1506,6 +1719,8 @@ class PayPalPaymentBase extends PayPalCommon {
     if (isset($order->delivery['delivery_zone']) && $order->delivery['delivery_zone'] != '') {
       $_SESSION['delivery_zone'] = $order->delivery['delivery_zone'];
     }
+
+    self::wallet_coupon_minimum();
 
     if (xtc_not_null(MODULE_ORDER_TOTAL_INSTALLED)) {
       require_once (DIR_WS_CLASSES . 'order_total.php');

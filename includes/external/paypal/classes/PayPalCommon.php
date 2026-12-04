@@ -288,6 +288,11 @@ class PayPalCommon extends PayPalAuth {
       require_once (DIR_WS_CLASSES . 'order.php');
     }
     $order = new order();
+
+    // a wallet checks the coupon like the page that follows it, once the order has cleaned the cart
+    if ($this instanceof PayPalPaymentBase) {
+      PayPalPaymentBase::wallet_coupon_minimum();
+    }
     
     if (!class_exists('order_total')) {
       require_once (DIR_WS_CLASSES . 'order_total.php');
