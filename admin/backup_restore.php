@@ -135,9 +135,9 @@
   include ('includes/functions/db_functions.php');
 
   $action = (isset($_GET['action']) ? $_GET['action'] : '');
-  // only the restore: the backup has its own page, the conversion runs in the installer
+  // only the restore: the backup has its own page, and the page script would go on with an aborted restore
   if (!in_array($action, array('restorenow', 'restoredb'), true)) {
-    $action = '';
+    die('Direct Access to this location is not allowed.');
   }
 
   // checked before the first table changes, from the database like the admin bootstrap: this page never refreshes the session
