@@ -53,6 +53,12 @@
       PayPalPaymentBase::end_wallet_context($wallet_session);
     }
 
+    // the context drops products that are no longer available, this may have been the last one
+    if ($_SESSION['cart']->count_contents() <= 0) {
+      $paypal->LoggingManager->log('WARNING', 'Wallet PatchOrder aborted', array('reason' => 'empty cart'));
+      return array('success' => false);
+    }
+
     // fill the delivery address from the wallet contact if available
     if (isset($_SESSION['paypal']['contact']['shipping'])
         && is_array($_SESSION['paypal']['contact']['shipping'])

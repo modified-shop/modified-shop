@@ -393,9 +393,10 @@ class PayPalPaymentBase extends PayPalCommon {
       self::$wallet_coupon_check = ($payment_method == 'paypalgooglepay');
 
       // the order drops products that are no longer available and gives the cart a new ID; dropped up front, the
-      // quote check and the choice of the tax address below see the cart the calculation prices
+      // quote check and the choice of the tax address below see the cart the calculation prices. A product list the
+      // request already loaded has dropped them then
       if (isset($_SESSION['cart']) && is_object($_SESSION['cart'])) {
-        $_SESSION['cart']->get_products(false);
+        $_SESSION['cart']->get_products();
       }
 
       $wallet_quote = self::wallet_quote_valid();

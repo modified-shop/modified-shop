@@ -142,6 +142,10 @@ if ($payment_method != ''
       xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'payment_error=' . $paypal->code, 'NONSSL'));
     }
 
+    // the order below drops products that are no longer available and gives the cart a new ID; dropped first, the
+    // checks of the quote and of the cart see the cart the order is built from
+    $_SESSION['cart']->get_products();
+
     // whether the sheet's quote belongs to this cart, decided before a guest account below gives the cart a new ID
     $wallet_quote = PayPalPaymentBase::wallet_quote_valid();
 
