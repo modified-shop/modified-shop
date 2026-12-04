@@ -338,7 +338,7 @@ class PayPalPaymentBase extends PayPalCommon {
 
     $checkout_session = array(
       'session' => self::save_session_keys(self::wallet_context_keys()),
-      'xtPrice' => null,
+      'xtPrice' => $xtPrice,
     );
 
     // the wallet completes with the customer's default address, not with the addresses of the checkout
@@ -346,14 +346,9 @@ class PayPalPaymentBase extends PayPalCommon {
     unset($_SESSION['billto']);
     unset($_SESSION['billing_zone']);
 
-    // the price class took its tax rates from the checkout's address
-    if (isset($checkout_session['session']['sendto'])
-        || isset($checkout_session['session']['billto'])
-        )
-    {
-      $checkout_session['xtPrice'] = $xtPrice;
-      $xtPrice = new xtcPrice($_SESSION['currency'], $_SESSION['customers_status']['customers_status_id']);
-    }
+    // an own price class: the page's took its tax rates from the checkout's address, and a pickup quoted in the
+    // sheet writes the rates of its location into the one the calculation uses
+    $xtPrice = new xtcPrice($_SESSION['currency'], $_SESSION['customers_status']['customers_status_id']);
 
     $_SESSION['payment'] = $payment_method;
 
@@ -381,10 +376,7 @@ class PayPalPaymentBase extends PayPalCommon {
     global $xtPrice;
 
     self::restore_session_keys(self::wallet_context_keys(), $checkout_session['session']);
-
-    if (is_object($checkout_session['xtPrice'])) {
-      $xtPrice = $checkout_session['xtPrice'];
-    }
+    $xtPrice = $checkout_session['xtPrice'];
   }
 
 

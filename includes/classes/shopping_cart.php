@@ -680,8 +680,8 @@ class shoppingCart {
       return 0;
     }
 
-    // the prices depend on the list and on the PayPal plans selected in it
-    $cache_id = md5(serialize(array($this->type, $this->contents, (isset($this->plans) ? $this->plans : array()))));
+    // the prices depend on the list, on the PayPal plans selected in it and on the tax region of the price class
+    $cache_id = md5(serialize(array($this->type, $this->contents, (isset($this->plans) ? $this->plans : array()), (is_object($xtPrice) ? array($xtPrice->country_id, $xtPrice->zone_id) : null))));
     
     if (!isset($calculate_cache_array[$cache_id])) {
       foreach ($this->contents as $products_id => $data) {
