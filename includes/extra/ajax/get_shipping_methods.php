@@ -109,6 +109,9 @@
     $quote_cc_id = (isset($_SESSION['cc_id']) ? $_SESSION['cc_id'] : null);
 
     $wallet_session = null;
+    // only a quote whose calculation completed becomes the wallet's, a failed one gives the country back
+    $quote_calculated = false;
+    $quote_country = (array_key_exists('country', $_SESSION) ? array('country' => $_SESSION['country']) : array());
     try {
       unset($_SESSION['customer_id']);
       unset($_SESSION['sendto']);
@@ -307,6 +310,7 @@
         // the last successfully quoted address stays as it is, a retry has to stay the same event
         $_SESSION['shipping'] = false;
         $order = $paypal->apply_address_to_delivery($paypal->set_order_object(), $shipping_address);
+        $quote_calculated = true;
 
         if ($is_paypal_callback === true && $requires_shipping === true) {
           $issue = ($address_changed === false && isset($shipping_option_id)) ? 'METHOD_UNAVAILABLE' : 'ADDRESS_ERROR';
@@ -338,9 +342,10 @@
         }
 
         $_SESSION['shipping'] = $shipping_session[$shipping_option_id];
+        $order = $paypal->apply_address_to_delivery($paypal->set_order_object(), $shipping_address);
+        $quote_calculated = true;
         $_SESSION['paypal']['contact']['shipping_quoted_address'] = $shipping_contact;
         unset($_SESSION['paypal']['contact']['shipping_declined_address']);
-        $order = $paypal->apply_address_to_delivery($paypal->set_order_object(), $shipping_address);
       }
 
       $total = $order->info['total'];
@@ -374,7 +379,8 @@
         if (is_array($wallet_session)) {
           // the checkout takes the shipping chosen in the sheet only once the wallet paid; its zone stays with it,
           // a shipping module limited to some zones is loaded only for an allowed one
-          if (isset($_SESSION['paypal'])
+          if ($quote_calculated === true
+              && isset($_SESSION['paypal'])
               && is_array($_SESSION['paypal'])
               )
           {
@@ -388,6 +394,13 @@
             if (array_key_exists('shipping', $_SESSION)) {
               $_SESSION['paypal']['shipping_cartID'] = $_SESSION['cart']->cartID;
               $_SESSION['paypal']['shipping_cc_id'] = $quote_cc_id;
+            }
+          }
+          // a failed calculation keeps the last quote together with the country it was quoted for
+          if ($quote_calculated !== true) {
+            unset($_SESSION['country']);
+            if (array_key_exists('country', $quote_country)) {
+              $_SESSION['country'] = $quote_country['country'];
             }
           }
           PayPalPaymentBase::end_wallet_context($wallet_session);

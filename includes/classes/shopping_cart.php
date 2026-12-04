@@ -865,7 +865,7 @@ class shoppingCart {
     if ($product !== false) {
       $product['products_tax_class_id'] = $xtPrice->xtc_get_tax_class($products_id, $product['products_tax_class_id']);
     }
-    
+
     return $product;
   }
 
