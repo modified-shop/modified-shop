@@ -37,6 +37,10 @@
   include ('includes/functions/db_functions.php');
 
   $action = (isset($_GET['action']) ? $_GET['action'] : '');
+  // only the backup: the restore and the conversion change tables and need the checks of their own pages
+  if (!in_array($action, array('backupnow', 'readdb'), true)) {
+    $action = '';
+  }
 
   //Animierte Gif-Datei und Hinweistext
   $info_wait = '<img src="images/loading.gif"> '. TEXT_INFO_WAIT ;

@@ -135,18 +135,26 @@
   include ('includes/functions/db_functions.php');
 
   $action = (isset($_GET['action']) ? $_GET['action'] : '');
+  // only the restore: the backup has its own page, the conversion runs in the installer
+  if (!in_array($action, array('restorenow', 'restoredb'), true)) {
+    $action = '';
+  }
 
-  // checked before the first table changes; the status comes from the database, this page never refreshes the session
+  // checked before the first table changes, from the database like the admin bootstrap: this page never refreshes the session
   if ($action == 'restorenow') {
     require_once(DIR_FS_INC.'get_admin_access.inc.php');
     $restore_customer_id = (isset($_SESSION['customer_id']) ? (int)$_SESSION['customer_id'] : 0);
-    $restore_customer_query = xtc_db_query("SELECT customers_status
+    $restore_customer_query = xtc_db_query("SELECT customers_status,
+                                                   customers_password_time
                                               FROM ".TABLE_CUSTOMERS."
                                              WHERE customers_id = '".$restore_customer_id."'");
     $restore_customer = xtc_db_fetch_array($restore_customer_query);
     $access_permission = get_admin_access($restore_customer_id, false);
     if (!is_array($restore_customer)
         || (string)$restore_customer['customers_status'] !== '0'
+        // a new password ends the sessions from before
+        || !isset($_SESSION['customer_time'])
+        || $_SESSION['customer_time'] != $restore_customer['customers_password_time']
         || !isset($access_permission['backup'])
         || $access_permission['backup'] != '1'
         )
