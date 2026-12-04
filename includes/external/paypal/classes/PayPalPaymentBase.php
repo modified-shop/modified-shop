@@ -331,9 +331,20 @@ class PayPalPaymentBase extends PayPalCommon {
   }
 
 
+  // a shipping quoted in the wallet sheet is only valid for the cart it was quoted for
+  static function wallet_quote_valid() {
+    return (isset($_SESSION['paypal']['shipping_cartID'])
+            && array_key_exists('shipping', $_SESSION['paypal'])
+            && isset($_SESSION['cart'])
+            && is_object($_SESSION['cart'])
+            && $_SESSION['paypal']['shipping_cartID'] == $_SESSION['cart']->cartID);
+  }
+
+
   // the wallet sheet is priced like a session without a checkout, with its own payment method and the shipping and
-  // destination quoted in it; end_wallet_context() gives a running checkout its state back
-  static function begin_wallet_context($payment_method) {
+  // destination quoted in it; end_wallet_context() gives a running checkout its state back.
+  // Without $price_class the caller builds the price class itself, the shipping quote once the address is known
+  static function begin_wallet_context($payment_method, $price_class = true) {
     global $xtPrice;
 
     $checkout_session = array(
@@ -341,30 +352,49 @@ class PayPalPaymentBase extends PayPalCommon {
       'xtPrice' => $xtPrice,
     );
 
-    // the wallet completes with the customer's default address, not with the addresses of the checkout
-    unset($_SESSION['sendto']);
-    unset($_SESSION['billto']);
-    unset($_SESSION['billing_zone']);
+    // a context that fails to begin gives the checkout its state back, the callers' finally does not run yet
+    $begun = false;
+    try {
+      // the wallet completes with the customer's default address, not with the addresses of the checkout
+      unset($_SESSION['sendto']);
+      unset($_SESSION['billto']);
+      unset($_SESSION['billing_zone']);
 
-    // an own price class: the page's took its tax rates from the checkout's address, and a pickup quoted in the
-    // sheet writes the rates of its location into the one the calculation uses
-    $xtPrice = new xtcPrice($_SESSION['currency'], $_SESSION['customers_status']['customers_status_id']);
-
-    $_SESSION['payment'] = $payment_method;
-
-    // a quote is only valid for the cart it was made for
-    $wallet_quote = (isset($_SESSION['paypal']['cartID'])
-                     && isset($_SESSION['cart'])
-                     && is_object($_SESSION['cart'])
-                     && $_SESSION['paypal']['cartID'] == $_SESSION['cart']->cartID);
-
-    foreach (array('shipping', 'delivery_zone') as $wallet_key) {
-      unset($_SESSION[$wallet_key]);
-      if ($wallet_quote === true
-          && array_key_exists($wallet_key, $_SESSION['paypal'])
+      // a download-only cart is taxed by its billing address, the success callback sets the default address
+      if (isset($_SESSION['customer_id'])
+          && isset($_SESSION['customer_default_address_id'])
+          && isset($_SESSION['cart'])
+          && is_object($_SESSION['cart'])
+          && $_SESSION['cart']->get_content_type() == 'virtual'
           )
       {
-        $_SESSION[$wallet_key] = $_SESSION['paypal'][$wallet_key];
+        $_SESSION['billto'] = $_SESSION['customer_default_address_id'];
+        $_SESSION['sendto'] = false;
+      }
+
+      $_SESSION['payment'] = $payment_method;
+
+      $wallet_quote = self::wallet_quote_valid();
+      foreach (array('shipping', 'delivery_zone') as $wallet_key) {
+        unset($_SESSION[$wallet_key]);
+        if ($wallet_quote === true
+            && array_key_exists($wallet_key, $_SESSION['paypal'])
+            )
+        {
+          $_SESSION[$wallet_key] = $_SESSION['paypal'][$wallet_key];
+        }
+      }
+
+      // an own price class: the page's took its tax rates from the checkout's address, and a pickup quoted in the
+      // sheet writes the rates of its location into the one the calculation uses
+      if ($price_class === true) {
+        $xtPrice = new xtcPrice($_SESSION['currency'], $_SESSION['customers_status']['customers_status_id']);
+      }
+
+      $begun = true;
+    } finally {
+      if ($begun !== true) {
+        self::end_wallet_context($checkout_session);
       }
     }
 

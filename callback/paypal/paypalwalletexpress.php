@@ -142,8 +142,8 @@ if ($payment_method != ''
       xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'payment_error=' . $paypal->code, 'NONSSL'));
     }
 
-    // a quote is only valid for the cart it was made for; a guest account below gives the cart a new ID
-    $wallet_quote = (isset($_SESSION['paypal']['cartID']) && $_SESSION['paypal']['cartID'] == $_SESSION['cart']->cartID);
+    // whether the sheet's quote belongs to this cart, decided before a guest account below gives the cart a new ID
+    $wallet_quote = PayPalPaymentBase::wallet_quote_valid();
 
     if (!isset($_SESSION['customer_id'])
         && $customers_data['info']['email_address'] != ''
@@ -169,11 +169,11 @@ if ($payment_method != ''
     }
 
     // the wallet paid, its sheet's shipping (ajax.php?ext=get_shipping_methods) becomes the one of the checkout;
-    // a quote for another cart leaves the choice to the shipping page
-    if ($wallet_quote !== true) {
-      unset($_SESSION['shipping']);
-    } elseif (array_key_exists('shipping', $_SESSION['paypal'])) {
+    // without a quote for this cart the shipping page asks, a download-only cart gets none below
+    if ($wallet_quote === true) {
       $_SESSION['shipping'] = $_SESSION['paypal']['shipping'];
+    } else {
+      unset($_SESSION['shipping']);
     }
 
     // sendto

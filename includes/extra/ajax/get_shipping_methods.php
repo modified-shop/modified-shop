@@ -117,7 +117,8 @@
           && in_array($_SESSION['paypal']['payment_method'], array('paypalapplepay', 'paypalgooglepay'), true)
           )
       {
-        $wallet_session = PayPalPaymentBase::begin_wallet_context($_SESSION['paypal']['payment_method']);
+        // the price class is built below, once the sheet's address is known
+        $wallet_session = PayPalPaymentBase::begin_wallet_context($_SESSION['paypal']['payment_method'], false);
       }
 
       // only PayPal's own callback understands a decline response, the wallets expect a purchase unit
@@ -376,6 +377,10 @@
             if (array_key_exists($wallet_key, $_SESSION)) {
               $_SESSION['paypal'][$wallet_key] = $_SESSION[$wallet_key];
             }
+          }
+          // the quote holds for the cart it was calculated with, also after a cart change in the open sheet
+          if (array_key_exists('shipping', $_SESSION)) {
+            $_SESSION['paypal']['shipping_cartID'] = $_SESSION['cart']->cartID;
           }
         }
         PayPalPaymentBase::end_wallet_context($wallet_session);
