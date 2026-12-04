@@ -136,6 +136,25 @@
 
   $action = (isset($_GET['action']) ? $_GET['action'] : '');
 
+  // checked before the first table changes; the status comes from the database, this page never refreshes the session
+  if ($action == 'restorenow') {
+    require_once(DIR_FS_INC.'get_admin_access.inc.php');
+    $restore_customer_id = (isset($_SESSION['customer_id']) ? (int)$_SESSION['customer_id'] : 0);
+    $restore_customer_query = xtc_db_query("SELECT customers_status
+                                              FROM ".TABLE_CUSTOMERS."
+                                             WHERE customers_id = '".$restore_customer_id."'");
+    $restore_customer = xtc_db_fetch_array($restore_customer_query);
+    $access_permission = get_admin_access($restore_customer_id, false);
+    if (!is_array($restore_customer)
+        || (string)$restore_customer['customers_status'] !== '0'
+        || !isset($access_permission['backup'])
+        || $access_permission['backup'] != '1'
+        )
+    {
+      die('Direct Access to this location is not allowed.');
+    }
+  }
+
   //Animierte Gif-Datei und Hinweistext
   $info_wait = '<img src="images/loading.gif"> '. TEXT_INFO_WAIT ;
   $button_back = '';
