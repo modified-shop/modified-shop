@@ -476,6 +476,75 @@
     </div>
     <!-- EOC ORDER HISTORY BLOCK -->
 
+    <!-- BOC ORDER STATE BLOCK -->
+    <?php
+      require_once(DIR_FS_INC.'xtc_get_order_state.inc.php');
+      $order_state = xtc_get_order_state($oID);
+      if ($order_state !== false) {
+        // a value without a name shows its number
+        $order_state_name = function ($type, $value) {
+          $constant = 'TEXT_ORDER_'.strtoupper($type).'_STATE_'.(int)$value;
+          return (defined($constant) ? constant($constant) : (int)$value);
+        };
+        $order_state_change = function ($type, $old, $new) use ($order_state_name) {
+          return $order_state_name($type, $old).(($old != $new) ? ' &rarr; '.$order_state_name($type, $new) : '');
+        };
+        ?>
+        <div id="order_state_block">
+        <div class="heading"><?php echo TEXT_ORDER_STATE; ?></div>
+        <table border="0" cellspacing="0" cellpadding="2" class="table">
+          <tr>
+            <td class="main" style="width:140px;"><b><?php echo TEXT_ORDER_STATE_CHECKOUT; ?></b></td>
+            <td class="main"><?php echo $order_state_name('checkout', $order_state['checkout']); ?></td>
+          </tr>
+          <tr>
+            <td class="main"><b><?php echo TEXT_ORDER_STATE_PAYMENT; ?></b></td>
+            <td class="main"><?php echo $order_state_name('payment', $order_state['payment']).(xtc_not_null($order_state['payment_date']) ? ' ('.xtc_datetime_short($order_state['payment_date']).')' : ''); ?></td>
+          </tr>
+        </table>
+        <table cellspacing="0" cellpadding="5" class="table borderall">
+          <tr>
+            <td class="smallText" align="center"><b><?php echo TABLE_HEADING_DATE_ADDED; ?></b></td>
+            <td class="smallText" align="center"><b><?php echo TABLE_HEADING_ORDER_STATE_ACTOR; ?></b></td>
+            <td class="smallText" align="center"><b><?php echo TEXT_ORDER_STATE_CHECKOUT; ?></b></td>
+            <td class="smallText" align="center"><b><?php echo TEXT_ORDER_STATE_PAYMENT; ?></b></td>
+            <td class="smallText" align="center"><b><?php echo TABLE_HEADING_ORDER_STATE_REFERENCE; ?></b></td>
+          </tr>
+          <?php
+            $order_state_log_query = xtc_db_query("SELECT date_added,
+                                                          actor,
+                                                          checkout_state_old,
+                                                          checkout_state_new,
+                                                          payment_state_old,
+                                                          payment_state_new,
+                                                          reference
+                                                     FROM ".TABLE_ORDERS_STATE_LOG."
+                                                    WHERE orders_id = '".(int)$oID."'
+                                                 ORDER BY orders_state_log_id");
+            $count = xtc_db_num_rows($order_state_log_query);
+            if ($count) {
+              while ($order_state_log = xtc_db_fetch_array($order_state_log_query)) {
+                $count--;
+                $class = ($count == 0) ? ' last_row' : '';
+                echo '                <tr>'.PHP_EOL;
+                echo '                  <td class="smallText'.$class.'" align="center">'.xtc_datetime_short($order_state_log['date_added']).'</td>'.PHP_EOL;
+                echo '                  <td class="smallText'.$class.'" align="center">'.xtc_db_output($order_state_log['actor']).'</td>'.PHP_EOL;
+                echo '                  <td class="smallText'.$class.'">'.$order_state_change('checkout', $order_state_log['checkout_state_old'], $order_state_log['checkout_state_new']).'</td>'.PHP_EOL;
+                echo '                  <td class="smallText'.$class.'">'.$order_state_change('payment', $order_state_log['payment_state_old'], $order_state_log['payment_state_new']).'</td>'.PHP_EOL;
+                echo '                  <td class="smallText'.$class.'">'.(($order_state_log['reference'] != '') ? xtc_db_output($order_state_log['reference']) : '&nbsp;').'</td>'.PHP_EOL;
+                echo '                </tr>'.PHP_EOL;
+              }
+            } else {
+              echo '                <tr>'.PHP_EOL.'                  <td class="smallText" colspan="5">'.TEXT_NO_ORDER_STATE_LOG.'</td>'.PHP_EOL.'                </tr>'.PHP_EOL;
+            }
+          ?>
+        </table>
+        </div>
+        <?php
+      }
+    ?>
+    <!-- EOC ORDER STATE BLOCK -->
+
     <!-- BOC ORDER STATUS BLOCK -->
     <div id="order_status_block">
     <div class="heading"><?php echo TEXT_ORDER_STATUS; ?></div>

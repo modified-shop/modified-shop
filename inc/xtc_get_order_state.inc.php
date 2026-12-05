@@ -29,7 +29,33 @@
   defined('ORDER_PAYMENT_STATE_CAPTURED') or define('ORDER_PAYMENT_STATE_CAPTURED', 55);
   defined('ORDER_PAYMENT_STATE_DECLINED') or define('ORDER_PAYMENT_STATE_DECLINED', 60);
 
+  // the columns come with the database update; files uploaded before it record no state
+  function xtc_order_state_available() {
+    static $available;
+
+    if (!isset($available)) {
+      $available = false;
+      $columns = array();
+      $columns_query = xtc_db_query("SHOW COLUMNS FROM ".TABLE_ORDERS." LIKE 'orders\_%state%'");
+      if ($columns_query !== false) {
+        while ($column = xtc_db_fetch_array($columns_query)) {
+          $columns[] = $column['Field'];
+        }
+      }
+      if (count(array_diff(array('orders_checkout_state', 'orders_payment_state', 'orders_payment_state_date'), $columns)) == 0) {
+        $table_query = xtc_db_query("SHOW TABLES LIKE '".addcslashes(TABLE_ORDERS_STATE_LOG, '_%')."'");
+        $available = ($table_query !== false && xtc_db_num_rows($table_query) > 0);
+      }
+    }
+
+    return $available;
+  }
+
   function xtc_get_order_state($orders_id) {
+    if (!xtc_order_state_available()) {
+      return false;
+    }
+
     $state_query = xtc_db_query("SELECT orders_checkout_state,
                                         orders_payment_state,
                                         orders_payment_state_date,
