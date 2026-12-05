@@ -19,6 +19,7 @@
   // include needed functions
   require_once (DIR_FS_INC.'ip_clearing.inc.php');
   require_once (DIR_FS_INC.'strip_session_id_from_url.inc.php');
+  require_once (DIR_FS_INC.'xtc_expire_whos_online.inc.php');
 
   function xtc_update_whos_online() {
     global $PHP_SELF;
@@ -64,14 +65,9 @@
     $wo_referer = xtc_db_prepare_input(strip_session_id_from_url((string)$_SESSION['tracking']['http_referer']['url'], array('key')));
 
     $current_time = time();
-    $time_last_click = 900;
-    if (defined('WHOS_ONLINE_TIME_LAST_CLICK')) {
-      $time_last_click = (int)WHOS_ONLINE_TIME_LAST_CLICK;
-    }
-    $xx_mins_ago = (time() - $time_last_click);
 
-    // remove entries that have expired
-    xtc_db_query("DELETE FROM " . TABLE_WHOS_ONLINE . " WHERE time_last_click < '" . $xx_mins_ago . "'");
+    // remove entries that have expired, a large backlog is spread over the next requests
+    xtc_expire_whos_online();
 
     // an existing row takes the referer too, a cleaned session value replaces one stored before
     xtc_db_query("INSERT INTO " . TABLE_WHOS_ONLINE . " (customer_id, full_name, session_id, time_entry, ip_address, time_last_click, last_page_url, http_referer, cart_status)

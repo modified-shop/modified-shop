@@ -22,6 +22,7 @@ require_once (DIR_FS_INC.'xtc_get_geo_zone_code.inc.php');
 require_once (DIR_FS_INC.'xtc_encrypt_password.inc.php');
 require_once (DIR_FS_INC.'xtc_js_lang.php');
 require_once (DIR_FS_INC.'filter_external_html.inc.php');
+require_once (DIR_FS_INC.'xtc_expire_whos_online.inc.php');
 
 // include needed classes
 require_once (DIR_WS_CLASSES . 'currencies.php');
@@ -37,14 +38,8 @@ if (is_array($response) && isset($response['content'])) {
 
 $currencies = new currencies();
 
-$time_last_click = 900;
-if (defined('WHOS_ONLINE_TIME_LAST_CLICK')) {
-  $time_last_click = (int)WHOS_ONLINE_TIME_LAST_CLICK;
-}
-$xx_mins_ago = (time() - $time_last_click);
-
 // remove entries that have expired
-xtc_db_query("DELETE FROM " . TABLE_WHOS_ONLINE . " WHERE time_last_click < '" . $xx_mins_ago . "'");
+xtc_expire_whos_online(true);
 
 // customer stats
 $customer_status_query = xtc_db_query("SELECT customers_status_id, customers_status_name
