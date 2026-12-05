@@ -502,6 +502,20 @@
             <td class="main"><?php echo $order_state_name('payment', $order_state['payment']).(xtc_not_null($order_state['payment_date']) ? ' ('.xtc_datetime_short($order_state['payment_date']).')' : ''); ?></td>
           </tr>
         </table>
+        <?php
+          $order_state_log_query = xtc_db_query("SELECT date_added,
+                                                        actor,
+                                                        checkout_state_old,
+                                                        checkout_state_new,
+                                                        payment_state_old,
+                                                        payment_state_new,
+                                                        reference
+                                                   FROM ".TABLE_ORDERS_STATE_LOG."
+                                                  WHERE orders_id = '".(int)$oID."'
+                                               ORDER BY orders_state_log_id");
+          // a log that cannot be read is left out, it would look empty
+          if ($order_state_log_query !== false) {
+        ?>
         <table cellspacing="0" cellpadding="5" class="table borderall">
           <tr>
             <td class="smallText" align="center"><b><?php echo TABLE_HEADING_DATE_ADDED; ?></b></td>
@@ -511,16 +525,6 @@
             <td class="smallText" align="center"><b><?php echo TABLE_HEADING_ORDER_STATE_REFERENCE; ?></b></td>
           </tr>
           <?php
-            $order_state_log_query = xtc_db_query("SELECT date_added,
-                                                          actor,
-                                                          checkout_state_old,
-                                                          checkout_state_new,
-                                                          payment_state_old,
-                                                          payment_state_new,
-                                                          reference
-                                                     FROM ".TABLE_ORDERS_STATE_LOG."
-                                                    WHERE orders_id = '".(int)$oID."'
-                                                 ORDER BY orders_state_log_id");
             $count = xtc_db_num_rows($order_state_log_query);
             if ($count) {
               while ($order_state_log = xtc_db_fetch_array($order_state_log_query)) {
@@ -539,6 +543,9 @@
             }
           ?>
         </table>
+        <?php
+          }
+        ?>
         </div>
         <?php
       }
