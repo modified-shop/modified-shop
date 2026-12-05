@@ -21,6 +21,7 @@
   // include needed classes
   require (DIR_FS_CATALOG.DIR_WS_CLASSES.'main.php');
   require (DIR_FS_CATALOG.DIR_WS_CLASSES.'xtcPrice.php');
+  require_once (DIR_FS_INC.'xtc_expire_whos_online.inc.php');
   
   $page = (isset($_GET['page']) ? (int)$_GET['page'] : 1);
 
@@ -52,10 +53,9 @@
   if (defined('WHOS_ONLINE_TIME_LAST_CLICK')) {
     $time_last_click = (int)WHOS_ONLINE_TIME_LAST_CLICK;
   }
-  $xx_mins_ago = (time() - $time_last_click);
 
   // remove entries that have expired
-  xtc_db_query("DELETE FROM " . TABLE_WHOS_ONLINE . " WHERE time_last_click < '" . $xx_mins_ago . "'");
+  xtc_expire_whos_online(true);
   
   require (DIR_WS_INCLUDES.'head.php');
 ?>
