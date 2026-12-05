@@ -67,11 +67,12 @@
     $current_time = time();
 
     // remove entries that have expired, a large backlog is spread over the next requests
-    xtc_expire_whos_online();
+    $xx_mins_ago = xtc_expire_whos_online();
 
     // an existing row takes the referer too, a cleaned session value replaces one stored before
+    // an expired row the cleanup has not reached yet starts a new visit, time_entry is set before time_last_click so it reads the old click
     xtc_db_query("INSERT INTO " . TABLE_WHOS_ONLINE . " (customer_id, full_name, session_id, time_entry, ip_address, time_last_click, last_page_url, http_referer, cart_status)
                        VALUES ('". (int)$wo_customer_id ."', '".xtc_db_input($wo_full_name)."', '".xtc_db_input($wo_session_id)."', '".xtc_db_input($current_time)."', '".xtc_db_input($wo_ip_address)."', '".xtc_db_input($current_time)."', '".xtc_db_input($wo_last_page_url)."', '".xtc_db_input($wo_referer)."', '".(int)$wo_cart_status."')
-                       ON DUPLICATE KEY UPDATE customer_id = '".(int)$wo_customer_id."', full_name = '".xtc_db_input($wo_full_name)."', ip_address = '".xtc_db_input($wo_ip_address)."', time_last_click = '".xtc_db_input($current_time)."', last_page_url = '".xtc_db_input($wo_last_page_url)."', http_referer = '".xtc_db_input($wo_referer)."', cart_status = '".(int)$wo_cart_status."'");
+                       ON DUPLICATE KEY UPDATE customer_id = '".(int)$wo_customer_id."', full_name = '".xtc_db_input($wo_full_name)."', ip_address = '".xtc_db_input($wo_ip_address)."', time_entry = IF(time_last_click < '".$xx_mins_ago."', '".xtc_db_input($current_time)."', time_entry), time_last_click = '".xtc_db_input($current_time)."', last_page_url = '".xtc_db_input($wo_last_page_url)."', http_referer = '".xtc_db_input($wo_referer)."', cart_status = '".(int)$wo_cart_status."'");
 
   }

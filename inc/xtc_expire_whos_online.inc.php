@@ -11,7 +11,7 @@
    ---------------------------------------------------------------------------------------*/
 
   // deletes by primary key, the order in which the click of a visitor locks its row; a delete over the time index deadlocks with that click on InnoDB
-  // 100 rows a call, with $all until no expired row is left
+  // 100 rows a call, with $all until no expired row is left; returns the expiry limit it used
   function xtc_expire_whos_online($all = false) {
     $time_last_click = 900;
     if (defined('WHOS_ONLINE_TIME_LAST_CLICK')) {
@@ -37,4 +37,6 @@
                                      WHERE session_id IN ('" . implode("', '", $session_ids) . "')
                                        AND time_last_click < '" . $xx_mins_ago . "'");
     } while ($all === true && count($session_ids) == 100 && $deleted !== false);
+
+    return $xx_mins_ago;
   }
