@@ -27,11 +27,13 @@
 
 require ('includes/application_top.php');
 
-// the shipping estimate below drops shipping and payment; the return from a payment provider completes its
-// order with them, so a running one gets them back after the page
-$checkout_return = array();
+// the shipping estimate below computes without the checkout and changes its selection and what the order total
+// modules keep; the return from a payment provider completes its order with them, so a running one gets them back
+$checkout_return = false;
+$checkout_return_keys = array('sendto', 'billto', 'shipping', 'payment', 'delivery_zone', 'billing_zone', 'cc_id', 'cot_gv', 'credit_covers', 'error_invalid_coupon_minimum_order');
 if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
-  foreach (array('shipping', 'payment', 'delivery_zone') as $checkout_key) {
+  $checkout_return = array();
+  foreach ($checkout_return_keys as $checkout_key) {
     if (array_key_exists($checkout_key, $_SESSION)) {
       $checkout_return[$checkout_key] = $_SESSION[$checkout_key];
     }
@@ -166,7 +168,13 @@ $smarty->caching = 0;
 if (!defined('RM'))
   $smarty->load_filter('output', 'note');
 $smarty->display(CURRENT_TEMPLATE.'/index.html');
-foreach ($checkout_return as $checkout_key => $checkout_value) {
-  $_SESSION[$checkout_key] = $checkout_value;
+if ($checkout_return !== false) {
+  foreach ($checkout_return_keys as $checkout_key) {
+    if (array_key_exists($checkout_key, $checkout_return)) {
+      $_SESSION[$checkout_key] = $checkout_return[$checkout_key];
+    } else {
+      unset($_SESSION[$checkout_key]);
+    }
+  }
 }
 include ('includes/application_bottom.php');

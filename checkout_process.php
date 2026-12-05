@@ -48,29 +48,49 @@ require_once (DIR_FS_INC.'xtc_update_products_ordered_count.inc.php');
 // initialize smarty
 $smarty = new Smarty();
 
-require (DIR_WS_INCLUDES.'checkout_requirements.php');
-
 // a return completes its order only with the payment method of that order; a page in between may have chosen
-// another one, and that module would complete the order without checking its payment
-if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
+// another one or none, and the payment page the requirements below send it to would drop the order. The order
+// stays with the session for another return, a missing order is handled further down
+$return_payment = '';
+if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID']) && isset($_SESSION['customer_id'])) {
   $return_query = xtc_db_query("SELECT payment_class
                                   FROM ".TABLE_ORDERS."
                                  WHERE orders_id = '".(int)$_SESSION['tmp_oID']."'
                                    AND customers_id = '".(int)$_SESSION['customer_id']."'");
-  if ($return_query !== false && xtc_db_num_rows($return_query) > 0) {
-    $return_order = xtc_db_fetch_array($return_query);
-    // the value the order stored for this selection, see order::cart()
-    $return_payment = ((isset($_SESSION['payment']) && $_SESSION['payment'] != '') ? $_SESSION['payment'] : 'no_payment');
-    if ($return_payment !== $return_order['payment_class']) {
-      $messageStack->add_session('shopping_cart', TEXT_CHECKOUT_ORDER_NOT_FOUND, 'info');
-      xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, '', 'SSL'));
-    }
+  $return_order = (($return_query !== false && xtc_db_num_rows($return_query) > 0) ? xtc_db_fetch_array($return_query) : false);
+  // the value the order stored for this selection, see order::cart()
+  $session_payment = ((isset($_SESSION['payment']) && $_SESSION['payment'] != '') ? $_SESSION['payment'] : 'no_payment');
+  if ($return_query === false
+      || ($return_order !== false && $session_payment !== $return_order['payment_class'])
+      )
+  {
+    $messageStack->add_session('shopping_cart', TEXT_CHECKOUT_ORDER_NOT_FOUND, 'info');
+    xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, '', 'SSL'));
+  }
+  if ($return_order !== false) {
+    $return_payment = $return_order['payment_class'];
   }
 }
+
+require (DIR_WS_INCLUDES.'checkout_requirements.php');
 
 // load selected payment module
 require_once(DIR_WS_CLASSES.'payment.php');
 $payment_modules = new payment($_SESSION['payment']);
+
+// only the module of a returning order checks its payment, without it loaded and active nothing would
+if ($return_payment != ''
+    && $return_payment != 'no_payment'
+    && (!isset($payment_modules->selected_module)
+        || !isset($GLOBALS[$payment_modules->selected_module])
+        || !is_object($GLOBALS[$payment_modules->selected_module])
+        || $GLOBALS[$payment_modules->selected_module]->enabled != true
+        )
+    )
+{
+  $messageStack->add_session('shopping_cart', TEXT_CHECKOUT_ORDER_NOT_FOUND, 'info');
+  xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, '', 'SSL'));
+}
 
 $wallet_express_checkout = (isset($_SESSION['paypal']['wallet_express'])
                             && $_SESSION['paypal']['wallet_express'] === true);
