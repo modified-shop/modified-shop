@@ -163,12 +163,27 @@
     }
   }
 
+  // a step only continues a restore that this page started for the same account, never one of the installer
+  if ($action == 'restoredb'
+      && (!isset($_SESSION['restore']['admin_customer_id'])
+          || !isset($_SESSION['customer_id'])
+          || $_SESSION['restore']['admin_customer_id'] !== (int)$_SESSION['customer_id']
+          )
+      )
+  {
+    die('Direct Access to this location is not allowed.');
+  }
+
   //Animierte Gif-Datei und Hinweistext
   $info_wait = '<img src="images/loading.gif"> '. TEXT_INFO_WAIT ;
   $button_back = '';
 
   include ('includes/db_actions.php');
   
+  if ($action == 'restorenow' && isset($_SESSION['restore']) && is_array($_SESSION['restore'])) {
+    $_SESSION['restore']['admin_customer_id'] = $restore_customer_id;
+  }
+
   require (DIR_WS_INCLUDES.'head.php');
 ?>
 <link rel="stylesheet" type="text/css" href="includes/css/backup_db.css">
