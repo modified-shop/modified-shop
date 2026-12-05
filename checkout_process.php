@@ -50,26 +50,33 @@ $smarty = new Smarty();
 
 // a return completes its order only with the payment method of that order; a page in between may have chosen
 // another one or none, and the payment page the requirements below send it to would drop the order. The order
-// stays with the session for another return, a missing order is handled further down
+// stays with the session for another return
 $return_payment = '';
 if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID']) && isset($_SESSION['customer_id'])) {
   $return_query = xtc_db_query("SELECT payment_class
                                   FROM ".TABLE_ORDERS."
                                  WHERE orders_id = '".(int)$_SESSION['tmp_oID']."'
                                    AND customers_id = '".(int)$_SESSION['customer_id']."'");
-  $return_order = (($return_query !== false && xtc_db_num_rows($return_query) > 0) ? xtc_db_fetch_array($return_query) : false);
-  // the value the order stored for this selection, see order::cart()
-  $session_payment = ((isset($_SESSION['payment']) && $_SESSION['payment'] != '') ? $_SESSION['payment'] : 'no_payment');
-  if ($return_query === false
-      || ($return_order !== false && $session_payment !== $return_order['payment_class'])
-      )
-  {
+  // the order is gone or not the customer's: the same end as further down, before the requirements send the
+  // return elsewhere without the notice
+  if ($return_query !== false && xtc_db_num_rows($return_query) < 1) {
+    unset($_SESSION['tmp_oID']);
+    unset($_SESSION['payment_nonce']);
+    unset($_SESSION['disable_products']);
+    unset($_SESSION['shipping']);
+    unset($_SESSION['payment']);
+
     $messageStack->add_session('shopping_cart', TEXT_CHECKOUT_ORDER_NOT_FOUND, 'info');
     xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, '', 'SSL'));
   }
-  if ($return_order !== false) {
-    $return_payment = $return_order['payment_class'];
+  $return_order = (($return_query !== false) ? xtc_db_fetch_array($return_query) : false);
+  // the value the order stored for this selection, see order::cart()
+  $session_payment = ((isset($_SESSION['payment']) && $_SESSION['payment'] != '') ? $_SESSION['payment'] : 'no_payment');
+  if (!is_array($return_order) || $session_payment !== $return_order['payment_class']) {
+    $messageStack->add_session('shopping_cart', TEXT_CHECKOUT_ORDER_NOT_FOUND, 'info');
+    xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, '', 'SSL'));
   }
+  $return_payment = $return_order['payment_class'];
 }
 
 require (DIR_WS_INCLUDES.'checkout_requirements.php');
@@ -88,6 +95,8 @@ if ($return_payment != ''
         )
     )
 {
+  // the constructor may have put the only active module into the session, a later return needs the order's
+  $_SESSION['payment'] = $return_payment;
   $messageStack->add_session('shopping_cart', TEXT_CHECKOUT_ORDER_NOT_FOUND, 'info');
   xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, '', 'SSL'));
 }
