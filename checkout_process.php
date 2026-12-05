@@ -50,6 +50,24 @@ $smarty = new Smarty();
 
 require (DIR_WS_INCLUDES.'checkout_requirements.php');
 
+// a return completes its order only with the payment method of that order; a page in between may have chosen
+// another one, and that module would complete the order without checking its payment
+if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
+  $return_query = xtc_db_query("SELECT payment_class
+                                  FROM ".TABLE_ORDERS."
+                                 WHERE orders_id = '".(int)$_SESSION['tmp_oID']."'
+                                   AND customers_id = '".(int)$_SESSION['customer_id']."'");
+  if ($return_query !== false && xtc_db_num_rows($return_query) > 0) {
+    $return_order = xtc_db_fetch_array($return_query);
+    // the value the order stored for this selection, see order::cart()
+    $return_payment = ((isset($_SESSION['payment']) && $_SESSION['payment'] != '') ? $_SESSION['payment'] : 'no_payment');
+    if ($return_payment !== $return_order['payment_class']) {
+      $messageStack->add_session('shopping_cart', TEXT_CHECKOUT_ORDER_NOT_FOUND, 'info');
+      xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, '', 'SSL'));
+    }
+  }
+}
+
 // load selected payment module
 require_once(DIR_WS_CLASSES.'payment.php');
 $payment_modules = new payment($_SESSION['payment']);

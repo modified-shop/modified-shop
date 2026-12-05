@@ -27,6 +27,17 @@
 
 require ('includes/application_top.php');
 
+// the shipping estimate below drops shipping and payment; the return from a payment provider completes its
+// order with them, so a running one gets them back after the page
+$checkout_return = array();
+if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
+  foreach (array('shipping', 'payment', 'delivery_zone') as $checkout_key) {
+    if (array_key_exists($checkout_key, $_SESSION)) {
+      $checkout_return[$checkout_key] = $_SESSION[$checkout_key];
+    }
+  }
+}
+
 // create smarty elements
 $smarty = new Smarty();
 
@@ -155,4 +166,7 @@ $smarty->caching = 0;
 if (!defined('RM'))
   $smarty->load_filter('output', 'note');
 $smarty->display(CURRENT_TEMPLATE.'/index.html');
+foreach ($checkout_return as $checkout_key => $checkout_value) {
+  $_SESSION[$checkout_key] = $checkout_value;
+}
 include ('includes/application_bottom.php');

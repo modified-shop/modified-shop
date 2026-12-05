@@ -58,7 +58,7 @@ foreach (array('sendto', 'billto', 'shipping', 'payment', 'delivery_zone', 'bill
     $checkout_session[$checkout_key] = $_SESSION[$checkout_key];
   }
 }
-clear_checkout_session();
+clear_checkout_session(false);
 
 require_once (DIR_WS_CLASSES.'order.php');
 $order = new order((int)$_GET['order_id']);
@@ -105,7 +105,7 @@ if ($order->info['payment_method'] != '' && $order->info['payment_method'] != 'n
 }
 
 // nothing of the shown order stays in the session
-clear_checkout_session();
+clear_checkout_session(false);
 foreach ($checkout_session as $checkout_key => $checkout_value) {
   $_SESSION[$checkout_key] = $checkout_value;
 }
