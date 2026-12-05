@@ -680,8 +680,8 @@ class shoppingCart {
       return 0;
     }
 
-    // the prices depend on the list and on the PayPal plans selected in it
-    $cache_id = md5(serialize(array($this->type, $this->contents, (isset($this->plans) ? $this->plans : array()))));
+    // the prices depend on the list, on the PayPal plans selected in it and on the tax region of the price class
+    $cache_id = md5(serialize(array($this->type, $this->contents, (isset($this->plans) ? $this->plans : array()), (is_object($xtPrice) ? array($xtPrice->country_id, $xtPrice->zone_id) : null))));
     
     if (!isset($calculate_cache_array[$cache_id])) {
       foreach ($this->contents as $products_id => $data) {
@@ -857,11 +857,16 @@ class shoppingCart {
                                       WHERE products_id = '".(int)$products_id."'");
       if (xtc_db_num_rows($product_query) > 0) {
         $products_array[(int)$products_id] = xtc_db_fetch_array($product_query);
-        $products_array[(int)$products_id]['products_tax_class_id'] = $xtPrice->xtc_get_tax_class($products_id, $products_array[(int)$products_id]['products_tax_class_id']);
       }
     }
     
-    return $products_array[(int)$products_id];
+    // the tax class follows the tax region of the current price class, a wallet calculation uses its own
+    $product = $products_array[(int)$products_id];
+    if ($product !== false) {
+      $product['products_tax_class_id'] = $xtPrice->xtc_get_tax_class($products_id, $product['products_tax_class_id']);
+    }
+
+    return $product;
   }
 
   /**
