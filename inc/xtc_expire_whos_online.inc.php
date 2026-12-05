@@ -33,9 +33,11 @@
       }
 
       // the select locks nothing, a visitor who clicked since then keeps the row
-      $deleted = xtc_db_query("DELETE FROM " . TABLE_WHOS_ONLINE . "
-                                     WHERE session_id IN ('" . implode("', '", $session_ids) . "')
-                                       AND time_last_click < '" . $xx_mins_ago . "'");
+      // without the hint the optimizer may still pick the time index or a full scan, the hint needs the multi-table form
+      $deleted = xtc_db_query("DELETE wo
+                                 FROM " . TABLE_WHOS_ONLINE . " wo FORCE INDEX (PRIMARY)
+                                WHERE wo.session_id IN ('" . implode("', '", $session_ids) . "')
+                                  AND wo.time_last_click < '" . $xx_mins_ago . "'");
     } while ($all === true && count($session_ids) == 100 && $deleted !== false);
 
     return $xx_mins_ago;
