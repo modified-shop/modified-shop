@@ -30,17 +30,19 @@
   defined('ORDER_PAYMENT_STATE_DECLINED') or define('ORDER_PAYMENT_STATE_DECLINED', 60);
 
   // the columns come with the database update; files uploaded before it record no state. The log is no condition,
-  // the order row is the truth and a failed log entry does not undo a change
+  // the order row is the truth and a failed log entry does not undo a change. Null when the check itself failed
   function xtc_order_state_available() {
     static $available;
 
     if (!isset($available)) {
       $columns = array();
       $columns_query = xtc_db_query("SHOW COLUMNS FROM ".TABLE_ORDERS." LIKE 'orders\_%state%'");
-      if ($columns_query !== false) {
-        while ($column = xtc_db_fetch_array($columns_query)) {
-          $columns[] = $column['Field'];
-        }
+      if ($columns_query === false) {
+        // no answer, the next call checks again
+        return null;
+      }
+      while ($column = xtc_db_fetch_array($columns_query)) {
+        $columns[] = $column['Field'];
       }
       $available = (count(array_diff(array('orders_checkout_state', 'orders_payment_state', 'orders_payment_state_date'), $columns)) == 0);
     }

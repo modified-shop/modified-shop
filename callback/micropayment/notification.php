@@ -599,11 +599,14 @@ class micropayment_callback
         // the return completes the checkout only with this state, see micropayment_method::before_process()
         $state_saved = ($this->returnStatus != self::STATUS_OK || $this->setPaymentState($function));
         // expire removed the log
+        $marked = true;
         if ($processed_column && $this->returnStatus == self::STATUS_OK && $function != self::FUNCTION_EXPIRE) {
-            xtc_db_query(sprintf('UPDATE `micropayment_log` SET `processed` = 1 WHERE `id` = "%s"', (int)$log_id));
+            xtc_db_query(sprintf('UPDATE `micropayment_log` SET `processed` = 1 WHERE `id` = "%s"', (int)$log_id), 'db_link', $mark_info);
+            $marked = ($mark_info['success'] === true && $mark_info['affected_rows'] == 1);
         }
-        // the event is marked, its next delivery only sets the state
-        if ($processed_column && $state_saved !== true) {
+        // the event is marked, its next delivery only sets the state; without the order state columns the mark is
+        // what the return reads, an unmarked event is applied again by the next delivery
+        if ($processed_column && ($state_saved !== true || ($marked !== true && xtc_order_state_available() !== true))) {
             $this->exitWithError(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_DATABASE_ERROR);
         }
         return true;
@@ -611,7 +614,7 @@ class micropayment_callback
 
     function addToMicropaymentLog($processed_column = false)
     {
-        $log_query = xtc_db_query(
+        xtc_db_query(
             sprintf(
                 'INSERT INTO micropayment_log (`order_id`,`auth`,`amount`,`function`%s) VALUES ("%s","%s","%s","%s"%s)',
                 ($processed_column ? ',`processed`' : ''),
@@ -620,9 +623,12 @@ class micropayment_callback
                 xtc_db_prepare_input($this->getParam('amount',self::REGEX_INTEGER)),
                 xtc_db_prepare_input($this->getParam('function',$this->allowedFunctions)),
                 ($processed_column ? ',0' : '')
-            )
+            ),
+            'db_link',
+            $log_info
         );
-        return ($log_query !== false) ? xtc_db_insert_id() : false;
+        // result and id of this statement, the query hooks may run statements of their own and change the return value
+        return ($log_info['success'] === true) ? (int)$log_info['insert_id'] : false;
     }
 
     function getLastEventFromMicropaymentLog()
@@ -792,6 +798,14 @@ class micropayment_callback
             self::FUNCTION_STORNO  => ORDER_PAYMENT_STATE_DECLINED,
         );
         if (!isset($states[$function])) {
+            return true;
+        }
+        // files uploaded before the database update: there is no state to record, the return reads the marked event
+        $state_available = xtc_order_state_available();
+        if ($state_available === null) {
+            return false;
+        }
+        if ($state_available === false) {
             return true;
         }
 
