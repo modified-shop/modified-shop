@@ -301,16 +301,20 @@ class PayonePayment {
   }
   
 	function selection() {
+		global $PHP_SELF;
+
 		$active_genre = $this->_getActiveGenreIdentifier();
 		if ($active_genre === false) {
 			return false;
 		}
         
-    // delete canceled order
-    if (isset($_SESSION['tmp_payone_oID']) && is_numeric($_SESSION['tmp_payone_oID'])) {
-      $this->_remove_order($_SESSION['tmp_payone_oID']);
+    // delete canceled order; only the payment page starts the checkout again, other pages list the methods as well
+    if (basename($PHP_SELF) == FILENAME_CHECKOUT_PAYMENT) {
+      if (isset($_SESSION['tmp_payone_oID']) && is_numeric($_SESSION['tmp_payone_oID'])) {
+        $this->_remove_order($_SESSION['tmp_payone_oID']);
+      }
+      unset($_SESSION['tmp_payone_oID']);
     }
-    unset($_SESSION['tmp_payone_oID']);
        
 		$pg_cart_min = (int)$this->config[$active_genre]['min_cart_value'];
 		$pg_cart_max = (int)$this->config[$active_genre]['max_cart_value'];
