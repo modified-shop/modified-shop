@@ -280,8 +280,10 @@ class micropayment_helper
     // rows under the same id. With $function the event being handled counts as well. $marked_only needs the
     // processed column, null without it; there a payment counts only with the mark of this version (1), a row of the
     // versions before the column only says it was received. A storno counts once logged, micropayment ended the
-    // payment. A payment without the mark and without a deciding event gives null, its next delivery marks it
-    static function getLoggedPaymentState($orderId, $function = '', $marked_only = false)
+    // payment. A payment without the mark and without a deciding event gives null, its next delivery marks it.
+    // $unmarked_open applies the last two rules to the reported rows (1, 2), for a return that would otherwise
+    // drop an order whose callback stopped before it recorded the payment
+    static function getLoggedPaymentState($orderId, $function = '', $marked_only = false, $unmarked_open = false)
     {
         require_once(DIR_FS_INC.'xtc_get_order_state.inc.php');
 
@@ -299,8 +301,8 @@ class micropayment_helper
             sprintf(
                 'SELECT `function`, %3$s AS `counts` FROM `micropayment_log` WHERE `order_id` = "%1$s" AND `function` IN ("billing", "init", "storno")%2$s AND `id` > (SELECT IFNULL(MAX(`id`), 0) FROM `micropayment_log` WHERE `order_id` = "%1$s" AND `function` = "new")',
                 (int)$orderId,
-                (($processed && $marked_only !== true) ? ' AND `processed` IN (1, 2)' : ''),
-                (($marked_only === true) ? '(`processed` = 1 OR `function` = "storno")' : '1')
+                (($processed && $marked_only !== true && $unmarked_open !== true) ? ' AND `processed` IN (1, 2)' : ''),
+                (($marked_only === true) ? '(`processed` = 1 OR `function` = "storno")' : (($processed && $unmarked_open === true) ? '(`processed` IN (1, 2) OR `function` = "storno")' : '1'))
             )
         );
         if ($event_query === false) {
