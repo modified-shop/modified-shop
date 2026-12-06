@@ -10,7 +10,13 @@
    Released under the GNU General Public License
    ---------------------------------------------------------------------------------------*/
 
-  function clear_checkout_session() {
+  // the return from a payment provider completes its order with this selection, so it stays while one is running;
+  // a page that puts the selection back itself passes false
+  function clear_checkout_session($keep_return = true) {
+    if ($keep_return === true && isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
+      return;
+    }
+
     unset($_SESSION['sendto']);
     unset($_SESSION['billto']);
     unset($_SESSION['shipping']);

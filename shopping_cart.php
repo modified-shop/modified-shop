@@ -27,6 +27,19 @@
 
 require ('includes/application_top.php');
 
+// the shipping estimate below computes without the checkout and changes its selection and what the order total
+// modules keep; the return from a payment provider completes its order with them, so a running one gets them back
+$checkout_return = false;
+$checkout_return_keys = array('sendto', 'billto', 'shipping', 'payment', 'delivery_zone', 'billing_zone', 'cc_id', 'cot_gv', 'credit_covers', 'error_invalid_coupon_minimum_order');
+if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
+  $checkout_return = array();
+  foreach ($checkout_return_keys as $checkout_key) {
+    if (array_key_exists($checkout_key, $_SESSION)) {
+      $checkout_return[$checkout_key] = $_SESSION[$checkout_key];
+    }
+  }
+}
+
 // create smarty elements
 $smarty = new Smarty();
 
@@ -108,6 +121,11 @@ if (isset($_GET['checkout_error']) && $_GET['checkout_error'] == 'payment_unconf
   $messageStack->add('shopping_cart', TEXT_CHECKOUT_PAYMENT_UNCONFIRMED);
 }
 
+// a return that could not complete its order, the notice goes in the link for the same reason
+if (isset($_GET['checkout_error']) && $_GET['checkout_error'] == 'not_completed') {
+  $messageStack->add('shopping_cart', TEXT_CHECKOUT_ORDER_NOT_FOUND, 'info');
+}
+
 if ($messageStack->size('shopping_cart') > 0) {
   $smarty->assign('error_message', $messageStack->output('shopping_cart'));
 }
@@ -155,4 +173,13 @@ $smarty->caching = 0;
 if (!defined('RM'))
   $smarty->load_filter('output', 'note');
 $smarty->display(CURRENT_TEMPLATE.'/index.html');
+if ($checkout_return !== false) {
+  foreach ($checkout_return_keys as $checkout_key) {
+    if (array_key_exists($checkout_key, $checkout_return)) {
+      $_SESSION[$checkout_key] = $checkout_return[$checkout_key];
+    } else {
+      unset($_SESSION[$checkout_key]);
+    }
+  }
+}
 include ('includes/application_bottom.php');
