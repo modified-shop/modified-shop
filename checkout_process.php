@@ -44,6 +44,7 @@ require_once (DIR_FS_INC.'xtc_address_label.inc.php');
 require_once (DIR_FS_INC.'ip_clearing.inc.php');
 require_once (DIR_FS_INC.'xtc_get_vpe_name.inc.php');
 require_once (DIR_FS_INC.'xtc_update_products_ordered_count.inc.php');
+require_once (DIR_FS_INC.'xtc_set_order_state.inc.php');
 
 // initialize smarty
 $smarty = new Smarty();
@@ -392,6 +393,11 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
     $sql_data_array['conversion_type'] = 2;
   }
   
+  // the order is created with its state, its bookings follow
+  if (xtc_order_state_available()) {
+    $sql_data_array['orders_checkout_state'] = ORDER_CHECKOUT_STATE_CREATED;
+  }
+
   xtc_db_perform(TABLE_ORDERS, $sql_data_array);
   $insert_id = xtc_db_insert_id();
   $_SESSION['tmp_oID'] = $insert_id;
@@ -692,6 +698,9 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
 
   foreach(auto_include(DIR_FS_CATALOG.'includes/extra/checkout/checkout_process_order/','php') as $file) require ($file);
 
+  // totals, credit, stock and positions are written
+  xtc_set_order_state($insert_id, array('checkout' => ORDER_CHECKOUT_STATE_CREATED), array('checkout' => ORDER_CHECKOUT_STATE_BOOKED), 'checkout');
+
   // redirect to payment service
   if ($tmp) {
     $sql_data_array = array(
@@ -787,6 +796,12 @@ if (!$tmp) {
 
   // the checkout is complete, only now may a repeated attempt report it
   xtc_db_perform(TABLE_ORDERS, array('orders_date_finished' => 'now()'), 'update', "orders_id = '".(int)$insert_id."'");
+  // only a booked order with its stored completion marker is recorded as completed, read as the return reads it;
+  // a gap stays visible
+  $finished_state = xtc_get_order_state($insert_id);
+  if ($finished_state !== false && xtc_not_null($finished_state['date_finished'])) {
+    xtc_set_order_state($insert_id, array('checkout' => ORDER_CHECKOUT_STATE_BOOKED), array('checkout' => ORDER_CHECKOUT_STATE_COMPLETED), 'checkout');
+  }
 
   if ($checkout_lock != '') {
     xtc_db_close('checkout_lock_link');
