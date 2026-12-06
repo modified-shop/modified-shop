@@ -95,7 +95,7 @@ class payone_elv extends PayonePayment {
 						      JOIN ".TABLE_COUNTRIES." c 
 						           ON c.countries_id = ab.entry_country_id
 						     WHERE ab.address_book_id = '".$ab_id."'";
-		$t_result = xtc_db_query($t_query, 'db_link', false);
+		$t_result = xtc_db_query($t_query, 'db_link');
 		$iso2 = false;
 		while ($t_row = xtc_db_fetch_array($t_result)) {
 			$iso2 = $t_row['countries_iso_code_2'];
