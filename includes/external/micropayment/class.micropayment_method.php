@@ -199,7 +199,8 @@ class micropayment_method extends micropayment_helper
         $state = (($state_available === true) ? xtc_get_order_state($orderId) : false);
         if ($state !== false) {
             if ($state['payment'] === (int)ORDER_PAYMENT_STATE_NONE) {
-                return micropayment_helper::getLoggedPaymentState($orderId);
+                // a callback that stopped before the state leaves its event unmarked, the order waits for the redelivery
+                return micropayment_helper::getLoggedPaymentState($orderId, '', false, true);
             }
             return $state['payment'];
         }
