@@ -278,7 +278,8 @@ class micropayment_helper
     // before the processed column (2, or every row without the column) counts as reported: those versions logged each
     // event they received. Only the events after the handover count, an order removed without its log may have left
     // rows under the same id. With $function the event being handled counts as well. $marked_only needs the
-    // processed column, null without it; a storno counts there once logged, micropayment ended the payment
+    // processed column, null without it; a storno counts there once logged, micropayment ended the payment, an unmarked
+    // payment without a deciding event gives null, it is being handled or its next delivery marks it
     static function getLoggedPaymentState($orderId, $function = '', $marked_only = false)
     {
         require_once(DIR_FS_INC.'xtc_get_order_state.inc.php');
@@ -295,9 +296,10 @@ class micropayment_helper
 
         $event_query = xtc_db_query(
             sprintf(
-                'SELECT `function` FROM `micropayment_log` WHERE `order_id` = "%1$s" AND `function` IN ("billing", "init", "storno")%2$s AND `id` > (SELECT IFNULL(MAX(`id`), 0) FROM `micropayment_log` WHERE `order_id` = "%1$s" AND `function` = "new")',
+                'SELECT `function`, %3$s AS `counts` FROM `micropayment_log` WHERE `order_id` = "%1$s" AND `function` IN ("billing", "init", "storno")%2$s AND `id` > (SELECT IFNULL(MAX(`id`), 0) FROM `micropayment_log` WHERE `order_id` = "%1$s" AND `function` = "new")',
                 (int)$orderId,
-                ($processed ? (($marked_only === true) ? ' AND (`processed` IN (1, 2) OR `function` = "storno")' : ' AND `processed` IN (1, 2)') : '')
+                (($processed && $marked_only !== true) ? ' AND `processed` IN (1, 2)' : ''),
+                (($marked_only === true) ? '(`processed` IN (1, 2) OR `function` = "storno")' : '1')
             )
         );
         if ($event_query === false) {
@@ -305,11 +307,16 @@ class micropayment_helper
         }
 
         $events = array();
+        $unmarked = false;
         if ($function != '') {
             $events[$function] = true;
         }
         while ($event = xtc_db_fetch_array($event_query)) {
-            $events[$event['function']] = true;
+            if ($event['counts'] == 1) {
+                $events[$event['function']] = true;
+            } else {
+                $unmarked = true;
+            }
         }
 
         if (isset($events['billing'])) {
@@ -320,6 +327,9 @@ class micropayment_helper
         }
         if (isset($events['init'])) {
             return (int)ORDER_PAYMENT_STATE_AUTHORIZED;
+        }
+        if ($unmarked) {
+            return null;
         }
 
         return (int)ORDER_PAYMENT_STATE_NONE;
