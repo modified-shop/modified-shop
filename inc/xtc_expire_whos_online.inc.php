@@ -19,6 +19,15 @@
     }
     $xx_mins_ago = (time() - $time_last_click);
 
+    // the scheduled task whos_online_maintenance sets this time, until then it removes the expired rows for the storefront
+    if ($all !== true
+        && defined('WHOS_ONLINE_TASK_ACTIVE_UNTIL')
+        && time() < (int)WHOS_ONLINE_TASK_ACTIVE_UNTIL
+        )
+    {
+      return $xx_mins_ago;
+    }
+
     do {
       $session_ids = array();
       $expired_query = xtc_db_query("SELECT session_id

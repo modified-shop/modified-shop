@@ -297,5 +297,13 @@ CREATE TABLE IF NOT EXISTS `orders_state_log` (
   KEY `idx_orders_id` (`orders_id`)
 );
 
+#GTB - 2026-12-06 - remove expired Who's Online entries in a scheduled task, kept inactive, a second run keeps the merchant's choice (#3923)
+INSERT INTO `scheduled_tasks`
+  (`time_next`, `time_offset`, `time_regularity`, `time_unit`, `status`, `edit`, `tasks`)
+VALUES
+  (0, 0, 5, 'm', 0, 1, 'whos_online_maintenance')
+ON DUPLICATE KEY UPDATE
+  `edit` = VALUES(`edit`);
+
 # Keep an empty line at the end of this file for the db_updater to work properly
 
