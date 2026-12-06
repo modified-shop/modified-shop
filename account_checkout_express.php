@@ -83,8 +83,21 @@ if (isset ($_POST['action']) && ($_POST['action'] == 'process')) {
 // reset error
 $error = false;
 
+// the page computes with the saved express choices and the payment modules may change what the order total modules
+// keep; an order waiting for its return gets all of it back below
+$checkout_session = false;
+$checkout_session_keys = array('sendto', 'billto', 'shipping', 'payment', 'delivery_zone', 'billing_zone', 'cc_id', 'cot_gv', 'credit_covers', 'error_invalid_coupon_minimum_order');
+if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
+  $checkout_session = array();
+  foreach ($checkout_session_keys as $checkout_key) {
+    if (array_key_exists($checkout_key, $_SESSION)) {
+      $checkout_session[$checkout_key] = $_SESSION[$checkout_key];
+    }
+  }
+}
+
 // clear session
-clear_checkout_session();
+clear_checkout_session(false);
 
 $account_query = xtc_db_query("SELECT *
                                  FROM ".TABLE_CUSTOMERS_CHECKOUT." 
@@ -268,7 +281,16 @@ if ($check_payment_address === false) {
 $smarty->assign('module_payment_address', $address_content);
 
 // clear session
-clear_checkout_session();
+clear_checkout_session(false);
+if ($checkout_session !== false) {
+  foreach ($checkout_session_keys as $checkout_key) {
+    if (array_key_exists($checkout_key, $checkout_session)) {
+      $_SESSION[$checkout_key] = $checkout_session[$checkout_key];
+    } else {
+      unset($_SESSION[$checkout_key]);
+    }
+  }
+}
 
 if (isset($_POST['action']) && $_POST['action'] == 'process' && $error === false) {
   if (isset($_GET['products_id']) && (int)$_GET['products_id'] > '0') {

@@ -51,8 +51,16 @@ if ($customer_info['customers_id'] != $_SESSION['customer_id']) {
   xtc_redirect(xtc_href_link(FILENAME_ACCOUNT_HISTORY, '', 'SSL')); 
 }
 
-// clear session
-clear_checkout_session();
+// the order is shown in its own context, a running checkout gets its selection back after the payment block
+// and what the order total modules keep, the payment module of the shown order may compute the cart again
+$checkout_session = array();
+$checkout_session_keys = array('sendto', 'billto', 'shipping', 'payment', 'delivery_zone', 'billing_zone', 'cc_id', 'cot_gv', 'credit_covers', 'error_invalid_coupon_minimum_order');
+foreach ($checkout_session_keys as $checkout_key) {
+  if (array_key_exists($checkout_key, $_SESSION)) {
+    $checkout_session[$checkout_key] = $_SESSION[$checkout_key];
+  }
+}
+clear_checkout_session(false);
 
 require_once (DIR_WS_CLASSES.'order.php');
 $order = new order((int)$_GET['order_id']);
@@ -96,6 +104,16 @@ if ($order->info['payment_method'] != '' && $order->info['payment_method'] != 'n
   $smarty->assign('PAYMENT_INFO', $payment_modules->success());
   $smarty->assign('PAYMENT_METHOD', $payment_modules::payment_title($order->info['payment_method'], $order->info['order_id']));
   unset($_SESSION['billing_zone']);
+}
+
+// nothing of the shown order stays in the session
+clear_checkout_session(false);
+foreach ($checkout_session_keys as $checkout_key) {
+  if (array_key_exists($checkout_key, $checkout_session)) {
+    $_SESSION[$checkout_key] = $checkout_session[$checkout_key];
+  } else {
+    unset($_SESSION[$checkout_key]);
+  }
 }
 
 // Order History
