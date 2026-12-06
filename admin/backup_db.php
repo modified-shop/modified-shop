@@ -37,6 +37,10 @@
   include ('includes/functions/db_functions.php');
 
   $action = (isset($_GET['action']) ? $_GET['action'] : '');
+  // only the backup: the restore and the conversion have their own checks, and the page script would go on with an aborted run
+  if (!in_array($action, array('backupnow', 'readdb'), true)) {
+    die('Direct Access to this location is not allowed.');
+  }
 
   //Animierte Gif-Datei und Hinweistext
   $info_wait = '<img src="images/loading.gif"> '. TEXT_INFO_WAIT ;
