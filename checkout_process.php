@@ -795,9 +795,11 @@ if (!$tmp) {
   foreach(auto_include(DIR_FS_CATALOG.'includes/extra/checkout/checkout_process_end/','php') as $file) require ($file);
 
   // the checkout is complete, only now may a repeated attempt report it
-  $date_finished_set = xtc_db_perform(TABLE_ORDERS, array('orders_date_finished' => 'now()'), 'update', "orders_id = '".(int)$insert_id."'");
-  // only a booked order with its completion marker is recorded as completed, a gap stays visible
-  if ($date_finished_set !== false) {
+  xtc_db_perform(TABLE_ORDERS, array('orders_date_finished' => 'now()'), 'update', "orders_id = '".(int)$insert_id."'");
+  // only a booked order with its stored completion marker is recorded as completed, read as the return reads it;
+  // a gap stays visible
+  $finished_state = xtc_get_order_state($insert_id);
+  if ($finished_state !== false && xtc_not_null($finished_state['date_finished'])) {
     xtc_set_order_state($insert_id, array('checkout' => ORDER_CHECKOUT_STATE_BOOKED), array('checkout' => ORDER_CHECKOUT_STATE_COMPLETED), 'checkout');
   }
 
