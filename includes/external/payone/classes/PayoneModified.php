@@ -690,7 +690,7 @@ class PayoneModified {
 		}
 
 		/* we need uncached data here because the database entry may have changed within the current request */
-		$result = xtc_db_query($query, 'db_link', false);
+		$result = xtc_db_query($query, 'db_link');
 		$entry = false;
 		while($row = xtc_db_fetch_array($result)) {
 			$entry = $row;
