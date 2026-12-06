@@ -601,7 +601,8 @@ class micropayment_callback
         // expire removed the log
         $marked = true;
         if ($processed_column && $this->returnStatus == self::STATUS_OK && $function != self::FUNCTION_EXPIRE) {
-            $marked = (xtc_db_query(sprintf('UPDATE `micropayment_log` SET `processed` = 1 WHERE `id` = "%s"', (int)$log_id), 'db_link', $mark_info) !== false && $mark_info['affected_rows'] == 1);
+            xtc_db_query(sprintf('UPDATE `micropayment_log` SET `processed` = 1 WHERE `id` = "%s"', (int)$log_id), 'db_link', $mark_info);
+            $marked = ($mark_info['success'] === true && $mark_info['affected_rows'] == 1);
         }
         // the event is marked, its next delivery only sets the state; without the order state columns the mark is
         // what the return reads, an unmarked event is applied again by the next delivery
@@ -613,7 +614,7 @@ class micropayment_callback
 
     function addToMicropaymentLog($processed_column = false)
     {
-        $log_query = xtc_db_query(
+        xtc_db_query(
             sprintf(
                 'INSERT INTO micropayment_log (`order_id`,`auth`,`amount`,`function`%s) VALUES ("%s","%s","%s","%s"%s)',
                 ($processed_column ? ',`processed`' : ''),
@@ -626,8 +627,8 @@ class micropayment_callback
             'db_link',
             $log_info
         );
-        // the id of this statement, the query hooks may run statements of their own
-        return ($log_query !== false) ? (int)$log_info['insert_id'] : false;
+        // result and id of this statement, the query hooks may run statements of their own and change the return value
+        return ($log_info['success'] === true) ? (int)$log_info['insert_id'] : false;
     }
 
     function getLastEventFromMicropaymentLog()
