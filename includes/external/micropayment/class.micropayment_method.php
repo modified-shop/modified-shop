@@ -191,7 +191,12 @@ class micropayment_method extends micropayment_helper
     {
         require_once(DIR_FS_INC.'xtc_get_order_state.inc.php');
 
-        $state = xtc_get_order_state($orderId);
+        // one check for the whole decision, a failed one is a failed read
+        $state_available = xtc_order_state_available();
+        if ($state_available === null) {
+            return null;
+        }
+        $state = (($state_available === true) ? xtc_get_order_state($orderId) : false);
         if ($state !== false) {
             if ($state['payment'] === (int)ORDER_PAYMENT_STATE_NONE) {
                 return micropayment_helper::getLoggedPaymentState($orderId);
@@ -204,7 +209,7 @@ class micropayment_method extends micropayment_helper
             return false;
         }
         // without the columns of the database update the marked events decide, as for an order from before it
-        if ($check_query !== false && xtc_order_state_available() === false) {
+        if ($check_query !== false && $state_available === false) {
             return micropayment_helper::getLoggedPaymentState($orderId, '', true);
         }
 
