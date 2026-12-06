@@ -134,10 +134,8 @@ $module_shipping = array(
 );
 
 foreach ($quotes as $shipping) {
-  // a quote with an error offers nothing, the checkout drops it as well
   if (isset($shipping['methods'])
       && is_array($shipping['methods'])
-      && !isset($shipping['error'])
       )
   {
     foreach ($shipping['methods'] as $methods) {
