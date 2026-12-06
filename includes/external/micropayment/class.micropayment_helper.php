@@ -277,8 +277,11 @@ class micropayment_helper
     // whatever order they came in; none without such an event, null when the log cannot be read. A row of the versions
     // before the processed column (2, or every row without the column) counts as reported: those versions logged each
     // event they received. Only the events after the handover count, an order removed without its log may have left
-    // rows under the same id. With $function the event being handled counts as well
-    static function getLoggedPaymentState($orderId, $function = '')
+    // rows under the same id. With $function the event being handled counts as well. $marked_only needs the
+    // processed column, null without it; there a payment counts only with the mark of this version (1), a row of the
+    // versions before the column only says it was received. A storno counts once logged, micropayment ended the
+    // payment. A payment without the mark and without a deciding event gives null, its next delivery marks it
+    static function getLoggedPaymentState($orderId, $function = '', $marked_only = false)
     {
         require_once(DIR_FS_INC.'xtc_get_order_state.inc.php');
 
@@ -287,12 +290,17 @@ class micropayment_helper
             return null;
         }
         $processed = (xtc_db_num_rows($column_query) > 0);
+        // without the mark an event whose handling failed looks like a handled one
+        if ($marked_only === true && $processed === false) {
+            return null;
+        }
 
         $event_query = xtc_db_query(
             sprintf(
-                'SELECT `function` FROM `micropayment_log` WHERE `order_id` = "%1$s" AND `function` IN ("billing", "init", "storno")%2$s AND `id` > (SELECT IFNULL(MAX(`id`), 0) FROM `micropayment_log` WHERE `order_id` = "%1$s" AND `function` = "new")',
+                'SELECT `function`, %3$s AS `counts` FROM `micropayment_log` WHERE `order_id` = "%1$s" AND `function` IN ("billing", "init", "storno")%2$s AND `id` > (SELECT IFNULL(MAX(`id`), 0) FROM `micropayment_log` WHERE `order_id` = "%1$s" AND `function` = "new")',
                 (int)$orderId,
-                ($processed ? ' AND `processed` IN (1, 2)' : '')
+                (($processed && $marked_only !== true) ? ' AND `processed` IN (1, 2)' : ''),
+                (($marked_only === true) ? '(`processed` = 1 OR `function` = "storno")' : '1')
             )
         );
         if ($event_query === false) {
@@ -300,11 +308,16 @@ class micropayment_helper
         }
 
         $events = array();
+        $unmarked = false;
         if ($function != '') {
             $events[$function] = true;
         }
         while ($event = xtc_db_fetch_array($event_query)) {
-            $events[$event['function']] = true;
+            if ($event['counts'] == 1) {
+                $events[$event['function']] = true;
+            } else {
+                $unmarked = true;
+            }
         }
 
         if (isset($events['billing'])) {
@@ -315,6 +328,9 @@ class micropayment_helper
         }
         if (isset($events['init'])) {
             return (int)ORDER_PAYMENT_STATE_AUTHORIZED;
+        }
+        if ($unmarked) {
+            return null;
         }
 
         return (int)ORDER_PAYMENT_STATE_NONE;
