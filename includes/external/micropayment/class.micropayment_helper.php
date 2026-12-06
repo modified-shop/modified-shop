@@ -278,8 +278,9 @@ class micropayment_helper
     // before the processed column (2, or every row without the column) counts as reported: those versions logged each
     // event they received. Only the events after the handover count, an order removed without its log may have left
     // rows under the same id. With $function the event being handled counts as well. $marked_only needs the
-    // processed column, null without it; a storno counts there once logged, micropayment ended the payment, an unmarked
-    // payment without a deciding event gives null, it is being handled or its next delivery marks it
+    // processed column, null without it; there a payment counts only with the mark of this version (1), a row of the
+    // versions before the column only says it was received. A storno counts once logged, micropayment ended the
+    // payment. A payment without the mark and without a deciding event gives null, its next delivery marks it
     static function getLoggedPaymentState($orderId, $function = '', $marked_only = false)
     {
         require_once(DIR_FS_INC.'xtc_get_order_state.inc.php');
@@ -299,7 +300,7 @@ class micropayment_helper
                 'SELECT `function`, %3$s AS `counts` FROM `micropayment_log` WHERE `order_id` = "%1$s" AND `function` IN ("billing", "init", "storno")%2$s AND `id` > (SELECT IFNULL(MAX(`id`), 0) FROM `micropayment_log` WHERE `order_id` = "%1$s" AND `function` = "new")',
                 (int)$orderId,
                 (($processed && $marked_only !== true) ? ' AND `processed` IN (1, 2)' : ''),
-                (($marked_only === true) ? '(`processed` IN (1, 2) OR `function` = "storno")' : '1')
+                (($marked_only === true) ? '(`processed` = 1 OR `function` = "storno")' : '1')
             )
         );
         if ($event_query === false) {
