@@ -52,8 +52,10 @@ if ($customer_info['customers_id'] != $_SESSION['customer_id']) {
 }
 
 // the order is shown in its own context, a running checkout gets its selection back after the payment block
+// and what the order total modules keep, the payment module of the shown order may compute the cart again
 $checkout_session = array();
-foreach (array('sendto', 'billto', 'shipping', 'payment', 'delivery_zone', 'billing_zone') as $checkout_key) {
+$checkout_session_keys = array('sendto', 'billto', 'shipping', 'payment', 'delivery_zone', 'billing_zone', 'cc_id', 'cot_gv', 'credit_covers', 'error_invalid_coupon_minimum_order');
+foreach ($checkout_session_keys as $checkout_key) {
   if (array_key_exists($checkout_key, $_SESSION)) {
     $checkout_session[$checkout_key] = $_SESSION[$checkout_key];
   }
@@ -106,8 +108,12 @@ if ($order->info['payment_method'] != '' && $order->info['payment_method'] != 'n
 
 // nothing of the shown order stays in the session
 clear_checkout_session(false);
-foreach ($checkout_session as $checkout_key => $checkout_value) {
-  $_SESSION[$checkout_key] = $checkout_value;
+foreach ($checkout_session_keys as $checkout_key) {
+  if (array_key_exists($checkout_key, $checkout_session)) {
+    $_SESSION[$checkout_key] = $checkout_session[$checkout_key];
+  } else {
+    unset($_SESSION[$checkout_key]);
+  }
 }
 
 // Order History

@@ -121,6 +121,11 @@ if (isset($_GET['checkout_error']) && $_GET['checkout_error'] == 'payment_unconf
   $messageStack->add('shopping_cart', TEXT_CHECKOUT_PAYMENT_UNCONFIRMED);
 }
 
+// a return that could not complete its order, the notice goes in the link for the same reason
+if (isset($_GET['checkout_error']) && $_GET['checkout_error'] == 'not_completed') {
+  $messageStack->add('shopping_cart', TEXT_CHECKOUT_ORDER_NOT_FOUND, 'info');
+}
+
 if ($messageStack->size('shopping_cart') > 0) {
   $smarty->assign('error_message', $messageStack->output('shopping_cart'));
 }

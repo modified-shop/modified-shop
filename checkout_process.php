@@ -66,15 +66,13 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID']) && isset($_S
     unset($_SESSION['shipping']);
     unset($_SESSION['payment']);
 
-    $messageStack->add_session('shopping_cart', TEXT_CHECKOUT_ORDER_NOT_FOUND, 'info');
-    xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, '', 'SSL'));
+    xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=not_completed', 'SSL'));
   }
   $return_order = (($return_query !== false) ? xtc_db_fetch_array($return_query) : false);
   // the value the order stored for this selection, see order::cart()
   $session_payment = ((isset($_SESSION['payment']) && $_SESSION['payment'] != '') ? $_SESSION['payment'] : 'no_payment');
   if (!is_array($return_order) || $session_payment !== $return_order['payment_class']) {
-    $messageStack->add_session('shopping_cart', TEXT_CHECKOUT_ORDER_NOT_FOUND, 'info');
-    xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, '', 'SSL'));
+    xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=not_completed', 'SSL'));
   }
   $return_payment = $return_order['payment_class'];
 }
@@ -97,8 +95,7 @@ if ($return_payment != ''
 {
   // the constructor may have put the only active module into the session, a later return needs the order's
   $_SESSION['payment'] = $return_payment;
-  $messageStack->add_session('shopping_cart', TEXT_CHECKOUT_ORDER_NOT_FOUND, 'info');
-  xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, '', 'SSL'));
+  xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=not_completed', 'SSL'));
 }
 
 $wallet_express_checkout = (isset($_SESSION['paypal']['wallet_express'])
