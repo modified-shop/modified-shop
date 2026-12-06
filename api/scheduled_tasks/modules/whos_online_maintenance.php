@@ -15,7 +15,7 @@
   function cron_whos_online_maintenance() {
     $xx_mins_ago = xtc_expire_whos_online(true);
 
-    // a failed query leaves expired rows, the run then neither counts nor extends the time
+    // after a failed query the run does not count, expired rows left mean the cleanup failed
     $expired_query = xtc_db_query("SELECT session_id
                                      FROM ".TABLE_WHOS_ONLINE."
                                     WHERE time_last_click < '".$xx_mins_ago."'
@@ -35,12 +35,18 @@
                                   FROM ".TABLE_SCHEDULED_TASKS."
                                  WHERE tasks = 'whos_online_maintenance'
                                    AND status = 1");
+    if ($task_query === false) {
+      return false;
+    }
     if (xtc_db_num_rows($task_query) > 0) {
       $task = xtc_db_fetch_array($task_query);
       $active_until = (int)$task['time_next'] + $time_last_click;
-      xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
-                       SET configuration_value = '".$active_until."'
-                     WHERE configuration_key = 'WHOS_ONLINE_TASK_ACTIVE_UNTIL'");
+      $stored = xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
+                                 SET configuration_value = '".$active_until."'
+                               WHERE configuration_key = 'WHOS_ONLINE_TASK_ACTIVE_UNTIL'");
+      if ($stored === false) {
+        return false;
+      }
     }
 
     return true;
