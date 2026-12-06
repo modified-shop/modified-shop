@@ -203,6 +203,10 @@ class micropayment_method extends micropayment_helper
         if ($check_query !== false && xtc_db_num_rows($check_query) < 1) {
             return false;
         }
+        // without the columns of the database update the logged events decide, as for an order from before it
+        if ($check_query !== false && !xtc_order_state_available()) {
+            return micropayment_helper::getLoggedPaymentState($orderId);
+        }
 
         return null;
     }

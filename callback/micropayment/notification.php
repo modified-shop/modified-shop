@@ -794,6 +794,10 @@ class micropayment_callback
         if (!isset($states[$function])) {
             return true;
         }
+        // files uploaded before the database update: there is no state to record, the handled event is enough
+        if (!xtc_order_state_available()) {
+            return true;
+        }
 
         $order_id = $this->getParam('orderid',self::REGEX_INTEGER);
         $reference = 'micropayment '.$function.' '.$this->getParam('auth',self::REGEX_SIMPLE_TEXT);
