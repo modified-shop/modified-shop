@@ -277,8 +277,9 @@ class micropayment_helper
     // whatever order they came in; none without such an event, null when the log cannot be read. A row of the versions
     // before the processed column (2, or every row without the column) counts as reported: those versions logged each
     // event they received. Only the events after the handover count, an order removed without its log may have left
-    // rows under the same id. With $function the event being handled counts as well
-    static function getLoggedPaymentState($orderId, $function = '')
+    // rows under the same id. With $function the event being handled counts as well. $marked_only needs the
+    // processed column, null without it
+    static function getLoggedPaymentState($orderId, $function = '', $marked_only = false)
     {
         require_once(DIR_FS_INC.'xtc_get_order_state.inc.php');
 
@@ -287,6 +288,10 @@ class micropayment_helper
             return null;
         }
         $processed = (xtc_db_num_rows($column_query) > 0);
+        // without the mark an event whose handling failed looks like a handled one
+        if ($marked_only === true && $processed === false) {
+            return null;
+        }
 
         $event_query = xtc_db_query(
             sprintf(

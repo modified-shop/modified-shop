@@ -599,11 +599,13 @@ class micropayment_callback
         // the return completes the checkout only with this state, see micropayment_method::before_process()
         $state_saved = ($this->returnStatus != self::STATUS_OK || $this->setPaymentState($function));
         // expire removed the log
+        $marked = true;
         if ($processed_column && $this->returnStatus == self::STATUS_OK && $function != self::FUNCTION_EXPIRE) {
-            xtc_db_query(sprintf('UPDATE `micropayment_log` SET `processed` = 1 WHERE `id` = "%s"', (int)$log_id));
+            $marked = (xtc_db_query(sprintf('UPDATE `micropayment_log` SET `processed` = 1 WHERE `id` = "%s"', (int)$log_id)) !== false);
         }
-        // the event is marked, its next delivery only sets the state
-        if ($processed_column && $state_saved !== true) {
+        // the event is marked, its next delivery only sets the state; without the order state columns the mark is
+        // what the return reads, an unmarked event is applied again by the next delivery
+        if ($processed_column && ($state_saved !== true || ($marked !== true && xtc_order_state_available() === false))) {
             $this->exitWithError(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_DATABASE_ERROR);
         }
         return true;
@@ -794,8 +796,12 @@ class micropayment_callback
         if (!isset($states[$function])) {
             return true;
         }
-        // files uploaded before the database update: there is no state to record, the handled event is enough
-        if (!xtc_order_state_available()) {
+        // files uploaded before the database update: there is no state to record, the return reads the marked event
+        $state_available = xtc_order_state_available();
+        if ($state_available === null) {
+            return false;
+        }
+        if ($state_available === false) {
             return true;
         }
 
