@@ -191,7 +191,12 @@ if ($check_shipping_address === false) {
 $smarty->assign('module_shipping_address', $address_content);
 
 // payment
-if ($account['checkout_shipping'] != '' && $account['checkout_shipping'] != 'cheapest_cheapest') {
+// only a stored method the quotes above offer, the payment modules read the settings of its module
+if ($account['checkout_shipping'] != ''
+    && $account['checkout_shipping'] != 'cheapest_cheapest'
+    && $check_shipping === true
+    )
+{
   $_SESSION['shipping'] = array('id' => $account['checkout_shipping']);
 }
 $_SESSION['billto'] = $account['checkout_payment_address'];
