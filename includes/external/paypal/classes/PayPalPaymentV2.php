@@ -229,7 +229,7 @@
           $purchase_unit['items'][] = $item;
         }
 
-        if ($this->get_config('PAYPAL_ADD_CART_DETAILS') == '0') { 
+        if ($this->get_config('PAYPAL_ADD_CART_DETAILS') == '0') {
           $purchase_unit['items'] = array();
           
           foreach ($sum_net as $tax => $sum) {
