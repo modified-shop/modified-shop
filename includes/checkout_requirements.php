@@ -11,6 +11,16 @@
    --------------------------------------------------------------*/
 
 $current_page = basename($PHP_SELF);
+
+require_once (DIR_FS_INC.'xtc_checkout_payment_recovery.inc.php');
+
+if (in_array($current_page, array(FILENAME_CHECKOUT_SHIPPING, FILENAME_CHECKOUT_PAYMENT,
+                                  FILENAME_CHECKOUT_CONFIRMATION, FILENAME_CHECKOUT_PROCESS), true)
+    && xtc_checkout_payment_recovery_pending()) {
+  $recovery_wait = xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=review', 'SSL');
+  session_abort();
+  xtc_redirect($recovery_wait);
+}
 $checkout_position = array(
   'paypalplus_redirect.php'     => 0, 
   'paypalplus_comment.php'      => 0, 
@@ -23,6 +33,32 @@ $checkout_position = array(
 
 // if there is nothing in the customers cart, redirect them to the shopping cart page
 if ($_SESSION['cart']->count_contents() < 1) {
+  // a repeated call may show the result of a completed checkout, so the order
+  // the success page would show has to carry its completion marker; a return
+  // whose cart went empty during the payment still has to complete
+  if ($current_page == FILENAME_CHECKOUT_PROCESS
+      && !isset($_SESSION['tmp_oID'])
+      && isset($_SESSION['customer_id'])
+      )
+  {
+    // the order the success page takes, a checkout stopped at its voucher debit is none
+    $finished_query = xtc_db_query("SELECT orders_date_finished
+                                      FROM ".TABLE_ORDERS."
+                                     WHERE customers_id = '".(int)$_SESSION['customer_id']."'
+                                       AND unix_timestamp(date_purchased) > (unix_timestamp(now()) - '".(int)SESSION_LIFE_CUSTOMERS."')
+                                       AND NOT (orders_status = '0' AND orders_date_finished IS NULL
+                                          AND NOT EXISTS (SELECT 1
+                                                            FROM ".TABLE_ORDERS_PRODUCTS." op
+                                                           WHERE op.orders_id = ".TABLE_ORDERS.".orders_id))
+                                  ORDER BY orders_id DESC
+                                     LIMIT 1");
+    if (xtc_db_num_rows($finished_query) > 0) {
+      $finished = xtc_db_fetch_array($finished_query);
+      if (xtc_not_null($finished['orders_date_finished'])) {
+        xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_SUCCESS, '', 'SSL'));
+      }
+    }
+  }
 	xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART));
 }
 
@@ -67,7 +103,7 @@ if (STOCK_CHECK == 'true'
 {
   $products = $_SESSION['cart']->get_products();
   for ($i = 0, $n = sizeof($products); $i < $n; $i++) {
-    if (xtc_check_stock($products[$i]['id'], $products[$i]['quantity'], $products[$i]['stock'])) {
+    if (xtc_check_stock($products[$i]['id'], $_SESSION['cart']->get_stock_quantity($products[$i]['id']), $products[$i]['stock'])) {
       $_SESSION['any_out_of_stock'] = 1;
       xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART));
     }
@@ -112,6 +148,21 @@ if ($_SESSION['customers_status']['customers_status_min_order'] != 0 && $xtPrice
 // Checkout only when maximum order value is not reached
 if ($_SESSION['customers_status']['customers_status_max_order'] != 0 && $xtPrice->xtcRemoveCurr($_SESSION['cart']->show_total()) > $_SESSION['customers_status']['customers_status_max_order'] ) {
   xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART));
+}
+
+require_once (DIR_FS_INC.'xtc_check_address_country.inc.php');
+// A saved address must still be usable before the order is submitted.
+if (isset($_SESSION['sendto'])
+    && $_SESSION['sendto'] !== false
+    && (!isset($_SESSION['tmp_oID']) || !is_numeric($_SESSION['tmp_oID']))
+    && !in_array($_SESSION['cart']->get_content_type(), array('virtual', 'virtual_weight'), true)
+    && $_SESSION['cart']->count_contents_virtual() > 0
+    && !xtc_check_address_country($_SESSION['sendto'], $_SESSION['customer_id'])
+    )
+{
+  xtc_forget_checkout_shipping_address();
+  $messageStack->add_session('checkout_address', xtc_checkout_shipping_country_error());
+  xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_SHIPPING_ADDRESS, '', 'SSL'));
 }
 
 // from checkout_payment

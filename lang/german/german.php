@@ -146,6 +146,8 @@ define('ENTRY_TELEPHONE_NUMBER_TEXT', '*');
 define('ENTRY_FAX_NUMBER_TEXT', '');
 define('ENTRY_NEWSLETTER_TEXT', '');
 define('ENTRY_PASSWORD_ERROR', 'Ihr Passwort muss aus mindestens ' . ENTRY_PASSWORD_MIN_LENGTH . ' Zeichen bestehen.');
+define('ENTRY_PASSWORD_ERROR_MAX_LENGTH', 'Ihr Passwort darf aus h&ouml;chstens %s Zeichen bestehen.');
+define('ENTRY_PASSWORD_ERROR_BCRYPT_LENGTH', 'Ihr Passwort &uuml;berschreitet die 72-Byte-Grenze von bcrypt.');
 define('ENTRY_PASSWORD_ERROR_MIN_LOWER', 'Ihr Passwort muss mindestens %s Kleinbuchstaben enthalten.');
 define('ENTRY_PASSWORD_ERROR_MIN_UPPER', 'Ihr Passwort muss mindestens %s Gro&szlig;buchstaben enthalten.');
 define('ENTRY_PASSWORD_ERROR_MIN_NUM', 'Ihr Passwort muss mindestens %s Zahl enthalten.');
@@ -282,8 +284,10 @@ define('SUCCESS_ADDRESS_BOOK_ENTRY_DELETED', 'Der ausgew&auml;hlte Eintrag wurde
 define('SUCCESS_ADDRESS_BOOK_ENTRY_UPDATED', 'Ihr Adressbuch wurde erfolgreich aktualisiert!');
 define('WARNING_PRIMARY_ADDRESS_DELETION', 'Die Standardadresse kann nicht gel&ouml;scht werden. Bitte erst eine andere Standardadresse w&auml;hlen. Danach kann der Eintrag gel&ouml;scht werden.');
 define('ERROR_NONEXISTING_ADDRESS_BOOK_ENTRY', 'Dieser Adressbucheintrag ist nicht vorhanden.');
+define('ERROR_ADDRESS_BOOK_ENTRY_DELETE_FAILED', 'Der Eintrag konnte nicht gel&ouml;scht werden. Bitte versuchen Sie es erneut.');
 define('ERROR_ADDRESS_BOOK_FULL', 'Ihr Adressbuch kann keine weiteren Adressen aufnehmen. Bitte l&ouml;schen Sie eine nicht mehr ben&ouml;tigte Adresse. Danach k&ouml;nnen Sie einen neuen Eintrag speichern.');
 define('ERROR_CHECKOUT_SHIPPING_NO_METHOD', 'Es wurde keine Versandart ausgew&auml;hlt.');
+define('ERROR_CHECKOUT_SHIPPING_COUNTRY_DISABLED', 'Wir liefern nicht in das Land der ausgewählten Lieferadresse. Bitte wähle eine andere Adresse.');
 define('ERROR_CHECKOUT_SHIPPING_NO_MODULE', 'Es ist keine Versandart vorhanden.');
 define('TEXT_CHECKOUT_ALREADY_RUNNING', 'Ihre Bestellung wird bereits bearbeitet. Bitte warten Sie einen Moment und versuchen Sie es dann erneut.');
 
@@ -557,6 +561,7 @@ define('ERROR_SQL_DB_QUERY_REDIRECT','Sie werden in %s Sekunden auf unsere Homep
 define('TEXT_AGB_CHECKOUT','Bitte nehmen Sie unsere AGB und Kundeninformation %s sowie unsere Datenschutzerkl&auml;rung %s zur Kenntnis.');
 define('TEXT_REVOCATION_CHECKOUT', ', unsere Widerrufsbelehrung %s');
 define('DOWNLOAD_NOT_ALLOWED', '<h1>Unzul&auml;ssig</h1>Dieser Server konnte nicht überpr&uuml;fen, ob Sie zum Zugriff auf das angeforderte Dokument berechtigt sind. Entweder haben Sie die falschen Anmeldedaten angegeben (z. B. ein falsches Passwort) oder Ihr Browser erkennt nicht, wie die erforderlichen Anmeldedaten einzugeben sind.');
+define('TEXT_DOWNLOAD_CHECK_LOCKED', 'Zu viele fehlgeschlagene Eingaben f&uuml;r diesen Download-Link. Bitte versuchen Sie es in 60 Minuten erneut.');
 
 define('TEXT_INFO_DETAILS', ' Details');
 define('TEXT_SAVED_BASKET', 'Bitte &uuml;berpr&uuml;fen Sie Ihren Warenkorb. Dieser enth&auml;lt noch Artikel von einem fr&uuml;heren Besuch.');
@@ -703,3 +708,5 @@ define('TEXT_STATE_LABEL', 'Bundesland');
 
 define('TEXT_IMG_VVCODE', 'Sicherheitscode');
 
+
+define('TEXT_SESSION_RENEW_ERROR', 'Die Sitzung konnte nicht erneuert werden. Bitte versuche es erneut.');

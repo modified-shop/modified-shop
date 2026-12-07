@@ -146,6 +146,8 @@ define('ENTRY_TELEPHONE_NUMBER_TEXT', '*');
 define('ENTRY_FAX_NUMBER_TEXT', '');
 define('ENTRY_NEWSLETTER_TEXT', '');
 define('ENTRY_PASSWORD_ERROR', 'Your password must consist of at least ' . ENTRY_PASSWORD_MIN_LENGTH . ' characters.');
+define('ENTRY_PASSWORD_ERROR_MAX_LENGTH', 'Your password must not exceed %s characters.');
+define('ENTRY_PASSWORD_ERROR_BCRYPT_LENGTH', 'Your password exceeds the 72-byte limit of bcrypt.');
 define('ENTRY_PASSWORD_ERROR_MIN_LOWER', 'Password must contain at least %s lowercase characters');
 define('ENTRY_PASSWORD_ERROR_MIN_UPPER', 'Password must contain at least %s uppercase characters');
 define('ENTRY_PASSWORD_ERROR_MIN_NUM', 'Password must contain at least %s numbers');
@@ -282,6 +284,7 @@ define('SUCCESS_ADDRESS_BOOK_ENTRY_DELETED', 'The selected entry has been delete
 define('SUCCESS_ADDRESS_BOOK_ENTRY_UPDATED', 'Your address book has been updated sucessfully!');
 define('WARNING_PRIMARY_ADDRESS_DELETION', 'The standard postal address can not be deleted. Please create another address and define it as standard postal address first. Then this entry can be deleted.');
 define('ERROR_NONEXISTING_ADDRESS_BOOK_ENTRY', 'This address book entry is not available.');
+define('ERROR_ADDRESS_BOOK_ENTRY_DELETE_FAILED', 'The entry could not be deleted. Please try again.');
 define('ERROR_ADDRESS_BOOK_FULL', 'Your addressbook is full. In order to add new addresses, please erase previous ones first.');
 define('ERROR_CHECKOUT_SHIPPING_NO_METHOD', 'No shipping method selected.');
 define('ERROR_CHECKOUT_SHIPPING_COUNTRY_DISABLED', 'We do not ship to the country of the selected shipping address. Please choose another address.');
@@ -557,6 +560,7 @@ define('ERROR_SQL_DB_QUERY_REDIRECT','You will be redirected back to our home pa
 define('TEXT_AGB_CHECKOUT','Please take note of our General Terms & Conditions %s and Privacy Policy %s.');
 define('TEXT_REVOCATION_CHECKOUT', ', Cancellation Policy %s');
 define('DOWNLOAD_NOT_ALLOWED', '<h1>Forbidden</h1>This server could not verify that you are authorized to access the document requested. Either you supplied the wrong credentials (e.g., bad password), or your browser does not understand how to supply the credentials required.');
+define('TEXT_DOWNLOAD_CHECK_LOCKED', 'Too many failed attempts for this download link. Please try again in 60 minutes.');
 
 define('TEXT_INFO_DETAILS', ' Details');
 define('TEXT_SAVED_BASKET', 'Please check your shopping cart. There are products from a last visit.');
@@ -702,3 +706,5 @@ define('TEXT_COUNTRY_LABEL', 'Country');
 define('TEXT_STATE_LABEL', 'State');
 
 define('TEXT_IMG_VVCODE', 'Security Code');
+
+define('TEXT_SESSION_RENEW_ERROR', 'The session could not be renewed. Please try again.');

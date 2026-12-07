@@ -25,6 +25,10 @@
    --------------------------------------------------------------*/
 
 require ('includes/application_top.php');
+  require_once(DIR_FS_INC.'admin_form_posted.inc.php');
+  if (isset($_GET['action']) && in_array($_GET['action'], array('update_order', 'deleteconfirm', 'stornoconfirm', 'inserttracking', 'downloads', 'send', 'send_order_mail', 'deletetracking'), true) && !admin_form_posted()) {
+    xtc_redirect(xtc_href_link(FILENAME_ORDERS, xtc_get_all_get_params(array('action'))));
+  }
 
 // include needed functions
 require_once (DIR_FS_INC.'xtc_validate_vatid_status.inc.php');
@@ -186,7 +190,10 @@ switch ($action) {
     break;
   
   case 'update_order':
-    $status = (int) $_POST['status'];
+    if (!isset($_POST['status']) || !is_string($_POST['status'])) {
+      xtc_redirect(xtc_href_link(FILENAME_ORDERS, xtc_get_all_get_params(array('action')).'action=edit'));
+    }
+    $status = $_POST['status'];
     $comments = xtc_db_prepare_input($_POST['comments']);
     $order_updated = false;
     include (DIR_WS_MODULES.'orders_update.php');

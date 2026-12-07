@@ -26,6 +26,7 @@
    ---------------------------------------------------------------------------------------*/
 
 require ('includes/application_top.php');
+require_once (DIR_FS_INC.'xtc_checkout_payment_recovery.inc.php');
 
 // create smarty elements
 $smarty = new Smarty();
@@ -96,6 +97,19 @@ if ($messageStack->size('coupon_message', 'success') > 0) {
 // coupon min order info
 if (isset($cc_amount_min_order_info)) {
   $messageStack->add('shopping_cart', $cc_amount_min_order_info);
+}
+
+// a repeated checkout waits here, this page runs no checkout actions
+if (isset($_GET['checkout_error']) && $_GET['checkout_error'] == 'running') {
+  $messageStack->add('shopping_cart', TEXT_CHECKOUT_ALREADY_RUNNING, 'info');
+}
+
+if (xtc_checkout_payment_recovery_pending()
+    || (isset($_GET['checkout_error']) && $_GET['checkout_error'] === 'review')) {
+  $checkout_review_text = ($_SESSION['language'] === 'german')
+      ? 'Der Bestellstatus muss gepr&uuml;ft werden. Bitte wende dich an den Shop.'
+      : 'The order status needs to be checked. Please contact the shop.';
+  $messageStack->add('shopping_cart', $checkout_review_text, 'info');
 }
 
 if ($messageStack->size('shopping_cart') > 0) {

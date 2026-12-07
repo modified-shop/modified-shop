@@ -59,15 +59,13 @@
         if ($_SESSION['customers_status']['customers_status_id'] != DEFAULT_CUSTOMERS_STATUS_ID_GUEST) {                         
           $gv_amount = $gv_result['coupon_amount'];
           
-          // check gv for customer
-          $gv_amount_query = xtc_db_query("SELECT amount 
-                                             FROM " . TABLE_COUPON_GV_CUSTOMER . " 
-                                            WHERE customer_id = '" . (int)$_SESSION['customer_id'] . "'");
-          $customer_gv = false;
-          $total_gv_amount = $gv_amount;
-          if ($gv_amount_result = xtc_db_fetch_array($gv_amount_query)) {
-            $total_gv_amount = $gv_amount_result['amount'] + $gv_amount;
-            $customer_gv = true;
+          // only the request that switches the code off redeems it, in the same statement as the credit and the receipt
+          require_once (DIR_FS_INC . 'xtc_gv_redeem_code.inc.php');
+          $gv_redeemed = xtc_gv_redeem_code($_SESSION['customer_id'], $gv_result['coupon_id'], (isset($_SESSION['tracking']['ip']) ? xtc_db_prepare_input($_SESSION['tracking']['ip']) : ''));
+          if ($gv_redeemed !== true) {
+            // a database error booked nothing, the code can be redeemed later
+            $messageStack->add_session('coupon_message', (($gv_redeemed === null) ? (defined('ERROR_GV_SEND_BOOKING') ? ERROR_GV_SEND_BOOKING : ERROR_ENTRY_AMOUNT_CHECK) : ERROR_NO_INVALID_REDEEM_GV));
+            xtc_redirect(xtc_href_link(basename($PHP_SELF), xtc_get_all_get_params(array('action')), 'NONSSL'));
           }
           
           $messageStack->add_session('coupon_message', sprintf(REDEEMED_AMOUNT, $xtPrice->xtcFormatCurrency($gv_amount)), 'success');

@@ -68,19 +68,16 @@ if (isset($_GET['gv_no'])) {
 }
 
 if ($error === false) {
-	// Update redeem status
-	$sql_data_array = array(
-	  'coupon_id' => (int)$_SESSION['gv_id'],
-    'customer_id' => (int)$_SESSION['customer_id'],
-    'redeem_date' => 'now()',
-    'redeem_ip' => $_SESSION['tracking']['ip']
-  );
-	xtc_db_perform(TABLE_COUPON_REDEEM_TRACK, $sql_data_array);                        
-	
-	xtc_db_query("UPDATE ".TABLE_COUPONS." 
-	                 SET coupon_active = 'N' 
-	               WHERE coupon_id = '".(int)$_SESSION['gv_id']."'");
-	xtc_gv_account_update($_SESSION['customer_id'], $_SESSION['gv_id']);
+	// only the request that switches the code off redeems it, in the same statement as the credit and the receipt
+	require_once (DIR_FS_INC.'xtc_gv_redeem_code.inc.php');
+	$gv_redeemed = xtc_gv_redeem_code($_SESSION['customer_id'], $_SESSION['gv_id'], (isset($_SESSION['tracking']['ip']) ? $_SESSION['tracking']['ip'] : ''));
+	if ($gv_redeemed !== true) {
+		$error = true;
+		if ($gv_redeemed === null) {
+			// nothing was booked, the code can be redeemed later
+			$smarty->assign('error_message', (defined('ERROR_GV_SEND_BOOKING') ? ERROR_GV_SEND_BOOKING : ERROR_ENTRY_AMOUNT_CHECK));
+		}
+	}
 	unset($_SESSION['gv_id']);
 }
 

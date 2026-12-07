@@ -37,6 +37,8 @@ include ('includes/application_top.php');
 // stock decrement for downloads
 defined('STOCK_LIMITED_DOWNLOADS') or define('STOCK_LIMITED_DOWNLOADS', 'false');
 
+defined('CHECKOUT_LOCK_TIMEOUT') or define('CHECKOUT_LOCK_TIMEOUT', 30);
+
 // include needed functions
 require_once (DIR_FS_INC.'xtc_address_label.inc.php');
 require_once (DIR_FS_INC.'ip_clearing.inc.php');
@@ -50,7 +52,22 @@ require (DIR_WS_INCLUDES.'checkout_requirements.php');
 
 // load selected payment module
 require_once(DIR_WS_CLASSES.'payment.php');
-$payment_modules = new payment($_SESSION['payment']);
+$checkout_payment_code = ((isset($_SESSION['payment'])) ? $_SESSION['payment'] : '');
+$payment_modules = new payment(is_string($checkout_payment_code) ? $checkout_payment_code : '');
+
+// The loader may fall back to listing modules when the selected module is unavailable.
+// A selected method must be loaded and enabled before checkout can call its payment hooks.
+$checkout_payment_loaded = (isset($payment_modules->selected_module)
+    && $payment_modules->selected_module === $checkout_payment_code
+    && isset($GLOBALS[$checkout_payment_code])
+    && is_object($GLOBALS[$checkout_payment_code]));
+if (($checkout_payment_loaded && !$GLOBALS[$checkout_payment_code]->enabled)
+    || (!$checkout_payment_loaded && !in_array($checkout_payment_code, array('', 'no_payment'), true))
+    )
+{
+  $messageStack->add_session('checkout_payment', ERROR_NO_PAYMENT_MODULE_SELECTED);
+  xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, '', 'SSL'));
+}
 
 // if no shipping method has been selected, redirect the customer to the shipping page
 if (!isset($_SESSION['shipping'])) {
@@ -62,6 +79,10 @@ require_once(DIR_WS_CLASSES.'shipping.php');
 $shipping_modules = new shipping($_SESSION['shipping']);
 
 require_once(DIR_WS_CLASSES.'order.php');
+if (in_array($checkout_payment_code, array('', 'no_payment'), true)) {
+  $_SESSION['payment'] = $checkout_payment_code;
+}
+
 $order = new order();
 
 // load the before_process function from the payment modules
@@ -70,11 +91,75 @@ $payment_modules->before_process();
 require_once(DIR_WS_CLASSES.'order_total.php');
 $order_total_modules = new order_total();
 $order_totals = $order_total_modules->process();
+require_once (DIR_FS_INC.'xtc_checkout_payment_due.inc.php');
+
+// one checkout attempt may only ever result in one order, and one order is
+// only ever completed once, so both paths line up behind a lock; it lives on
+// a plain connection of its own, because a second lock on the session's
+// connection would release the session lock on MySQL before 5.7.5, and a
+// connection that closes with the request lets go of the lock on every exit
+$checkout_lock = '';
+$checkout_locked = false;
+$order_created = false;
+$checkout_nonce = ((isset($_SESSION['payment_nonce'])) ? $_SESSION['payment_nonce'] : '');
+if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
+  // a return is known by its order, the session may have lost its nonce; the
+  // name carries the database, named locks are server wide and two shops on
+  // one server share their order numbers
+  $checkout_lock = 'MODord_'.md5(DB_DATABASE.'|'.TABLE_ORDERS).'_'.(int)$_SESSION['tmp_oID'];
+} elseif ($checkout_nonce != '') {
+  $checkout_lock = 'MODchk_'.$checkout_nonce;
+}
+if ($checkout_lock != '') {
+  if (is_object(xtc_db_connect(DB_SERVER, DB_SERVER_USERNAME, DB_SERVER_PASSWORD, DB_DATABASE, 'checkout_lock_link', false))) {
+    $lock_query = xtc_db_query("SELECT GET_LOCK('".xtc_db_input($checkout_lock)."', ".(int)CHECKOUT_LOCK_TIMEOUT.") AS checkout_lock", 'checkout_lock_link');
+    $lock = xtc_db_fetch_array($lock_query);
+    $checkout_locked = (is_array($lock) && isset($lock['checkout_lock']) && $lock['checkout_lock'] == '1');
+  }
+
+  // never release a lock this request does not own
+  if ($checkout_locked !== true) {
+    $checkout_lock = '';
+  }
+}
 
 // check if tmp order id exists
 if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
   $tmp = false;
   $insert_id = $_SESSION['tmp_oID'];
+
+  // a completed checkout is not completed again, its mail went out already
+  $check_query = xtc_db_query("SELECT orders_date_finished
+                                 FROM ".TABLE_ORDERS."
+                                WHERE orders_id = '".(int)$insert_id."'
+                                  AND customers_id = '".(int)$_SESSION['customer_id']."'");
+  $check = ((xtc_db_num_rows($check_query) > 0) ? xtc_db_fetch_array($check_query) : false);
+
+  if ($checkout_locked !== true
+      || ($check !== false && xtc_not_null($check['orders_date_finished']))
+      )
+  {
+    if ($checkout_locked === true) {
+      xtc_db_close('checkout_lock_link');
+    }
+    $checkout_lock = '';
+    session_abort();
+
+    // without the lock another request is completing this order right now
+    if ($checkout_locked !== true) {
+      xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=running', 'SSL'));
+    }
+
+    xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_SUCCESS, '', 'SSL'));
+  }
+
+  if (in_array($checkout_payment_code, array('', 'no_payment'), true)
+      && xtc_checkout_stored_order_needs_payment($insert_id, $_SESSION['customer_id'])
+      )
+  {
+    $messageStack->add_session('checkout_payment', ERROR_NO_PAYMENT_MODULE_SELECTED);
+    xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, '', 'SSL'));
+  }
 } else {
   // check if tmp order need to be created
   if (isset(${$_SESSION['payment']}->form_action_url) && ${$_SESSION['payment']}->tmpOrders) {
@@ -125,6 +210,15 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
     $discount = $_SESSION['customers_status']['customers_status_ot_discount'];
   } else {
     $discount = '0.00';
+  }
+
+  if (in_array($checkout_payment_code, array('', 'no_payment'), true)
+      && xtc_checkout_has_payable_total($order_totals, $order, $xtPrice)
+      )
+  {
+    unset($_SESSION['credit_covers']);
+    $messageStack->add_session('checkout_payment', ERROR_NO_PAYMENT_MODULE_SELECTED);
+    xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, '', 'SSL'));
   }
 
   $sql_data_array = array(
@@ -246,6 +340,57 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
     );
     xtc_db_perform(TABLE_ORDERS_TOTAL, $sql_data_array);
   }
+
+  // the credit is debited before the payment starts and before anything else is booked for the order,
+  // so the provider never gets a deduction the balance does not cover
+  $credit_booked = $order_total_modules->book_credit();
+  if ($credit_booked !== true) {
+    // a language pack without these texts gets the English ones
+    defined('TEXT_GV_CHECKOUT_STOPPED_BALANCE') OR define('TEXT_GV_CHECKOUT_STOPPED_BALANCE', 'The checkout was stopped because the credit balance no longer covered the deduction. No balance was debited, the order has no items. Please cancel an authorization at the payment service.');
+    defined('TEXT_GV_CHECKOUT_STOPPED_FAILED') OR define('TEXT_GV_CHECKOUT_STOPPED_FAILED', 'The checkout was stopped because the credit deduction could not be recorded. The balance is unchanged, the order has no items. Please cancel an authorization at the payment service.');
+    defined('TEXT_GV_CHECKOUT_STOPPED_LOST') OR define('TEXT_GV_CHECKOUT_STOPPED_LOST', 'The checkout was stopped because the credit deduction could neither be recorded nor booked back. The deduction of this order is debited from the balance of the customer and has to be credited again, the order has no items. Please cancel an authorization at the payment service.');
+    defined('ERROR_GV_BALANCE_CHANGED') OR define('ERROR_GV_BALANCE_CHANGED', 'Your credit balance has changed and no longer covers the deduction of this order. Please check your payment.');
+    defined('ERROR_GV_BOOKING_FAILED') OR define('ERROR_GV_BOOKING_FAILED', 'Your credit balance could not be applied just now and is unchanged. Please try again.');
+    defined('ERROR_GV_BOOKING_LOST') OR define('ERROR_GV_BOOKING_LOST', 'Your credit balance could not be applied just now. Please contact us so that we can check your balance.');
+    // another checkout spent the balance after the totals were computed, or the debit could not be recorded;
+    // the order keeps its row and totals with a note, a provider may know its number already and a debit
+    // that could not be undone needs it to be found, nothing else is booked for it yet
+    $credit_note = (($credit_booked === false) ? TEXT_GV_CHECKOUT_STOPPED_BALANCE : (($credit_booked === 'lost') ? TEXT_GV_CHECKOUT_STOPPED_LOST : TEXT_GV_CHECKOUT_STOPPED_FAILED));
+    // status 0 keeps the stopped order out of the customer account and marks it in the administration
+    xtc_db_query("UPDATE ".TABLE_ORDERS."
+                     SET orders_status = '0'
+                   WHERE orders_id = '".(int)$insert_id."'");
+    $sql_data_array = array(
+      'orders_id' => $insert_id,
+      'orders_status_id' => 0,
+      'date_added' => 'now()',
+      'customer_notified' => 0,
+      'comments' => $credit_note,
+    );
+    xtc_db_perform(TABLE_ORDERS_STATUS_HISTORY, $sql_data_array);
+
+    // the old key still finds this order, the next attempt needs its own
+    unset($_SESSION['tmp_oID']);
+    $_SESSION['payment_nonce'] = md5(uniqid((string)rand(), true));
+
+    // the balance may cover less now, so the next confirmation decides on the payment again
+    unset($_SESSION['credit_covers']);
+    if (isset($_SESSION['payment']) && $_SESSION['payment'] == 'no_payment') {
+      unset($_SESSION['payment']);
+    }
+
+    if ($checkout_lock != '') {
+      xtc_db_close('checkout_lock_link');
+      $checkout_lock = '';
+    }
+
+    $credit_error = (($credit_booked === false) ? ERROR_GV_BALANCE_CHANGED : (($credit_booked === 'lost') ? ERROR_GV_BOOKING_LOST : ERROR_GV_BOOKING_FAILED));
+    $messageStack->add_session('checkout_payment', $credit_error);
+    xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, '', 'SSL'));
+  }
+
+  // The credit debit is reserved. Payment may now be authorized before stock and coupons are booked.
+  foreach(auto_include(DIR_FS_CATALOG.'includes/extra/checkout/checkout_process_credit_booked/','php') as $file) require ($file);
 
   $sql_data_array = array(
     'orders_id' => $insert_id,
@@ -458,13 +603,14 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
                                              ");
           $attributes_dl_array = xtc_db_fetch_array($attributes_dl_query);
           if (isset($attributes_dl_array['products_attributes_filename']) && xtc_not_null($attributes_dl_array['products_attributes_filename'])) {
+            require_once(DIR_FS_INC.'new_download_key.inc.php');
             $sql_data_array = array(
               'orders_id' => $insert_id,
               'orders_products_id' => $order_products_id,
               'orders_products_filename' => $attributes_dl_array['products_attributes_filename'],
               'download_maxdays' => $attributes_dl_array['products_attributes_maxdays'],
               'download_count' => $attributes_dl_array['products_attributes_maxcount'],
-              'download_key' => md5($insert_id.$order_products_id.$_SESSION['customer_id'].$order->customer['email_address'].$attributes_dl_array['products_attributes_filename'])
+              'download_key' => xtc_new_download_key()
             );
             
             foreach(auto_include(DIR_FS_CATALOG.'includes/extra/checkout/checkout_process_download/','php') as $file) require ($file);

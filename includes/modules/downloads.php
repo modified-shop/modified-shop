@@ -23,7 +23,9 @@ if (!function_exists('xtc_date_long')) {
 
 $module_smarty = new Smarty();
 
-$customer_id = (int)$_SESSION['customer_id'];
+$micropayment_download_mail = isset($send_order, $micropayment_customer_mail_sent, $send_order_customer_id);
+$paypal_download_mail = isset($send_order, $paypal_webhook_mail_customer_only, $send_order_customer_id);
+$customer_id = (int)(($micropayment_download_mail || $paypal_download_mail) ? $send_order_customer_id : $_SESSION['customer_id']);
 $language = $_SESSION['language'];
 
 if (isset($send_order)) {
@@ -46,6 +48,10 @@ if (isset($send_order)) {
                                        orders_status 
                                   FROM ".TABLE_ORDERS." 
                                  WHERE customers_id = '".(int)$customer_id."' 
+                                   AND NOT (orders_status = '0' AND orders_date_finished IS NULL
+                                          AND NOT EXISTS (SELECT 1
+                                                            FROM ".TABLE_ORDERS_PRODUCTS." op
+                                                           WHERE op.orders_id = ".TABLE_ORDERS.".orders_id))
                               ORDER BY orders_id desc limit 1");
   $orders = xtc_db_fetch_array($orders_query);
   $last_order = $orders['orders_id'];
@@ -71,7 +77,7 @@ $downloads_query = xtc_db_query("SELECT o.customers_id,
                                         op.products_name, 
                                         opd.orders_products_download_id, 
                                         opd.orders_products_filename, 
-                                        opd.download_count,
+                                        opd.download_key, opd.download_count,
                                         opd.orders_products_id,
                                         if(opd.download_maxdays = 0, current_date, date(o.date_purchased)) + interval opd.download_maxdays + 1 day - interval 1 second download_expiry 
                                    FROM ".TABLE_ORDERS." o
@@ -79,6 +85,7 @@ $downloads_query = xtc_db_query("SELECT o.customers_id,
                                         ON op.orders_id = o.orders_id
                                    JOIN ".TABLE_ORDERS_PRODUCTS_DOWNLOAD." opd 
                                         ON opd.orders_products_id = op.orders_products_id
+                                           AND opd.orders_id = op.orders_id
                                   WHERE o.customers_id = '".(int)$customer_id."' 
                                     AND o.orders_id = '".$last_order."'
                                     AND opd.orders_products_filename != ''");
@@ -86,6 +93,10 @@ $downloads_query = xtc_db_query("SELECT o.customers_id,
 if (xtc_db_num_rows($downloads_query) > 0) {
   $jj = 0;
   while ($downloads = xtc_db_fetch_array($downloads_query)) {
+    if (empty($downloads['download_key'])) {
+      require_once(DIR_FS_INC.'new_download_key.inc.php');
+      $downloads['download_key'] = xtc_complete_download_key($downloads['orders_products_download_id'], $downloads['download_key']);
+    }
     // The link will appear only if:
     // - Download remaining count is > 0, AND
     // - The file is present in the DOWNLOAD directory, AND EITHER
@@ -100,9 +111,9 @@ if (xtc_db_num_rows($downloads_query) > 0) {
     }
     if (isset($send_by_admin)) {
       require_once(DIR_FS_INC.'xtc_href_link_from_admin.inc.php');
-      $dl[$jj]['pic_link'] = xtc_href_link_from_admin(FILENAME_DOWNLOAD, 'order='.$last_order.'&id='.$downloads['orders_products_download_id'].'&key='.md5($last_order.$downloads['orders_products_id'].$downloads['customers_id'].$downloads['customers_email_address'].$downloads['orders_products_filename']), 'NONSSL', false);    
+      $dl[$jj]['pic_link'] = xtc_href_link_from_admin(FILENAME_DOWNLOAD, 'order='.$last_order.'&id='.$downloads['orders_products_download_id'].'&key='.$downloads['download_key'], 'NONSSL', false);    
     } else {
-      $dl[$jj]['pic_link'] = xtc_href_link(FILENAME_DOWNLOAD, 'order='.$last_order.'&id='.$downloads['orders_products_download_id'].'&key='.md5($last_order.$downloads['orders_products_id'].$downloads['customers_id'].$downloads['customers_email_address'].$downloads['orders_products_filename']));
+      $dl[$jj]['pic_link'] = xtc_href_link(FILENAME_DOWNLOAD, 'order='.$last_order.'&id='.$downloads['orders_products_download_id'].'&key='.$downloads['download_key'], 'NONSSL', !($micropayment_download_mail || $paypal_download_mail));
     }
     $dl[$jj]['download_link'] = '<a href="'.$dl[$jj]['pic_link'].'">'.$downloads['products_name'].'</a>';
     $dl[$jj]['download_link_plain'] = $downloads['products_name'].': '.$dl[$jj]['pic_link'];
