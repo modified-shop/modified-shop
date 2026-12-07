@@ -62,7 +62,7 @@ if (is_array($_POST) && count($_POST) > 0) {
     if ($_POST[$_SESSION['CSRFName']] != $_SESSION['CSRFToken']) {
       $error = CSRF_TOKEN_MANIPULATION;
     }
-  } elseif ($CSRFKeep !== true) {
+  } elseif ($CSRFOptional !== true) {
     $error = CSRF_TOKEN_NOT_DEFINED;
   }
   
