@@ -53,7 +53,8 @@ if (isset($_GET['gv_no'])) {
 		$coupon = xtc_db_fetch_array($gv_query);
 		$redeem_query = xtc_db_query("SELECT coupon_id 
 		                                FROM ".TABLE_COUPON_REDEEM_TRACK." 
-		                               WHERE coupon_id = '".$coupon['coupon_id']."'");
+		                               WHERE coupon_id = '".$coupon['coupon_id']."'
+		                                 AND redeem_date <> '0000-00-00 00:00:00'");
 		if (xtc_db_num_rows($redeem_query) == 0) {
 			// check for required session variables
 			$_SESSION['gv_id'] = $coupon['coupon_id'];

@@ -41,7 +41,8 @@
       if (xtc_db_num_rows($gv_query) != 0) {
         $redeem_query = xtc_db_query("SELECT * 
                                         FROM " . TABLE_COUPON_REDEEM_TRACK . " 
-                                       WHERE coupon_id = '" . $gv_result['coupon_id'] . "'");
+                                       WHERE coupon_id = '" . $gv_result['coupon_id'] . "'
+                                         AND redeem_date <> '0000-00-00 00:00:00'");
         if ((xtc_db_num_rows($redeem_query) != 0) && ($gv_result['coupon_type'] == 'G')) {
           $messageStack->add_session('coupon_message', ERROR_NO_INVALID_REDEEM_GV);
           xtc_redirect(xtc_href_link(basename($PHP_SELF), xtc_get_all_get_params(array('action')), 'NONSSL'));
@@ -68,31 +69,7 @@
             $total_gv_amount = $gv_amount_result['amount'] + $gv_amount;
             $customer_gv = true;
           }
-          $gv_update = xtc_db_query("UPDATE " . TABLE_COUPONS . " 
-                                        SET coupon_active = 'N' 
-                                      WHERE coupon_id = '" . $gv_result['coupon_id'] . "'");
-        
-          $sql_data_array = array(
-             'coupon_id' => $gv_result['coupon_id'], 
-             'redeem_date' => 'now()',  
-             'redeem_ip' => (isset($_SESSION['tracking']['ip']) ? xtc_db_prepare_input($_SESSION['tracking']['ip']) : ''),  
-             'customer_id' => (int)$_SESSION['customer_id']  
-          );
-          xtc_db_perform(TABLE_COUPON_REDEEM_TRACK, $sql_data_array);
           
-          if ($customer_gv === true) {
-            // already has gv_amount so update
-            $gv_update = xtc_db_query("UPDATE " . TABLE_COUPON_GV_CUSTOMER . " 
-                                          SET amount = '" . $total_gv_amount . "' 
-                                        WHERE customer_id = '" . (int)$_SESSION['customer_id'] . "'");
-          } else {
-            // no gv_amount so insert
-            $sql_data_array = array(
-               'customer_id' => (int)$_SESSION['customer_id'],
-               'amount' => $total_gv_amount               
-            );
-            xtc_db_perform(TABLE_COUPON_GV_CUSTOMER, $sql_data_array);
-          }
           $messageStack->add_session('coupon_message', sprintf(REDEEMED_AMOUNT, $xtPrice->xtcFormatCurrency($gv_amount)), 'success');
           
           if (strpos(basename($PHP_SELF), 'checkout') !== false) {
