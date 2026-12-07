@@ -1110,14 +1110,26 @@
 
     if (count($select_array) > 2) {
       $option_array = array();
+      $selected = $legacy_value = $key_value;
+      $has_match = false;
       for ($i = 0, $n = sizeof($select_array); $i < $n; $i++) {
-        $option = encode_htmlspecialchars((string)$select_array[$i], ENT_QUOTES);
+        $option = (string)$select_array[$i];
         $option_array[] = array(
           'id' => $option,
           'text' => xtc_multi_lang_values($select_array[$i]),
         );
+        $encoded_option = encode_htmlspecialchars($option, ENT_QUOTES);
+        if ((string)$key_value === $encoded_option) {
+          $selected = $option;
+          $has_match = true;
+        } elseif ((string)$key_value === $option) {
+          $has_match = true;
+        } elseif ((string)$key_value === encode_htmlspecialchars($encoded_option, ENT_QUOTES)) {
+          // A legacy stored value can have been encoded again by the caller.
+          $legacy_value = $option;
+        }
       }
-      $string = xtc_draw_pull_down_menu($name, $option_array, $key_value);
+      $string = xtc_draw_pull_down_menu($name, $option_array, $has_match ? $selected : $legacy_value);
     } else {
       if (NEW_SELECT_CHECKBOX == 'true') {
         $string .= '<span class="cfg_select_option">';
