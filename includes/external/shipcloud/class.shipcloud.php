@@ -392,6 +392,10 @@ class shipcloud {
     		xtc_db_query("UPDATE ".TABLE_ORDERS_TRACKING." SET sc_date_pickup = NOW() WHERE sc_id = '".$request['shipments'][$i]['id']."'");
     	}
     }
+    if ($response_error === true) {
+    	$messageStack->add_session(TEXT_PICKUP_ERROR, 'warning');
+    	$this->LoggingManager->log('WARNING', 'pickup', array('exception' => $request));
+    }
   }
 
   
