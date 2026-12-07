@@ -121,7 +121,7 @@
                   if ($entry_firstname_error == true) {
                     echo xtc_draw_input_field('customers_firstname', $cInfo->customers_firstname).'&nbsp;'.ENTRY_FIRST_NAME_ERROR;
                   } else {
-                    echo encode_htmlspecialchars($cInfo->customers_firstname).xtc_draw_hidden_field('customers_firstname', encode_htmlspecialchars($cInfo->customers_firstname));
+                    echo encode_htmlspecialchars($cInfo->customers_firstname).xtc_draw_hidden_field('customers_firstname', $cInfo->customers_firstname);
                   }
                 } else {
                   echo xtc_draw_input_field('customers_firstname', $cInfo->customers_firstname, '', true);
@@ -137,7 +137,7 @@
                   if ($entry_lastname_error == true) {
                     echo xtc_draw_input_field('customers_lastname', $cInfo->customers_lastname).'&nbsp;'.ENTRY_LAST_NAME_ERROR;
                   } else {
-                    echo encode_htmlspecialchars($cInfo->customers_lastname).xtc_draw_hidden_field('customers_lastname', encode_htmlspecialchars($cInfo->customers_lastname));
+                    echo encode_htmlspecialchars($cInfo->customers_lastname).xtc_draw_hidden_field('customers_lastname', $cInfo->customers_lastname);
                   }
                 } else {
                   echo xtc_draw_input_field('customers_lastname', $cInfo->customers_lastname, '', true);
