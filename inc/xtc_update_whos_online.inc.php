@@ -18,6 +18,7 @@
 
   // include needed functions
   require_once (DIR_FS_INC.'ip_clearing.inc.php');
+  require_once (DIR_FS_INC.'strip_session_id_from_url.inc.php');
 
   function xtc_update_whos_online() {
     global $PHP_SELF;

@@ -49,7 +49,7 @@
       {
         $value_query = xtc_db_query("SELECT value
                                        FROM " . TABLE_SESSIONS . "
-                                      WHERE sesskey = '" . xtc_db_input($session_id) . "'
+                                      WHERE sesskey = '" . xtc_db_input($session_hash) . "'
                                         AND expiry > '" . time() . "'");
         if (xtc_db_num_rows($value_query) == 1) {
           $value = xtc_db_fetch_array($value_query);
@@ -213,7 +213,7 @@
     if (STORE_SESSIONS == 'mysql') {
       $check_query = xtc_db_query("SELECT sesskey
                                      FROM " . TABLE_SESSIONS . "
-                                    WHERE sesskey = '" . xtc_db_input($session_id) . "'");
+                                    WHERE sesskey = '" . xtc_db_input(xtc_session_hash($session_id)) . "'");
       if (xtc_db_num_rows($check_query) > 0) {
         xtc_generate_session_id();
       }
