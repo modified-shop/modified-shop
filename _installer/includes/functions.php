@@ -288,7 +288,10 @@
   
   function sql_update($file, $plain = false) {    
     if ($plain === false) {
-      $sql_file = file_get_contents($file);
+      $sql_file = @file_get_contents($file);
+      if ($sql_file === false) {
+        return array();
+      }
     } else {
       $sql_file = $file;
     }
@@ -304,10 +307,31 @@
     
     return $sql_data_array;
   }
+
+
+  function installer_load_update_sql($sql_files) {
+    $sql_data_array = array();
+    foreach ($sql_files as $name) {
+      $path = DIR_FS_INSTALLER.'update/'.$name;
+      if (!is_file($path) || is_link($path) || !is_readable($path)) {
+        return array();
+      }
+      $sql_data = sql_update($path);
+      if (empty($sql_data)) {
+        return array();
+      }
+      $sql_data_array = array_merge($sql_data_array, $sql_data);
+    }
+    return $sql_data_array;
+  }
   
   
   function execute_sql($sql) {
     static $database_tables;
+
+    if ($sql === '') {
+      return true;
+    }
     
     if (!isset($database_tables)) {
       $tables_query = xtc_db_query("SHOW TABLES");
@@ -595,7 +619,9 @@
 
   function get_update_sql_files($database_version) {
     $shop_version = get_shop_version();
-    if ($database_version === $shop_version) {
+    if (!is_string($database_version)
+        || !preg_match('/^[0-9]+(?:\.[0-9]+)+$/D', $database_version)
+        || version_compare($database_version, $shop_version, '>=')) {
       return array();
     }
 
@@ -610,12 +636,16 @@
     }
     $updates = array();
     foreach ($names as $name) {
-      if (is_string($name) && preg_match('/^update_([0-9.]+)_to_([0-9.]+)\.sql$/D', $name, $match)) {
+      if (is_string($name) && preg_match('/^update_([0-9]+(?:\.[0-9]+)+)_to_([0-9]+(?:\.[0-9]+)+)\.sql$/D', $name, $match)) {
         if (isset($updates[$match[1]]) && $updates[$match[1]] !== $match[2]) {
           return array();
         }
         $updates[$match[1]] = $match[2];
       }
+    }
+    if ($shop_version === '3.3.1' && !isset($updates['3.3.0'])) {
+      // The bundled maintenance step is also used after a complete API chain to 3.3.0.
+      $updates['3.3.0'] = '3.3.1';
     }
 
     $files = array();
@@ -623,7 +653,8 @@
       $next = $updates[$database_version];
       $name = 'update_'.$database_version.'_to_'.$next.'.sql';
       $path = DIR_FS_INSTALLER.'update/'.$name;
-      if (version_compare($next, $database_version, '<=') || !is_file($path) || is_link($path) || !is_readable($path)) {
+      if (version_compare($next, $database_version, '<=') || version_compare($next, $shop_version, '>')
+          || !is_file($path) || is_link($path) || !is_readable($path)) {
         return array();
       }
       $files[] = $name;
@@ -773,6 +804,22 @@
   }
 
 
+  function installer_remove_update_stage($path) {
+    if (is_link($path)) {
+      unlink($path);
+    } elseif (is_dir($path)) {
+      foreach (new DirectoryIterator($path) as $entry) {
+        if (!$entry->isDot()) {
+          installer_remove_update_stage($entry->getPathname());
+        }
+      }
+      rmdir($path);
+    } elseif (file_exists($path)) {
+      unlink($path);
+    }
+  }
+
+
   function update_shop() {
     global $messageStack;
     
@@ -785,70 +832,61 @@
       return false;
     }
 
-    if (@mkdir(DIR_FS_INSTALLER.'tmp', 0700)) {
-      set_time_limit(0);
-      $archive = DIR_FS_INSTALLER.'tmp/'.$response['filename'];
+    $stage = DIR_FS_INSTALLER.'tmp';
+    if (!@mkdir($stage, 0700)) {
+      $messageStack->add('update', sprintf(ERROR_CREATE_UPDATE_STAGE, htmlspecialchars(DIR_WS_INSTALLER.'tmp', ENT_QUOTES, 'UTF-8')), 'error');
+      return false;
+    }
+
+    try {
+      if (function_exists('set_time_limit')) {
+        set_time_limit(0);
+      }
+      $archive = $stage.'/'.$response['filename'];
       $stream = @fopen($archive, 'wb');
       $downloaded = false;
       if ($stream !== false) {
         $downloaded = installer_package_fetch($response['download'], $stream, 600);
         fclose($stream);
       }
-      if ($downloaded === false || !installer_package_extract($archive, DIR_FS_INSTALLER.'tmp/update')) {
-        rrmdir(DIR_WS_INSTALLER.'tmp');
+      if ($downloaded === false || !installer_package_extract($archive, $stage.'/update')) {
         $messageStack->add('update', ERROR_INVALID_UPDATE_DOWNLOAD);
         return false;
       }
 
-      if (is_dir(DIR_FS_INSTALLER.'tmp/update')) {
-        // process
-        $shoproot = DIR_FS_INSTALLER.'tmp/update/'.substr($response['filename'], 0, -4).'/shoproot';
-        if (is_file($shoproot.'/index.php')) {
-          foreach ((new RecursiveIteratorIterator(new RecursiveDirectoryIterator($shoproot, RecursiveDirectoryIterator::SKIP_DOTS))) as $file) {
-            $install_path = str_replace($shoproot, DIR_FS_CATALOG, $file->getPath());
-            $install_path = rtrim($install_path, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR;
-            $install_path = str_replace(DIRECTORY_SEPARATOR.DIRECTORY_SEPARATOR, DIRECTORY_SEPARATOR, $install_path);
-            $install_path = str_replace(DIR_FS_CATALOG.'admin/', DIR_FS_CATALOG.DIR_ADMIN, $install_path);
-            
-            if (strpos($install_path.$file->getFilename(), DIR_FS_CATALOG.'includes/configure.php') !== false
-                || strpos($install_path.$file->getFilename(), DIR_FS_CATALOG.'includes/local/configure.php') !== false
-                || strpos($install_path.$file->getFilename(), DIR_FS_INSTALLER) !== false
-                || $install_path.$file->getFilename() === DIR_FS_CATALOG.'_installer.php'
-                ) 
-            {
-              continue;
-            }
-            
-            if (!is_dir($install_path)) {
-              if (!mkdir($install_path, 0755, true)) {
-                rrmdir(DIR_WS_INSTALLER.'tmp');
-                $messageStack->add('update', ERROR_CREATE_TMP_DIR);
-                return false;
-              }
-            }
-            if (is_link($install_path.$file->getFilename())
-                || !rename($file->getPathname(), $install_path.$file->getFilename())) {
-              rrmdir(DIR_WS_INSTALLER.'tmp');
-              $messageStack->add('update', ERROR_INVALID_UPDATE_DOWNLOAD);
-              return false;
-            }
-          }
-        } else {
-          rrmdir(DIR_WS_INSTALLER.'tmp');
+      $shoproot = $stage.'/update/'.substr($response['filename'], 0, -4).'/shoproot';
+      if (!is_file($shoproot.'/index.php')) {
+        $messageStack->add('update', ERROR_INVALID_UPDATE_DOWNLOAD);
+        return false;
+      }
+      foreach ((new RecursiveIteratorIterator(new RecursiveDirectoryIterator($shoproot, RecursiveDirectoryIterator::SKIP_DOTS))) as $file) {
+        $install_path = str_replace($shoproot, DIR_FS_CATALOG, $file->getPath());
+        $install_path = rtrim($install_path, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR;
+        $install_path = str_replace(DIRECTORY_SEPARATOR.DIRECTORY_SEPARATOR, DIRECTORY_SEPARATOR, $install_path);
+        $install_path = str_replace(DIR_FS_CATALOG.'admin/', DIR_FS_CATALOG.DIR_ADMIN, $install_path);
+
+        if (strpos($install_path.$file->getFilename(), DIR_FS_CATALOG.'includes/configure.php') !== false
+            || strpos($install_path.$file->getFilename(), DIR_FS_CATALOG.'includes/local/configure.php') !== false
+            || strpos($install_path.$file->getFilename(), DIR_FS_INSTALLER) !== false
+            || $install_path.$file->getFilename() === DIR_FS_CATALOG.'_installer.php'
+            )
+        {
+          continue;
+        }
+        if (!is_dir($install_path) && !mkdir($install_path, 0755, true)) {
+          $messageStack->add('update', ERROR_CREATE_TMP_DIR);
+          return false;
+        }
+        if (is_link($install_path.$file->getFilename())
+            || !rename($file->getPathname(), $install_path.$file->getFilename())) {
           $messageStack->add('update', ERROR_INVALID_UPDATE_DOWNLOAD);
           return false;
         }
-      } else {
-        $messageStack->add('update', ERROR_CREATE_TMP_DIR);
-        return false;
       }
-    } else {
-      $messageStack->add('update', ERROR_CREATE_TMP_DIR);
-      return false;
+      return true;
+    } finally {
+      installer_remove_update_stage($stage);
     }
-    
-    rrmdir(DIR_WS_INSTALLER.'tmp');
-    return true;
   }
 
 

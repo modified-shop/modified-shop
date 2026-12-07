@@ -28,6 +28,7 @@
   define('BUTTON_SYSTEM_UPDATES', '<i class="fas fa-arrow-alt-circle-right"></i>');
   define('BUTTON_DB_UPDATE', '<i class="fas fa-arrow-alt-circle-right"></i>');
   define('BUTTON_SQL_UPDATE', '<i class="fas fa-list"></i>');
+  define('BUTTON_SQL_UPDATE_RETRY', 'SQL-Anweisung wiederholen');
   define('BUTTON_SQL_MANUELL', '<i class="fas fa-code"></i>');
   define('BUTTON_DB_BACKUP', '<i class="fas fa-database"></i>');
   define('BUTTON_DB_RESTORE', '<i class="fas fa-database"></i>');
@@ -66,11 +67,10 @@
   define('TEXT_UPDATE_CONFIG', 'Konfiguration aktualisieren');
   define('TEXT_UPDATE_SYSTEM', 'System Updates');
   define('TEXT_UPDATE_SYSTEM_SUCCESS', 'System Updates wurden erfolgreich ausgef&uuml;hrt');
-  define('TEXT_UPDATE_MODULE_SCHEMA_ERROR', 'Das Datenbankupdate f&uuml;r %s ist fehlgeschlagen. Pr&uuml;fe die Modultabellen und starte das Systemupdate erneut.');
-  define('TEXT_UPDATE_MODULE_SCHEMA_UNKNOWN', 'Pr&uuml;fe die Dateien und Tabellen von %s separat. Der Installer konnte den Modulstand nicht zuordnen. Kl&auml;re den Modulstand mit deinem Anbieter und starte das Systemupdate danach erneut.');
-  define('TEXT_UPDATE_SECURITY_DATA_ERROR', 'Das Systemupdate wurde angehalten. Pr&uuml;fe den Datenbestand f&uuml;r %s und starte den Schritt erneut.');
-  define('TEXT_UPDATE_SECURITY_SEQUENCE', 'F&uuml;hre zuerst das SQL-Update und danach das Systemupdate erfolgreich aus. Wiederhole anschlie&szlig;end die Datenbankpr&uuml;fung.');
-  define('TEXT_PAYMENT_INSTALL_ADMIN', 'Schlie&szlig;e das Shopupdate ab. Pr&uuml;fe und installiere das Zahlungsmodul anschlie&szlig;end in der Modulverwaltung.');
+  define('TEXT_UPDATE_MODULE_SCHEMA_ERROR', 'Das Datenbankupdate f&uuml;r %s ist fehlgeschlagen. Pr&uuml;fen Sie die Modultabellen und starten Sie das Systemupdate erneut.');
+  define('TEXT_UPDATE_MODULE_SCHEMA_UNKNOWN', 'Pr&uuml;fen Sie die Dateien und Tabellen von %s separat. Der Installer konnte den Modulstand nicht zuordnen. Kl&auml;ren Sie den Modulstand mit Ihrem Anbieter und starten Sie das Systemupdate danach erneut.');
+  define('TEXT_UPDATE_SECURITY_DATA_ERROR', 'Das Systemupdate wurde angehalten. Pr&uuml;fen Sie den Datenbestand f&uuml;r %s und starten Sie den Schritt erneut.');
+  define('TEXT_PAYMENT_INSTALL_ADMIN', 'Schlie&szlig;en Sie das Shopupdate ab. Pr&uuml;fen und installieren Sie das Zahlungsmodul anschlie&szlig;end in der Modulverwaltung.');
   define('TEXT_CHECK_UPDATE', 'Update pr&uuml;fen');
   define('TEXT_DO_UPDATE', 'Update ausf&uuml;hren');
   define('TEXT_DELETE_FILES', 'Alte Dateien l&ouml;schen');
@@ -231,10 +231,12 @@
   define('ERROR_DATABASE_ENGINE_NOT_VALID', 'Die angegebene Datenbank Engine ist nicht mit dem Zeichensatz kompatibel!');
   define('ERROR_MODULES_PAYMENT', 'Leider konnten wir diese Zahlart nicht finden...');
   define('ERROR_SQL_UPDATE_NO_FILE', 'Leider konnten wir keine SQL-Update-Datei finden...');
+  define('ERROR_SQL_UPDATE_FAILED', 'Eine SQL-Anweisung ist fehlgeschlagen. Pr&uuml;fen Sie das Datenbank-Fehlerprotokoll.');
   define('ERROR_FTP_LOGIN_NOT_POSSIBLE', 'FTP-Zugangsdaten fehlerhaft, Host nicht erreichbar');
   define('ERROR_FTP_CHMOD_WAS_NOT_SUCCESSFUL', '&Auml;ndern der Verzeichnisrechte war nicht erfolgreich');
   define('ERROR_FILE_INTEGRITY', 'Es wurden %s Dateien im Vergleich zur orginalen Installation ver&auml;ndert (z.B. durch Modulupdates oder Bugfixes). Sie k&ouml;nnen diese Dateien als Backup herunterladen und das Update fortf&uuml;hren.<br><br><b>ACHTUNG:</b> Beim Update werden ALLE ge&auml;nderten Dateien &uuml;berschrieben!');
   define('ERROR_CREATE_TMP_DIR', 'Das tempor&auml;re Verzeichnis f&uuml;r das Update konnte nicht erstellt werden');
+  define('ERROR_CREATE_UPDATE_STAGE', 'Das tempor&auml;re Updateverzeichnis &quot;%s&quot; konnte im Shopverzeichnis nicht erstellt werden. Falls es aus einem fr&uuml;heren Lauf stammt, entfernen Sie es erst, wenn kein Update mehr l&auml;uft.');
   define('ERROR_INVALID_UPDATE_DOWNLOAD', 'Das Update Paket konnte nicht heruntergeladen werden');
   define('ERROR_WRITE_CONFIGURE', 'Die configure.php konnte nicht geschrieben werden.');
 

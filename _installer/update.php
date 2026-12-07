@@ -215,15 +215,7 @@
               $messageStack->add_session('update', ERROR_SQL_UPDATE_NO_FILE, 'error');
               xtc_redirect(xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), 'action=sql_update&installer_token='.installer_token(), $request_type));
             }
-            $sql_data_array = array();
-            foreach ($sql_files_array as $sql_file) {
-              $sql_data = sql_update(DIR_FS_INSTALLER.'update/'.$sql_file);
-              $sql_data_array = array_merge($sql_data_array, $sql_data);
-            }
-          } elseif (is_file(DIR_FS_INSTALLER.'update/complete.sql')) {
-            $sql_data_content = file_get_contents(DIR_FS_INSTALLER.'update/complete.sql');
-            $sql_data_array = json_decode($sql_data_content, true);
-            $sql_data_array = array_map('base64_decode', $sql_data_array);
+            $sql_data_array = installer_load_update_sql($sql_files_array);
           }
 
           include(DIR_FS_INSTALLER.'includes/update_sql.php');
@@ -247,9 +239,7 @@
           $smarty->assign('PROCESSING', 'db_update');
           $smarty->clear_assign('BUTTON_SUBMIT');
           $smarty->clear_assign('BUTTON_BACK');
-          if (empty($_SESSION['db_update']['security_331'])) {
-            $_SESSION['visited']['sql_update'] = 'sql_update';
-          }
+          $_SESSION['visited']['sql_update'] = 'sql_update';
         }
         
         $sql_data_array = array();
@@ -274,7 +264,10 @@
             $sql_data_array = sql_update($_POST['sql'], true);
             if (count($sql_data_array) > 0) {
               foreach ($sql_data_array as $sql) {
-                execute_sql($sql);
+                if (execute_sql($sql) === false) {
+                  $messageStack->add_session('update', ERROR_SQL_UPDATE_FAILED, 'error');
+                  break;
+                }
               }
             }
           }
@@ -323,9 +316,7 @@
 
           $smarty->assign('PROCESSING', 'db_update');
           $smarty->clear_assign('BUTTON_BACK');
-          if (empty($_SESSION['db_update']['security_331'])) {
-            $_SESSION['visited']['updatenow'] = 'updatenow';
-          }
+          $_SESSION['visited']['updatenow'] = 'updatenow';
         }
         break;
         

@@ -44,8 +44,19 @@ function JStoPHPResponse(data) {
     $('#info_wait').html('&nbsp;');
     $('#info_text').html(response.error);
     $('#process_info_wait').html('&nbsp;');
-    $('#button_back').html(button_back);
+    if (typeof button_back !== 'undefined') {
+      $('#button_back').html(button_back);
+    }
     $('.processing_bar').hide();
+    if (response.retry === true) {
+      $('<button type="button"></button>')
+        .text('<?php echo BUTTON_SQL_UPDATE_RETRY; ?>')
+        .one('click', function() {
+          $(this).prop('disabled', true);
+          ajaxCall('');
+        })
+        .appendTo('#info_text');
+    }
     return;
   }
   
