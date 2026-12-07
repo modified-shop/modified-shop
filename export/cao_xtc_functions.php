@@ -1573,7 +1573,7 @@ function ManufacturersUpdate ()
                            'manufacturers_name' => $manufacturers_name,
                            'manufacturers_image' => $manufacturers_image);
 
-    $sql_data_array = encode_request($sql_data_array);
+    $sql_data_array = cao_remove_active_content(encode_request($sql_data_array));
     
     if ($exists==0) // Neuanlage (ID wird von CAO virgegeben !!!)
     {
@@ -1695,7 +1695,7 @@ function ProductsUpdate ()
   {
     if (isset($_POST['products_me']))
     {
-      $vpe_name = xtc_db_prepare_input($_POST['products_me']);
+      $vpe_name = cao_remove_active_content_value('products_vpe_name', xtc_db_prepare_input($_POST['products_me']));
 
       $vpe_query = xtc_db_query("select products_vpe_id from " . TABLE_PRODUCTS_VPE .
                                 " where products_vpe_name='" . xtc_db_input($vpe_name) . "' and " .
@@ -1843,6 +1843,7 @@ function ProductsUpdate ()
                          'products_tax_class_id' => $products_tax_class_id,
                          'manufacturers_id' => $manufacturers_id,
                          );
+  $sql_data_array = cao_remove_active_content($sql_data_array);
              
   if ((defined('TABLE_PRODUCTS_VPE')) and (USE_VPE==true))
   {
@@ -1979,7 +1980,7 @@ function ProductsUpdate ()
                             'products_meta_keywords' => $products_meta_keywords,
                             'products_url' => $products_url);
 
-    $sql_data_array = encode_request($sql_data_array);
+    $sql_data_array = cao_remove_active_content(encode_request($sql_data_array));
     
     if ($exists==0) // Insert
     {
@@ -2303,7 +2304,7 @@ function CategoriesUpdate ()
                               'categories_meta_description' => $categories_meta_description,
                               'categories_meta_keywords'    => $categories_meta_keywords);
 
-      $sql_data_array = encode_request($sql_data_array);
+      $sql_data_array = cao_remove_active_content(encode_request($sql_data_array));
 
       if ($exists==0) // Insert
       {
@@ -2926,6 +2927,46 @@ function SendLog ()
     }
   
     return $array;
+  }
+
+//--------------------------------------------------------------
+
+  // same cleaning as the admin inputfilter, whose class clashes by name with class.inputfilter.php
+  function cao_remove_active_content($array) {
+    foreach ($array as $key => $value) {
+      $array[$key] = cao_remove_active_content_value($key, $value);
+    }
+
+    return $array;
+  }
+
+  function cao_remove_active_content_value($key, $value) {
+    static $warned = false;
+
+    if (!in_array($key, array('products_model', 'products_ean', 'products_vpe_name', 'products_name', 'products_description', 'products_short_description', 'categories_name', 'categories_heading_title', 'categories_description', 'manufacturers_name'))
+        || (defined('ADMIN_ALLOW_SCRIPT_CONTENT') && in_array(ADMIN_ALLOW_SCRIPT_CONTENT, array(true, 'true', 1, '1'), true))
+        )
+    {
+      return $value;
+    }
+    require_once(DIR_FS_INC.'xtc_remove_active_content.inc.php');
+
+    if (!xtc_remove_active_content_available()) {
+      // the text stays as it is, the error log gets a warning
+      if ($warned === false) {
+        trigger_error('CAO Faktura: texts saved without the active content filter, the library is missing', E_USER_WARNING);
+        $warned = true;
+      }
+      return $value;
+    }
+
+    $removed = false;
+    if (in_array($key, array('products_model', 'products_ean'))) {
+      // like the admin: numbers keep their spelling and do not get longer than sent
+      return xtc_remove_active_content_number($value, $removed, true);
+    }
+
+    return xtc_remove_active_content($value, $removed);
   }
 
 //--------------------------------------------------------------
