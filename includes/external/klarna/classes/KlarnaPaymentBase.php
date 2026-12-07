@@ -89,6 +89,7 @@ class KlarnaPaymentBase extends KlarnaAutoload {
           || $_SESSION['klarna']['billto'] != $_SESSION['billto']
           || $_SESSION['klarna']['billto_id'] != $this->get_country_id($_SESSION['billto'])
           || ($_SESSION['klarna']['time_created'] + 3600) < time()
+          || (isset($_SESSION['klarna']['currency']) && $_SESSION['klarna']['currency'] !== $_SESSION['currency'])
           )
       {
         unset($_SESSION['klarna']);
