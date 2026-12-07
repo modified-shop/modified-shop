@@ -173,6 +173,14 @@ class PayoneModified {
 			'orders_status' => array(
 				'tmp' => '1',
 			),
+			'orders_status_redirect' => array(
+				'url' => array(
+					'tmp' => '',
+				),
+				'timeout' => array(
+					'tmp' => '30',
+				),
+			),
 
 			'global' => array(
 				'merchant_id' => 'no_id',
@@ -232,6 +240,8 @@ class PayoneModified {
 
 		foreach($this->getStatusNames() as $sname) {
 			$config['orders_status'][$sname] = '1';
+			$config['orders_status_redirect']['url'][$sname] = '';
+			$config['orders_status_redirect']['timeout'][$sname] = '30';
 		}
 
 		return $config;
@@ -264,7 +274,7 @@ class PayoneModified {
 			'genre' => $genre,
 			'global_override' => 'false',
 			'global' => $default_config['global'],
-			'name' => constant('PAYGENRE_'.strtoupper($genre)).' '.uniqid(),
+			'name' => ((defined('PAYGENRE_'.strtoupper($genre))) ? constant('PAYGENRE_'.strtoupper($genre)) : $genre).' '.uniqid(),
 			'active' => 'false',
 			'order' => 0,
 			'min_cart_value' => 0,
@@ -318,6 +328,19 @@ class PayoneModified {
       $default_config = $this->_getDefaultConfig();
 
       $configuration = $this->mergeConfigs($default_config, $configuration);
+			foreach ($configuration as $config_identifier => $genre_config) {
+				if (strpos($config_identifier, 'paymentgenre_') === 0
+				    && is_array($genre_config)
+				    && isset($genre_config['genre'])
+				    && in_array($genre_config['genre'], array_keys($this->getPaymentTypes()))
+				    )
+				{
+					$configuration[$config_identifier] = $this->mergeConfigs(
+						$this->_getPaymentGenreDefaultConfig($genre_config['genre']),
+						$genre_config
+					);
+				}
+			}
       if (!empty($identifier) && array_key_exists($identifier, $configuration)) {
         return $configuration[$identifier];
       }
@@ -374,60 +397,43 @@ class PayoneModified {
 		xtc_db_query("UPDATE `configuration` SET `configuration_value` = '".xtc_db_input(implode(';', $payment_modules))."' WHERE `configuration_key` = 'MODULE_PAYMENT_INSTALLED'");
 	}
 
-	public function mergeConfigs($old_config, $new_config) {
-		$old_keys = array_keys($old_config);
-		if (is_array($old_keys) && isset($old_keys[0]) && $old_keys[0] === 0)
-		{
-			# special case: numerically indexed array, e.g. list of countries
-			$merged = array_values(array_unique($new_config));
-		}
-		else
-		{
-			$merged = array();
-			foreach($old_config as $key => $value) {
-				if (isset($new_config[$key]) && empty($new_config[$key]) && !is_numeric($new_config[$key])) {
-					if (array_key_exists($key, $new_config)) {
-						if (is_array($value)) {
-							$merged[$key] = array();
-						}
-						else if ($value == 'true' || $value == 'false') {
-							$merged[$key] = 'false';
-						}
-						else {
-							$merged[$key] = '';
-						}
-					}
-					else {
-						if ($value == 'true' || $value == 'false') {
-							$merged[$key] = 'false';
-						}
-						else {
-							$merged[$key] = $value;
-						}
-					}
-				}
-				else {
-					if (is_array($value)) {
-						$merged[$key] = $this->mergeConfigs($value, $new_config[$key]);
-					}
-					else if ($value == 'true' || $value == 'false') {
-						$merged[$key] = $new_config[$key] == 'true' ? 'true' : 'false';
-					}
-					else {
-						$merged[$key] = $new_config[$key];
-					}
-				}
+	protected function isListArray($value) {
+		return is_array($value)
+		       && (empty($value) || array_keys($value) === range(0, count($value) - 1));
+	}
 
-				if ($value == 'true' || $value == 'false') {
-					$merged[$key] = $new_config[$key] == 'true' ? 'true' : 'false';
+	public function mergeConfigs($old_config, $new_config) {
+		if (is_array($old_config) && $new_config === '') {
+			return array();
+		}
+
+		if (!is_array($new_config)) {
+			return $old_config;
+		}
+
+		if ($this->isListArray($old_config) && $this->isListArray($new_config)) {
+			return array_values(array_unique($new_config));
+		}
+
+		$merged = array();
+		foreach($old_config as $key => $value) {
+			if (array_key_exists($key, $new_config)) {
+				if (is_array($value)) {
+					$merged[$key] = $this->mergeConfigs($value, $new_config[$key]);
+				} else {
+					$merged[$key] = $new_config[$key];
 				}
-			}
-			foreach($new_config as $nkey => $nvalue) {
-				if (!array_key_exists($nkey, $merged)) {
-					$merged[$nkey] = $nvalue;
-				}
+			} else {
+				$merged[$key] = $value;
 			}
 		}
+
+		foreach($new_config as $key => $value) {
+			if (!array_key_exists($key, $old_config)) {
+				$merged[$key] = $value;
+			}
+		}
+
 		return $merged;
 	}
 
@@ -440,7 +446,7 @@ class PayoneModified {
 		foreach($input as $key => $value) {
 			if (is_array($value)) {
 				if (empty($value)) {
-					$output[$prefix.$key] = '';
+					$output[$prefix.$key] = self::EMPTY_ARRAY_VALUE;
 				}
 				else {
 					$flattened = $this->_flattenArray($value, $key);
@@ -470,22 +476,35 @@ class PayoneModified {
 				$subarray =& $subarray[$subkey];
 			}
 			$final_key = array_shift($keys);
-			$subarray[$final_key] = $value;
+			$subarray[$final_key] = (($value === self::EMPTY_ARRAY_VALUE) ? array() : $value);
 		}
 		return $output;
 	}
 
 	public function dumpConfig() {
-		$t_filename = DIR_FS_CATALOG.'cache/payone-config-'.uniqid().'.cfg';
-		$t_fh = @fopen($t_filename, 'w');
+		try {
+			$random = bin2hex(random_bytes(16));
+		} catch (Exception $e) {
+			return false;
+		}
+		$t_filename = DIR_FS_LOG.'mod_payone_config_'.$random.'.log';
+		$t_fh = @fopen($t_filename, 'x');
 		if ($t_fh == false)
 		{
+			return false;
+		}
+		if (!@chmod($t_filename, 0600)) {
+			fclose($t_fh);
+			@unlink($t_filename);
 			return false;
 		}
 		$config_array = $this->getConfig();
 		$config_flat_array = $this->_flattenArray($config_array);
 		foreach($config_flat_array as $cfg_key => $cfg_value)
 		{
+			if (preg_match('#(^|/)[^/]*(key|password|pwd)$#i', $cfg_key)) {
+				$cfg_value = '[FILTERED]';
+			}
 			fwrite($t_fh, $cfg_key. "\t". $cfg_value ."\n");
 		}
 		fclose($t_fh);
@@ -736,7 +755,7 @@ class PayoneModified {
 		return $data;
 	}
 
-  protected function sendTransactionStatus($url, $params, $timeout) {
+	protected function sendTransactionStatus($url, $params, $timeout) {
     if ($timeout == '' || $timeout < 1) {
       $timeout = 30;
     }
@@ -751,19 +770,19 @@ class PayoneModified {
 
     curl_setopt($curl, CURLOPT_POST, 1);
     curl_setopt($curl, CURLOPT_POSTFIELDS, http_build_query($params, null, '&'));
-    curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, FALSE);
+    curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, TRUE);
     curl_setopt($curl, CURLOPT_SSL_VERIFYHOST, 2);
     curl_setopt($curl, CURLOPT_RETURNTRANSFER, TRUE);
     curl_setopt($curl, CURLOPT_TIMEOUT, (int)$timeout);
 
-    $result = curl_exec($curl);
+    curl_exec($curl);
 
-    if (curl_getinfo($curl, CURLINFO_HTTP_CODE) != 200) {
-      $this->log("sendTransactionStatus invalid:\n".print_r($result, true));
-    } elseif (curl_error($curl)) {
+    if (curl_error($curl)) {
       $this->log("sendTransactionStatus error ".curl_errno($curl) . ": " . curl_error($curl));
+    } elseif (curl_getinfo($curl, CURLINFO_HTTP_CODE) != 200) {
+      $this->log("sendTransactionStatus invalid HTTP status ".curl_getinfo($curl, CURLINFO_HTTP_CODE));
     } else {
-      $this->log("sendTransactionStatus success:\n".print_r($result, true));
+      $this->log("sendTransactionStatus success");
     }
     curl_close($curl);
   }
@@ -832,10 +851,10 @@ class PayoneModified {
 
 		// logging
 		$message_parts = array();
-		foreach($txstatus as $name => $value) {
+		foreach($public_txstatus as $name => $value) {
+			$value = ((is_array($value)) ? implode('||', $value) : $value);
 			$message_parts[] = "$name=$value";
 		}
-		$message = implode('|', $message_parts);
 		list($msec, $sec) = explode(' ', microtime());
 		$sql_data_array = array(
 		  'event_id' => (int)(($sec + $msec) * 1000),
@@ -851,7 +870,25 @@ class PayoneModified {
 	public function getTransactionStatus($orders_id) {
 		// get metadata first
 		$txstatus = array();
-		$txstatus_query = xtc_db_query("SELECT * FROM `payone_txstatus` WHERE orders_id = '".(int)$orders_id."'");
+		$applied_join = '';
+		$applied_where = '';
+		if ($applied_only === true) {
+			$processed_join = " LEFT JOIN payone_txstatus_data d_processed
+			                     ON d_processed.payone_txstatus_id = s.payone_txstatus_id
+			                    AND d_processed.`key` = '_modified_processed'";
+			$applied_join = $processed_join." LEFT JOIN payone_txstatus_data d_applied
+			                                  ON d_applied.payone_txstatus_id = s.payone_txstatus_id
+			                                 AND d_applied.`key` = '_modified_applied'";
+			$applied_where = " AND (d_applied.`value` = '1'
+			                              OR (d_applied.payone_txstatus_data_id IS NULL
+			                                  AND (d_processed.`value` = '1' OR d_processed.payone_txstatus_data_id IS NULL)))";
+		}
+		$txstatus_query = xtc_db_query("SELECT DISTINCT s.*
+		                                  FROM payone_txstatus s
+		                                  ".$applied_join."
+		                                 WHERE s.orders_id = '".(int)$orders_id."'
+		                                  ".$applied_where."
+		                              ORDER BY s.payone_txstatus_id");
 		while($txstatus_row = xtc_db_fetch_array($txstatus_query)) {
 			$txstatus_row['data'] = array();
 			$txstatus[] = $txstatus_row;
@@ -861,7 +898,9 @@ class PayoneModified {
 		foreach($txstatus as $idx => $txs) {
 			$txstatusdata_query = xtc_db_query("SELECT * FROM `payone_txstatus_data` WHERE payone_txstatus_id = '".(int)$txs['payone_txstatus_id']."'");
 			while($txsd_row = xtc_db_fetch_array($txstatusdata_query)) {
-				$txstatus[$idx]['data'][$txsd_row['key']] = $txsd_row['value'];
+				if (strpos($txsd_row['key'], '_modified_') !== 0) {
+					$txstatus[$idx]['data'][$txsd_row['key']] = $txsd_row['value'];
+				}
 			}
 		}
 
@@ -872,9 +911,15 @@ class PayoneModified {
 		// a transaction can be captured if it is "appointed"
 		$capture_data = false; // i.e. cannot be captured
 		$orders_data = $this->getOrdersData($orders_id);
-		foreach($orders_data['transaction_status'] as $tstatus) {
+		$known_transactions = array();
+		foreach($orders_data['transactions'] as $transaction) {
+			$known_transactions[(string)$transaction['txid']] = true;
+		}
+		foreach($this->getTransactionStatus($orders_id, true) as $tstatus) {
 			if (isset($tstatus['data']['txaction']) 
 			    && strtoupper($tstatus['data']['txaction']) == 'APPOINTED'
+			    && isset($tstatus['data']['txid'])
+			    && isset($known_transactions[(string)$tstatus['data']['txid']])
 			    )
 			{
 				$capture_data = array(
@@ -892,20 +937,37 @@ class PayoneModified {
 	}
 
 	protected function _getNextSequencenumber($txid) {
-		$query = "SELECT MAX(`d`.`value`) AS max_sequence 
-		            FROM `payone_transactions` t
-			     LEFT JOIN `payone_txstatus` s 
-			               ON s.orders_id = t.orders_id
-			     LEFT JOIN payone_txstatus_data d 
-			               ON d.payone_txstatus_id = s.payone_txstatus_id 
-			                  AND d.key = 'sequencenumber'
-			         WHERE t.txid = '".(int)$txid."'";
+		$query = "SELECT MAX(CAST(d_sequence.`value` AS UNSIGNED)) AS max_sequence
+			            FROM payone_txstatus s
+			            JOIN payone_txstatus_data d_txid
+			              ON d_txid.payone_txstatus_id = s.payone_txstatus_id
+			             AND d_txid.`key` = 'txid'
+			             AND d_txid.`value` = '".xtc_db_input($txid)."'
+			            JOIN payone_txstatus_data d_sequence
+			              ON d_sequence.payone_txstatus_id = s.payone_txstatus_id
+			             AND d_sequence.`key` = 'sequencenumber'
+			       LEFT JOIN payone_txstatus_data d_processed
+			              ON d_processed.payone_txstatus_id = s.payone_txstatus_id
+			             AND d_processed.`key` = '_modified_processed'
+			       LEFT JOIN payone_txstatus_data d_applied
+			              ON d_applied.payone_txstatus_id = s.payone_txstatus_id
+			             AND d_applied.`key` = '_modified_applied'
+			           WHERE d_applied.`value` = '1'
+			              OR (d_applied.payone_txstatus_data_id IS NULL
+			                  AND (d_processed.`value` = '1' OR d_processed.payone_txstatus_data_id IS NULL))";
 		$result = xtc_db_query($query);
-		$next_seqnum = 0;
-		while($row = xtc_db_fetch_array($result)) {
-			$next_seqnum = $row['max_sequence'] + 1;
-		}
-		return $next_seqnum;
+		$row = xtc_db_fetch_array($result);
+		return ((int)$row['max_sequence'] + 1);
+	}
+
+	protected function getTransactionRequestError($message) {
+		$this->log($message);
+		return new Payone_Api_Response_Error(array(
+			'status' => 'ERROR',
+			'errorcode' => 'CONFIGURATION',
+			'errormessage' => $message,
+			'customermessage' => $message,
+		));
 	}
 
   protected function _getInvoicingTransaction($data) {
@@ -1064,10 +1126,21 @@ class PayoneModified {
   }
 
 	public function captureAmount($data) {
-		$this->log("capturing ".print_r($data, true));
+		$this->log("capturing transaction ".((isset($data['txid'])) ? $data['txid'] : 'unknown'));
 
-		$config = $this->getConfig();
-		$global_config = $config['global'];
+		if (!isset($data['oID'], $data['txid'])
+		    || !is_scalar($data['oID'])
+		    || !is_scalar($data['txid'])
+		    || !ctype_digit((string)$data['oID'])
+		    || !ctype_digit((string)$data['txid'])
+		    )
+		{
+			return $this->getTransactionRequestError('Invalid PAYONE capture transaction data');
+		}
+		$global_config = $this->getTransactionGlobalConfig((int)$data['oID'], (string)$data['txid']);
+		if ($global_config === false) {
+			return $this->getTransactionRequestError('No configured PAYONE credentials match the capture transaction');
+		}
 
 		$standard_parameters = $this->getStandardParameters('capture', $global_config);
 		unset($standard_parameters['responsetype']);
@@ -1086,7 +1159,7 @@ class PayoneModified {
 
 		$request = new Payone_Api_Request_Capture($params);
 		$request->setTxid($data['txid']);
-		$request->setPortalid($data['portalid']);
+		$request->setPortalid($global_config['portal_id']);
 		$request->setSequencenumber($this->_getNextSequencenumber($data['txid']));
 		$request->setCurrency($data['currency']);
     
@@ -1100,9 +1173,9 @@ class PayoneModified {
 		$response = $service->capture($request);
     
     if ($response instanceof Payone_Api_Response_Capture_Approved) {
-      $this->log("SUCCESS capture response:\n".print_r($response, true));
+      $this->log("SUCCESS capture response ".$response->getStatus());
     } else if ($response instanceof Payone_Api_Response_Error) {
-      $this->log("ERROR capture response:\n".print_r($response, true));
+      $this->log("ERROR capture response ".$response->getStatus());
     }
     		
 		return $response;
@@ -1154,9 +1227,9 @@ class PayoneModified {
 		$response = $service->debit($request);
 		
     if ($response instanceof Payone_Api_Response_Debit_Approved) {
-      $this->log("SUCCESS refunding response:\n".print_r($response, true));
+      $this->log("SUCCESS refunding response ".$response->getStatus());
     } else if ($response instanceof Payone_Api_Response_Error) {
-      $this->log("ERROR refunding response:\n".print_r($response, true));
+      $this->log("ERROR refunding response ".$response->getStatus());
     }
 		
 		return $response;
@@ -1216,7 +1289,7 @@ class PayoneModified {
 			'zip' => $cdata['entry_postcode'],
 			'city' => $cdata['entry_city'],
 			'country' => $cdata['countries_iso_code_2'],
-			'birthday' => date('Ymd', strtotime($cdata['dob_date'])),
+			'birthday' => ((!empty($cdata['dob_date'])) ? date('Ymd', strtotime($cdata['dob_date'])) : ''),
 			'telephonenumber' => $cdata['customers_telephone'],
 		);
 		$address_hash = md5(implode('', $addressData));
@@ -1226,9 +1299,9 @@ class PayoneModified {
 			$requestData = array_merge($standard_parameters, $requestData, $addressData);
 			$request = new Payone_Api_Request_AddressCheck($requestData);
 			$this->log("addressCheck hash: ".$address_hash."\n");
-			$this->log("addressCheck request:\n".print_r($request, true));
+			$this->log("addressCheck request");
 			$response = $service->check($request);
-			$this->log("addressCheck response:\n".print_r($response, true));
+			$this->log("addressCheck response ".$response->getStatus());
 		} else {
 			$this->log("addressCheck cache hit");
 		}
@@ -1306,7 +1379,7 @@ class PayoneModified {
 			case 'iscoreall':
 				$scoretype = 'IA';
 				break;
-			case 'iscorebscore';
+			case 'iscorebscore':
 				$scoretype = 'IB';
 				break;
 			default:
@@ -1329,7 +1402,7 @@ class PayoneModified {
 			'zip' => $cdata['entry_postcode'],
 			'city' => $cdata['entry_city'],
 			'country' => $cdata['countries_iso_code_2'],
-			'birthday' => date('Ymd', strtotime($cdate['dob_date'])),
+			'birthday' => ((!empty($cdata['dob_date'])) ? date('Ymd', strtotime($cdata['dob_date'])) : ''),
 			'telephonenumber' => $cdata['customers_telephone'],
 		);
 		$address_hash = md5(implode('', $addressData));
@@ -1338,9 +1411,9 @@ class PayoneModified {
 			$this->log("creditRisk cache miss");
 			$requestData = array_merge($standard_parameters, $requestData, $addressData);
 			$request = new Payone_Api_Request_Consumerscore($requestData);
-			$this->log("scoreCustomer request:\n".print_r($request, true));
+			$this->log("scoreCustomer request");
 			$response = $service->score($request);
-			$this->log("scoreCustomer response:\n".print_r($response, true));
+			$this->log("scoreCustomer response ".$response->getStatus());
 		}
 		else {
 			$this->log("creditRisk cache hit");
