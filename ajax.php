@@ -91,13 +91,11 @@ if (!isset($_REQUEST['speed'])
   header('Content-Encoding: ' . $encoding);
 }
 
-if ($ajax_rt == 'json' || (isset($ajax_rt2) && $ajax_rt2 == 'json')) {
+if ($ajax_rt == 'json') {
   $response = json_encode($response);
   header('Content-Type: application/json');
-} elseif (isset($ajax_rt1) && isset($ajax_rt2)) {
-  header('Content-Type: '.$ajax_rt1.'/'.$ajax_rt2);
 } else {
-  header('Content-Type: text/'.$ajax_rt);
+  header('Content-Type: text/plain');
 }
 
 // response headers
