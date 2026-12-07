@@ -193,10 +193,10 @@ class KlarnaPaymentBase extends KlarnaAutoload {
                   auto_finalize: false
                 }, {
                   billing_address: 
-                    '.json_encode($order_array['billing_address']).'
+                    '.json_encode($order_array['billing_address'], JSON_HEX_TAG | JSON_HEX_AMP).'
                   ,
                   shipping_address:
-                    '.json_encode($order_array['shipping_address']).'
+                    '.json_encode($order_array['shipping_address'], JSON_HEX_TAG | JSON_HEX_AMP).'
                   
                 }, function(result) {
                   if (result.approved !== undefined
