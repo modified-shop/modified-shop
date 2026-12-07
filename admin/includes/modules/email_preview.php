@@ -42,7 +42,7 @@
 
     //header
     $email_div = '<head>'.PHP_EOL ;
-    $email_div .= '<meta http-equiv="Content-Type" content="text/html; charset='.$lang_charset.'" /> '.PHP_EOL ;
+    $email_div .= '<meta http-equiv="Content-Type" content="text/html; charset='.$_SESSION['language_charset'].'" /> '.PHP_EOL ;
   
     //css
     $email_div .=
