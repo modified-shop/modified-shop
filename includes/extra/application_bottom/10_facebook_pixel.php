@@ -118,7 +118,7 @@
                                    WHERE orders_id = '" . (int)$last_order . "'
                                 GROUP BY products_id");
       while ($item = xtc_db_fetch_array($item_query)) {
-        $items_array[] = '{id: "'.$item['products_model'].'", quantity: '.$item['products_quantity'].'}';
+        $items_array[] = array('id' => $fb_utf8($item['products_model']), 'quantity' => (int)$item['products_quantity']);
       }
 
       $trackingCode .= '
