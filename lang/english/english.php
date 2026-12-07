@@ -284,6 +284,7 @@ define('WARNING_PRIMARY_ADDRESS_DELETION', 'The standard postal address can not 
 define('ERROR_NONEXISTING_ADDRESS_BOOK_ENTRY', 'This address book entry is not available.');
 define('ERROR_ADDRESS_BOOK_FULL', 'Your addressbook is full. In order to add new addresses, please erase previous ones first.');
 define('ERROR_CHECKOUT_SHIPPING_NO_METHOD', 'No shipping method selected.');
+define('ERROR_CHECKOUT_SHIPPING_COUNTRY_DISABLED', 'We do not ship to the country of the selected shipping address. Please choose another address.');
 define('ERROR_CHECKOUT_SHIPPING_NO_MODULE', 'No shipping method available.');
 define('TEXT_CHECKOUT_ALREADY_RUNNING', 'Your order is being processed already. Please wait a moment and try again.');
 
