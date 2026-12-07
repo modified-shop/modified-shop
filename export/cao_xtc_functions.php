@@ -1566,14 +1566,14 @@ function ManufacturersUpdate ()
     else $exists = 0;
 
     // Variablen nur ueberschreiben wenn als Parameter vorhanden !!!
-    if (isset($_POST['manufacturers_name'])) $manufacturers_name = xtc_db_prepare_input($_POST['manufacturers_name']);
+    if (isset($_POST['manufacturers_name'])) $manufacturers_name = cao_remove_active_content('manufacturers_name', xtc_db_prepare_input($_POST['manufacturers_name']));
     if (isset($_POST['manufacturers_image'])) $manufacturers_image = xtc_db_prepare_input($_POST['manufacturers_image']);
 
     $sql_data_array = array('manufacturers_id' => $manufacturers_id,
                            'manufacturers_name' => $manufacturers_name,
                            'manufacturers_image' => $manufacturers_image);
 
-    $sql_data_array = cao_remove_active_content(encode_request($sql_data_array));
+    $sql_data_array = encode_request($sql_data_array);
     
     if ($exists==0) // Neuanlage (ID wird von CAO virgegeben !!!)
     {
@@ -1695,7 +1695,7 @@ function ProductsUpdate ()
   {
     if (isset($_POST['products_me']))
     {
-      $vpe_name = cao_remove_active_content_value('products_vpe_name', xtc_db_prepare_input($_POST['products_me']));
+      $vpe_name = cao_remove_active_content('products_vpe_name', xtc_db_prepare_input($_POST['products_me']));
 
       $vpe_query = xtc_db_query("select products_vpe_id from " . TABLE_PRODUCTS_VPE .
                                 " where products_vpe_name='" . xtc_db_input($vpe_name) . "' and " .
@@ -1775,7 +1775,7 @@ function ProductsUpdate ()
 
   // Variablen nur ueberschreiben wenn als Parameter vorhanden !!!
   if (isset($_POST['products_quantity'])) $products_quantity = xtc_db_prepare_input($_POST['products_quantity']);
-  if (isset($_POST['products_model'])) $products_model = xtc_db_prepare_input($_POST['products_model']);
+  if (isset($_POST['products_model'])) $products_model = cao_remove_active_content('products_model', xtc_db_prepare_input($_POST['products_model']));
   if (isset($_POST['products_image']))
   {
     $products_image = xtc_db_prepare_input($_POST['products_image']);
@@ -1785,7 +1785,7 @@ function ProductsUpdate ()
   if (isset($_POST['products_date_available'])) $products_date_available = xtc_db_prepare_input($_POST['products_date_available']);
   if (isset($_POST['products_weight'])) $products_weight = xtc_db_prepare_input($_POST['products_weight']);
   if (isset($_POST['products_status'])) $products_status = xtc_db_prepare_input($_POST['products_status']);
-  if (isset($_POST['products_ean'])) $products_ean = xtc_db_prepare_input($_POST['products_ean']);
+  if (isset($_POST['products_ean'])) $products_ean = cao_remove_active_content('products_ean', xtc_db_prepare_input($_POST['products_ean']));
   if (isset($_POST['products_fsk18'])) $products_fsk18 = xtc_db_prepare_input($_POST['products_fsk18']);
   if (isset($_POST['products_shippingtime'])) $products_shippingtime = xtc_db_prepare_input($_POST['products_shippingtime']);
   if (isset($_POST['products_me'])) $products_vpe = xtc_db_prepare_input($_POST['products_me']);
@@ -1843,7 +1843,6 @@ function ProductsUpdate ()
                          'products_tax_class_id' => $products_tax_class_id,
                          'manufacturers_id' => $manufacturers_id,
                          );
-  $sql_data_array = cao_remove_active_content($sql_data_array);
              
   if ((defined('TABLE_PRODUCTS_VPE')) and (USE_VPE==true))
   {
@@ -1960,17 +1959,17 @@ function ProductsUpdate ()
     }
 
     // uebergebene Daten einsetzen
-    if (isset($_POST['products_name'][$LangID]))              $products_name              = xtc_db_prepare_input($_POST['products_name'][$LangID]);
-    if (isset($_POST['products_description'][$LangID]))       $products_description       = xtc_db_prepare_input($_POST['products_description'][$LangID]);
-    if (isset($_POST['products_short_description'][$LangID])) $products_short_description = xtc_db_prepare_input($_POST['products_short_description'][$LangID]);
+    if (isset($_POST['products_name'][$LangID]))              $products_name              = cao_remove_active_content('products_name', xtc_db_prepare_input($_POST['products_name'][$LangID]));
+    if (isset($_POST['products_description'][$LangID]))       $products_description       = cao_remove_active_content('products_description', xtc_db_prepare_input($_POST['products_description'][$LangID]));
+    if (isset($_POST['products_short_description'][$LangID])) $products_short_description = cao_remove_active_content('products_short_description', xtc_db_prepare_input($_POST['products_short_description'][$LangID]));
     if (isset($_POST['products_meta_title'][$LangID]))        $products_meta_title        = xtc_db_prepare_input($_POST['products_meta_title'][$LangID]);
     if (isset($_POST['products_meta_description'][$LangID]))  $products_meta_description  = xtc_db_prepare_input($_POST['products_meta_description'][$LangID]);
     if (isset($_POST['products_meta_keywords'][$LangID]))     $products_meta_keywords     = xtc_db_prepare_input($_POST['products_meta_keywords'][$LangID]);
     if (isset($_POST['products_url'][$LangID]))               $products_url               = xtc_db_prepare_input($_POST['products_url'][$LangID]);
 
     //NEU 20051004 JP
-    if (isset($_POST['products_shop_long_description'][$LangID]))  $products_description       = xtc_db_prepare_input($_POST['products_shop_long_description'][$LangID]);
-    if (isset($_POST['products_shop_short_description'][$LangID])) $products_short_description = xtc_db_prepare_input($_POST['products_shop_short_description'][$LangID]);
+    if (isset($_POST['products_shop_long_description'][$LangID]))  $products_description       = cao_remove_active_content('products_description', xtc_db_prepare_input($_POST['products_shop_long_description'][$LangID]));
+    if (isset($_POST['products_shop_short_description'][$LangID])) $products_short_description = cao_remove_active_content('products_short_description', xtc_db_prepare_input($_POST['products_shop_short_description'][$LangID]));
 
     $sql_data_array = array('products_name' => $products_name,
                             'products_description' => $products_description,
@@ -1980,7 +1979,7 @@ function ProductsUpdate ()
                             'products_meta_keywords' => $products_meta_keywords,
                             'products_url' => $products_url);
 
-    $sql_data_array = cao_remove_active_content(encode_request($sql_data_array));
+    $sql_data_array = encode_request($sql_data_array);
     
     if ($exists==0) // Insert
     {
@@ -2290,9 +2289,9 @@ function CategoriesUpdate ()
       }
 
       // uebergebene Daten einsetzen
-      if (isset($_POST['name']))                        $categories_name             = xtc_db_prepare_input(UrlDecode($_POST['name']));
-      if (isset($_POST['descr']))                       $categories_description = xtc_db_prepare_input(UrlDecode($_POST['descr']));
-      if (isset($_POST['categories_heading_title']))    $categories_heading_title    = xtc_db_prepare_input(UrlDecode($_POST['categories_heading_title']));
+      if (isset($_POST['name']))                        $categories_name             = cao_remove_active_content('categories_name', xtc_db_prepare_input(UrlDecode($_POST['name'])));
+      if (isset($_POST['descr']))                       $categories_description = cao_remove_active_content('categories_description', xtc_db_prepare_input(UrlDecode($_POST['descr'])));
+      if (isset($_POST['categories_heading_title']))    $categories_heading_title    = cao_remove_active_content('categories_heading_title', xtc_db_prepare_input(UrlDecode($_POST['categories_heading_title'])));
       if (isset($_POST['categories_meta_title']))       $categories_meta_title       = xtc_db_prepare_input(UrlDecode($_POST['categories_meta_title']));
       if (isset($_POST['categories_meta_description'])) $categories_meta_description = xtc_db_prepare_input(UrlDecode($_POST['categories_meta_description']));
       if (isset($_POST['categories_meta_keywords']))    $categories_meta_keywords    = xtc_db_prepare_input(UrlDecode($_POST['categories_meta_keywords']));
@@ -2304,7 +2303,7 @@ function CategoriesUpdate ()
                               'categories_meta_description' => $categories_meta_description,
                               'categories_meta_keywords'    => $categories_meta_keywords);
 
-      $sql_data_array = cao_remove_active_content(encode_request($sql_data_array));
+      $sql_data_array = encode_request($sql_data_array);
 
       if ($exists==0) // Insert
       {
@@ -2932,38 +2931,33 @@ function SendLog ()
 //--------------------------------------------------------------
 
   // same cleaning as the admin inputfilter, whose class clashes by name with class.inputfilter.php
-  function cao_remove_active_content($array) {
-    foreach ($array as $key => $value) {
-      $array[$key] = cao_remove_active_content_value($key, $value);
-    }
+  function cao_remove_active_content($key, $value) {
+    global $LoggingManager;
+    static $logged = false;
 
-    return $array;
-  }
-
-  function cao_remove_active_content_value($key, $value) {
-    static $warned = false;
-
-    if (!in_array($key, array('products_model', 'products_ean', 'products_vpe_name', 'products_name', 'products_description', 'products_short_description', 'categories_name', 'categories_heading_title', 'categories_description', 'manufacturers_name'))
-        || (defined('ADMIN_ALLOW_SCRIPT_CONTENT') && in_array(ADMIN_ALLOW_SCRIPT_CONTENT, array(true, 'true', 1, '1'), true))
-        )
-    {
+    if (defined('ADMIN_ALLOW_SCRIPT_CONTENT') && in_array(ADMIN_ALLOW_SCRIPT_CONTENT, array(true, 'true', 1, '1'), true)) {
       return $value;
     }
     require_once(DIR_FS_INC.'xtc_remove_active_content.inc.php');
 
     if (!xtc_remove_active_content_available()) {
-      // the text stays as it is, the error log gets a warning
-      if ($warned === false) {
-        trigger_error('CAO Faktura: texts saved without the active content filter, the library is missing', E_USER_WARNING);
-        $warned = true;
+      // the text stays as it is; logged as error, the shipped log level drops warnings
+      if ($logged === false && is_object($LoggingManager)) {
+        $LoggingManager->log('ERROR', 'CAO Faktura: texts saved without the active content filter, the library is missing');
+        $logged = true;
       }
       return $value;
     }
 
     $removed = false;
-    if (in_array($key, array('products_model', 'products_ean'))) {
-      // like the admin: numbers keep their spelling and do not get longer than sent
-      return xtc_remove_active_content_number($value, $removed, true);
+    switch ($key) {
+      case 'products_model':
+      case 'products_ean':
+        // like the admin: numbers keep their spelling and do not get longer than sent
+        return xtc_remove_active_content_number($value, $removed, true);
+      case 'products_vpe_name':
+        // CAO looks the unit up by this name, so it must not outgrow its column
+        return xtc_remove_active_content_keep($value, $removed, true);
     }
 
     return xtc_remove_active_content($value, $removed);
