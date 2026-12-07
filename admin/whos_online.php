@@ -240,6 +240,9 @@
             if ($user_session == 'ENCRYPTED') {
               $contents[] = array('text' => TEXT_SESSION_IS_ENCRYPTED);
             }
+            if (isset($session_dir_unreadable)) {
+              $contents[] = array('text' => TEXT_SESSION_DIR_NOT_READABLE);
+            }
             $contents[] = array('align' => 'center', 'text' => '<a class="button" href="' . xtc_href_link(FILENAME_BLACKLIST_LOGS, 'action=new&ip='.$info['ip']) . '">'.BUTTON_BLACKLIST.'</a><br/><br/>');
           }
           if ((xtc_not_null($heading)) && (xtc_not_null($contents))) {
