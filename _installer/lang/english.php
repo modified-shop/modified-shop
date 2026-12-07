@@ -28,6 +28,7 @@
   define('BUTTON_SYSTEM_UPDATES', '<i class="fas fa-arrow-alt-circle-right"></i>');
   define('BUTTON_DB_UPDATE', '<i class="fas fa-arrow-alt-circle-right"></i>');
   define('BUTTON_SQL_UPDATE', '<i class="fas fa-list"></i>');
+  define('BUTTON_SQL_UPDATE_RETRY', 'Retry SQL statement');
   define('BUTTON_SQL_MANUELL', '<i class="fas fa-code"></i>');
   define('BUTTON_DB_BACKUP', '<i class="fas fa-database"></i>');
   define('BUTTON_DB_RESTORE', '<i class="fas fa-database"></i>');
@@ -230,10 +231,12 @@
   define('ERROR_DATABASE_ENGINE_NOT_VALID', 'The specified database engine is not compatible with the character set!');
   define('ERROR_MODULES_PAYMENT', 'Unfortunately we could not find this type of payment...');
   define('ERROR_SQL_UPDATE_NO_FILE', 'Unfortunately we could not find any SQL update file...');
+  define('ERROR_SQL_UPDATE_FAILED', 'An SQL statement failed. Check the database error log.');
   define('ERROR_FTP_LOGIN_NOT_POSSIBLE', 'FTP access data incorrect, host not available');
   define('ERROR_FTP_CHMOD_WAS_NOT_SUCCESSFUL', 'Changing the directory permissions was unsuccessful');
   define('ERROR_FILE_INTEGRITY', '%s Files have been changed compared to the original installation (e.g. module updates or bugfixes). You can download these files as a backup and continue the update.<br><br><b>ATTENTION:</b> During the update ALL changed files will be overwritten!');
   define('ERROR_CREATE_TMP_DIR', 'Could not create tmp directory');
+  define('ERROR_CREATE_UPDATE_STAGE', 'Could not create the temporary update directory "%s" in the shop directory. If it is left over from an earlier run, remove it only after confirming that no update is running.');
   define('ERROR_INVALID_UPDATE_DOWNLOAD', 'Update package could not be downloaded');
   define('ERROR_WRITE_CONFIGURE', 'The configure.php file could not be written.');
 

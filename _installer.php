@@ -214,6 +214,9 @@
     return $zip->close() && $extracted;
   }
 
+  if (function_exists('set_time_limit')) {
+    set_time_limit(0);
+  }
   $result = installer_package_fetch('https://api.modified-shop.org/modified/version/install/');
   $response = ($result === false) ? null : json_decode($result, true);
   if (!is_array($response)
@@ -226,7 +229,8 @@
 
   $stage = 'installer-download';
   if (!@mkdir(DIR_FS_CATALOG.$stage, 0700)) {
-    die('Could not create the installation directory');
+    die('Could not create the installation directory "installer-download" in the shop directory. '
+        .'If it is left over from an earlier run, remove it only after confirming that no installation is running.');
   }
 
   $archive = DIR_FS_CATALOG.$stage.'/'.$response['filename'];

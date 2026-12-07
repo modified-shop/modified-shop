@@ -65,7 +65,7 @@
 
       $format = $this->getPositiveInteger($data['format'] ?? null);
       if ($format === false || !in_array($format, $this->getConfiguredPageFormatIds(), true)) {
-        $messageStack->add_session(defined('TEXT_IM_LABEL_FORMAT_INVALID') ? TEXT_IM_LABEL_FORMAT_INVALID : TEXT_INTERNETMARKE_PORTO, 'warning');
+        $messageStack->add_session(TEXT_IM_LABEL_FORMAT_INVALID, 'warning');
         return false;
       }
       
@@ -86,7 +86,7 @@
       $available_formats = $this->getPageFormats();
       if (!isset($available_formats[$format])) {
         if ($this->error === false) {
-          $messageStack->add_session(defined('TEXT_IM_LABEL_FORMAT_INVALID') ? TEXT_IM_LABEL_FORMAT_INVALID : TEXT_INTERNETMARKE_PORTO, 'warning');
+          $messageStack->add_session(TEXT_IM_LABEL_FORMAT_INVALID, 'warning');
         }
         return false;
       }
