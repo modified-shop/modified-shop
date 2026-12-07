@@ -76,6 +76,11 @@ try {
             $fp = fopen($temp, 'wb');
             curl_setopt($ch, CURLOPT_FILE, $fp);
             curl_setopt($ch, CURLOPT_HEADER, 0);
+            curl_setopt($ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
+            curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
+            // pin the transfer to the address that was checked, so it is not resolved a second time
+            curl_setopt($ch, CURLOPT_RESOLVE, array($url_host . ':' . $url_port . ':' . $url_ip));
+            curl_setopt($ch, CURLOPT_IPRESOLVE, CURL_IPRESOLVE_V4);
             curl_exec($ch);
             if (curl_errno($ch)) {
                 curl_close($ch);
