@@ -31,6 +31,12 @@
       && MODULE_CATEGORIES_ZETTLE_CATEGORIES_STATUS == 'true'
       )
   {
+    // the URL is public: one run at a time and one start in a minute
+    require_once(DIR_FS_INC.'xtc_batch_start.inc.php');
+    if (xtc_batch_start('MODULE_CATEGORIES_ZETTLE_CATEGORIES_CRON_START', 60) !== true) {
+      die();
+    }
+
     $lng = new language(MODULE_CATEGORIES_ZETTLE_CATEGORIES_LANGUAGE);
     $language_id = $lng->language['languages_id'];
     
@@ -113,6 +119,9 @@
                                      LIMIT 50");
     if (xtc_db_num_rows($products_query) > 0) {
       while ($products = xtc_db_fetch_array($products_query)) {
+        if (xtc_batch_running('MODULE_CATEGORIES_ZETTLE_CATEGORIES_CRON_START') !== true) {
+          die();
+        }
         $response = $PayPalZettle->deleteProduct($products['products_uuid']);
         if ($products['products_uuid'] == '' 
             || ($response['status'] > 200 && $response['status'] < 300)
@@ -147,6 +156,9 @@
         $products['products_price'] = $xtPrice->xtcGetPrice($products['products_id'], false, 1, $products['products_tax_class_id'], $products['products_price']);
         $products['products_price'] *= 100;
         
+        if (xtc_batch_running('MODULE_CATEGORIES_ZETTLE_CATEGORIES_CRON_START') !== true) {
+          die();
+        }
         $PayPalZettle->updateProduct($products_uuid, $products);
         
         if ($products['stock'] == 1) {
@@ -155,6 +167,9 @@
           $PayPalZettle->deleteInventory($products_uuid);
         }
   
+        if (xtc_batch_running('MODULE_CATEGORIES_ZETTLE_CATEGORIES_CRON_START') !== true) {
+          die();
+        }
         xtc_db_query("UPDATE ".TABLE_PAYPAL_ZETTLE_TO_PRODUCTS."
                          SET bulk = 0
                        WHERE zettle_id = '".(int)$products['zettle_id']."'");

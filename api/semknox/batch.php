@@ -68,12 +68,18 @@
           $response = $semknox->initBatch();
           if ($response->status == 'success') {
             foreach ($products_array as $key => $products) {       
+              if (xtc_batch_running('MODULE_SEMKNOX_SYSTEM_BATCH_START') !== true) {
+                die();
+              }
               $response = $semknox->uploadBatch($products);
               if ($response->status != 'success') {  
                 break 2;
               }
             }
             if ($response->status == 'success') {  
+              if (xtc_batch_running('MODULE_SEMKNOX_SYSTEM_BATCH_START') !== true) {
+                die();
+              }
               $semknox->startBatch();
             }
           }
