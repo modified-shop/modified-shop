@@ -45,7 +45,7 @@ class shipcloud {
       return false;
     }
     $shipment = xtc_db_fetch_array($sc_id_query);
-    $this->do_request('', self::SC_URL_LABEL.rawurlencode($shipment['sc_id']), 'DELETE');
+    return ($this->do_request('', self::SC_URL_LABEL.rawurlencode($shipment['sc_id']), 'DELETE') === true);
   }
 
 
@@ -542,6 +542,9 @@ class shipcloud {
       $this->LoggingManager->log('INFO', curl_errno($ch), array('exception' => curl_error($ch)));
     } elseif (curl_getinfo($ch, CURLINFO_HTTP_CODE) == '204' && $request == 'DELETE') {
       $messageStack->add_session(TEXT_DELETE_SHIPMENT_SUCCESS, 'success');
+      return true;
+    } elseif (curl_getinfo($ch, CURLINFO_HTTP_CODE) == '404' && $request == 'DELETE') {
+      return true;
     } elseif (curl_getinfo($ch, CURLINFO_HTTP_CODE) != '200') {
       $response = json_decode($response, true);
       if (isset($response['errors']) && is_array($response['errors'])) {
@@ -550,7 +553,7 @@ class shipcloud {
         }
       }
       $this->LoggingManager->log('INFO', 'do_request', array('exception' => $response));
-    } else {
+    } elseif ($request != 'DELETE') {
       return json_decode($response, true);
     }
   }
