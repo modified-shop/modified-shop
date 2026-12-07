@@ -17,6 +17,18 @@
    --------------------------------------------------------------*/
 
   require('includes/application_top.php');
+  require_once(DIR_FS_INC.'admin_form_posted.inc.php');
+  if (!admin_form_posted()) {
+    if (isset($_GET['id']) && in_array($_GET['id'], array('insert', 'update', 'insert_product', 'update_product'), true)) {
+      unset($_GET['id']);
+    }
+    if (isset($_GET['special']) && in_array($_GET['special'], array('delete', 'delete_product', 'setaflag', 'setsflag'), true)) {
+      unset($_GET['special']);
+    }
+  }
+  require_once (DIR_FS_INC.'get_content_file_path.inc.php');
+  defined('ERROR_CONTENT_FILE') or define('ERROR_CONTENT_FILE', 'Error: The file %s cannot be assigned here. The previous assignment stays.');
+  defined('WARNING_CONTENT_FILE') or define('WARNING_CONTENT_FILE', 'Note: The shop does not use the assigned file %s. The assignment stays stored.');
   require_once(DIR_FS_INC . 'xtc_format_filesize.inc.php');
   require_once(DIR_FS_INC . 'xtc_filesize.inc.php');
   require_once(DIR_FS_INC . 'xtc_wysiwyg.inc.php');
@@ -99,7 +111,7 @@
   
   if ($id == 'update' || $id == 'insert') {    
     foreach ($_POST as $key => $value) {
-      if (!isset(${$key}) || !is_object(${$key})) {
+      if (!isset(${$key})) {
         if (is_array($value)) {
           ${$key} = array_map('xtc_db_prepare_input', $value);
         } else {
@@ -163,13 +175,29 @@
         */
         if ($error === false) {
           $content_file_name = '';
-          if ($select_file[$i][$languages[$l]['id']] != 'default') {
-            $content_file_name = $select_file[$i][$languages[$l]['id']];
-          }
           $accepted_file_upload_files_extensions = array("htm","html","txt");
           $accepted_file_upload_files_mime_types = array("text/html","text/html","text/plain");
+          $stored_file_name = '';
+          if ($id == 'update' && (int)$content_id[$i][$languages[$l]['id']] > 0) {
+            $stored_file_query = xtc_db_query("SELECT content_file FROM ".TABLE_CONTENT_MANAGER." WHERE content_id = '".(int)$content_id[$i][$languages[$l]['id']]."'");
+            if ($stored_file = xtc_db_fetch_array($stored_file_query)) {
+              $stored_file_name = (string)$stored_file['content_file'];
+            }
+          }
           if ($content_file = xtc_try_upload('file_upload_'.$i.'_'.$languages[$l]['id'], DIR_FS_CATALOG.'media/content/', '644', $accepted_file_upload_files_extensions, $accepted_file_upload_files_mime_types)) {
             $content_file_name = $content_file->filename;
+          } elseif (isset($select_file[$i][$languages[$l]['id']]) && $select_file[$i][$languages[$l]['id']] != 'default' && $select_file[$i][$languages[$l]['id']] !== '') {
+            $content_file_name = $select_file[$i][$languages[$l]['id']];
+            if (get_content_file_path($content_file_name, 'content') === false) {
+              if ($content_file_name === $stored_file_name) {
+                $messageStack->add_session(sprintf(WARNING_CONTENT_FILE, encode_htmlspecialchars($content_file_name)), 'warning');
+              } else {
+                $messageStack->add_session(sprintf(ERROR_CONTENT_FILE, encode_htmlspecialchars($content_file_name)), 'error');
+                $content_file_name = $stored_file_name;
+              }
+            }
+          } elseif (!isset($select_file[$i][$languages[$l]['id']]) || $select_file[$i][$languages[$l]['id']] === '') {
+            $content_file_name = $stored_file_name;
           }
 
           // set allowed c.groups
@@ -332,6 +360,31 @@
         }
       } else {
         $content_file_name = $select_file;
+      }
+
+      $stored_file_name = '';
+      if ($subaction == 'update' && (int)$_POST['coID'] > 0) {
+        $stored_file_query = xtc_db_query("SELECT content_file FROM ".$table." WHERE content_id = '".(int)$_POST['coID']."'");
+        if ($stored_file = xtc_db_fetch_array($stored_file_query)) {
+          $stored_file_name = (string)$stored_file['content_file'];
+        }
+      }
+      if (!isset($content_file_name) || $content_file_name === '') {
+        $content_file_name = $stored_file_name;
+      }
+      if ($type == 'email') {
+        $content_file_valid = (get_content_file_path($content_file_name, 'content', 'file') !== false);
+      } else {
+        $content_file_valid = (get_content_file_path($content_file_name, 'products', 'place') !== false
+                               || get_content_file_path($content_file_name, 'content', 'place') !== false);
+      }
+      if ($content_file_name !== '' && !$content_file_valid) {
+        if ($content_file_name === $stored_file_name) {
+          $messageStack->add_session(sprintf(WARNING_CONTENT_FILE, encode_htmlspecialchars($content_file_name)), 'warning');
+        } else {
+          $messageStack->add_session(sprintf(ERROR_CONTENT_FILE, encode_htmlspecialchars($content_file_name)), 'error');
+          $content_file_name = $stored_file_name;
+        }
       }
 
       $sql_data_array = array(

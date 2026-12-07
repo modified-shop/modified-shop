@@ -216,6 +216,12 @@ switch ($category_depth) {
     if (empty($sorting_data['products_sorting2'])) { 
       $sorting_data['products_sorting2'] = 'ASC';
     }
+    if (empty($sorting_data['products_sorting']) || !preg_match('/^([a-z0-9_]+\.)?[a-z0-9_]+$/iD', $sorting_data['products_sorting'])) {
+      $sorting_data['products_sorting'] = 'pd.products_name';
+    }
+    if (empty($sorting_data['products_sorting2']) || !in_array(strtoupper($sorting_data['products_sorting2']), array('ASC', 'DESC'), true)) {
+      $sorting_data['products_sorting2'] = 'ASC';
+    }
     $sorting = ' ORDER BY '.$sorting_data['products_sorting'].' '.$sorting_data['products_sorting2'].' ';
 
     if (basename($PHP_SELF) == FILENAME_SPECIALS) {

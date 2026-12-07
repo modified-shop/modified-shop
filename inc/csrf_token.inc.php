@@ -24,6 +24,7 @@ if (!isset($module_exclusions) || !is_array($module_exclusions)) {
 
 // keep Token for popups, user_exclusions, module_exclusions
 $CSRFKeep = false;
+$CSRFOptional = false;
 if (defined('RUN_MODE_ADMIN')) {
   foreach(auto_include(DIR_FS_ADMIN.'includes/extra/csrf_exclusion/','php') as $file) require_once ($file);
   
@@ -48,8 +49,18 @@ if (defined('RUN_MODE_ADMIN')) {
   if (isset($module_exclusions) && is_array($module_exclusions)) {
     $exclusions = array_merge($exclusions, $module_exclusions);
   }
+  $optional = array('bill', 'haendlerbund', 'magnalister');
+  if (isset($user_exclusions) && is_array($user_exclusions)) {
+    $optional = array_merge($optional, $user_exclusions);
+  }
+  $optional = array_merge($optional, $module_exclusions);
+  foreach ($optional as $filename) {
+    if (is_string($filename) && $filename !== '' && strpos(basename($PHP_SELF), $filename) !== false) {
+      $CSRFOptional = true;
+    }
+  }
   foreach ($exclusions as $filename) {
-    if (strpos(basename($PHP_SELF), $filename) !== false) {
+    if (is_string($filename) && $filename !== '' && strpos(basename($PHP_SELF), $filename) !== false) {
       $CSRFKeep = true;
     }
   }
@@ -59,7 +70,7 @@ if (defined('RUN_MODE_ADMIN')) {
 if (is_array($_POST) && count($_POST) > 0) {
   $error = false;
   if (isset($_POST[$_SESSION['CSRFName']])) {
-    if ($_POST[$_SESSION['CSRFName']] != $_SESSION['CSRFToken']) {
+    if (!is_string($_POST[$_SESSION['CSRFName']]) || $_POST[$_SESSION['CSRFName']] !== $_SESSION['CSRFToken']) {
       $error = CSRF_TOKEN_MANIPULATION;
     }
   } elseif ($CSRFOptional !== true) {
@@ -67,7 +78,7 @@ if (is_array($_POST) && count($_POST) > 0) {
   }
   
   if ($error !== false) {
-    trigger_error($error."\n".print_r($_POST, true), E_USER_WARNING);
+    trigger_error($error."\n".implode(', ', array_keys($_POST)), E_USER_WARNING);
     unset($_POST);
     unset($_GET['action']);
     unset($_GET['saction']);

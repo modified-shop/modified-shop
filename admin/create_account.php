@@ -22,10 +22,12 @@
    --------------------------------------------------------------*/
 
   require ('includes/application_top.php');
+  require_once(DIR_FS_INC.'customers_account_locked.inc.php');
   
   require(DIR_WS_INCLUDES . 'get_states.php');
 
   require_once (DIR_FS_INC.'xtc_encrypt_password.inc.php');
+  require_once (DIR_FS_INC.'xtc_password_limits.inc.php');
   require_once (DIR_FS_INC.'xtc_create_password.inc.php');
   require_once (DIR_FS_INC.'xtc_get_geo_zone_code.inc.php');
   require_once (DIR_FS_INC.'xtc_php_mail.inc.php');
@@ -37,8 +39,11 @@
 
   $customers_statuses_array = xtc_get_customers_statuses();
   if (!isset($customers_password)) {
-    $customers_password_encrypted = xtc_RandomString(8);
-    $customers_password = xtc_encrypt_password($customers_password_encrypted);
+    $password_generated_length = max(8, (int)ENTRY_PASSWORD_MIN_LENGTH);
+    if (xtc_password_maximum() > 0) {
+      $password_generated_length = min($password_generated_length, xtc_password_maximum());
+    }
+    $customers_password_encrypted = xtc_RandomString($password_generated_length);
   }
 
   $error = false;
@@ -66,7 +71,8 @@
     $customers_email_address = xtc_db_prepare_input($_POST['customers_email_address']);
     $customers_telephone = xtc_db_prepare_input($_POST['customers_telephone']);
     $customers_fax = xtc_db_prepare_input($_POST['customers_fax']);
-    $customers_status_c = xtc_db_prepare_input($_POST['status']);
+    $customers_status_c = (isset($_POST['status']) && customers_admin_status_valid($_POST['status']))
+      ? (int)$_POST['status'] : (int)DEFAULT_CUSTOMERS_STATUS_ID;
     
     $default_address_id = xtc_db_prepare_input($_POST['default_address_id']);
     $entry_street_address = xtc_db_prepare_input($_POST['entry_street_address']);
@@ -77,25 +83,24 @@
     $entry_company = xtc_db_prepare_input($_POST['entry_company']);
 
     $customers_send_mail = xtc_db_prepare_input($_POST['customers_mail']);
-    $customers_password_encrypted = xtc_db_prepare_input($_POST['entry_password']);
-    $customers_password = xtc_encrypt_password($customers_password_encrypted);
+    $customers_password_encrypted = isset($_POST['entry_password']) && is_string($_POST['entry_password'])
+                                    ? xtc_db_prepare_input($_POST['entry_password'])
+                                    : null;
 
     $customers_mail_comments = xtc_db_prepare_input($_POST['mail_comments']);
 
     $payment_unallowed = implode(',', (isset($_POST['payment_unallowed']) && is_array($_POST['payment_unallowed']) ? $_POST['payment_unallowed'] : array()));
     $shipping_unallowed = implode(',', (isset($_POST['shipping_unallowed']) && is_array($_POST['shipping_unallowed']) ? $_POST['shipping_unallowed'] : array()));
 
-    if ($customers_password == '') {
-      $customers_password_encrypted =  xtc_RandomString(8);
-      $customers_password = xtc_encrypt_password($customers_password_encrypted);
-    }
-
     if (ACCOUNT_GENDER == 'true') {
       $customers_gender = xtc_db_prepare_input($_POST['customers_gender']);
     }
 
-    if (strlen($customers_password) < ENTRY_PASSWORD_MIN_LENGTH) {
+    $entry_password_length_errors = xtc_password_length_errors($customers_password_encrypted);
+    if (count($entry_password_length_errors) > 0) {
       $error = $entry_password_error = true;
+    } else {
+      $customers_password = xtc_encrypt_password($customers_password_encrypted);
     }
 
     if ($customers_send_mail != 'yes' && $customers_send_mail != 'no') {
@@ -242,6 +247,10 @@
       $error = $entry_email_address_exists = true;
     }
 
+    if ($customers_status_c === 0 && !customers_manage_admins()) {
+      $error = true;
+      $messageStack->add((defined('ERROR_CUSTOMERS_ADMIN_ACCOUNT') ? ERROR_CUSTOMERS_ADMIN_ACCOUNT : 'Accounts with admin status can only be changed by administrators with the right to manage admin rights.'), 'error');
+    }
     if ($error == false) {
       $sql_data_array = array (
           'customers_status' => $customers_status_c,
@@ -657,7 +666,9 @@ require (DIR_WS_INCLUDES.'head.php');
                       <td class="dataTableConfig col-single-right bg_notice<?php echo (($error == true && $entry_password_error == true) ? ' col-error' : ''); ?>">
                       <?php
                         echo xtc_draw_password_field('entry_password', isset($customers_password_encrypted)?$customers_password_encrypted:'', true, 'autocomplete="off" readonly="readonly" onfocus="this.removeAttribute(\'readonly\');" onblur="this.setAttribute(\'readonly\', \'readonly\');"');
-                        if ($error && $entry_password_error) echo '&nbsp;'.ENTRY_PASSWORD_ERROR;
+                        if ($error && $entry_password_error) {
+                          echo '&nbsp;'.implode('<br />', $entry_password_length_errors);
+                        }
                       ?>
                       </td>
                     </tr>

@@ -28,6 +28,103 @@
 <head>
   <meta http-equiv="Content-Type" content="text/html; charset=<?php echo $_SESSION['language_charset']; ?>">
   <title><?php echo TITLE; ?></title>
+<script type="text/javascript">
+<?php
+  require_once(DIR_FS_INC.'admin_write_guard.inc.php');
+  $admin_write_pages = admin_write_actions();
+  $admin_write_servers = array();
+  foreach (array('HTTP_SERVER', 'HTTPS_SERVER') as $server_name) {
+    if (defined($server_name)) {
+      $server = parse_url(constant($server_name));
+      if (isset($server['host'])) {
+        $admin_write_servers[] = strtolower($server['host']) . (isset($server['port']) ? ':'.$server['port'] : '');
+      }
+    }
+  }
+?>
+var adminWriteServers = <?php echo json_encode($admin_write_servers); ?>;
+var adminWriteActions = <?php echo json_encode($admin_write_pages); ?>;
+var adminWriteToken = <?php echo json_encode(admin_action_token()); ?>;
+function adminWritePage(link) {
+  return link.pathname.substring(link.pathname.lastIndexOf('/') + 1);
+}
+function adminWriteAddToken(form, link) {
+  if (Object.prototype.hasOwnProperty.call(adminWriteActions, adminWritePage(link)) &&
+      typeof adminWriteToken === 'string') {
+    var field = document.createElement('input');
+    field.type = 'hidden';
+    field.name = 'admin_write_token';
+    field.value = adminWriteToken;
+    form.appendChild(field);
+  }
+}
+function adminWriteLink(link) {
+  var page = adminWritePage(link);
+  if (!Object.prototype.hasOwnProperty.call(adminWriteActions, page) ||
+      (link.host !== window.location.host && adminWriteServers.indexOf(link.host) === -1) ||
+      link.pathname.substring(0, link.pathname.lastIndexOf('/') + 1) !==
+        window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)) {
+    return false;
+  }
+  var values = new URLSearchParams(link.search);
+  return adminWriteActions[page].indexOf(values.get('action')) !== -1 ||
+    (page === 'categories.php' && values.get('function') === 'delete');
+}
+document.addEventListener('click', function (event) {
+  if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey ||
+      event.shiftKey || event.altKey) {
+    return;
+  }
+  var link = event.target;
+  while (link && link.tagName !== 'A') {
+    link = link.parentNode;
+  }
+  if (link && adminWriteLink(link)) {
+    event.preventDefault();
+    postLink(link, event);
+  }
+});
+function postLink(link, e) {
+  if (e && e.stopPropagation) {
+    e.stopPropagation();
+  }
+  var folder = window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1);
+  var form = document.createElement('form');
+  form.method = 'post';
+  form.action = window.location.protocol + '//' + window.location.host + folder
+    + link.pathname.substring(link.pathname.lastIndexOf('/') + 1) + link.search;
+  <?php if (defined('CSRF_TOKEN_SYSTEM') && CSRF_TOKEN_SYSTEM == 'true' && isset($_SESSION['CSRFName'], $_SESSION['CSRFToken'])) { ?>
+  var input = document.createElement('input');
+  input.type = 'hidden';
+  input.name = <?php echo json_encode((string)$_SESSION['CSRFName']); ?>;
+  input.value = <?php echo json_encode((string)$_SESSION['CSRFToken']); ?>;
+  form.appendChild(input);
+  <?php } ?>
+  adminWriteAddToken(form, link);
+  document.body.appendChild(form);
+  form.submit();
+  return false;
+}
+function confirmPostLink(message, title, link, e) {
+  if (e && e.stopPropagation) {
+    e.stopPropagation();
+  }
+  if (typeof jQuery !== 'undefined' && typeof jQuery.confirm === 'function') {
+    jQuery.confirm({
+      title: title || 'Information',
+      content: message || ' ',
+      confirmButton: js_button_ok,
+      cancelButton: js_button_cancel,
+      columnClass: 'jalert-width',
+      animation: 'none',
+      confirm: function () { postLink(link); }
+    });
+    return false;
+  }
+  return window.confirm(message) && postLink(link);
+}
+</script>
+
   <meta http-equiv="pragma" content="no-cache">
   <link rel="shortcut icon" href="<?php echo ((is_dir(DIR_FS_ADMIN.DIR_WS_IMAGES.'favicon/') && is_file(DIR_FS_ADMIN.DIR_WS_IMAGES.'favicon/favicon.ico')) ? DIR_WS_IMAGES.'favicon/favicon.ico?v='.filemtime(DIR_FS_ADMIN.DIR_WS_IMAGES.'favicon/favicon.ico') : DIR_WS_IMAGES.'favicon.ico?v='.filemtime(DIR_FS_ADMIN.DIR_WS_IMAGES.'favicon.ico')); ?>" />
   <link rel="stylesheet" type="text/css" href="includes/stylesheet.css?v=<?php echo filemtime(DIR_FS_ADMIN.'includes/stylesheet.css'); ?>">  

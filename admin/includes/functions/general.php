@@ -34,6 +34,7 @@
    --------------------------------------------------------------*/
    
   defined( '_VALID_XTC' ) or die( 'Direct Access to this location is not allowed.' );
+  require_once(DIR_FS_INC.'parse_multi_language_html.inc.php');
 
   /**
    * clear_string()
@@ -292,7 +293,7 @@
           $products['products_price'] = xtc_round($products['products_price'] * ((100 + xtc_get_tax_rate($products['products_tax_class_id'])) / 100), PRICE_PRECISION);
         }
         $products_price = $add_price ? ' ('.trim($xtPrice->xtcFormat($products['products_price'],true)).')' : '';
-        $products_model = $add_model ? ' ['.TEXT_GLOBAL_PRODUCTS_MODEL.': '.$products['products_model'].']' : '';
+        $products_model = $add_model ? ' ['.TEXT_GLOBAL_PRODUCTS_MODEL.': '.htmlspecialchars((string)$products['products_model'], ENT_QUOTES | (defined('ENT_HTML5') ? ENT_HTML5 : 0), 'ISO-8859-1', false).']' : '';
         $select_string .= '<option value="'.$products['products_id'].'">'.$products['products_name'].$products_price.$products_model.'</option>';
       }
     }
@@ -415,7 +416,7 @@
       $select_string .= '<option value="'.$classes['tax_class_id'].'"';
       if ($selected == $classes['tax_class_id'])
         $select_string .= ' SELECTED';
-      $select_string .= '>'.parse_multi_language_value($classes['tax_class_title'], $_SESSION['language_code']).'</option>';
+      $select_string .= '>'.parse_multi_language_html($classes['tax_class_title'], $_SESSION['language_code']).'</option>';
     }
     $select_string .= '</select>';
     return $select_string;
@@ -440,7 +441,7 @@
       $select_string .= '<option value="'.$zones['geo_zone_id'].'"';
       if ($selected == $zones['geo_zone_id'])
         $select_string .= ' SELECTED';
-      $select_string .= '>'.parse_multi_language_value($zones['geo_zone_name'], $_SESSION['language_code']).'</option>';
+      $select_string .= '>'.parse_multi_language_html($zones['geo_zone_name'], $_SESSION['language_code']).'</option>';
     }
     $select_string .= '</select>';
     return $select_string;
@@ -1033,7 +1034,7 @@
                                        FROM ".TABLE_TAX_CLASS."
                                    ORDER BY sort_order, tax_class_id");
     while ($tax_class = xtc_db_fetch_array($tax_class_query)) {
-      $tax_class_array[] = array ('id' => $tax_class['tax_class_id'], 'text' => parse_multi_language_value($tax_class['tax_class_title'], $_SESSION['language_code']));
+      $tax_class_array[] = array ('id' => $tax_class['tax_class_id'], 'text' => parse_multi_language_html($tax_class['tax_class_title'], $_SESSION['language_code']));
     }
     return xtc_draw_pull_down_menu($name, $tax_class_array, $tax_class_id);
   }
@@ -1102,6 +1103,7 @@
    * @param string $key
    * @return
    */
+  require_once (DIR_FS_INC.'configuration_fields.inc.php');
   function xtc_cfg_select_option($select_array, $key_value, $key = '') {
     $string = '';
     $name = (($key) ? 'configuration['.$key.']' : 'configuration_value');
@@ -1109,8 +1111,9 @@
     if (count($select_array) > 2) {
       $option_array = array();
       for ($i = 0, $n = sizeof($select_array); $i < $n; $i++) {
+        $option = encode_htmlspecialchars((string)$select_array[$i], ENT_QUOTES);
         $option_array[] = array(
-          'id' => $select_array[$i],
+          'id' => $option,
           'text' => xtc_multi_lang_values($select_array[$i]),
         );
       }
@@ -1121,9 +1124,11 @@
       }
       $name_lower = (($key) ? 'cfg_so_k_'.strtolower($key) : 'cfg_so_k');
       for ($i = 0, $n = sizeof($select_array); $i < $n; $i++) {
-        $string .= '<input id="'.$name_lower.($i?"_$i":'').'" type="radio" name="'.$name.'" value="'.$select_array[$i].'"';
-        if ($key_value == $select_array[$i]) $string .= ' checked';
-        $string .= '><label for="'.$name_lower.($i?"_$i":'').'" class="'.($key_value == $select_array[$i]?'cfg_so_before ':'').'cfg_sov_'.strtolower($select_array[$i]).'">';
+        $option = encode_htmlspecialchars((string)$select_array[$i], ENT_QUOTES);
+        $checked = ((string)$key_value === (string)$option);
+        $string .= '<input id="'.$name_lower.($i?"_$i":'').'" type="radio" name="'.$name.'" value="'.$option.'"';
+        if ($checked) $string .= ' checked';
+        $string .= '><label for="'.$name_lower.($i?"_$i":'').'" class="'.($checked?'cfg_so_before ':'').'cfg_sov_'.strtolower($option).'">';
         $string .= xtc_multi_lang_values($select_array[$i]) . '</label>';
         if (NEW_SELECT_CHECKBOX != 'true') {
           $string .= '<br/>';
@@ -1132,6 +1137,7 @@
       if (NEW_SELECT_CHECKBOX == 'true') {
         $string .= '</span>';
       }
+      $string .= '<input type="hidden" name="cfg_radio['.(($key) ? encode_htmlspecialchars($key, ENT_QUOTES) : 'configuration_value').']" value="1">';
     }
     return $string;
   }
@@ -1349,7 +1355,10 @@
    * @param bool $restock
    * @return
    */
-  function xtc_reverse_order($order_id, $restock, $order_status_id, $activate = true) {
+  function xtc_reverse_order($order_id, $restock, $order_status_id, $activate = true, $revert = false) {
+    if ($revert === true && xtc_revert_order_bookings($order_id) === false) {
+      return false;
+    }
     if ($restock == 'on') {
       xtc_restock_order($order_id, $activate);
     }
@@ -1381,17 +1390,24 @@
    * @param mixed $source
    * @return
    */
-  function xtc_remove($source) {
+  function xtc_remove($source, $nested = false) {
     global $messageStack, $xtc_remove_error;
-    if (isset ($xtc_remove_error)) {
+    // an error of an entry in a folder has to survive the entries after it
+    if ($nested !== true) {
       $xtc_remove_error = false;
     }
-    if (is_dir($source)) {
+    // a link is removed itself, never the content of its target
+    if (is_link($source)) {
+      if (!@unlink($source) && !@rmdir($source)) {
+        $messageStack->add(sprintf(ERROR_FILE_NOT_REMOVEABLE, $source), 'error');
+        $xtc_remove_error = true;
+      }
+    } elseif (is_dir($source)) {
       $dir = dir($source);
       while ($file = $dir->read()) {
         if (($file != '.') && ($file != '..')) {
-          if (is_writeable($source.'/'.$file)) {
-            xtc_remove($source.'/'.$file);
+          if (is_link($source.'/'.$file) || is_writeable($source.'/'.$file)) {
+            xtc_remove($source.'/'.$file, true);
           } else {
             $messageStack->add(sprintf(ERROR_FILE_NOT_REMOVEABLE, $source.'/'.$file), 'error');
             $xtc_remove_error = true;
@@ -1399,16 +1415,13 @@
         }
       }
       $dir->close();
-      if (is_writeable($source)) {
-        rmdir($source);
-      } else {
-        $messageStack->add(sprintf(ERROR_DIRECTORY_NOT_REMOVEABLE, $source), 'error');
+      // a removal that fails is an error too
+      if (!is_writeable($source) || !@rmdir($source)) {
+        $messageStack->add(sprintf((defined('ERROR_DIRECTORY_NOT_REMOVEABLE') ? ERROR_DIRECTORY_NOT_REMOVEABLE : ERROR_FILE_NOT_REMOVEABLE), $source), 'error');
         $xtc_remove_error = true;
       }
     } else {
-      if (is_writeable($source)) {
-        unlink($source);
-      } else {
+      if (!is_writeable($source) || !@unlink($source)) {
         $messageStack->add(sprintf(ERROR_FILE_NOT_REMOVEABLE, $source), 'error');
         $xtc_remove_error = true;
       }
@@ -1441,7 +1454,7 @@
                                       WHERE tax_class_id = '".(int)$tax_class_id."'");
       if (xtc_db_num_rows($classes_query) > 0) {
         $classes = xtc_db_fetch_array($classes_query);
-        return parse_multi_language_value($classes['tax_class_title'], $_SESSION['language_code']);
+        return parse_multi_language_html($classes['tax_class_title'], $_SESSION['language_code']);
       }
     }
   }
@@ -1503,7 +1516,7 @@
                                       WHERE geo_zone_id = '".(int)$zone_class_id."'");
       if (xtc_db_num_rows($classes_query) > 0) {
         $classes = xtc_db_fetch_array($classes_query);
-        return parse_multi_language_value($classes['geo_zone_name'], $_SESSION['language_code']);
+        return parse_multi_language_html($classes['geo_zone_name'], $_SESSION['language_code']);
       }
     }
   }
@@ -1541,7 +1554,7 @@
     $zone_class_array = array (array ('id' => '0', 'text' => TEXT_NONE));
     $zone_class_query = xtc_db_query("select geo_zone_id, geo_zone_name from ".TABLE_GEO_ZONES." order by geo_zone_name");
     while ($zone_class = xtc_db_fetch_array($zone_class_query)) {
-      $zone_class_array[] = array ('id' => $zone_class['geo_zone_id'], 'text' => parse_multi_language_value($zone_class['geo_zone_name'], $_SESSION['language_code']));
+      $zone_class_array[] = array ('id' => $zone_class['geo_zone_id'], 'text' => parse_multi_language_html($zone_class['geo_zone_name'], $_SESSION['language_code']));
     }
     return xtc_draw_pull_down_menu($name, $zone_class_array, $zone_class_id);
   }
@@ -1990,13 +2003,18 @@
    */
   function xtc_cfg_checkbox_unallowed_module($module_type,$checkbox_name,$data,$name='')
   {
+    if (!in_array($module_type, array('payment', 'shipping'), true)) {
+      throw new InvalidArgumentException('Invalid module type');
+    }
+    require_once (DIR_FS_INC.'check_installed_modules.inc.php');
     $module_unallowed = array();
     $unallowed_module = '';
     $customers_status_module_unallowed = explode(',', $data);
     foreach ($customers_status_module_unallowed as $value) {
       $module_unallowed[] = $value;
     }
-    $module_const = constant('MODULE_'.strtoupper($module_type).'_INSTALLED');
+    $module_key = 'MODULE_'.strtoupper($module_type).'_INSTALLED';
+    $module_const = defined($module_key) ? check_installed_modules($module_key, constant($module_key)) : '';
     if (xtc_not_null($module_const)) {
       $module_array = explode(';', $module_const);
       for ($p=0, $x=sizeof($module_array); $p<$x; $p++) {
@@ -2005,7 +2023,8 @@
         }
         $module_name = substr($module_array[$p], 0,-4);
         $unallowed_module .= '<label>';
-        $unallowed_module .= xtc_draw_checkbox_field($checkbox_name.'[]', $module_name, (in_array($module_name, $module_unallowed) ? true : false)).constant('MODULE_'.strtoupper($module_type).'_'.strtoupper($module_name).'_TEXT_TITLE').' ('.$module_array[$p].')';
+        $module_title = 'MODULE_'.strtoupper($module_type).'_'.strtoupper($module_name).'_TEXT_TITLE';
+        $unallowed_module .= xtc_draw_checkbox_field(encode_htmlspecialchars($checkbox_name, ENT_QUOTES).'[]', $module_name, (in_array($module_name, $module_unallowed) ? true : false)).(defined($module_title) ? constant($module_title) : $module_name).' ('.$module_array[$p].')';
         $unallowed_module .= '</label><br>';
       }
     } else {
@@ -2060,12 +2079,24 @@
     }
     $checkboxes = '';
     $checkedboxes = (array) explode($separator, $checked);
-    $format_array =  (!is_array($format) && function_exists($format)) ? (array)$format() : (array)$format;
+    $list_function = is_string($format)
+                     && preg_match('/^(?:xtc_(?:get|cfg)_[A-Za-z0-9_]+|order_statuses)$/Di', $format)
+                     && function_exists($format);
+    if ($list_function) {
+      $reflection = new ReflectionFunction($format);
+      $list_function = $reflection->isUserDefined() && $reflection->getNumberOfRequiredParameters() == 0;
+    }
+    $format_array = ($list_function ? (array)call_user_func($format) : (array)$format);
         
     foreach ($format_array as $key => $value) {
       if (is_array($value)) {
         $key   = isset($value['id'])   ? $value['id']   : $key;
         $value = isset($value['text']) ? $value['text'] : $value;
+      }
+      $checkbox_checked = in_array(encode_htmlspecialchars((string)$key, ENT_QUOTES), $checkedboxes);
+      if (!$list_function) {
+        $key = encode_htmlspecialchars((string)$key, ENT_QUOTES);
+        $value = (is_scalar($value) ? encode_htmlspecialchars((string)$value, ENT_QUOTES) : '');
       }
       $checkboxes .= '<label>';
       $checkboxes .= xtc_draw_checkbox_field($name, $key, $checkbox_checked);
@@ -2164,7 +2195,7 @@
 
     $val_array = array();
     for ($i=0, $n=count($languages); $i<$n; $i++) {
-      $val_array[] = '<b>'.strtoupper($languages[$i]['code']).'</b>: '.parse_multi_language_value($key, $languages[$i]['code'], true);
+      $val_array[] = '<b>'.strtoupper($languages[$i]['code']).'</b>: '.encode_htmlspecialchars(parse_multi_language_value($key, $languages[$i]['code'], true));
     }
     
     return implode('<br/>', $val_array);
@@ -2208,7 +2239,7 @@
       case 'True': return CFG_TXT_YES; break;
       case 'false': return CFG_TXT_NO; break;
       case 'False': return CFG_TXT_NO; break;
-      default: return $value;
+      default: return encode_htmlspecialchars((string)$value, ENT_QUOTES);
     }
   }
 
@@ -2258,7 +2289,7 @@
                                     LIMIT 1");
     if (xtc_db_num_rows($content_query) > 0) {
       $content = xtc_db_fetch_array($content_query);
-      return $content['content_title'];
+      return encode_htmlspecialchars($content['content_title']);
     }
   }
 
@@ -2296,14 +2327,20 @@
     if ($handle = opendir($dir)) {
       while (false !== ($file = readdir($handle))) {
         if ($file != "." && $file != "..") {
-          if (is_dir($dir.$file)) {
+          if (is_dir($dir.$file) && !is_link($dir.$file)) {
             clear_dir($dir.$file, true);
             rmdir($dir.$file);
           } else {
             if (!$basefiles && in_array($file, $ignore_files)) {
               continue;
             }
-            unlink($dir.$file);
+            if (is_link($dir.$file)) {
+              if (!@unlink($dir.$file)) {
+                rmdir($dir.$file);
+              }
+            } else {
+              unlink($dir.$file);
+            }
           }
         }
       }
@@ -2657,7 +2694,7 @@
       $geo_zone_name = $geo_zone_id;
     } else {
       $zones = xtc_db_fetch_array($zones_query);
-      $geo_zone_name = parse_multi_language_value($zones['geo_zone_name'], $_SESSION['language_code']);
+      $geo_zone_name = parse_multi_language_html($zones['geo_zone_name'], $_SESSION['language_code']);
     }
     return $geo_zone_name;
   }

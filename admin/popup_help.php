@@ -14,12 +14,26 @@ define('RUN_MODE_ADMIN',true);
 @ini_set('display_errors', false);
 require('includes/configure.php');
 
-$valid_signs = '/[^\w\-]/';
-$_GET['lng'] = preg_replace($valid_signs, '', $_GET['lng']);
-$_GET['type'] = preg_replace($valid_signs, '', $_GET['type']);
-$_GET['modul'] = preg_replace($valid_signs, '', $_GET['modul']);
+foreach (array('lng', 'type', 'modul') as $parameter) {
+  if (!isset($_GET[$parameter]) || !is_string($_GET[$parameter])
+      || !preg_match('/\A[\w-]+\z/', $_GET[$parameter])) {
+    die( 'No help file found!' );
+  }
+}
 
-include(DIR_FS_LANGUAGES . $_GET['lng'] . '/modules/' . $_GET['type'] . '/' . $_GET['modul'] . '.php');
+$languages_dir = realpath(DIR_FS_LANGUAGES);
+if ($languages_dir === false) {
+  die( 'No help file found!' );
+}
+$languages_dir = rtrim($languages_dir, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR;
+$help_file = realpath($languages_dir.$_GET['lng'].'/modules/'.$_GET['type'].'/'.$_GET['modul'].'.php');
+
+if ($help_file === false || strpos($help_file, $languages_dir) !== 0
+    || substr($help_file, -4) !== '.php' || !is_file($help_file) || !is_readable($help_file)) {
+  die( 'No help file found!' );
+}
+
+include($help_file);
 
 if (defined(strtoupper('MODULE_'.$_GET['type'].'_'.str_ireplace('OT_','',$_GET['modul']).'_HELP_TEXT'))) {
   $const= constant(strtoupper('MODULE_'.$_GET['type'].'_'.str_ireplace('OT_','',$_GET['modul']).'_HELP_TEXT'));

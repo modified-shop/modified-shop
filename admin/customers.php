@@ -22,12 +22,15 @@
    --------------------------------------------------------------*/
 
   require ('includes/application_top.php');
+  require_once(DIR_FS_INC.'admin_form_posted.inc.php');
+  require_once(DIR_FS_INC.'customers_account_locked.inc.php');
   
   require(DIR_WS_INCLUDES . 'get_states.php');
 
   require_once (DIR_FS_INC.'xtc_validate_vatid_status.inc.php');
   require_once (DIR_FS_INC.'xtc_get_geo_zone_code.inc.php');
   require_once (DIR_FS_INC.'xtc_encrypt_password.inc.php');
+  require_once (DIR_FS_INC.'xtc_password_limits.inc.php');
   require_once (DIR_FS_INC.'xtc_js_lang.php');
   require_once (DIR_FS_INC.'ip_clearing.inc.php');
   require_once (DIR_FS_INC.'get_customers_gender.inc.php');
@@ -54,13 +57,27 @@
   $error = false;
   $entry_vat_error_text = '';
   $action = (isset($_GET['action']) ? $_GET['action'] : '');
+  if (isset($_GET['cID'])
+      && in_array($action, array('edit', 'update', 'delete_confirm_adressbook', 'update_default_adressbook'), true)
+      && customers_account_locked($_GET['cID'])) {
+    $messageStack->add_session((defined('ERROR_CUSTOMERS_ADMIN_ACCOUNT') ? ERROR_CUSTOMERS_ADMIN_ACCOUNT : 'Accounts with admin status can only be changed by administrators with the right to manage admin rights.'), 'warning');
+    xtc_redirect(xtc_href_link(FILENAME_CUSTOMERS, xtc_get_all_get_params(array('action', 'saction', 'edit', 'address_book_id', 'default'))));
+  }
+  if (in_array($action, array('new_order_confirm', 'delete_confirm_adressbook', 'update_default_adressbook', 'statusconfirm', 'deleteconfirm'), true)
+      && !admin_form_posted()) {
+    $messageStack->add_session((defined('ERROR_ADMIN_ACTION_TOKEN') ? ERROR_ADMIN_ACTION_TOKEN : 'The form has expired. Reload the page and try again.'), 'warning');
+    xtc_redirect(xtc_href_link(FILENAME_CUSTOMERS, xtc_get_all_get_params(array('action', 'address_book_id', 'default'))));
+  }
+
   $saction = (isset($_GET['saction']) ? $_GET['saction'] : '');
   $customers_id = (isset($_GET['cID']) ? (int)$_GET['cID'] : 0);
   $page = (isset($_GET['page']) ? (int)$_GET['page'] : 1);
 
   if (isset($_GET['special']) && $_GET['special'] == 'remove_memo') {
-    $mID = xtc_db_prepare_input($_GET['mID']);
-    xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS_MEMO." WHERE memo_id = '".(int)$mID."'");
+    if (admin_form_posted() && isset($_GET['mID'], $_GET['cID']) && !customers_account_locked($_GET['cID'])) {
+      $mID = xtc_db_prepare_input($_GET['mID']);
+      xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS_MEMO." WHERE memo_id = '".(int)$mID."' AND customers_id = '".(int)$_GET['cID']."'");
+    }
     xtc_redirect(xtc_href_link(FILENAME_CUSTOMERS, xtc_get_all_get_params(array('cID', 'action', 'special')).'cID='.$customers_id.'&action=edit'));
   }
 
@@ -71,6 +88,13 @@
   if ($action) {
     switch ($action) {
       case 'new_order_confirm':
+        if (!isset($_POST['shipping'], $_POST['payment'])
+            || !is_string($_POST['shipping'])
+            || !in_array($_POST['shipping'].'.php', explode(';', MODULE_SHIPPING_INSTALLED), true)
+            || !is_string($_POST['payment'])
+            || ($_POST['payment'] != 'no_payment' && !in_array($_POST['payment'].'.php', explode(';', MODULE_PAYMENT_INSTALLED), true))) {
+          xtc_redirect(xtc_href_link(FILENAME_CUSTOMERS, xtc_get_all_get_params(array('action'))));
+        }
         // customers
         $customers1_query = xtc_db_query("SELECT * FROM ".TABLE_CUSTOMERS." WHERE customers_id = '".$customers_id."'");
         $customers1 = xtc_db_fetch_array($customers1_query);
@@ -210,7 +234,10 @@
       case 'delete_confirm_adressbook' :
           xtc_db_query("DELETE FROM ".TABLE_ADDRESS_BOOK."
                               WHERE address_book_id = '".(int) $_GET['address_book_id']."'
-                                AND customers_id = '".$customers_id."'");
+                                AND customers_id = '".$customers_id."'
+                                AND NOT EXISTS (SELECT 1 FROM ".TABLE_CUSTOMERS."
+                                                 WHERE customers_id = '".(int)$customers_id."'
+                                                   AND customers_default_address_id = '".(int)$_GET['address_book_id']."')");
           xtc_redirect(xtc_href_link(FILENAME_CUSTOMERS, xtc_get_all_get_params(array ('cID', 'action', 'delete_confirm_adressbook')).'cID='.(int)$customers_id));
           break;
 
@@ -222,6 +249,9 @@
                                                WHERE address_book_id = '".(int) $_GET['default']."'
                                                  AND customers_id = '".$customers_id."'");
           $address_book_array = xtc_db_fetch_array($address_book_query);
+          if (!is_array($address_book_array)) {
+            xtc_redirect(xtc_href_link(FILENAME_CUSTOMERS, xtc_get_all_get_params(array('action', 'default')).'action=address_book'));
+          }
 
           if (ACCOUNT_GENDER != 'true') {
             unset($address_book_array['customers_gender']);
@@ -238,12 +268,21 @@
           break;
 
       case 'statusconfirm' :    
-        if (!isset($_POST['multi_customers_confirm']) && (int)$customers_id > 0) {
+        if (!isset($_POST['customers_status']) || !customers_admin_status_valid($_POST['customers_status'])
+            || ((int)$_POST['customers_status'] === 0 && !customers_manage_admins())) {
+          $messageStack->add_session((defined('ERROR_CUSTOMERS_ADMIN_ACCOUNT') ? ERROR_CUSTOMERS_ADMIN_ACCOUNT : 'Accounts with admin status can only be changed by administrators with the right to manage admin rights.'), 'warning');
+          break;
+        }
+        if (!isset($_POST['multi_customers_confirm']) && !isset($_POST['multi_customers_form']) && (int)$customers_id > 0) {
           $_POST['multi_customers_confirm'] = array($customers_id);
         }
         
         if (isset($_POST['multi_customers_confirm']) && is_array($_POST['multi_customers_confirm'])) {
-          foreach ($_POST['multi_customers_confirm'] as $customers_id) {
+          foreach (customers_admin_id_list($_POST['multi_customers_confirm']) as $customers_id) {
+            if (customers_account_locked($customers_id, true)) {
+              $messageStack->add_session((defined('ERROR_CUSTOMERS_ADMIN_ACCOUNT') ? ERROR_CUSTOMERS_ADMIN_ACCOUNT : 'Accounts with admin status can only be changed by administrators with the right to manage admin rights.'), 'warning');
+              continue;
+            }
             $error = false;
             $check_status_query = xtc_db_query("SELECT customers_firstname,
                                                        customers_lastname,
@@ -326,7 +365,8 @@
           $memo_text = xtc_db_prepare_input($_POST['memo_text']);
           $payment_unallowed = implode(',', (isset($_POST['payment_unallowed']) && is_array($_POST['payment_unallowed']) ? $_POST['payment_unallowed'] : array()));
           $shipping_unallowed = implode(',', (isset($_POST['shipping_unallowed']) && is_array($_POST['shipping_unallowed']) ? $_POST['shipping_unallowed'] : array()));
-          $password = xtc_db_prepare_input($_POST['customers_password']);
+          $password_post = isset($_POST['customers_password']) ? $_POST['customers_password'] : '';
+          $password = is_string($password_post) ? xtc_db_prepare_input($password_post) : null;
           /*
           $amount = xtc_db_prepare_input($_POST['amount']);
           if ($amount != '') {
@@ -357,10 +397,15 @@
             $entry_memo_text_error = true;
           }
           if ($error === false) {
+            $memo_stored = nl2br($memo_text);
+            if (strlen($memo_stored) > 65535) {
+              $memo_plain = preg_replace('#<br />(?=\n)#', '<br /> ', preg_replace('/\r\n|\n\r|\r/', "\n", $memo_text));
+              $memo_stored = ((strlen($memo_plain) > 65535) ? $memo_text : $memo_plain);
+            }
             $sql_data_array = array ('customers_id' => $customers_id,
                                      'memo_date' => date("Y-m-d"),
                                      'memo_title' => $memo_title,
-                                     'memo_text' => $memo_text,
+                                     'memo_text' => $memo_stored,
                                      'poster_id' => (int)$_SESSION['customer_id']
                                     );
             xtc_db_perform(TABLE_CUSTOMERS_MEMO, $sql_data_array);
@@ -529,7 +574,8 @@
             $entry_telephone_error = false;
           }
 
-          if (strlen($password) > 0 && strlen($password) < ENTRY_PASSWORD_MIN_LENGTH) {
+          $entry_password_length_errors = ($password === '' ? array() : xtc_password_length_errors($password));
+          if (count($entry_password_length_errors) > 0) {
             $error = true;
             $entry_password_error = true;
           } else {
@@ -569,10 +615,6 @@
 
             if ($password != '') {
               $sql_data_array['customers_password'] = xtc_encrypt_password($password);
-              $sql_data_array['customers_password_time'] = time();
-              if ($_SESSION['customer_id'] == $customers_id) {
-                $_SESSION['customer_time'] = $sql_data_array['customers_password_time'];
-              }
             }
             if (ACCOUNT_GENDER == 'true') {
               $sql_data_array['customers_gender'] = $customers_gender;
@@ -581,7 +623,20 @@
               $sql_data_array['customers_dob'] = xtc_date_raw($customers_dob);
             }
 
-            xtc_db_perform(TABLE_CUSTOMERS, $sql_data_array, 'update', "customers_id = '".$customers_id."' AND customers_default_address_id = '".$address_book_id."'");
+            require_once (DIR_FS_INC.'xtc_password_time_update.inc.php');
+            $own_account = ((int)$_SESSION['customer_id'] === (int)$customers_id);
+            $account_condition = "customers_default_address_id = '".(int)$address_book_id."'";
+            if ($own_account) {
+              $account_condition .= " AND customers_password_time = '".(isset($_SESSION['customer_time']) ? (int)$_SESSION['customer_time'] : 0)."'";
+            }
+            $new_version = xtc_customer_profile_update($customers_id, $sql_data_array, $account_condition);
+            if ($new_version === false) {
+              $messageStack->add(ERROR_CUSTOMERS_ACCOUNT_UPDATE, 'error');
+              break;
+            }
+            if ($own_account && is_int($new_version) && $new_version > 0) {
+              $_SESSION['customer_time'] = $new_version;
+            }
 
             xtc_db_query("UPDATE ".TABLE_CUSTOMERS_INFO."
                              SET customers_info_date_account_last_modified = now()
@@ -617,7 +672,12 @@
           } else {
             xtc_db_perform(TABLE_ADDRESS_BOOK, $sql_data_array, 'update', "customers_id = '".$customers_id."' AND address_book_id = '".xtc_db_input($address_book_id)."'");
           }
-          xtc_redirect(xtc_href_link(FILENAME_CUSTOMERS, xtc_get_all_get_params(array ('cID', 'action', 'saction', 'edit')).'cID='.$customers_id.(($saction) ? '&action=address_book' : '')));
+          if (isset($own_account) && $own_account && $new_version === 0) {
+            // Render the saved record while this session can still display the notice.
+            $messageStack->add(WARNING_CUSTOMERS_OWN_SESSION_VERSION, 'warning');
+          } else {
+            xtc_redirect(xtc_href_link(FILENAME_CUSTOMERS, xtc_get_all_get_params(array ('cID', 'action', 'saction', 'edit')).'cID='.$customers_id.(($saction) ? '&action=address_book' : '')));
+          }
 
         }  elseif ($error == true) {
 
@@ -637,12 +697,16 @@
         break;
 
       case 'deleteconfirm' :
-        if (!isset($_POST['multi_customers_confirm']) && (int)$customers_id > 0) {
+        if (!isset($_POST['multi_customers_confirm']) && !isset($_POST['multi_customers_form']) && (int)$customers_id > 0) {
           $_POST['multi_customers_confirm'] = array($customers_id);
         }
         
         if (isset($_POST['multi_customers_confirm']) && is_array($_POST['multi_customers_confirm'])) {
-          foreach ($_POST['multi_customers_confirm'] as $customers_id) {
+          foreach (customers_admin_id_list($_POST['multi_customers_confirm']) as $customers_id) {
+            if (customers_account_locked($customers_id, true)) {
+              $messageStack->add_session((defined('ERROR_CUSTOMERS_ADMIN_ACCOUNT') ? ERROR_CUSTOMERS_ADMIN_ACCOUNT : 'Accounts with admin status can only be changed by administrators with the right to manage admin rights.'), 'warning');
+              continue;
+            }
             if (isset($_POST['delete_reviews']) && $_POST['delete_reviews'] == 'on') {
               $reviews_query = xtc_db_query("SELECT reviews_id FROM ".TABLE_REVIEWS." WHERE customers_id = '".$customers_id."'");
               while ($reviews = xtc_db_fetch_array($reviews_query)) {

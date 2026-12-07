@@ -28,6 +28,11 @@
 
 
   require('includes/application_top.php');
+  require_once(DIR_FS_INC.'admin_form_posted.inc.php');
+  if (isset($_GET['action']) && in_array($_GET['action'], array('releaseconfirm', 'deleteconfirm'), true) && !admin_form_posted()) {
+    $messageStack->add_session((defined('ERROR_ADMIN_ACTION_TOKEN') ? ERROR_ADMIN_ACTION_TOKEN : 'The form has expired. Reload the page and try again.'), 'warning');
+    xtc_redirect(xtc_href_link('gv_queue.php', xtc_get_all_get_params(array('action', 'gid', 'uid', 'cID', 'cid'))));
+  }
   
   //display per page
   $cfg_max_display_results_key = 'MAX_DISPLAY_GV_QUEUE_RESULTS';
@@ -192,7 +197,7 @@
                     echo '<tr class="dataTableRow" onmouseover="this.className=\'dataTableRowOver\';this.style.cursor=\'pointer\'" onmouseout="this.className=\'dataTableRow\'" onclick="document.location.href=\'' . xtc_href_link('gv_queue.php', xtc_get_all_get_params(array('gid', 'action')) . 'gid=' . $gv_list['unique_id']) . '\'">' . "\n";
                   }
                   ?>
-                <td class="dataTableContent"><?php echo $gv_list['customers_firstname'] . ' ' . $gv_list['customers_lastname']; ?></td>
+                <td class="dataTableContent"><?php echo encode_htmlspecialchars($gv_list['customers_firstname'] . ' ' . $gv_list['customers_lastname']); ?></td>
                 <td class="dataTableContent txta-c"><?php echo $gv_list['order_id']; ?></td>
                 <td class="dataTableContent txta-r"><?php echo $currencies->format($gv_list['amount']); ?></td>
                 <td class="dataTableContent txta-r"><?php echo xtc_datetime_short($gv_list['date_created']); ?></td>

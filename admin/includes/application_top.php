@@ -73,6 +73,13 @@ require (DIR_FS_CATALOG.DIR_WS_CLASSES.'inputfilter.php');
 $inputfilter = new Inputfilter();
 $_GET = $inputfilter->validate($_GET);
 $_POST = $inputfilter->validate($_POST);
+if (!empty($_POST)) {
+  require_once(DIR_FS_INC.'xtc_filter_admin_content.inc.php');
+  $active_content_removed = false;
+  xtc_filter_admin_content_fields($_POST, $active_content_removed);
+  if (!empty($_REQUEST)) xtc_filter_admin_content_fields($_REQUEST, $active_content_removed);
+}
+
 $_REQUEST = $inputfilter->validate($_REQUEST);
 
 // auto include
@@ -151,7 +158,7 @@ while ($configuration = xtc_db_fetch_array($configuration_query)) {
 
 foreach(auto_include(DIR_FS_ADMIN.'includes/extra/application_top/application_top_begin/','php') as $file) require ($file);
 
-define('FILENAME_IMAGEMANIPULATOR', IMAGE_MANIPULATOR);
+define('FILENAME_IMAGEMANIPULATOR', (defined('IMAGE_MANIPULATOR') ? IMAGE_MANIPULATOR : 'image_manipulator.php'));
 
 // set the top level domains
 $http_domain_arr = xtc_get_top_level_domain(HTTP_SERVER);
@@ -181,10 +188,7 @@ require(DIR_WS_FUNCTIONS . 'sessions.php');
 // check the Agent
 include (DIR_FS_CATALOG.DIR_WS_MODULES.'set_session_and_cookie_parameters.php');
 
-// verify the ssl_session_id if the feature is enabled
-// verify the browser user agent if the feature is enabled
-// verify the IP address if the feature is enabled
-include (DIR_FS_CATALOG.DIR_WS_MODULES.'verify_session.php');
+
 
 // set the language
 include (DIR_FS_CATALOG.DIR_WS_MODULES.'set_language_sessions.php');
@@ -194,6 +198,35 @@ require(DIR_WS_FUNCTIONS . 'general.php');
 
 // define our general functions used application-wide
 require(DIR_WS_FUNCTIONS . 'html_output.php');
+
+// verify the ssl_session_id if the feature is enabled
+// verify the browser user agent if the feature is enabled
+// verify the IP address if the feature is enabled
+include (DIR_FS_CATALOG.DIR_WS_MODULES.'verify_session.php');
+
+require_once(DIR_FS_INC.'admin_settings_validation.inc.php');
+if (!admin_setting_language_files($_SESSION['language'], true)) {
+  $admin_language_query = xtc_db_query("SELECT languages_id, code, directory, language_charset
+                                         FROM ".TABLE_LANGUAGES."
+                                     ORDER BY (code = '".xtc_db_input(DEFAULT_LANGUAGE)."') DESC, status_admin DESC, sort_order");
+  while ($admin_language = xtc_db_fetch_array($admin_language_query)) {
+    if (admin_setting_language_files($admin_language['directory'], true)) {
+      if (!isset($_SESSION['language_shop'])) {
+        $_SESSION['language_shop'] = (int)$_SESSION['languages_id'];
+      }
+      $_SESSION['language'] = $admin_language['directory'];
+      $_SESSION['languages_id'] = $admin_language['languages_id'];
+      $_SESSION['language_charset'] = $admin_language['language_charset'];
+      $_SESSION['language_code'] = $admin_language['code'];
+      if (function_exists('set_session_charset')) {
+        set_session_charset();
+      } else {
+        @ini_set('default_charset', $_SESSION['language_charset']);
+      }
+      break;
+    }
+  }
+}
 
 // include the language translations
 require_once(DIR_FS_LANGUAGES . $_SESSION['language'] . '/admin/'.$_SESSION['language'] . '.php');
@@ -229,6 +262,11 @@ $messageStack = new messageStack();
 // verfiy CSRF Token
 if (CSRF_TOKEN_SYSTEM == 'true') {
   require_once(DIR_FS_INC . 'csrf_token.inc.php');
+}
+
+require_once(DIR_FS_INC.'admin_action_rule.inc.php');
+if (admin_action_rule($PHP_SELF) !== true) {
+  $messageStack->add((defined('ERROR_ADMIN_ACTION_TOKEN') ? ERROR_ADMIN_ACTION_TOKEN : 'The form has expired. Reload the page and try again.'), 'warning');
 }
 
 // split-page-results

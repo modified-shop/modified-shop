@@ -456,7 +456,7 @@
                                 <tr class="dataTableRow" onMouseOver="this.className='dataTableRowOver';this.style.cursor='pointer'" onMouseOut="this.className='dataTableRow'">
                                   <td class="dataTableContent">&nbsp;</td>
                                   <td class="dataTableContent txta-l">
-                                    <a href="<?php echo xtc_catalog_href_link("product_info.php?products_id=" . $info[$i]['pid']) ?>" target="_blank"><?php echo ((xtc_not_null($info[$i]['pmodel'])) ? $info[$i]['pmodel'].' : ' : '').$info[$i]['pname']; ?></a>
+                                    <a href="<?php echo xtc_catalog_href_link("product_info.php?products_id=" . $info[$i]['pid']) ?>" target="_blank"><?php echo ((xtc_not_null($info[$i]['pmodel'])) ? htmlspecialchars((string)$info[$i]['pmodel'], ENT_NOQUOTES | (defined('ENT_HTML5') ? ENT_HTML5 : 0), 'ISO-8859-1', false).' : ' : '').$info[$i]['pname']; ?></a>
                                     <?php
                                     if (is_array($info[$i]['attr'])) {
                                       foreach ($info[$i]['attr'] as $attr) {

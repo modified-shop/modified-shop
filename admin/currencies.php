@@ -44,14 +44,28 @@
 
     case 'insert':
     case 'save':
-      $title = xtc_db_prepare_input($_POST['title']);
-      $code = xtc_db_prepare_input($_POST['code']);
-      $symbol_left = xtc_db_prepare_input($_POST['symbol_left']);
-      $symbol_right = xtc_db_prepare_input($_POST['symbol_right']);
-      $decimal_point = xtc_db_prepare_input($_POST['decimal_point']);
-      $thousands_point = xtc_db_prepare_input($_POST['thousands_point']);
-      $decimal_places = xtc_db_prepare_input($_POST['decimal_places']);
-      $value = xtc_db_prepare_input($_POST['value']);
+      $title = strip_tags(isset($_POST['title']) && is_string($_POST['title']) ? xtc_db_prepare_input($_POST['title']) : '');
+      require_once(DIR_FS_INC.'xtc_input_validation.inc.php');
+      require_once(DIR_FS_INC.'admin_settings_validation.inc.php');
+      $settings_saved = (isset($_GET['action']) && $_GET['action'] === 'save');
+      $settings_id = ($settings_saved && isset($_GET['cID'])) ? (int)$_GET['cID'] : 0;
+      $settings_row = false;
+      if ($settings_saved) {
+        $settings_query = xtc_db_query("SELECT code FROM ".TABLE_CURRENCIES." WHERE currencies_id = '".$settings_id."'");
+        $settings_row = xtc_db_fetch_array($settings_query);
+      }
+      $code = admin_setting_input('code');
+      $settings_error = admin_setting_code_error($code, is_array($settings_row) ? $settings_row['code'] : false, TABLE_CURRENCIES, 'currencies_id', $settings_id, 'char');
+      if ($settings_error !== '') {
+        $messageStack->add_session($settings_error, 'error');
+        xtc_redirect(xtc_href_link(FILENAME_CURRENCIES, 'page='.(isset($_GET['page']) ? (int)$_GET['page'] : 1).($settings_saved ? '&cID='.$settings_id.'&action=edit' : '&action=new')));
+      }
+      $symbol_left = admin_setting_input('symbol_left');
+      $symbol_right = admin_setting_input('symbol_right');
+      $decimal_point = strip_tags(isset($_POST['decimal_point']) && is_string($_POST['decimal_point']) ? xtc_db_prepare_input($_POST['decimal_point']) : '');
+      $thousands_point = strip_tags(isset($_POST['thousands_point']) && is_string($_POST['thousands_point']) ? xtc_db_prepare_input($_POST['thousands_point']) : '');
+      $decimal_places = admin_setting_input('decimal_places');
+      $value = admin_setting_input('value');
       
       $sql_data_array = array(
         'title' => $title,
@@ -65,11 +79,17 @@
       );
 
       if ($action == 'insert') {
-        xtc_db_perform(TABLE_CURRENCIES, $sql_data_array);
+        if (!xtc_db_perform(TABLE_CURRENCIES, $sql_data_array)) {
+          $messageStack->add_session('The setting was not saved.', 'error');
+          xtc_redirect(xtc_href_link(FILENAME_CURRENCIES, 'page='.(isset($_GET['page']) ? (int)$_GET['page'] : 1).($settings_saved ? '&cID='.$settings_id.'&action=edit' : '&action=new')));
+        }
         $currency_id = xtc_db_insert_id();
       } elseif ($action == 'save') {
         $currency_id = (int)$_GET['cID'];
-        xtc_db_perform(TABLE_CURRENCIES, $sql_data_array, 'update', "currencies_id = '" . (int)$currency_id . "'");
+        if (!xtc_db_perform(TABLE_CURRENCIES, $sql_data_array, 'update', "currencies_id = '" . (int)$currency_id . "'")) {
+          $messageStack->add_session('The setting was not saved.', 'error');
+          xtc_redirect(xtc_href_link(FILENAME_CURRENCIES, 'page='.(isset($_GET['page']) ? (int)$_GET['page'] : 1).($settings_saved ? '&cID='.$settings_id.'&action=edit' : '&action=new')));
+        }
       }
 
       if (isset($_POST['default']) && ($_POST['default'] == 'on')) {
@@ -196,9 +216,9 @@
                     <td class="dataTableContent txta-r">
                       <?php
                       if ($currency['status'] == '1') {
-                        echo xtc_image(DIR_WS_IMAGES . 'icon_status_green.gif', IMAGE_ICON_STATUS_GREEN, 12, 12, 'style="margin-left: 5px;"') . '<a href="' . xtc_href_link(FILENAME_CURRENCIES, xtc_get_all_get_params(array('page', 'action', 'cID')) . 'action=setcflag&flag=0&cID=' . $currency['currencies_id'] . '&page='.$page) . '">' . xtc_image(DIR_WS_IMAGES . 'icon_status_red_light.gif', IMAGE_ICON_STATUS_RED_LIGHT, 12, 12, 'style="margin-left: 5px;"') . '</a>';
+                        echo xtc_image(DIR_WS_IMAGES . 'icon_status_green.gif', IMAGE_ICON_STATUS_GREEN, 12, 12, 'style="margin-left: 5px;"') . '<a onclick="return postLink(this, event)" href="' . xtc_href_link(FILENAME_CURRENCIES, xtc_get_all_get_params(array('page', 'action', 'cID')) . 'action=setcflag&flag=0&cID=' . $currency['currencies_id'] . '&page='.$page) . '">' . xtc_image(DIR_WS_IMAGES . 'icon_status_red_light.gif', IMAGE_ICON_STATUS_RED_LIGHT, 12, 12, 'style="margin-left: 5px;"') . '</a>';
                       } else {
-                        echo '<a href="' . xtc_href_link(FILENAME_CURRENCIES, xtc_get_all_get_params(array('page', 'action', 'cID')) . 'action=setcflag&flag=1&cID=' . $currency['currencies_id'].'&page='.$page) . '">' . xtc_image(DIR_WS_IMAGES . 'icon_status_green_light.gif', IMAGE_ICON_STATUS_GREEN_LIGHT, 12, 12, 'style="margin-left: 5px;"') . '</a>' . xtc_image(DIR_WS_IMAGES . 'icon_status_red.gif', IMAGE_ICON_STATUS_RED, 12, 12, 'style="margin-left: 5px;"');
+                        echo '<a onclick="return postLink(this, event)" href="' . xtc_href_link(FILENAME_CURRENCIES, xtc_get_all_get_params(array('page', 'action', 'cID')) . 'action=setcflag&flag=1&cID=' . $currency['currencies_id'].'&page='.$page) . '">' . xtc_image(DIR_WS_IMAGES . 'icon_status_green_light.gif', IMAGE_ICON_STATUS_GREEN_LIGHT, 12, 12, 'style="margin-left: 5px;"') . '</a>' . xtc_image(DIR_WS_IMAGES . 'icon_status_red.gif', IMAGE_ICON_STATUS_RED, 12, 12, 'style="margin-left: 5px;"');
                       }
                       ?>
                     </td>

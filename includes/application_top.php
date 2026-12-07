@@ -28,11 +28,6 @@
    Released under the GNU General Public License
    ---------------------------------------------------------------------------------------*/
 
-// xss secure
-if (is_file('includes/xss_secure.php')) {
-  include_once ('includes/xss_secure.php');
-}
-
 // start the timer for the page parse time log
 defined('PAGE_PARSE_START_TIME') OR define('PAGE_PARSE_START_TIME', microtime(true));
 
@@ -45,6 +40,11 @@ if (file_exists('includes/local/configure.php')) {
   include_once ('includes/local/configure.php');
 } else {
   include_once ('includes/configure.php');
+}
+
+// xss secure, after configuration so trusted proxies and XSS options apply
+if (is_file('includes/xss_secure.php')) {
+  include_once ('includes/xss_secure.php');
 }
 
 // call Installer
@@ -164,6 +164,11 @@ require_once (DIR_FS_INC.'xtc_gv_account_update.inc.php');
 require_once (DIR_FS_INC.'xtc_get_tax_rate_from_desc.inc.php');
 require_once (DIR_FS_INC.'xtc_get_tax_rate.inc.php');
 require_once (DIR_FS_INC.'xtc_input_validation.inc.php');
+
+// Links and redirects may use the path before resolving the product.
+if (isset($_GET['cPath'])) {
+  $_GET['cPath'] = is_string($_GET['cPath']) ? xtc_input_validation($_GET['cPath'], 'cPath', '') : '';
+}
 require_once (DIR_FS_INC.'xtc_js_lang.php');
 require_once (DIR_FS_INC.'xtc_backup_restore_configuration.php');
 require_once (DIR_FS_INC.'xtc_hide_session_id.inc.php');
@@ -197,6 +202,9 @@ if(!defined('SECURITY_CODE_LENGTH')) {
 function CacheCheck() {
   if (USE_CACHE == 'false'
       || !isset($_COOKIE['MODsid'])
+      // Links and forms can contain the active session id when cookies are optional.
+      || (SESSION_FORCE_COOKIE_USE == 'False'
+          && !empty($GLOBALS['session_started']))
       || (isset($GLOBALS['disable_smarty_cache']) 
           && $GLOBALS['disable_smarty_cache'] === true
           )

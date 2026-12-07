@@ -25,6 +25,11 @@
   if (isset($_GET['action'])) {
     switch ($_GET['action']) {
       case 'save':
+        if (!isset($_SERVER['REQUEST_METHOD']) || $_SERVER['REQUEST_METHOD'] !== 'POST'
+            || !isset($_POST['admin_action_token']) || !admin_action_token($_POST['admin_action_token'])) {
+          $messageStack->add_session((defined('ERROR_ADMIN_ACTION_TOKEN') ? ERROR_ADMIN_ACTION_TOKEN : 'The form has expired. Reload the page and try again.'), 'warning');
+          xtc_redirect(xtc_href_link(FILENAME_ACCOUNTING, xtc_get_all_get_params(array('action')), 'NONSSL'));
+        }
 
         // reset values before writing
         $admin_access = get_admin_access($_GET['cID']);
@@ -37,32 +42,43 @@
           if ($field['Field'] != 'customers_id') {
             $access_fields[] = $field['Field'];
             xtc_db_query("UPDATE ".TABLE_ADMIN_ACCESS."
-                             SET ".$field['Field']." = '0'
+                             SET `".str_replace("`", "``", $field['Field'])."` = '0'
                            WHERE customers_id = '".(int)$_GET['cID']."'");
           }
         }
 
-        if (isset($_POST['access'])) foreach($_POST['access'] as $key){
+        if (isset($_POST['access']) && is_array($_POST['access'])) foreach ($_POST['access'] as $key) {
+          if (!in_array($key, $access_fields, true)) {
+            continue;
+          }
           xtc_db_query("UPDATE ".TABLE_ADMIN_ACCESS."
-                           SET ".$key." = '1'
+                           SET `".str_replace("`", "``", $key)."` = '1'
                          WHERE customers_id = '".(int)$_GET['cID']."'");
         }
         xtc_redirect(xtc_href_link(FILENAME_CUSTOMERS, xtc_get_all_get_params(array('cID','action')).'cID=' . (int)$_GET['cID'], 'NONSSL'));
         break;
 
       case 'new':
-        $new_field = xtc_db_prepare_input($_POST['admin_access_new']);
+        if (!isset($_SERVER['REQUEST_METHOD']) || $_SERVER['REQUEST_METHOD'] !== 'POST'
+            || !isset($_POST['admin_action_token']) || !admin_action_token($_POST['admin_action_token'])) {
+          $messageStack->add_session((defined('ERROR_ADMIN_ACTION_TOKEN') ? ERROR_ADMIN_ACTION_TOKEN : 'The form has expired. Reload the page and try again.'), 'warning');
+          xtc_redirect(xtc_href_link(FILENAME_ACCOUNTING, xtc_get_all_get_params(array('action')), 'NONSSL'));
+        }
+        $new_field = (isset($_POST['admin_access_new']) && is_string($_POST['admin_access_new'])) ? xtc_db_prepare_input($_POST['admin_access_new']) : '';
+        if (!preg_match('/^[a-zA-Z0-9_]{1,64}$/D', $new_field)) {
+          $new_field = '';
+        }
         $exists = false;
         $fields = xtc_db_query("SHOW COLUMNS FROM `".TABLE_ADMIN_ACCESS."` FROM `".DB_DATABASE."`");
         while ($field = xtc_db_fetch_array($fields)) {
-          if ($field == $new_field) {
+          if (strcasecmp($field['Field'], $new_field) == 0) {
             $exists = true;
           }
         }
         if ($exists === false && $new_field != '') {
-          xtc_db_query("ALTER TABLE ".TABLE_ADMIN_ACCESS." ADD ".$new_field." INT(1) NOT NULL DEFAULT 0;");
+          xtc_db_query("ALTER TABLE ".TABLE_ADMIN_ACCESS." ADD `".str_replace("`", "``", $new_field)."` INT(1) NOT NULL DEFAULT 0;");
           xtc_db_query("UPDATE ".TABLE_ADMIN_ACCESS."
-                           SET ".$new_field." = '1'
+                           SET `".str_replace("`", "``", $new_field)."` = '1'
                          WHERE customers_id = '1'");
         }
         xtc_redirect(xtc_href_link(FILENAME_ACCOUNTING, xtc_get_all_get_params(array('cID','action')).'cID=' . (int)$_GET['cID'], 'NONSSL'));
@@ -186,7 +202,7 @@ require (DIR_WS_INCLUDES.'head.php');
     <!-- body_text //-->
     <td class="boxCenter" width="100%" valign="top">
       <div class="div_box mrg5">
-        <div class="pageHeading pdg2"><?php echo TEXT_ACCOUNTING.' '.$allow_edit['customers_lastname'].' '.$allow_edit['customers_firstname'] . ' ['. (int)$_GET['cID'] .']'; ?>
+        <div class="pageHeading pdg2"><?php echo TEXT_ACCOUNTING.' '.encode_htmlspecialchars($allow_edit['customers_lastname'].' '.$allow_edit['customers_firstname']) . ' ['. (int)$_GET['cID'] .']'; ?>
           <div class="main flt-r"><?php echo xtc_draw_checkbox_field('complete', false) . ' ' . BUTTON_SET; ?></div>
         </div>
         <?php if ($_GET['cID'] == '1') { ?>
@@ -195,7 +211,7 @@ require (DIR_WS_INCLUDES.'head.php');
         </div>
         <?php } ?>
         <br/>
-        <?php echo xtc_draw_form('accounting', FILENAME_ACCOUNTING, xtc_get_all_get_params(array('action'))  . 'action=new', 'post',  $confirm_submit);?>
+        <?php echo xtc_draw_form('accounting', FILENAME_ACCOUNTING, xtc_get_all_get_params(array('action'))  . 'action=new', 'post',  $confirm_submit) . xtc_draw_hidden_field('admin_action_token', admin_action_token());?>
           <table class="tableBoxCenter collapse">
             <tr class="dataTableHeadingRow">
               <td class="dataTableHeadingContent" style="vertical-align:middle;"><?php echo TEXT_ACCESS . ' ' . BUTTON_INSERT; ?></td>

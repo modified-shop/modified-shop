@@ -54,6 +54,10 @@ class categories {
   // deletes an array of categories, with products
   // makes use of remove_category, remove_product
   function remove_categories($category_id) {
+    if (!is_scalar($category_id) || !ctype_digit((string)$category_id) || (int)$category_id < 1) {
+      return;
+    }
+    $category_id = (int)$category_id;
     $categories = xtc_get_category_tree($category_id, '', '0', '', true);
     $products = array();
     $products_delete = array();
@@ -158,8 +162,8 @@ class categories {
     $sql_data_array = array(
       'sort_order' => xtc_db_prepare_input($categories_data['sort_order']),
       'categories_status' => xtc_db_prepare_input($categories_data['status']),
-      'products_sorting' => xtc_db_prepare_input($categories_data['products_sorting']),
-      'products_sorting2' => xtc_db_prepare_input($categories_data['products_sorting2']),
+      'products_sorting' => ((isset($categories_data['products_sorting']) && is_string($categories_data['products_sorting']) && preg_match('/^([a-z0-9_]+\.)?[a-z0-9_]+$/iD', $categories_data['products_sorting'])) ? $categories_data['products_sorting'] : ''),
+      'products_sorting2' => ((isset($categories_data['products_sorting2']) && is_string($categories_data['products_sorting2']) && in_array(strtoupper($categories_data['products_sorting2']), array('ASC', 'DESC'), true)) ? strtoupper($categories_data['products_sorting2']) : ''),
       'categories_template' => xtc_db_prepare_input($categories_data['categories_template']),
       'listing_template' => xtc_db_prepare_input($categories_data['listing_template'])
     );
@@ -481,8 +485,9 @@ class categories {
                                                   AND products_id != '".(int)$product_id."'");
       $duplicate_content = xtc_db_fetch_array($duplicate_content_query);
       if ($duplicate_content['total'] == 0) {
-         if (is_file(DIR_FS_DOCUMENT_ROOT.'media/products/'.$product_content['content_file'])) {
-           unlink(DIR_FS_DOCUMENT_ROOT.'media/products/'.$product_content['content_file']);
+         require_once (DIR_FS_INC.'get_content_file_path.inc.php');
+         if (get_content_file_path($product_content['content_file'], 'products', 'file') !== false) {
+           unlink(DIR_FS_CATALOG.'media/products/'.$product_content['content_file']);
          }
       }
       //delete DB-Entry
@@ -1203,7 +1208,7 @@ class categories {
       'products_status' => $status,
       'products_last_modified' => 'now()'
     );
-    xtc_db_perform(TABLE_PRODUCTS, $sql_data_array, 'update', "products_id = '".$products_id."'");                       
+    xtc_db_perform(TABLE_PRODUCTS, $sql_data_array, 'update', "products_id = '".(int)$products_id."'");                       
   }
 
 
@@ -1213,7 +1218,7 @@ class categories {
       'products_startpage' => $status,
       'products_last_modified' => 'now()'
     );
-    xtc_db_perform(TABLE_PRODUCTS, $sql_data_array, 'update', "products_id = '".$products_id."'");                       
+    xtc_db_perform(TABLE_PRODUCTS, $sql_data_array, 'update', "products_id = '".(int)$products_id."'");                       
   }
 
 
@@ -1277,42 +1282,44 @@ class categories {
 
 
   function edit_cross_sell($cross_data) {
-    if (isset($cross_data['special']) && $cross_data['special'] == 'add_entries') {
-      if (isset ($cross_data['ids'])) {
-        foreach ($cross_data['ids'] AS $pID) {
-          $sql_data_array = array(
-            'products_id' => $cross_data['current_product_id'], 
-            'xsell_id' => $pID,
-            'products_xsell_grp_name_id' => $cross_data['group_name'][$pID]
-          );
-          // check if product is already linked
-          $check_query = xtc_db_query("SELECT * 
-                                         FROM ".TABLE_PRODUCTS_XSELL." 
-                                        WHERE products_id = '".$cross_data['current_product_id']."' 
-                                          AND xsell_id = '".$pID."'");
-          if (xtc_db_num_rows($check_query) < 1) {
-            xtc_db_perform(TABLE_PRODUCTS_XSELL, $sql_data_array);
-          }
+    $product_id = (int)$cross_data['current_product_id'];
+    if ($product_id < 1 || !in_array($cross_data['special'], array('edit', 'add_entries'), true)) {
+      return;
+    }
+    $ids = (isset($cross_data['ids']) && is_array($cross_data['ids'])) ? $cross_data['ids'] : array();
+    $groups = (isset($cross_data['group_name']) && is_array($cross_data['group_name'])) ? $cross_data['group_name'] : array();
+
+    foreach ($ids as $id) {
+      if (!is_scalar($id) || !ctype_digit((string)$id) || (int)$id < 1) {
+        continue;
+      }
+      $id = (int)$id;
+      if ($cross_data['special'] === 'add_entries') {
+        $check = xtc_db_query("SELECT ID FROM ".TABLE_PRODUCTS_XSELL."
+                                WHERE products_id = '".$product_id."' AND xsell_id = '".$id."'");
+        if (xtc_db_num_rows($check) < 1) {
+          $group = (isset($groups[$id]) && is_scalar($groups[$id])) ? (int)$groups[$id] : 0;
+          xtc_db_perform(TABLE_PRODUCTS_XSELL, array(
+            'products_id' => $product_id,
+            'xsell_id' => $id,
+            'products_xsell_grp_name_id' => $group
+          ));
         }
+      } else {
+        xtc_db_query("DELETE FROM ".TABLE_PRODUCTS_XSELL." WHERE ID = '".$id."' AND products_id = '".$product_id."'");
       }
     }
-    
-    if (isset($cross_data['special']) && $cross_data['special'] == 'edit') {
-      if (isset ($cross_data['ids'])) {
-        // delete
-        foreach ($cross_data['ids'] AS $pID) {
-          xtc_db_query("DELETE FROM ".TABLE_PRODUCTS_XSELL." WHERE ID='".$pID."'");
+
+    if ($cross_data['special'] === 'edit' && isset($cross_data['sort']) && is_array($cross_data['sort'])) {
+      foreach ($cross_data['sort'] as $id => $sort) {
+        if (!ctype_digit((string)$id) || (int)$id < 1 || !is_scalar($sort)) {
+          continue;
         }
-      }
-      if (isset ($cross_data['sort'])) {
-        // edit sorting
-        foreach ($cross_data['sort'] AS $ID => $sort_order) {
-          $sql_data_array = array(
-            'sort_order' => $sort_order,
-            'products_xsell_grp_name_id' => $cross_data['group_name'][$ID]
-          );
-          xtc_db_perform(TABLE_PRODUCTS_XSELL, $sql_data_array, 'update', "ID = '".$ID."'");                    
-        }
+        $group = (isset($groups[$id]) && is_scalar($groups[$id])) ? (int)$groups[$id] : 0;
+        xtc_db_perform(TABLE_PRODUCTS_XSELL, array(
+          'sort_order' => (int)$sort,
+          'products_xsell_grp_name_id' => $group
+        ), 'update', "ID = '".(int)$id."' AND products_id = '".$product_id."'");
       }
     }
   }
@@ -1639,6 +1646,7 @@ class categories {
         'specials_last_modified' => 'now()',
         'start_date' => $start_date,
         'expires_date' => $expires_date,
+        'specials_sold_out' => '0',
         'status' => ((isset($products_data['specials_status'])) ? (int)$products_data['specials_status'] : '1')
       );
     
