@@ -84,6 +84,38 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
     $tmp = false;
   }
 
+  if ($checkout_nonce != '') {
+    $check_query = xtc_db_query("SELECT orders_id,
+                                        orders_date_finished
+                                   FROM ".TABLE_ORDERS."
+                                  WHERE customers_id = '".(int)$_SESSION['customer_id']."'
+                                    AND orders_ident_key = '".xtc_db_input($checkout_nonce)."'");
+    $check = ((xtc_db_num_rows($check_query) > 0) ? xtc_db_fetch_array($check_query) : false);
+
+    // this attempt has its order, and only a completed checkout is reported
+    // as one: a missing marker means the payment is still running, gave up
+    // or died, and none of that is a success
+    if ($check !== false) {
+      if ($checkout_locked === true) {
+        xtc_db_close('checkout_lock_link');
+      }
+      $checkout_lock = '';
+      session_abort();
+
+      if (!xtc_not_null($check['orders_date_finished'])) {
+        xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=running', 'SSL'));
+      }
+
+      xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_SUCCESS, '', 'SSL'));
+    }
+
+    // no order yet, but another request is creating it right now
+    if ($checkout_locked !== true) {
+      session_abort();
+      xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=running', 'SSL'));
+    }
+  }
+
   if ($_SESSION['customers_status']['customers_status_ot_discount_flag'] == '1' 
       && $_SESSION['customers_status']['customers_status_ot_discount'] != '0.00'
       && defined('MODULE_ORDER_TOTAL_DISCOUNT_STATUS')
@@ -183,6 +215,11 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
   if ($refID != '') {
     $sql_data_array['campaign'] = $refID;
   }
+
+  // the key lets a repeated attempt find this order instead of adding one
+  if ($checkout_nonce != '') {
+    $sql_data_array['orders_ident_key'] = $checkout_nonce;
+  }
   
   // check if late or direct sale
   $customers_logon_query = xtc_db_query("SELECT customers_info_number_of_logons
@@ -196,6 +233,7 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
   xtc_db_perform(TABLE_ORDERS, $sql_data_array);
   $insert_id = xtc_db_insert_id();
   $_SESSION['tmp_oID'] = $insert_id;
+  $order_created = true;
 
   for ($i = 0, $n = sizeof($order_totals); $i < $n; $i ++) {
     $sql_data_array = array(
@@ -426,11 +464,27 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
     );
     xtc_db_perform(TABLE_ORDERS_STATUS_HISTORY, $sql_data_array);
 
+    // the order exists and carries its key, a duplicate finds it and waits,
+    // so the lock is dropped before the module hands over to its provider
+    if ($checkout_lock != '') {
+      xtc_db_close('checkout_lock_link');
+      $checkout_lock = '';
+    }
+
     $payment_modules->payment_action();
   }
 }
 
 if (!$tmp) {
+  // a freshly created order is caught by its key and the missing marker,
+  // so a duplicate already waits without this lock: drop it before the
+  // payment module runs, because that module may redirect on its own and
+  // a persistent connection would carry the lock into the next request
+  if ($order_created === true && $checkout_lock != '') {
+    xtc_db_close('checkout_lock_link');
+    $checkout_lock = '';
+  }
+
   // disable products
   if (count($_SESSION['disable_products']) > 0) {
     xtc_db_query("UPDATE ".TABLE_PRODUCTS."
@@ -472,6 +526,7 @@ if (!$tmp) {
   unset($_SESSION['billto']);
   unset($_SESSION['shipping']);
   unset($_SESSION['payment']);
+  unset($_SESSION['payment_nonce']);
   unset($_SESSION['comments']);
   unset($_SESSION['last_order']);
   unset($_SESSION['tmp_oID']);
@@ -487,6 +542,14 @@ if (!$tmp) {
   $order_total_modules->clear_posts();
 
   foreach(auto_include(DIR_FS_CATALOG.'includes/extra/checkout/checkout_process_end/','php') as $file) require ($file);
+
+  // the checkout is complete, only now may a repeated attempt report it
+  xtc_db_perform(TABLE_ORDERS, array('orders_date_finished' => 'now()'), 'update', "orders_id = '".(int)$insert_id."'");
+
+  if ($checkout_lock != '') {
+    xtc_db_close('checkout_lock_link');
+    $checkout_lock = '';
+  }
 
   xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_SUCCESS, '', 'SSL'));
 }
