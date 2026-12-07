@@ -48,12 +48,14 @@
       if (defined('MODULE_PAYMENT_INSTALLED') && xtc_not_null(MODULE_PAYMENT_INSTALLED)) {
 
         ## Paypal
+        $paypal_modules = false;
         if (isset($_SESSION['paypal'])
             && isset($_SESSION['paypal']['payment_modules'])
             && $_SESSION['paypal']['payment_modules'] != ''
            )
         {
           $modules = explode(';', $_SESSION['paypal']['payment_modules']);
+          $paypal_modules = true;
         } else {
           $modules = explode(';', MODULE_PAYMENT_INSTALLED);
           
