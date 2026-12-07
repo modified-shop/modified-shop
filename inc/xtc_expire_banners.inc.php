@@ -24,18 +24,18 @@
                                           b.expires_impressions, 
                                           sum(bh.banners_shown) as banners_shown 
                                      FROM " . TABLE_BANNERS . " b
-                                     JOIN " . TABLE_BANNERS_HISTORY . " bh 
+                                     LEFT JOIN " . TABLE_BANNERS_HISTORY . " bh 
                                           ON b.banners_id = bh.banners_id
                                     WHERE b.status = '1'
                                  GROUP BY b.banners_id");
     if (xtc_db_num_rows($banners_query)) {
       while ($banners = xtc_db_fetch_array($banners_query)) {
-        if (xtc_not_null($banners['expires_date'])) {
+        if (xtc_not_null($banners['expires_date']) && substr($banners['expires_date'], 0, 10) != '0000-00-00') {
           if (date('Y-m-d H:i:s') >= $banners['expires_date']) {
             xtc_set_banner_status($banners['banners_group_id'], '0');
           }
         }
-        if (xtc_not_null($banners['expires_impressions'])) {
+        if (xtc_not_null($banners['banners_shown']) && xtc_not_null($banners['expires_impressions'])) {
           if ($banners['banners_shown'] >= $banners['expires_impressions']) {
             xtc_set_banner_status($banners['banners_group_id'], '0');
           }
