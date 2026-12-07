@@ -821,68 +821,51 @@ function getBackupData($file, $dir = '') {
   $file_array = array();
   $file_array['file'] = $file;
   $file_array['dir'] = rtrim($dir, '/');
-  $file_array['date'] = date(PHP_DATE_TIME_FORMAT, filemtime(DIR_FS_BACKUP . $dir . $file));
-  $file_array['size'] = number_format(filesize(DIR_FS_BACKUP . $dir . $file)) . ' bytes';
+  $file_array['date'] = '';
+  $file_array['size'] = number_format(0) . ' bytes';
   $file_array['table_list'] = array();
   $file_array['tables_row_count'] = 0;
-  
-  if ($file_array['dir'] != '') {
-    $filesize = 0;
-    $files_array = glob(DIR_FS_BACKUP . $dir . "*.{sql,gz}", GLOB_BRACE);
-    foreach ($files_array as $sqlfile) {
-      $filesize += filesize($sqlfile);
-    }
-    $file_array['size'] = number_format($filesize) . ' bytes';
+
+  // date, size and tables come from a stream that was compared with the entry after opening
+  $fp = false;
+  $path = backup_entry_path($file, $file_array['dir']);
+  if ($path !== false
+      && ($fp = @fopen($path, 'rb')) !== false
+      && !backup_entry_opened($fp, $path)
+      )
+  {
+    fclose($fp);
+    $fp = false;
   }
-  
+  // a file of the directory that cannot be opened keeps the date and size of its entry
+  $stat = (($fp !== false) ? fstat($fp) : backup_entry_stat($file, $file_array['dir']));
+  if ($fp !== false || ($stat !== false && $stat['is_file'])) {
+    $file_array['date'] = date(PHP_DATE_TIME_FORMAT, $stat['mtime']);
+    $file_array['size'] = number_format($stat['size']) . ' bytes';
+  }
+
+  if ($file_array['dir'] != '') {
+    $file_array['size'] = number_format(backup_folder_size($file_array['dir'], array('sql', 'gz'))) . ' bytes';
+  }
+
+  $lines = array();
+  $damaged = false;
+  $extension = '.sql';
   switch (substr($file, -3)) {
     case 'zip': 
       $file_array['compression'] = 'ZIP'; 
       break;
     case '.gz': 
       $file_array['compression'] = 'GZIP';
-      if ($fp = gzopen(DIR_FS_BACKUP . $dir . $file, 'r')) {
-        while ( ! gzeof($fp) ) {
-          $line = gzgets($fp, 4096);
-          if (substr($line, 0, 2) != "--") break; // backed up tables are in head of file
-          if (substr($line, 0, 9) == "-- TABLE|") {
-            $table_info = explode('|',trim(substr($line, 9)));
-            $file_array['table_list'][] = array(
-              'name' => $table_info[0],
-              'file' => $table_info[0].'.sql.gz',
-              'rows' => $table_info[1],
-              'data_length' => (isset($table_info[2]) ? $table_info[2] : ''),
-              'update_time' => (isset($table_info[3]) ? $table_info[3] : ''),
-            );
-            $file_array['tables_row_count'] += $table_info[1];
-          }
-          if (substr($line, 0, 10) == "-- Charset") {
-            $file_array['charset'] = trim(substr($line, 11));
-          }
-        }
-      }                          
+      $extension = '.sql.gz';
+      if ($fp !== false) {
+        $lines = backup_entry_header($fp, true, $damaged);
+      }
       break;
     default: 
       $file_array['compression'] = TEXT_NO_EXTENSION; 
-      if ($fp = fopen(DIR_FS_BACKUP . $dir . $file, 'r')) {
-        while ( ! feof($fp) ) {
-          $line = fgets($fp, 4096);
-          if (substr($line, 0, 2) != "--") break; // backed up tables are in head of file
-          if (substr($line, 0, 9) == "-- TABLE|") {
-            $table_info = explode('|',trim(substr($line, 9)));
-            $file_array['table_list'][] = array(
-              'name' => $table_info[0],
-              'file' => $table_info[0].'.sql',
-              'rows' => $table_info[1],
-              'data_length' => (isset($table_info[2]) ? $table_info[2] : ''),
-              'update_time' => (isset($table_info[3]) ? $table_info[3] : ''),
-            );
-            $file_array['tables_row_count'] += $table_info[1];
-          }
-          if (substr($line, 0, 10) == "-- Charset") {
-            $file_array['charset'] = trim(substr($line, 11));
-          }
-        }
+      if ($fp !== false) {
+        $lines = backup_entry_header($fp, false);
       }
       break;
   }
