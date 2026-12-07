@@ -2053,6 +2053,10 @@ INSERT INTO configuration (configuration_id, configuration_key, configuration_va
 INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'MAX_DISPLAY_LIST_CUSTOMERS', '100', 1000, '-1', NULL , NOW(), NULL , NULL);
 INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'MAX_DISPLAY_COUPON_RESULTS', '30', 1000, '-1', NULL , NOW(), NULL , NULL);
 
+# Internal security defaults
+INSERT INTO configuration (configuration_key, configuration_value, configuration_group_id, sort_order, date_added) VALUES ('SECURITY_SESSION_KEYS_20261127', '1', 0, 0, NOW());
+INSERT INTO configuration (configuration_key, configuration_value, configuration_group_id, sort_order, date_added) VALUES ('PAYPAL_LINK_TOKEN_MIGRATION_TIMESTAMP', '1', 0, 0, NOW());
+
 INSERT INTO configuration_group VALUES (1,'My Store','General information about my store',1,1);
 INSERT INTO configuration_group VALUES (2,'Minimum Values','The minimum values for functions / data',2,1);
 INSERT INTO configuration_group VALUES (3,'Maximum Values','The maximum values for functions / data',3,1);
@@ -2366,9 +2370,6 @@ INSERT INTO currencies VALUES (3,'Schweizer Franken','CHF', 'CHF', '', '.', '', 
 INSERT INTO currencies VALUES (4,'Great Britain Pound','GBP', '', '£', '.', ',', '2','0.8094',NOW(),'0');
 
 # database Version
-INSERT INTO configuration (configuration_key, configuration_value, configuration_group_id, sort_order, date_added) VALUES ('SECURITY_SESSION_KEYS_20261127', '1', 0, 0, NOW());
-INSERT INTO configuration (configuration_key, configuration_value, configuration_group_id, sort_order, date_added) VALUES ('PAYPAL_LINK_TOKEN_MIGRATION_TIMESTAMP', '1', 0, 0, NOW());
-
 INSERT INTO database_version(version, date_added) VALUES ('MOD_3.3.1', NOW());
 
 # languages
