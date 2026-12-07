@@ -30,7 +30,7 @@
                                  GROUP BY b.banners_id");
     if (xtc_db_num_rows($banners_query)) {
       while ($banners = xtc_db_fetch_array($banners_query)) {
-        if (xtc_not_null($banners['expires_date'])) {
+        if (xtc_not_null($banners['expires_date']) && substr($banners['expires_date'], 0, 10) != '0000-00-00') {
           if (date('Y-m-d H:i:s') >= $banners['expires_date']) {
             xtc_set_banner_status($banners['banners_group_id'], '0');
           }
