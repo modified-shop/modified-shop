@@ -39,8 +39,7 @@ if (STORE_SESSIONS == 'mysql') {
     if (xtc_db_num_rows($check_query) > 0) {
       $check = xtc_db_fetch_array($check_query);
       if (($check['expiry'] + (int)$SESS_LIFE) < time()) {
-        $cookie_params = session_get_cookie_params();
-        xtc_setcookie(xtc_session_name(), '', time()-3600, $cookie_params['path'], $cookie_params['domain']);
+        xtc_setcookie(xtc_session_name(), '', time()-3600, $session_cookie_path, $session_cookie_domain, $session_cookie_secure, $session_cookie_httponly, $session_cookie_samesite);
       }
     }
   }
@@ -65,7 +64,7 @@ if (is_array($current_domain_delete)
 }
 
 // set the session cookie
-set_session_cookie(0, DIR_WS_CATALOG, (xtc_not_null($current_domain) ? '.'.$current_domain : ''), ((HTTP_SERVER == HTTPS_SERVER && $request_type == 'SSL') ? true : false), true, 'Lax');
+set_session_cookie(0, $session_cookie_path, $session_cookie_domain, $session_cookie_secure, $session_cookie_httponly, $session_cookie_samesite);
 
 // set the session ID if it exists
 if (SESSION_FORCE_COOKIE_USE != 'True') {

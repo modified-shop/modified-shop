@@ -31,8 +31,11 @@
   
   if (STORE_SESSIONS == 'mysql') {
     class ModifiedSessionHandler implements SessionHandlerInterface {
-  
-      function open(string $save_path, string $session_name): bool 
+
+      private $session_id = null;
+      private $lock_acquired = false;
+
+      function open(string $save_path, string $session_name): bool
       {
         return true;
       }
