@@ -1,4 +1,5 @@
 <?php
+require_once(dirname(__FILE__) . '/backup_files.php');
   /* --------------------------------------------------------------
    $Id$
 
@@ -287,6 +288,8 @@ function get_sqlbefehl()
 
 function submit_create_action($sql)
 {
+  global $restore, $restore_legacy_mysql;
+
   //executes a create command
   $tablename=get_tablename($sql);	
 
@@ -309,24 +312,18 @@ function submit_create_action($sql)
   */
 
   if (!RESTORE_TEST) {
-    $res=@xtc_db_query($sql);
+    $res=@backup_restore_query($sql, $restore, !empty($restore_legacy_mysql), true);
     if ($res===false)
     {
       // erster Versuch fehlgeschlagen -> zweiter Versuch - vielleicht versteht der Server die Inline-Kommentare nicht?
       $sql=del_inline_comments($sql);
-      $res=@xtc_db_query(downgrade($sql));
+      $res=@backup_restore_query(downgrade($sql), $restore, !empty($restore_legacy_mysql), true);
       if ($res===false)
       {
         // wieder nichts. Ok, haben wir hier einen alten MySQL-Server 3.x oder 4.0.x?			
         // versuchen wir es mal mit der alten Syntax
-        $res=@xtc_db_query(downgrade($sql));
+        $res=@backup_restore_query(downgrade($sql), $restore, !empty($restore_legacy_mysql));
       }
-    }
-    if ($res===false)
-    {
-      // wenn wir hier angekommen sind hat nichts geklappt -> Fehler ausgeben und abbrechen
-      //SQLError($sql,mysql_error());
-      die("<br>Fatal error: Couldn't create table or view `".$tablename."´");
     }
   } else protokoll($sql);	
 
@@ -337,7 +334,8 @@ function get_insert_syntax($table)
 {
   $insert='';
   $sql='SHOW COLUMNS FROM `'.$table.'`';	
-  $res=xtc_db_query($sql);
+  global $restore, $restore_legacy_mysql;
+  $res=backup_restore_query($sql, $restore, !empty($restore_legacy_mysql));
   if ($res)
   {
     $insert='INSERT INTO `'.$table.'` (';
@@ -346,12 +344,6 @@ function get_insert_syntax($table)
       $insert.='`'.$row->Field.'`,';
     }
     $insert=substr($insert,0,strlen($insert)-1).') ';
-  }
-  else
-  {
-    global $restore;
-    v($restore);
-    //SQLError($sql,mysql_error());
   }
   return $insert;
 }
@@ -817,6 +809,119 @@ function GetTableData($table) {
   }
 }
 
+// table and charset lines from the head of a backup, read from the open stream;
+// $damaged says that compressed data ended or broke inside a part of it
+function backup_entry_header($fp, $compressed, &$damaged = false) {
+  $lines = array();
+  $buffer = '';
+  $read = 0;
+  $context = false;
+  $damaged = false;
+  // PHP may be set to take a lone carriage return for the end of a line, as fgets() does then
+  $detect = (bool)ini_get('auto_detect_line_endings');
+  $eol = "\n";
+
+  // a plain file with the ending of a compressed one is read as it is, like gzopen() does
+  $data = (string)fread($fp, 2);
+  if ($compressed && $data !== "\x1f\x8b") {
+    $compressed = false;
+  }
+  if ($compressed && ($context = inflate_init(ZLIB_ENCODING_GZIP)) === false) {
+    $damaged = true;
+    return $lines;
+  }
+
+  $last = false;
+  $open = $compressed;
+  while ($data !== '') {
+    if ($compressed) {
+      // every write of a backup appends a gzip member of its own
+      $plain = '';
+      while ($data !== '') {
+        if ($open === false) {
+          // behind a member only a gzip head starts the next one, anything else ends the data as for gzread()
+          if (strlen($data) < 2 && !feof($fp)) {
+            $data .= (string)fread($fp, 1);
+          }
+          if (substr($data, 0, 2) !== "\x1f\x8b") {
+            $last = true;
+            break;
+          }
+          // a started member that breaks may have held more of the head
+          $open = true;
+        }
+        $part = @inflate_add($context, $data);
+        $used = (($part !== false) ? inflate_get_read_len($context) - $read : 0);
+        // what follows the last member is no gzip data, like null bytes at the end: the text read so far counts
+        if ($part === false || (inflate_get_status($context) == ZLIB_STREAM_END && $used < 1)) {
+          $damaged = ($part === false && $open === true);
+          $last = true;
+          break;
+        }
+        $plain .= $part;
+        $open = (inflate_get_status($context) != ZLIB_STREAM_END);
+        if ($open === true) {
+          $read += strlen($data);
+          break;
+        }
+        $data = (string)substr($data, $used);
+        $read = 0;
+      }
+      $data = $plain;
+    }
+    $more = !($last || feof($fp));
+    $buffer .= $data;
+    // the lines are taken by their place and the rest is cut once: a small piece may hold many short lines
+    $offset = 0;
+    $length = strlen($buffer);
+    while ($offset < $length) {
+      // backed up tables are in head of file, so the first two characters of a statement end the reading
+      if ($length - $offset > 1 && substr_compare($buffer, "--", $offset, 2) != 0) {
+        return $lines;
+      }
+      if ($detect === true) {
+        $cr = strpos($buffer, "\r", $offset);
+        $lf = strpos($buffer, "\n", $offset);
+        if ($cr !== false && $cr == $length - 1 && $more === true) {
+          // a line feed may follow in the next piece
+          break;
+        }
+        if ($cr !== false && $lf !== $cr + 1 && ($lf === false || $lf > $cr)) {
+          $eol = "\r";
+          $detect = false;
+        } elseif ($lf !== false) {
+          $detect = false;
+        }
+      }
+      // a line has at most 4095 characters, like fgets($fp, 4096) before
+      $pos = strpos($buffer, $eol, $offset);
+      if ($pos === false || $pos - $offset > 4094) {
+        if ($length - $offset < 4095) {
+          break;
+        }
+        $pos = $offset + 4094;
+      }
+      $line = substr($buffer, $offset, $pos + 1 - $offset);
+      $offset = $pos + 1;
+      if (substr($line, 0, 9) == "-- TABLE|" || substr($line, 0, 10) == "-- Charset") {
+        $lines[] = $line;
+      }
+    }
+    $buffer = (string)substr($buffer, $offset);
+    // small pieces of a compressed file, a piece may grow a thousandfold
+    $data = (($more === true) ? (string)fread($fp, (($compressed) ? 512 : 8192)) : '');
+  }
+  // the file ended inside a compressed part
+  if ($compressed && $open === true && $last === false) {
+    $damaged = true;
+  }
+  if (substr($buffer, 0, 9) == "-- TABLE|" || substr($buffer, 0, 10) == "-- Charset") {
+    $lines[] = $buffer;
+  }
+
+  return $lines;
+}
+
 function getBackupData($file, $dir = '') {
   $file_array = array();
   $file_array['file'] = $file;
@@ -869,6 +974,28 @@ function getBackupData($file, $dir = '') {
       }
       break;
   }
+  if ($fp !== false) {
+    fclose($fp);
+  }
+  // a head that could not be read to its end tells nothing sure about the backup
+  $file_array['readable'] = ($fp !== false && $damaged === false);
+
+  foreach ($lines as $line) {
+    if (substr($line, 0, 9) == "-- TABLE|") {
+      $table_info = explode('|',trim(substr($line, 9)));
+      $file_array['table_list'][] = array(
+        'name' => $table_info[0],
+        'file' => $table_info[0].$extension,
+        'rows' => $table_info[1],
+        'data_length' => (isset($table_info[2]) ? $table_info[2] : ''),
+        'update_time' => (isset($table_info[3]) ? $table_info[3] : ''),
+      );
+      $file_array['tables_row_count'] += $table_info[1];
+    }
+    if (substr($line, 0, 10) == "-- Charset") {
+      $file_array['charset'] = trim(substr($line, 11));
+    }
+  }
   
   return $file_array;
-}                        
+}

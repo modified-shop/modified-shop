@@ -33,10 +33,15 @@
 
   $pagename = strtok($current_page, '.');
   xtc_check_permission($pagename);
+  require_once(DIR_FS_INC.'admin_write_guard.inc.php');
+  admin_write_guard('backup_db.php');
   
   include ('includes/functions/db_functions.php');
 
   $action = (isset($_GET['action']) ? $_GET['action'] : '');
+  if (!in_array($action, array('', 'backupnow', 'readdb'), true)) {
+    admin_write_reject();
+  }
 
   //Animierte Gif-Datei und Hinweistext
   $info_wait = '<img src="images/loading.gif"> '. TEXT_INFO_WAIT ;

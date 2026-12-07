@@ -55,9 +55,13 @@ if (isset($_GET['coID']) && (int)$_GET['coID'] > 0) {
       if (strpos($content_data['content_file'], '.txt') !== false)
         echo '<pre>';
       if (strpos($mime_type, 'image') !== false) {
-        echo xtc_image('media/'.$path.'/'.$content_data['content_file'], $content_data['content_name']);
+        echo xtc_image('media/'.$path.'/'.rawurlencode($content_data['content_file']), $content_data['content_name']);
       } else {
-        include (DIR_FS_CATALOG.'media/'.$path.'/'.$content_data['content_file']);
+        if (strtolower(substr($content_file_path, -4)) == '.php') {
+          include ($content_file_path);
+        } else {
+          readfile($content_file_path);
+        }
       }
       if (strpos($content_data['content_file'], '.txt') !== false)
         echo '</pre>';

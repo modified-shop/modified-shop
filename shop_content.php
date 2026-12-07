@@ -91,7 +91,11 @@ if ($language_not_found === true) {
       ob_start();
       if (strpos($shop_content_data['content_file'], '.txt') !== false)
         echo '<pre>';
-      include (DIR_FS_CATALOG.'media/content/'.$shop_content_data['content_file']);
+      if (strtolower(substr($content_file_path, -4)) == '.php') {
+        include ($content_file_path);
+      } else {
+        readfile($content_file_path);
+      }
       if (strpos($shop_content_data['content_file'], '.txt') !== false)
         echo '</pre>';
       $smarty->assign('file', ob_get_contents());

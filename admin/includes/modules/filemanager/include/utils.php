@@ -126,6 +126,27 @@ function checkRelativePath($path){
 }
 
 /**
+* Check the session token sent in an AJAX header or a form field.
+*
+* @return bool
+*/
+function rfm_check_token()
+{
+    $sent = '';
+    if (isset($_SERVER['HTTP_X_RFM_TOKEN'])) {
+        $sent = $_SERVER['HTTP_X_RFM_TOKEN'];
+    } elseif (isset($_POST['rfm_token'])) {
+        $sent = $_POST['rfm_token'];
+    }
+
+    return (isset($_SESSION['RF']['token'])
+            && is_string($_SESSION['RF']['token'])
+            && $_SESSION['RF']['token'] != ''
+            && is_string($sent)
+            && hash_equals($_SESSION['RF']['token'], $sent));
+}
+
+/**
 * Check if the given path is an upload dir based on config
 *
 * @param  string  $path
@@ -723,6 +744,40 @@ function fix_get_params($str)
 
 
 /**
+* Escape a value for output in HTML
+*
+* File names come from the file system and may contain quotes or angle
+* brackets, so they cannot be echoed verbatim.
+*
+* @param  string  $str
+*
+* @return  string
+*/
+function rfm_esc($str)
+{
+	return htmlspecialchars((string)$str, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+
+/**
+* Escape a value for use inside a script element
+*
+* The HEX flags keep the literal out of the surrounding HTML, and the substitute flag
+* keeps a file name in a foreign encoding from turning the encoder into false, which
+* would leave the assignment without a right hand side and break the whole block.
+*
+* @param  mixed  $value
+* @return string
+*/
+function rfm_json_value($value)
+{
+	$json = json_encode((string)$value, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE);
+
+	return ($json === false ? '""' : $json);
+}
+
+
+/**
 * Check extension
 *
 * @param  string  $extension
@@ -1096,12 +1151,12 @@ function new_thumbnails_creation($targetPath, $targetFile, $name, $current_path,
 */
 function get_file_by_url($url)
 {
-	if (ini_get('allow_url_fopen'))
+	if (ini_get('allow_url_fopen') && (stripos($url, 'https://') !== 0 || version_compare(PHP_VERSION, '5.6.0', '>=')))
 	{
 		$arrContextOptions=array(
 		    "ssl"=>array(
-		        "verify_peer"=>false,
-		        "verify_peer_name"=>false,
+		        "verify_peer"=>true,
+		        "verify_peer_name"=>true,
 		    ),
 		);
 		return file_get_contents($url, false, stream_context_create($arrContextOptions));
@@ -1116,6 +1171,8 @@ function get_file_by_url($url)
 	curl_setopt($ch, CURLOPT_HEADER, 0);
 	curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
 	curl_setopt($ch, CURLOPT_URL, $url);
+	curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+	curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
 
 	$data = curl_exec($ch);
 	curl_close($ch);

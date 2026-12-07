@@ -18,6 +18,9 @@
   require_once(DIR_FS_INC . 'parse_multi_language_value.inc.php');
 
 
+  require_once(DIR_FS_INC . 'check_export_filename.inc.php');
+  require_once(DIR_FS_INC . 'check_export_target.inc.php');
+
   class sitemap {
   
     var $schema;
@@ -61,7 +64,7 @@
             $file = parse_multi_language_value(MODULE_SITEMAPORG_FILE, $lang['code'], true);
           }
           
-          if (xtc_not_null($file)) {
+          if (xtc_not_null($file) && check_export_filename($file, array('xml'))) {
             $this->language = $lang;
             
             $this->url_param = '';
@@ -99,6 +102,10 @@
               }
             }
               
+            if (!check_export_target($filename.(($use_gzip === true) ? '.gz' : ''))) {
+              continue;
+            }
+
             if ($use_gzip === true) {
               $filename = $filename.'.gz';
               $gz = gzopen($filename,'w');
@@ -160,6 +167,8 @@
                          WHERE languages_id = '".(int)$this->language['id']."'
                                ".$group_check." 
                            AND content_status = '1' 
+                           AND content_active = '1'
+                           AND trim(content_title) != ''
                            AND content_meta_robots NOT LIKE '%noindex%' 
                       ORDER BY sort_order";
 

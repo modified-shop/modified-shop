@@ -38,6 +38,16 @@
 
     function process($file) {
 
+      global $messageStack;
+      if (!check_export_filename($file, array('csv'))) {
+        $messageStack->add_session((defined('MODULE_PRODUCTS_EXPORT_ERROR_FILENAME') ? MODULE_PRODUCTS_EXPORT_ERROR_FILENAME : 'The filename may only contain letters, digits, dots, hyphens and underscores and must end with .csv.'), 'error');
+        return;
+      }
+      if (!check_export_target(DIR_FS_DOCUMENT_ROOT.'export/'.$file)) {
+        $messageStack->add_session((defined('MODULE_PRODUCTS_EXPORT_ERROR_FILE_TYPE') ? MODULE_PRODUCTS_EXPORT_ERROR_FILE_TYPE : 'A link or folder with this name exists in the export/ directory. It is not overwritten.'), 'error');
+        return;
+      }
+
       xtc_set_time_limit(0);
       
       require(DIR_FS_CATALOG.DIR_WS_CLASSES . 'xtcPrice.php');
@@ -94,7 +104,7 @@
           'name' => $this->cleanText($export['products_name']),
           'description' => $this->cleanText($export['products_description']),
           'categories' => $this->buildCAT($export['categories_id'], $lng->language['id']),
-          'link' => xtc_catalog_href_link('product_info.php', xtc_product_link($export['products_id'], $export['products_name']).'&language='.$lng->language['code'].((!empty($_POST['campaign'])) ? '&'.$_POST['campaign'] : ''), 'NONSSL', false),
+          'link' => xtc_catalog_href_link('product_info.php', xtc_product_link($export['products_id'], $export['products_name']).'&language='.$lng->language['code'].((isset($_POST['campaign']) && is_string($_POST['campaign']) && strpos($_POST['campaign'], 'refID=') === 0) ? '&refID='.urlencode(substr($_POST['campaign'], 6)) : ''), 'NONSSL', false),
           'image' => (($export['products_image'] != '') ? xtc_catalog_href_link(ltrim(DIR_WS_CATALOG_POPUP_IMAGES, '/') . $export['products_image'], '', 'NONSSL', false) : ''),
           'shipping' => $export['shipping_status_name'],
           'price' => number_format($products_price, 2, '.', ''),

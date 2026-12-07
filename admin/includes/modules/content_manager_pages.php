@@ -213,9 +213,9 @@ if (!$action || $action == 'delete') {
               <td  class="dataTableContent txta-c">
                 <?php
                 if ($content_data['content_active'] == '1') {
-                  echo xtc_image(DIR_WS_IMAGES . 'icon_status_green.gif', IMAGE_ICON_STATUS_GREEN, 12, 12, 'style="margin-right:5px;"') . '<a href="' . xtc_href_link(FILENAME_CONTENT_MANAGER, xtc_get_all_get_params(array('special', 'coID', 'flag', 'coIndex')).'special=setaflag&flag=0&coID=' . $content_data['content_group'] . '&coIndex=' . $content_data['content_group_index'], 'NONSSL') . '">' . xtc_image(DIR_WS_IMAGES . 'icon_status_red_light.gif', IMAGE_ICON_STATUS_RED_LIGHT, 12, 12) . '</a>';
+                  echo xtc_image(DIR_WS_IMAGES . 'icon_status_green.gif', IMAGE_ICON_STATUS_GREEN, 12, 12, 'style="margin-right:5px;"') . '<a onclick="return postLink(this, event)" href="' . xtc_href_link(FILENAME_CONTENT_MANAGER, xtc_get_all_get_params(array('special', 'coID', 'flag', 'coIndex')).'special=setaflag&flag=0&coID=' . $content_data['content_group'] . '&coIndex=' . $content_data['content_group_index'], 'NONSSL') . '">' . xtc_image(DIR_WS_IMAGES . 'icon_status_red_light.gif', IMAGE_ICON_STATUS_RED_LIGHT, 12, 12) . '</a>';
                 } else {
-                  echo '<a href="' . xtc_href_link(FILENAME_CONTENT_MANAGER, xtc_get_all_get_params(array('special', 'coID', 'flag', 'coIndex')).'special=setaflag&flag=1&coID=' . $content_data['content_group'] . '&coIndex=' . $content_data['content_group_index'], 'NONSSL') . '">' . xtc_image(DIR_WS_IMAGES . 'icon_status_green_light.gif', IMAGE_ICON_STATUS_GREEN_LIGHT, 12, 12, 'style="margin-right:5px;"') . '</a>' . xtc_image(DIR_WS_IMAGES . 'icon_status_red.gif', IMAGE_ICON_STATUS_RED, 12, 12);
+                  echo '<a onclick="return postLink(this, event)" href="' . xtc_href_link(FILENAME_CONTENT_MANAGER, xtc_get_all_get_params(array('special', 'coID', 'flag', 'coIndex')).'special=setaflag&flag=1&coID=' . $content_data['content_group'] . '&coIndex=' . $content_data['content_group_index'], 'NONSSL') . '">' . xtc_image(DIR_WS_IMAGES . 'icon_status_green_light.gif', IMAGE_ICON_STATUS_GREEN_LIGHT, 12, 12, 'style="margin-right:5px;"') . '</a>' . xtc_image(DIR_WS_IMAGES . 'icon_status_red.gif', IMAGE_ICON_STATUS_RED, 12, 12);
                 }
                 ?>
               </td>
@@ -224,9 +224,9 @@ if (!$action || $action == 'delete') {
               <td  class="dataTableContent txta-c">
                 <?php
                 if ($content_data['content_status'] == '1') {
-                  echo xtc_image(DIR_WS_IMAGES . 'icon_status_green.gif', IMAGE_ICON_STATUS_GREEN, 12, 12, 'style="margin-right:5px;"') . '<a href="' . xtc_href_link(FILENAME_CONTENT_MANAGER, xtc_get_all_get_params(array('special', 'coID', 'flag', 'coIndex')).'special=setsflag&flag=0&coID=' . $content_data['content_group'] . '&coIndex=' . $content_data['content_group_index'], 'NONSSL') . '">' . xtc_image(DIR_WS_IMAGES . 'icon_status_red_light.gif', IMAGE_ICON_STATUS_RED_LIGHT, 12, 12) . '</a>';
+                  echo xtc_image(DIR_WS_IMAGES . 'icon_status_green.gif', IMAGE_ICON_STATUS_GREEN, 12, 12, 'style="margin-right:5px;"') . '<a onclick="return postLink(this, event)" href="' . xtc_href_link(FILENAME_CONTENT_MANAGER, xtc_get_all_get_params(array('special', 'coID', 'flag', 'coIndex')).'special=setsflag&flag=0&coID=' . $content_data['content_group'] . '&coIndex=' . $content_data['content_group_index'], 'NONSSL') . '">' . xtc_image(DIR_WS_IMAGES . 'icon_status_red_light.gif', IMAGE_ICON_STATUS_RED_LIGHT, 12, 12) . '</a>';
                 } else {
-                  echo '<a href="' . xtc_href_link(FILENAME_CONTENT_MANAGER, xtc_get_all_get_params(array('special', 'coID', 'flag', 'coIndex')).'special=setsflag&flag=1&coID=' . $content_data['content_group'] . '&coIndex=' . $content_data['content_group_index'], 'NONSSL') . '">' . xtc_image(DIR_WS_IMAGES . 'icon_status_green_light.gif', IMAGE_ICON_STATUS_GREEN_LIGHT, 12, 12, 'style="margin-right:5px;"') . '</a>' . xtc_image(DIR_WS_IMAGES . 'icon_status_red.gif', IMAGE_ICON_STATUS_RED, 12, 12);
+                  echo '<a onclick="return postLink(this, event)" href="' . xtc_href_link(FILENAME_CONTENT_MANAGER, xtc_get_all_get_params(array('special', 'coID', 'flag', 'coIndex')).'special=setsflag&flag=1&coID=' . $content_data['content_group'] . '&coIndex=' . $content_data['content_group_index'], 'NONSSL') . '">' . xtc_image(DIR_WS_IMAGES . 'icon_status_green_light.gif', IMAGE_ICON_STATUS_GREEN_LIGHT, 12, 12, 'style="margin-right:5px;"') . '</a>' . xtc_image(DIR_WS_IMAGES . 'icon_status_red.gif', IMAGE_ICON_STATUS_RED, 12, 12);
                 }
                 ?>
               </td>
@@ -601,7 +601,21 @@ if (!$action || $action == 'delete') {
                 <td class="dataTableConfig col-single-right">
                   <?php
                     echo TEXT_CHOOSE_FILE_SERVER.'<br /><br />';
-                    echo xtc_draw_pull_down_menu('select_file['.$i.']['.$languages[$l]['id'].']', array_merge(array(array('id' => 'default','text' => (($content_lang['content_file'] != '') ? TEXT_NO_FILE : TEXT_SELECT))), $content_files), $content_lang['content_file']);
+                    $select_files = array();
+                    $found_file = false;
+                    foreach ($content_files as $file_option) {
+                      if (get_content_file_path($file_option['id'], 'content') !== false) {
+                        $found_file = ($found_file || $file_option['id'] === $content_lang['content_file']);
+                        $file_option['id'] = encode_htmlspecialchars($file_option['id'], ENT_QUOTES);
+                        $file_option['text'] = encode_htmlspecialchars($file_option['text']);
+                        $select_files[] = $file_option;
+                      }
+                    }
+                    if (!$found_file && $content_lang['content_file'] !== '') {
+                      $encoded_file = encode_htmlspecialchars($content_lang['content_file'], ENT_QUOTES);
+                    $select_files[] = array('id' => $encoded_file, 'text' => $encoded_file);
+                    }
+                    echo xtc_draw_pull_down_menu('select_file['.$i.']['.$languages[$l]['id'].']', array_merge(array(array('id' => 'default','text' => (($content_lang['content_file'] != '') ? TEXT_NO_FILE : TEXT_SELECT))), $select_files), encode_htmlspecialchars($content_lang['content_file'], ENT_QUOTES));
                     if ($content_lang['content_file'] != '') {
                       echo ' '.TEXT_CURRENT_FILE.' <b>'.$content_lang['content_file'].'</b><br />';
                     }

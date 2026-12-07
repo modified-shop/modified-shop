@@ -17,6 +17,25 @@ if (USE_ACCESS_KEYS == true){
 
 $_SESSION['RF']["verify"] = "RESPONSIVEfilemanager";
 
+// one token per session, checked by every endpoint this dialog talks to
+if (!isset($_SESSION['RF']['token']) || $_SESSION['RF']['token'] == '') {
+    if (function_exists('random_bytes')) {
+        $rfm_token_bytes = random_bytes(16);
+    } elseif (function_exists('openssl_random_pseudo_bytes')) {
+        $rfm_token_strong = false;
+        $rfm_token_bytes = openssl_random_pseudo_bytes(16, $rfm_token_strong);
+        if ($rfm_token_bytes === false || !$rfm_token_strong) {
+            http_response_code(503);
+            exit;
+        }
+    } else {
+        http_response_code(503);
+        exit;
+    }
+    $_SESSION['RF']['token'] = bin2hex($rfm_token_bytes);
+}
+
+
 if (isset($_POST['submit'])) {
     include 'upload.php';
 } else {
@@ -343,13 +362,13 @@ $get_params = http_build_query($get_params);
         </script>
         <script src="https://code.jquery.com/ui/1.12.1/jquery-ui.min.js" integrity="sha256-VazP97ZCwtekAsvgPBSUwPFKdrwD3unUfSGVYrahUqU=" crossorigin="anonymous"></script>
         <script src="js/plugins.js?v=<?php echo $version; ?>"></script>
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/jplayer/2.9.2/jplayer/jquery.jplayer.min.js"></script>
-        <link type="text/css" href="https://uicdn.toast.com/tui-color-picker/v2.2.0/tui-color-picker.css" rel="stylesheet">
-        <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/1.6.7/fabric.js"></script>
-        <script type="text/javascript" src="https://uicdn.toast.com/tui.code-snippet/v1.5.0/tui-code-snippet.min.js"></script>
-        <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/1.3.3/FileSaver.min.js"></script>
-        <script type="text/javascript" src="https://uicdn.toast.com/tui-color-picker/v2.2.0/tui-color-picker.js"></script>
-        <script src="https://uicdn.toast.com/tui-image-editor/latest/tui-image-editor.js"></script>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/jplayer/2.9.2/jplayer/jquery.jplayer.min.js" integrity="sha384-JEOfUBC6v6gA96nPS8iS3cEJMI7kDxv2vuUVD3nW2Jpw8i4jKBsg9WYlJC3LyXSv" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tui-color-picker@2.2.0/dist/tui-color-picker.css" integrity="sha384-BuMyqB+9DCAyRi/VpPqmJP9AZVBALeEpxDq3ANDT8GG5/DPLmXDs0WIa7MbQGmaz" crossorigin="anonymous" referrerpolicy="no-referrer" />
+
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/tui-code-snippet/1.5.0/tui-code-snippet.min.js" integrity="sha384-YDWbOJNbmxxM0s0bXQ1Oh9rbcAAP1rdaVUWn264sXtiZRDg/2HbC5MuZA3cosY7M" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/1.3.3/FileSaver.min.js" integrity="sha384-VgWGwiEJnh9P379lbU8DxPcfRuFkfLl0uPuL9tolOHtm2tx8Qy8d/KtvovfM0Udh" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+        <script src="https://cdn.jsdelivr.net/npm/tui-color-picker@2.2.0/dist/tui-color-picker.js" integrity="sha384-um6S6O6xgGJGnjJ5Bvv9R0osR76HYGBhe5mZEetS8XGRkZAwOllD4PHxqMRceIPS" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/tui-image-editor/3.15.3/tui-image-editor.js" integrity="sha384-yHgBeTzKPAgWmOOOq76UxEI1J3uj4kwmrHW+BxQj3hEoLYODPBCdF+XKG+Uh5vph" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
         <script src="js/modernizr.custom.js"></script>
 
         <!-- Le HTML5 shim, for IE6-8 support of HTML5 elements -->
@@ -364,6 +383,19 @@ $get_params = http_build_query($get_params);
 
         
         <script src="js/include.js?v=<?php echo $version; ?>"></script>
+        <script>
+        // the upload widget replaces formData; the iframe fallback has no headers
+        jQuery(document).on('fileuploadsubmit', '#fileupload', function (event, data) {
+            var rfm_token = <?php echo json_encode($_SESSION['RF']['token']); ?>;
+            if (Array.isArray(data.formData)) {
+                data.formData.push({name: 'rfm_token', value: rfm_token});
+            } else if (data.formData && typeof data.formData === 'object') {
+                data.formData.rfm_token = rfm_token;
+            } else {
+                data.formData = {rfm_token: rfm_token};
+            }
+        });
+        </script>
 </head>
 <body>
     <!-- The Templates plugin is included to render the upload/download listings -->
@@ -1192,9 +1224,9 @@ $files = $sorted;
                 <div class='img-dimension'><?php if($is_img){ echo $img_width."x".$img_height; } ?></div>
                 <div class='file-extension'><?php echo rfm_esc($file_array['extension']);?></div>
                 <figcaption>
-                    <form action="force_download.php" method="post" class="download-form" id="form<?php echo $nu;?>">
-                    <input type="hidden" name="path" value="<?php echo $rfm_subfolder.$subdir?>"/>
-                    <input type="hidden" class="name_download" name="name" value="<?php echo $file?>"/>
+                    <form action="force_download.php" method="post" class="download-form" id="form<?php echo $nu;?>"><input type="hidden" name="rfm_token" value="<?php echo htmlspecialchars($_SESSION['RF']['token'], ENT_QUOTES, 'UTF-8'); ?>"/>
+                    <input type="hidden" name="path" value="<?php echo rfm_esc($rfm_subfolder.$subdir)?>"/>
+                    <input type="hidden" class="name_download" name="name" value="<?php echo rfm_esc($file)?>"/>
 
                     <a title="<?php echo trans('Download')?>" class="tip-right" href="javascript:void('')" <?php if($config['download_files']) echo "onclick=\"$('#form".$nu."').submit();\"" ?>><i class="icon-download <?php if(!$config['download_files']) echo 'icon-white'; ?>"></i></a>
 

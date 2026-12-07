@@ -113,15 +113,16 @@ function mod_log_exception($e)
     $index = md5($error['name'].$error['line'].$error['file'].$error['message']);
 
     if (!isset($error_exceptions[$error['name']][$index])) {
+      $log_charset = function_exists('get_language_charset') ? get_language_charset() : 'UTF-8';
       $error_exceptions[$error['name']][$index] = '<table style="width: 1000px; display: inline-block;">' . PHP_EOL .
-                                                  '  <tr style="color:#000; background-color:#e6e6e6;"><th style="width:100px;">Type</th><td style="width:900px;">'.$error['name'].'</td></tr>' . PHP_EOL .
-                                                  '  <tr style="color:#000; background-color:#F0F0F0;"><th>Message</th><td>'.$error['message'].'</td></tr>' . PHP_EOL .
-                                                  '  <tr style="color:#000; background-color:#e6e6e6;"><th>File</th><td>'.$error['file'].'</td></tr>' . PHP_EOL .
+                                                  '  <tr style="color:#000; background-color:#e6e6e6;"><th style="width:100px;">Type</th><td style="width:900px;">'.htmlspecialchars($error['name'], ENT_QUOTES, $log_charset).'</td></tr>' . PHP_EOL .
+                                                  '  <tr style="color:#000; background-color:#F0F0F0;"><th>Message</th><td>'.htmlspecialchars($error['message'], ENT_QUOTES, $log_charset).'</td></tr>' . PHP_EOL .
+                                                  '  <tr style="color:#000; background-color:#e6e6e6;"><th>File</th><td>'.htmlspecialchars($error['file'], ENT_QUOTES, $log_charset).'</td></tr>' . PHP_EOL .
                                                   '  <tr style="color:#000; background-color:#F0F0F0;"><th>Line</th><td>'.$error['line'].'</td></tr>' . PHP_EOL;
                                                   $err = 0;
                                                   for ($i=0, $n=count($backtrace); $i<$n; $i++) {
                                                       if (isset($backtrace[$i]['file']) && $backtrace[$i]['file'] != $error['file'] && basename($backtrace[$i]['file']) != 'error_reporting.php') {
-                                                          $error_exceptions[$error['name']][$index] .= '  <tr style="color:#000; background-color:#e6e6e6;"><th>Backtrace #'.$err.'</th><td>'.$backtrace[$i]['file'].' called at Line '.$backtrace[$i]['line'].'</td></tr>' . PHP_EOL;
+                                                          $error_exceptions[$error['name']][$index] .= '  <tr style="color:#000; background-color:#e6e6e6;"><th>Backtrace #'.$err.'</th><td>'.htmlspecialchars($backtrace[$i]['file'], ENT_QUOTES, $log_charset).' called at Line '.$backtrace[$i]['line'].'</td></tr>' . PHP_EOL;
                                                           $err ++;
                                                       }
                                                   }
@@ -129,11 +130,11 @@ function mod_log_exception($e)
 
       // write Logfile
       $LoggingManager->log($error['name'], $error['name'].' found for URL: ' . mod_error_url());
-      $LoggingManager->log($error['name'], html_entity_decode($error['message']) . ' in File: ' . $error['file'] . ' on Line: ' . $error['line']);
+      $LoggingManager->log($error['name'], html_entity_decode($error['message'], ENT_QUOTES, $log_charset) . ' in File: ' . $error['file'] . ' on Line: ' . $error['line']);
       $err = 0;
       for ($i=0, $n=count($backtrace); $i<$n; $i++) {
         if (isset($backtrace[$i]['file']) && $backtrace[$i]['file'] != $error['file'] && basename($backtrace[$i]['file']) != 'error_reporting.php') {
-          $LoggingManager->log($error['name'], 'Backtrace #'.$err.' - '.$backtrace[$i]['file'].' called at Line '.$backtrace[$i]['line']);
+          $LoggingManager->log($error['name'], 'Backtrace #'.$err.' - '.htmlspecialchars($backtrace[$i]['file'], ENT_QUOTES, $log_charset).' called at Line '.$backtrace[$i]['line']);
           $err ++;
         }
       }
@@ -197,17 +198,24 @@ function mod_error_level($type)
 function mod_error_url() {
   $uri = $_SERVER['REQUEST_URI'];
   if (strpos($uri, '?') !== false) {
-    $params = explode('?', $uri);
+    $params = explode('?', $uri, 2);
     parse_str($params[1], $params_array);
     
     if (isset($params_array['MODsid'])) unset($params_array['MODsid']);
     if (isset($params_array['sec'])) unset($params_array['sec']);
+    if (isset($params_array['key'])) unset($params_array['key']);
     
     $params[1] = http_build_query($params_array, '', '&');
     $uri = implode('?', $params);
   }
+  $uri = preg_replace_callback('/[^A-Za-z0-9\/\-._~%!$&\'()*+,;=:@?#\[\]]/', 'mod_error_encode_url_character', $uri);
   return $uri;
 }
+
+function mod_error_encode_url_character($match) {
+  return rawurlencode($match[0]);
+}
+
 
 
 /**
