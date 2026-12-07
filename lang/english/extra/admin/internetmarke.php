@@ -20,6 +20,7 @@
   define('TEXT_IM_FORMAT', 'Paper');
   define('TEXT_IM_LABEL', 'Create label');
   define('TEXT_INTERNETMARKE_PORTO', 'Please update the price data and select the desired shipment formats in the module.');
+  define('TEXT_IM_LABEL_FORMAT_INVALID', 'Please select the desired paper format in the Internetmarke module.');
 
   define('TEXT_IM_LABEL_CREATED', 'Label created');
   define('TEXT_IM_LABEL_DELETED', 'Label deleted <b>Attention:</b> Label was only deleted not canceled!');

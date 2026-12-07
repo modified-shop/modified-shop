@@ -56,19 +56,7 @@
         ?>
         <tr>
           <?php            
-            $PageFormats = $internetmarke->getPageFormats(MODULE_INTERNETMARKE_PAGEFORMATS);
-            $id = key($PageFormats);
-        
-            $row_array = array();
-            for($i = 1, $n = $PageFormats[$id]['labelY']; $i <= $n; $i ++) {
-              $row_array[] = array('id' => $i, 'text' => $i);
-            }
-        
-            $column_array = array();
-            for($i = 1, $n = $PageFormats[$id]['labelX']; $i <= $n; $i ++) {
-              $column_array[] = array('id' => $i, 'text' => constant('TEXT_IM_COLUMN_'.$i));
-            }
-      
+            $PageFormats = $internetmarke->getConfiguredPageFormats();
             $price_array = array();
             $price_query = xtc_db_query("SELECT *
                                            FROM `internetmarke`
@@ -81,7 +69,23 @@
                 );
               }
             }
-            if (count($price_array) > 0) {
+            if (count($PageFormats) === 0) {
+              $format_warning = defined('TEXT_IM_LABEL_FORMAT_INVALID') ? TEXT_IM_LABEL_FORMAT_INVALID : TEXT_INTERNETMARKE_PORTO;
+              echo '<td colspan="4" class="txta-c warning_message">'.$format_warning.'</td>';
+            } elseif (count($price_array) === 0) {
+              echo '<td colspan="4" class="txta-c warning_message">'.TEXT_INTERNETMARKE_PORTO.'</td>';
+            } else {
+              $id = key($PageFormats);
+
+              $row_array = array();
+              for($i = 1, $n = $PageFormats[$id]['labelY']; $i <= $n; $i ++) {
+                $row_array[] = array('id' => $i, 'text' => $i);
+              }
+
+              $column_array = array();
+              for($i = 1, $n = $PageFormats[$id]['labelX']; $i <= $n; $i ++) {
+                $column_array[] = array('id' => $i, 'text' => constant('TEXT_IM_COLUMN_'.$i));
+              }
             ?>
               <td class="smallText" align="center" style="padding:0;" colspan="3">
                 <table cellpadding="5">
@@ -98,8 +102,6 @@
                 <input class="button" type="submit" value="<?php echo TEXT_IM_LABEL; ?>">
               </td>
             <?php
-            } else {
-              echo '<td colspan="4" class="txta-c warning_message">'.TEXT_INTERNETMARKE_PORTO.'</td>';
             }
             ?>
         </tr>
@@ -116,6 +118,9 @@
 
       function get_im_service() {
         var im_format = $('#im_format').val();
+        if (!im_format) {
+          return;
+        }
         var lang = "<?php echo $_SESSION['language_code']; ?>";
 
         $.get('../ajax.php', {ext: 'get_im_service', format: im_format, language: lang, speed: 1}, function(data) {

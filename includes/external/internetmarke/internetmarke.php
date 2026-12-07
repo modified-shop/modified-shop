@@ -56,11 +56,40 @@
         $messageStack->add_session('invalid token', 'error');
         return false;
       }
+
+      $product = $this->getPositiveInteger($data['product'] ?? null);
+      if ($product === false) {
+        $messageStack->add_session(TEXT_INTERNETMARKE_PORTO, 'warning');
+        return false;
+      }
+
+      $format = $this->getPositiveInteger($data['format'] ?? null);
+      if ($format === false || !in_array($format, $this->getConfiguredPageFormatIds(), true)) {
+        $messageStack->add_session(defined('TEXT_IM_LABEL_FORMAT_INVALID') ? TEXT_IM_LABEL_FORMAT_INVALID : TEXT_INTERNETMARKE_PORTO, 'warning');
+        return false;
+      }
       
       $price_query = xtc_db_query("SELECT PROPR
                                      FROM `internetmarke`
-                                    WHERE PROID = '".$data['product']."'");
+                                    WHERE PROID = '".(int)$product."'
+                                      AND SEL != 0");
+      if (xtc_db_num_rows($price_query) < 1) {
+        $messageStack->add_session(TEXT_INTERNETMARKE_PORTO, 'warning');
+        return false;
+      }
       $price = xtc_db_fetch_array($price_query);
+      if (!isset($price['PROPR']) || !is_numeric($price['PROPR']) || !is_finite((float)$price['PROPR']) || (float)$price['PROPR'] <= 0) {
+        $messageStack->add_session(TEXT_INTERNETMARKE_PORTO, 'warning');
+        return false;
+      }
+
+      $available_formats = $this->getPageFormats();
+      if (!isset($available_formats[$format])) {
+        if ($this->error === false) {
+          $messageStack->add_session(defined('TEXT_IM_LABEL_FORMAT_INVALID') ? TEXT_IM_LABEL_FORMAT_INVALID : TEXT_INTERNETMARKE_PORTO, 'warning');
+        }
+        return false;
+      }
       
       $sender = new \Internetmarke\NamedAddress(
           new \Internetmarke\Name(null, new \Internetmarke\CompanyName($this->encode_utf8(MODULE_INTERNETMARKE_COMPANY), new \Internetmarke\PersonName('', '', $this->encode_utf8(MODULE_INTERNETMARKE_FIRSTNAME), $this->encode_utf8(MODULE_INTERNETMARKE_LASTNAME)))),
@@ -75,12 +104,12 @@
       
       $address_binding = new \Internetmarke\AddressBinding($sender, $receiver);
 
-      $order_item = new \Internetmarke\OrderItem($data['product'], null, $address_binding, new \Internetmarke\Position($data['column'],$data['row'],1), 'AddressZone');
+      $order_item = new \Internetmarke\OrderItem($product, null, $address_binding, new \Internetmarke\Position($data['column'],$data['row'],1), 'AddressZone');
 
       $order_id = $this->service->createShopOrderId($this->user_token);
       
       try {
-        $label = $this->service->checkoutShoppingCartPdf($this->user_token, $data['format'], array($order_item), (string)($price['PROPR'] * 100), $order_id, null, true, 2);
+        $label = $this->service->checkoutShoppingCartPdf($this->user_token, $format, array($order_item), (string)($price['PROPR'] * 100), $order_id, null, true, 2);
         
         foreach ($label->shoppingCart->voucherList->voucher as $voucher) {
           $sql_data_array = array(
@@ -101,6 +130,44 @@
         $messageStack->add_session($ex->getMessage(), 'error');
         $this->logger->log('DEBUG', 'checkoutShoppingCartPdf', (array)$ex->detail->ShoppingCartValidationException->errors);
       }
+    }
+
+
+    private function getPositiveInteger($value) {
+      if (!is_int($value) && (!is_string($value) || !ctype_digit($value))) {
+        return false;
+      }
+
+      return filter_var(ltrim((string)$value, '0'), FILTER_VALIDATE_INT, array('options' => array('min_range' => 1)));
+    }
+
+
+    private function getConfiguredPageFormatIds() {
+      $formats = array();
+      if (defined('MODULE_INTERNETMARKE_PAGEFORMATS')) {
+        foreach (explode(',', MODULE_INTERNETMARKE_PAGEFORMATS) as $format_id) {
+          $format = $this->getPositiveInteger(trim($format_id));
+          if ($format !== false) {
+            $formats[] = $format;
+          }
+        }
+      }
+      return $formats;
+    }
+
+
+    function getConfiguredPageFormats() {
+      $formats = array();
+      $configured_ids = $this->getConfiguredPageFormatIds();
+      if (count($configured_ids) > 0) {
+        $available_formats = $this->getPageFormats();
+        foreach ($configured_ids as $id) {
+          if (isset($available_formats[$id])) {
+            $formats[$id] = $available_formats[$id];
+          }
+        }
+      }
+      return $formats;
     }
 
     

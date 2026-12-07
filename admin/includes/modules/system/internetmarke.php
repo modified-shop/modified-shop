@@ -85,26 +85,64 @@
                   file_put_contents($filename, $ppl_file_content);
                 }
 
-                if (is_file($filename)) {
-                  if (($handle = fopen($filename, "r")) !== false) {
-                    xtc_db_query("TRUNCATE `internetmarke`");
-                    while (($data = fgetcsv($handle, 4096, ";")) !== false) {
-                      if ($data[2] != '' && is_numeric($data[2])) {
-                        $sql_data_array = array(
-                          'PROID' => (int)$data[2],
-                          'PRODNAME' => encode_utf8($data[4], 'ISO-8859-15'),
-                          'PROPR' => str_replace(',', '.', $data[5]),
-                        );
-                        xtc_db_perform('internetmarke', $sql_data_array);             
-                      }
-                    }
-                    fclose($handle);
-                    $messageStack->add_session(MODULE_INTERNETMARKE_TEXT_UPDATE_SUCCESS, 'success');
-                  }
-                  unlink($filename);
-                } else {
+                if (!is_file($filename)) {
                   $messageStack->add_session(MODULE_INTERNETMARKE_TEXT_UPDATE_ERROR, 'error');
+                  break;
                 }
+
+                $products = array();
+                if (($handle = fopen($filename, "r")) !== false) {
+                  while (($data = fgetcsv($handle, 4096, ';', '"', '\\')) !== false) {
+                    if (!isset($data[2], $data[4], $data[5])) {
+                      continue;
+                    }
+
+                    $product_id = trim($data[2]);
+                    if (!ctype_digit($product_id)) {
+                      continue;
+                    }
+
+                    // PROID is a signed MySQL INT.
+                    $product_id = filter_var(ltrim($product_id, '0'), FILTER_VALIDATE_INT, array('options' => array('min_range' => 1, 'max_range' => 2147483647)));
+                    $price = str_replace(',', '.', trim($data[5]));
+                    if ($product_id === false || !is_numeric($price) || !is_finite((float)$price) || (float)$price <= 0) {
+                      continue;
+                    }
+
+                    $products[$product_id] = array(
+                      'PRODNAME' => encode_utf8($data[4], 'ISO-8859-15'),
+                      'PROPR' => $price,
+                    );
+                  }
+                  fclose($handle);
+                }
+                unlink($filename);
+
+                if (count($products) === 0) {
+                  $messageStack->add_session(MODULE_INTERNETMARKE_TEXT_UPDATE_ERROR, 'error');
+                  break;
+                }
+
+                foreach ($products as $product_id => $product) {
+                  $import_query = xtc_db_query("INSERT INTO `internetmarke` (`PROID`, `PRODNAME`, `PROPR`)
+                                                VALUES ('".(int)$product_id."',
+                                                        '".xtc_db_input($product['PRODNAME'])."',
+                                                        '".xtc_db_input($product['PROPR'])."')
+                                                ON DUPLICATE KEY UPDATE
+                                                  `PRODNAME` = VALUES(`PRODNAME`),
+                                                  `PROPR` = VALUES(`PROPR`)");
+                  if ($import_query === false) {
+                    $messageStack->add_session(MODULE_INTERNETMARKE_TEXT_UPDATE_ERROR, 'error');
+                    break 2;
+                  }
+                }
+
+                $cleanup_query = xtc_db_query("DELETE FROM `internetmarke`
+                                                    WHERE PROID NOT IN (".implode(',', array_keys($products)).")");
+                $messageStack->add_session(
+                  $cleanup_query !== false ? MODULE_INTERNETMARKE_TEXT_UPDATE_SUCCESS : MODULE_INTERNETMARKE_TEXT_UPDATE_ERROR,
+                  $cleanup_query !== false ? 'success' : 'error'
+                );
                 break;
               
               case 'im_install':
