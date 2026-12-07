@@ -1305,7 +1305,7 @@ function ManufacturersImageUpload ()
     $code = -1;
     $message = 'UPLOAD FAILED';
   }
-  print_xml_status ($code, $_POST['action'], $message, '', 'FILE_NAME', $manufacturers_image->filename);
+  print_xml_status ($code, $_POST['action'], $message, '', 'FILE_NAME', $filename);
 }
 
 //--------------------------------------------------------------
@@ -1321,14 +1321,14 @@ function CategoriesImageUpload ()
     $code = -1;
     $message = 'UPLOAD FAILED';
   }
-  print_xml_status ($code, $_POST['action'], $message, '', 'FILE_NAME', $categories_image->filename);
+  print_xml_status ($code, $_POST['action'], $message, '', 'FILE_NAME', $filename);
 }
 
 //--------------------------------------------------------------
 
 function ProductsImageUpload ()
 {
-  global $_GET, $_POST;
+  global $_GET, $_POST, $accepted_image_extensions, $accepted_image_mime_types;
   
   if ($products_image = &xtc_try_upload('products_image',DIR_FS_CATALOG.DIR_WS_ORIGINAL_IMAGES,'777', '', true))
   {
@@ -1357,7 +1357,7 @@ function ProductsImageUpload ()
     $code = -1;
     $message = 'UPLOAD FAILED';
   }
-  print_xml_status ($code, $_POST['action'], $message, '', 'FILE_NAME', $products_image->filename);
+  print_xml_status ($code, $_POST['action'], $message, '', 'FILE_NAME', $filename);
 }
 
 //--------------------------------------------------------------
