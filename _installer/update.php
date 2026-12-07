@@ -188,8 +188,15 @@
       case 'sql_update':
       case 'sql_update_confirm':
       case 'sql_update_process':
+        if ($_GET['action'] === 'sql_update_process') {
+          $action = 'sql_update_process';
+          include(DIR_FS_INSTALLER.'includes/update_sql.php');
+        }
+
+        $sql_pending = ($_SESSION['visited']['sql_update'] ?? '') === 'pending'
+                       && isset($_SESSION['installer_sql_update']['sql_plan']);
         $sql_files_array = array();
-        if ($_GET['action'] !== 'sql_update_process') {
+        if (!$sql_pending) {
           $dbversion = get_database_version_installer();
           $sql_files_array = get_update_sql_files($dbversion['plain']);
         }
@@ -200,30 +207,26 @@
         $smarty->assign('BUTTON_BACK', '<a href="'.xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), '', $request_type).'">'.BUTTON_BACK.'</a>');
         $smarty->assign('FORM_END', '</form>');
 
-        if ((isset($_POST['action']) && $_POST['action'] == 'processnow') 
-            || (isset($_GET['action']) && $_GET['action'] == 'sql_update_process')
-            )
-        {
-          $action = (isset($_GET['action']) ? $_GET['action'] : '');
-          if (isset($_POST['action']) && $_POST['action'] == 'processnow') {
-            $action = 'processnow';
+        if (!$sql_pending && ($_POST['action'] ?? '') === 'processnow') {
+          if (empty($sql_files_array) || !isset($_POST['sql_files']) || $_POST['sql_files'] !== $sql_files_array) {
+            $messageStack->add_session('update', ERROR_SQL_UPDATE_NO_FILE, 'error');
+            xtc_redirect(xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), 'action=sql_update&installer_token='.installer_token(), $request_type));
           }
-
-          if ($action == 'processnow') {
-            if (empty($sql_files_array) || !isset($_POST['sql_files']) || $_POST['sql_files'] !== $sql_files_array) {
-              $messageStack->add_session('update', ERROR_SQL_UPDATE_NO_FILE, 'error');
-              xtc_redirect(xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), 'action=sql_update&installer_token='.installer_token(), $request_type));
-            }
-            $sql_data_array = installer_load_update_sql($sql_files_array);
-          }
-
+          $action = 'processnow';
+          $sql_data_array = installer_load_update_sql($sql_files_array);
           include(DIR_FS_INSTALLER.'includes/update_sql.php');
-          
+          $sql_pending = $sql_prepared;
+          if (!$sql_prepared) {
+            $messageStack->add('update', ERROR_SQL_UPDATE_NO_FILE, 'error');
+          }
+        }
+
+        if ($sql_pending) {
           $javascript = '
           <script type="text/javascript">
             var debug = true;
             var button_back = \'<a href="'.xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), '', $request_type).'">'.BUTTON_BACK.'</a>\';
-            var ajax_url = \''.xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), 'action=sql_update_process', $request_type).'\';
+            var ajax_url = \''.xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), 'action=sql_update_process&sql_plan='.$_SESSION['installer_sql_update']['sql_plan'], $request_type).'\';
             var maxReloads = '.UPDATE_MAX_RELOADS.';
           </script>
           ';
@@ -655,10 +658,6 @@
           $smarty->clear_assign('BUTTON_BACK');
         }
         break;
-    }
-  } else {
-    if (is_file(DIR_FS_INSTALLER.'update/complete.sql')) {
-      unlink(DIR_FS_INSTALLER.'update/complete.sql');
     }
   }
 

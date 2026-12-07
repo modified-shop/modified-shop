@@ -87,13 +87,16 @@
     xtc_redirect(xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), '', $request_type));
   }
 
+  $sql_pending = ($_SESSION['visited']['sql_update'] ?? '') === 'pending'
+                 && isset($_SESSION['installer_sql_update']['sql_plan']);
   $smarty->assign('BUTTON_DB_BACKUP', '<a href="'.xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), 'action=db_backup', $request_type).'" class="ActionLink" style="display:none">'.BUTTON_DB_BACKUP.'</a>');
   
   $smarty->assign('AUTOUPDATE', true);
   $smarty->assign('BUTTON_BACK', '<a href="'.xtc_href_link(DIR_WS_INSTALLER, 'action=shop', $request_type).'">'.BUTTON_SHOP.'</a>');
   if (!isset($_SESSION['template_request'])) {
-    $smarty->assign('FORM_ACTION', xtc_draw_form('autoupdate', xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), 'uaction=update', $request_type), 'post', 'name="db_backup"').xtc_draw_hidden_field(xtc_session_name(), xtc_session_id()));
-    $smarty->assign('BUTTON_SUBMIT', '<button type="submit">'.BUTTON_UPDATE.'</button>');
+    $start_action = 'uaction=update'.($sql_pending ? '&step=5' : '');
+    $smarty->assign('FORM_ACTION', xtc_draw_form('autoupdate', xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), $start_action, $request_type), 'post', 'name="db_backup"').xtc_draw_hidden_field(xtc_session_name(), xtc_session_id()));
+    $smarty->assign('BUTTON_SUBMIT', '<button type="submit">'.($sql_pending ? BUTTON_UPDATE_CONTINUE : BUTTON_UPDATE).'</button>');
     $smarty->assign('FORM_END', '</form>');
   }
 
@@ -199,7 +202,6 @@
         $shopversion = get_shop_version();
         $dbversion = get_database_version_installer();
         $_SESSION['dbversion'] = $dbversion['plain'];
-        if (isset($_SESSION['sql_files'])) unset($_SESSION['sql_files']);
         
         $requirement_array[] = array(
           'name' => 'DB VERSION',
@@ -329,54 +331,52 @@
       case '5':
         $smarty->assign('FORM_ACTION', xtc_draw_form('autoupdateprocess', xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), 'uaction=update&step=6', $request_type), 'post', 'name="db_backup"').xtc_draw_hidden_field(xtc_session_name(), xtc_session_id()));
         $modulelist[$step - 1]['BUTTON'] = '<i class="fas fa-clock fa-spin"></i>';
-        
-        if (!isset($_SESSION['sql_files'])) {
-          $_SESSION['sql_files'] = get_update_sql_files($_SESSION['dbversion']);
+
+        if (($_GET['action'] ?? '') === 'sql_update_process') {
+          $action = 'sql_update_process';
+          include(DIR_FS_INSTALLER.'includes/update_sql.php');
         }
-        
-        if (empty($_SESSION['sql_files'])) {
-          if ($_SESSION['dbversion'] !== get_shop_version()) {
+
+        if (!$sql_pending) {
+          $dbversion = get_database_version_installer();
+          if ($dbversion['plain'] === get_shop_version()) {
+            if (($_SESSION['visited']['sql_update'] ?? '') === 'pending') {
+              $messageStack->add('update', TEXT_UPDATE_SECURITY_SEQUENCE, 'error');
+              $smarty->clear_assign('FORM_ACTION');
+              $modulelist[$step - 1]['BUTTON'] = '<i class="fas fa-exclamation-triangle"></i>';
+            }
+            break;
+          }
+          $action = 'processnow';
+          $sql_data_array = installer_load_update_sql(get_update_sql_files($dbversion['plain']));
+          include(DIR_FS_INSTALLER.'includes/update_sql.php');
+          if (!$sql_prepared) {
             $messageStack->add('update', ERROR_SQL_UPDATE_NO_FILE, 'error');
             $smarty->clear_assign('FORM_ACTION');
             $modulelist[$step - 1]['BUTTON'] = '<i class="fas fa-exclamation-triangle"></i>';
+            break;
           }
-          break;
         }
 
-        if ((isset($_GET['action']) && $_GET['action'] == 'processnow') 
-            || (isset($_GET['action']) && $_GET['action'] == 'sql_update_process')
-            )
-        {
-          $action = (isset($_GET['action']) ? $_GET['action'] : '');
-          if (isset($_POST['action']) && $_POST['action'] == 'processnow') {
-            $action = 'processnow';
-          }
-          
-          if ($action == 'processnow') {
-            $sql_data_array = installer_load_update_sql($_SESSION['sql_files']);
-          }
-
-          include(DIR_FS_INSTALLER.'includes/update_sql.php');
-          
-          $javascript = '
+        $javascript = '
           <script type="text/javascript">
             var debug = true;
             var continue_url = \''.xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), 'uaction=update&step='.$step, $request_type).'\';
-            var ajax_url = \''.xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), 'action=sql_update_process&uaction=update&step='.$step, $request_type).'\';
+            var ajax_url = \''.xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), 'action=sql_update_process&uaction=update&step='.$step.'&sql_plan='.$_SESSION['installer_sql_update']['sql_plan'], $request_type).'\';
             var maxReloads = '.UPDATE_MAX_RELOADS.';
           </script>
           ';
 
-          ob_start();
-          $process = 'update';
-          require(DIR_FS_INSTALLER.'templates/javascript/jquery.database.js.php');
-          $javascript .= ob_get_contents();
-          ob_end_clean();
-          $smarty->assign('JAVASCRIPT', $javascript);
+        ob_start();
+        $process = 'update';
+        require(DIR_FS_INSTALLER.'templates/javascript/jquery.database.js.php');
+        $javascript .= ob_get_contents();
+        ob_end_clean();
+        $smarty->assign('JAVASCRIPT', $javascript);
 
-          $smarty->assign('PROCESSING', 'db_update');
-          $smarty->clear_assign('FORM_ACTION');
-        }
+        $smarty->assign('PROCESSING', 'db_update');
+        $smarty->assign('BUTTON_BACK', '<a href="'.xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), '', $request_type).'">'.BUTTON_BACK.'</a>');
+        $smarty->clear_assign('FORM_ACTION');
         break;
 
       case '6':
@@ -387,12 +387,11 @@
         break;
 
       case '7':
+        if ($sql_pending) {
+          xtc_redirect(xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), 'uaction=update&step=5&installer_token='.installer_token(), $request_type));
+        }
         $smarty->assign('FORM_ACTION', xtc_draw_form('autoupdateprocess', xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), 'uaction=update&step=8', $request_type), 'post', 'name="db_backup"').xtc_draw_hidden_field(xtc_session_name(), xtc_session_id()));
         $modulelist[$step - 1]['BUTTON'] = '<i class="fas fa-clock fa-spin"></i>';
-        
-        if (is_file(DIR_FS_INSTALLER.'update/complete.sql')) {
-          unlink(DIR_FS_INSTALLER.'update/complete.sql');
-        }
         
         if ((isset($_GET['action']) && $_GET['action'] == 'updatenow') 
             || (isset($_GET['action']) && $_GET['action'] == 'doupdate')
