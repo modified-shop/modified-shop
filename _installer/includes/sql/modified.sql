@@ -506,8 +506,9 @@ CREATE TABLE customers (
   member_flag CHAR(1) DEFAULT '0' NOT NULL,
   delete_user CHAR(1) DEFAULT '1' NOT NULL,
   account_type INT(1) NOT NULL DEFAULT 0,
-  password_request_key VARCHAR(32) NOT NULL,
+  password_request_key VARCHAR(64) NOT NULL,
   password_request_time DATETIME DEFAULT '0000-00-00 00:00:00',
+  password_request_count INT(11) NOT NULL DEFAULT 0,
   payment_unallowed VARCHAR(255) NOT NULL,
   shipping_unallowed VARCHAR(255) NOT NULL,
   refferers_id INT(11) DEFAULT 0 NOT NULL,
@@ -923,6 +924,19 @@ CREATE TABLE orders (
   KEY idx_payment_class (payment_class)
 );
 
+DROP TABLE IF EXISTS orders_bookings;
+CREATE TABLE orders_bookings (
+  orders_bookings_id INT(11) NOT NULL AUTO_INCREMENT,
+  orders_id INT(11) NOT NULL,
+  orders_products_id INT(11) NOT NULL DEFAULT 0,
+  class VARCHAR(32) NOT NULL,
+  reference_id INT(11) NOT NULL,
+  reference_date DATETIME DEFAULT NULL,
+  value DECIMAL(15,4) NOT NULL,
+  PRIMARY KEY (orders_bookings_id),
+  KEY idx_orders_id (orders_id)
+);
+
 DROP TABLE IF EXISTS orders_products;
 CREATE TABLE orders_products (
   orders_products_id INT(11) NOT NULL AUTO_INCREMENT,
@@ -978,6 +992,8 @@ CREATE TABLE orders_products_download (
   download_maxdays INT(2) NOT NULL DEFAULT 0,
   download_count INT(2) NOT NULL DEFAULT 0,
   download_key VARCHAR(32) NOT NULL DEFAULT '',
+  download_check_count INT(11) NOT NULL DEFAULT 0,
+  download_check_time DATETIME DEFAULT NULL,
   PRIMARY KEY (orders_products_download_id),
   KEY idx_orders_id (orders_id),
   KEY idx_orders_products_id (orders_products_id)
@@ -1435,6 +1451,7 @@ CREATE TABLE specials (
   expires_date DATETIME,
   date_status_change DATETIME,
   status INT(1) NOT NULL DEFAULT 1,
+  specials_sold_out INT(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (specials_id),
   KEY idx_products_id (products_id),
   KEY idx_status (status),
@@ -1596,6 +1613,7 @@ INSERT INTO configuration (configuration_id, configuration_key, configuration_va
 INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'POLICY_MIN_UPPER_CHARS', '1', 2, 12, NULL, NOW(), NULL, NULL);
 INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'POLICY_MIN_NUMERIC_CHARS', '1', 2, 12, NULL, NOW(), NULL, NULL);
 INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'POLICY_MIN_SPECIAL_CHARS', '1', 2, 12, NULL, NOW(), NULL, NULL);
+INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'ENTRY_PASSWORD_MAX_LENGTH', '72', 2, 13, NULL, NOW(), NULL, NULL);
 INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'REVIEW_TEXT_MIN_LENGTH', '50', 2, 14, NULL, NOW(), NULL, NULL);
 INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'MIN_DISPLAY_BESTSELLERS', '1', 2, 15, NULL, NOW(), NULL, NULL);
 INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'MIN_DISPLAY_ALSO_PURCHASED', '1', 2, 16, NULL, NOW(), NULL, NULL);
@@ -1802,6 +1820,7 @@ INSERT INTO configuration (configuration_id, configuration_key, configuration_va
 INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'SMTP_AUTH_TYPE', 'PLAIN', 12, 8, NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'none\', \'PLAIN\', \'LOGIN\', \'CRAM-MD5\', \'XOAUTH2\'),');
 INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'SMTP_SECURE', 'none', 12, 8, NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'none\', \'ssl\', \'tls\'),');
 INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'SMTP_AUTO_TLS', 'false', 12, 8, NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'true\', \'false\'),');
+INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'SMTP_VERIFY_CERTIFICATE', 'true', 12, 8, NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'true\', \'false\'),');
 INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'SMTP_DEBUG', '0', 12, 8, NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'0\', \'1\', \'2\', \'3\', \'4\'),');
 INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'EMAIL_LINEFEED', 'LF', 12, 9, NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'LF\', \'CRLF\'),');
 INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'EMAIL_USE_HTML', 'true', 12, 10, NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'true\', \'false\'),');
@@ -2347,7 +2366,10 @@ INSERT INTO currencies VALUES (3,'Schweizer Franken','CHF', 'CHF', '', '.', '', 
 INSERT INTO currencies VALUES (4,'Great Britain Pound','GBP', '', '£', '.', ',', '2','0.8094',NOW(),'0');
 
 # database Version
-INSERT INTO database_version(version, date_added) VALUES ('MOD_3.3.0', NOW());
+INSERT INTO configuration (configuration_key, configuration_value, configuration_group_id, sort_order, date_added) VALUES ('SECURITY_SESSION_KEYS_20261127', '1', 0, 0, NOW());
+INSERT INTO configuration (configuration_key, configuration_value, configuration_group_id, sort_order, date_added) VALUES ('PAYPAL_LINK_TOKEN_MIGRATION_TIMESTAMP', '1', 0, 0, NOW());
+
+INSERT INTO database_version(version, date_added) VALUES ('MOD_3.3.1', NOW());
 
 # languages
 INSERT INTO languages VALUES (1,'English','en','icon.gif','english',2,'iso-8859-15',1,1);
