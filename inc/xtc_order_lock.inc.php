@@ -35,9 +35,14 @@
       if ($orders_id < 1 || $orders_id != $locked_id) {
         return false;
       }
+      // without an answer the lock may still be held, and no other order may be locked
+      $release_query = xtc_db_query("SELECT RELEASE_LOCK('".xtc_db_input(xtc_order_lock_name($orders_id))."') AS order_unlock", 'order_lock_link');
+      if ($release_query === false) {
+        return false;
+      }
+      $release_lock = xtc_db_fetch_array($release_query);
       $locked_id = 0;
-      xtc_db_query("SELECT RELEASE_LOCK('".xtc_db_input(xtc_order_lock_name($orders_id))."')", 'order_lock_link');
-      return true;
+      return (is_array($release_lock) && isset($release_lock['order_unlock']) && $release_lock['order_unlock'] == '1');
     }
 
     if ($orders_id < 1) {
