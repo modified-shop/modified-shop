@@ -19,9 +19,15 @@
     if ($connected === null) {
       $connected = is_object(xtc_db_connect(DB_SERVER, DB_SERVER_USERNAME, DB_SERVER_PASSWORD, DB_DATABASE, 'order_lock_link', false));
       // the connection waits idle while the request books and mails on its own connection, a short wait_timeout of the
-      // server would close it and drop the locks; it ends with the request anyway, and without the setting it is not used
+      // server would close it and drop the locks; it ends with the request anyway. A server may cap the value without an
+      // error, an hour is still far more than a checkout request runs; below that the connection is not used
       if ($connected === true) {
-        $connected = (xtc_db_query("SET SESSION wait_timeout = GREATEST(@@SESSION.wait_timeout, 28800)", 'order_lock_link') !== false);
+        $connected = false;
+        if (xtc_db_query("SET SESSION wait_timeout = GREATEST(@@SESSION.wait_timeout, 28800)", 'order_lock_link') !== false) {
+          $timeout_query = xtc_db_query("SELECT @@SESSION.wait_timeout AS wait_timeout", 'order_lock_link');
+          $timeout = (($timeout_query !== false) ? xtc_db_fetch_array($timeout_query) : false);
+          $connected = (is_array($timeout) && isset($timeout['wait_timeout']) && (int)$timeout['wait_timeout'] >= 3600);
+        }
       }
     }
 
@@ -64,20 +70,22 @@
     }
 
     $lock_query = xtc_db_query("SELECT GET_LOCK('".xtc_db_input(xtc_order_lock_name($orders_id))."', ".max(0, (int)$timeout).") AS order_lock", 'order_lock_link');
-    if ($lock_query === false) {
-      return null;
-    }
-    $lock = xtc_db_fetch_array($lock_query);
+    $lock = (($lock_query !== false) ? xtc_db_fetch_array($lock_query) : false);
     if (is_array($lock) && isset($lock['order_lock']) && $lock['order_lock'] == '1') {
       $locked_id = $orders_id;
       return true;
     }
-    // a lock without its answer may be held all the same, it is let go so the request holds none it does not know of
+    // a lock without its answer may be held all the same: it is let go, and until that is confirmed the request locks
+    // no other order (-1)
     if (!is_array($lock)) {
-      xtc_db_query("SELECT RELEASE_LOCK('".xtc_db_input(xtc_order_lock_name($orders_id))."')", 'order_lock_link');
+      $release_query = xtc_db_query("SELECT RELEASE_LOCK('".xtc_db_input(xtc_order_lock_name($orders_id))."') AS order_unlock", 'order_lock_link');
+      $release_lock = (($release_query !== false) ? xtc_db_fetch_array($release_query) : false);
+      if (!is_array($release_lock)) {
+        $locked_id = -1;
+      }
     }
 
-    return false;
+    return (($lock_query === false) ? null : false);
   }
 
   // releases only the lock this request holds

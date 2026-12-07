@@ -60,8 +60,9 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID']) && isset($_S
                                  WHERE orders_id = '".(int)$_SESSION['tmp_oID']."'
                                    AND customers_id = '".(int)$_SESSION['customer_id']."'");
   // the order is gone or not the customer's: the same end as further down, before the requirements send the
-  // return elsewhere without the notice
-  if ($return_query !== false && xtc_db_num_rows($return_query) < 1) {
+  // return elsewhere without the notice; only a counted result tells that
+  $return_rows = (($return_query !== false) ? xtc_db_num_rows($return_query) : false);
+  if ($return_rows !== false && $return_rows < 1) {
     unset($_SESSION['tmp_oID']);
     unset($_SESSION['payment_nonce']);
     unset($_SESSION['disable_products']);
@@ -70,7 +71,7 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID']) && isset($_S
 
     xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=not_completed', 'SSL'));
   }
-  $return_order = (($return_query !== false) ? xtc_db_fetch_array($return_query) : false);
+  $return_order = (($return_rows !== false) ? xtc_db_fetch_array($return_query) : false);
   // without an answer the order may be completed or still running, its customer is not told otherwise
   if (!is_array($return_order)) {
     xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=running', 'SSL'));
@@ -180,12 +181,14 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
                                 WHERE orders_id = '".(int)$_SESSION['tmp_oID']."'
                                   AND customers_id = '".(int)$_SESSION['customer_id']."'");
 
-  // without an answer the order may be completed already, the payment module must not run for it again
-  if ($check_query === false) {
+  // without an answer the order may be completed already, the payment module must not run for it again; only a
+  // counted result tells that it is gone
+  $check_rows = (($check_query !== false) ? xtc_db_num_rows($check_query) : false);
+  if ($check_rows === false) {
     session_abort();
     xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=running', 'SSL'));
   }
-  $check = ((xtc_db_num_rows($check_query) > 0) ? xtc_db_fetch_array($check_query) : false);
+  $check = (($check_rows > 0) ? xtc_db_fetch_array($check_query) : false);
   // a row without its fields leaves open whether the order is completed
   if ($check !== false && !is_array($check)) {
     session_abort();
@@ -230,12 +233,14 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
                                 WHERE o.customers_id = '".(int)$_SESSION['customer_id']."'
                                   AND o.orders_ident_key = '".xtc_db_input($checkout_nonce)."'");
 
-  // without an answer the key may have its order already, the payment module must not start on it
-  if ($check_query === false) {
+  // without an answer the key may have its order already, the payment module must not start on it; only a counted
+  // result tells that it has none
+  $check_rows = (($check_query !== false) ? xtc_db_num_rows($check_query) : false);
+  if ($check_rows === false) {
     session_abort();
     xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=running', 'SSL'));
   }
-  $check = ((xtc_db_num_rows($check_query) > 0) ? xtc_db_fetch_array($check_query) : false);
+  $check = (($check_rows > 0) ? xtc_db_fetch_array($check_query) : false);
 
   // this attempt has its order, and only a completed checkout is reported
   // as one: a missing marker means the payment is still running, gave up
@@ -423,11 +428,21 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
   // the order is held until the request ends, also while the payment module asks for the money; nothing is booked
   // for an order this request cannot hold, and the session learns of the order only once it is held
   if (xtc_order_lock($insert_id, CHECKOUT_LOCK_TIMEOUT) !== true) {
+    $customer_id = (int)$_SESSION['customer_id'];
     // first, so the session stays as before the post even if the steps below fail
     session_abort();
-    // a key this post created stays, a repeated post finds the stopped attempt by it
+    // a key this post created stays, a repeated post finds the stopped attempt by it; it goes only into the session as
+    // it was, a read that lost its content would otherwise be written back without login and cart
     if ($checkout_nonce != '' && $checkout_nonce !== $session_nonce && session_start()) {
-      $_SESSION['payment_nonce'] = $checkout_nonce;
+      if (isset($_SESSION['customer_id'])
+          && (int)$_SESSION['customer_id'] === $customer_id
+          && ((isset($_SESSION['payment_nonce'])) ? $_SESSION['payment_nonce'] : '') === $session_nonce
+          )
+      {
+        $_SESSION['payment_nonce'] = $checkout_nonce;
+      } else {
+        session_abort();
+      }
     }
 
     // so far its row is all there is of it; the row stays as the stopped attempt, its key keeps a repeated
@@ -437,7 +452,7 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
                      SET orders_status = '0',
                          last_modified = now()
                    WHERE orders_id = '".(int)$insert_id."'
-                     AND customers_id = '".(int)$_SESSION['customer_id']."'
+                     AND customers_id = '".$customer_id."'
                      ".(($checkout_nonce != '') ? "AND orders_ident_key = '".xtc_db_input($checkout_nonce)."'" : ''), 'db_link', $stop_info);
     // the payment module may have started the payment at its provider already, the note tells the shop
     if (is_array($stop_info) && $stop_info['success'] === true && $stop_info['affected_rows'] == 1) {
@@ -452,7 +467,6 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
     }
     xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=not_completed', 'SSL'));
   }
-  $_SESSION['tmp_oID'] = $insert_id;
 
   // it carries the key of the attempt, a repeated attempt finds it without the lock of the attempt, which old servers
   // drop here anyway
@@ -460,6 +474,8 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
     xtc_db_query("SELECT RELEASE_LOCK('".xtc_db_input($checkout_lock)."')", 'order_lock_link');
     $checkout_lock = '';
   }
+  // after the queries above, a request that ends on one of them leaves no return to this order in the session
+  $_SESSION['tmp_oID'] = $insert_id;
 
   // the result of an earlier checkout is no longer the one to show
   unset($_SESSION['last_order']);
