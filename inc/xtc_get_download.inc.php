@@ -52,19 +52,9 @@
       if (file_exists($new_filename)) {
     
         header("Content-type: application/force-download");
-        header("Content-Disposition: attachment; filename=".$new_filename);
-        @readfile($new_filename);	
-    
-        // rename file to original name
-        @rename($new_filename, $filename);
-        $new_hash_id = md5_file($filename);
-    
-        clearstatcache();	
-  
-        // check hash id of file again, if not same, get backup!
-        if ($new_hash_id != $orign_hash_id) {
-          @copy($backup_filename,$filename);
-        }
+        header("Content-Disposition: attachment; filename=\"".$timestamp.$extension."\"");
+        readfile($filename);
+        exit();
       }
     }
   }
