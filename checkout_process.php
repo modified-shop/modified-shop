@@ -190,7 +190,7 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
   }
   $check = (($check_rows > 0) ? xtc_db_fetch_array($check_query) : false);
   // a row without its fields leaves open whether the order is completed
-  if ($check !== false && !is_array($check)) {
+  if ($check_rows > 0 && !is_array($check)) {
     session_abort();
     xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=running', 'SSL'));
   }
@@ -241,6 +241,11 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
     xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=running', 'SSL'));
   }
   $check = (($check_rows > 0) ? xtc_db_fetch_array($check_query) : false);
+  // a row without its fields leaves open whether the key has its order
+  if ($check_rows > 0 && !is_array($check)) {
+    session_abort();
+    xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=running', 'SSL'));
+  }
 
   // this attempt has its order, and only a completed checkout is reported
   // as one: a missing marker means the payment is still running, gave up
