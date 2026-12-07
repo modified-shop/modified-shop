@@ -67,7 +67,7 @@
   define('TEXT_UPDATE_SYSTEM', 'System updates');
   define('TEXT_UPDATE_SYSTEM_SUCCESS', 'System updates executed successful');
   define('TEXT_UPDATE_MODULE_SCHEMA_ERROR', 'The database update for %s failed. Check the module tables and run the system update again.');
-  define('TEXT_UPDATE_MODULE_SCHEMA_UNKNOWN', 'Check the files and tables for %s separately. The installer could not identify the module version. Check the module version with your provider, then run the system update again.');
+  define('TEXT_UPDATE_MODULE_SCHEMA_UNKNOWN', 'The installer could not identify the configuration for %s. Check the module status and the list of installed modules, then run the system update again.');
   define('TEXT_UPDATE_SECURITY_DATA_ERROR', 'The system update stopped. Check the existing data for %s and run this step again.');
   define('TEXT_PAYMENT_INSTALL_ADMIN', 'Complete the shop update. Then check and install the payment module in the module administration.');
   define('TEXT_CHECK_UPDATE', 'Check Update');

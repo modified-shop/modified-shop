@@ -263,6 +263,8 @@ if (isset($_GET['action'])) {
         include_once(DIR_FS_LANGUAGES.$_SESSION['language'].'/modules/payment/'.$_GET['module'].'.php');
         require_once(DIR_FS_CATALOG.'includes/modules/payment/'.$_GET['module'].'.php');
         $module = new $_GET['module']();
+        require_once(DIR_FS_INC . 'security_module_schema.inc.php');
+        security_update_check_install(get_class($module));
         $module->install();
         
         $installed_modules = explode(';', MODULE_PAYMENT_INSTALLED);

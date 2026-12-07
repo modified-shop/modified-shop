@@ -191,6 +191,14 @@ function security_update_require_module($module, $installing) {
   }
   return true;
 }
+function security_update_check_install($class) {
+  $families = security_update_module_classes();
+  $class = strtolower($class);
+  if (isset($families[$class])) {
+    security_update_require_module($families[$class], true);
+  }
+}
+
 function security_update_check_activation($config, $selected = '') {
   $families = security_update_module_classes();
   foreach ($config as $key=>$value) {

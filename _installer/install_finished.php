@@ -43,6 +43,8 @@
     if (!is_file(DIR_FS_INC.'security_module_schema.inc.php')) {
       $messageStack->add_session('install_finished', TEXT_PAYMENT_INSTALL_ADMIN);
     } elseif (in_array($payment_method, $payment_methods_array, true) && is_file(DIR_WS_MODULES.'payment/'.$payment_method.'.php')) {
+      require_once(DIR_FS_INC.'security_module_schema.inc.php');
+      security_update_check_install($payment_method);
       if (is_file(DIR_WS_LANGUAGES.$_SESSION['language'].'/modules/payment/'.$payment_method.'.php')) {
         include_once(DIR_WS_LANGUAGES.$_SESSION['language'].'/modules/payment/'.$payment_method.'.php');
       }

@@ -192,6 +192,8 @@
             $module = instantiate_class($class);
           }
           if ($action == 'install') {
+            require_once(DIR_FS_INC . 'security_module_schema.inc.php');
+            security_update_check_install(get_class($module));
             $module->install();
           } elseif ($action == 'removeconfirm') {
             $module->remove();
