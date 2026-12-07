@@ -69,6 +69,20 @@ class seo_url_shopstat extends modified_seo_url {
     
     $this->params_array = xtc_get_params_array($parameters);
 
+    if (isset($this->params_array['cPath'])) {
+      require_once(DIR_FS_INC . 'xtc_input_validation.inc.php');
+      $this->params_array['cPath'] = is_string($this->params_array['cPath']) ? xtc_input_validation($this->params_array['cPath'], 'cPath', '') : '';
+      if ($this->params_array['cPath'] === '') {
+        unset($this->params_array['cPath']);
+      }
+    }
+
+    foreach (array('language', 'cPath', 'manufacturers_id', 'products_id', 'coID', 'page', 'content', 'product', 'name') as $key) {
+      if (isset($this->params_array[$key]) && is_array($this->params_array[$key])) {
+        unset($this->params_array[$key]);
+      }
+    }
+
     if (isset($this->params_array['language']) 
         && strlen($this->params_array['language']) > 0
         && array_key_exists($this->params_array['language'], parent::$language)

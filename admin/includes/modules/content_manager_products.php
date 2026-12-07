@@ -228,7 +228,7 @@ if (!$action || in_array($action, array('delete', 'list'))) {
             }
             ?>
               <td class="dataTableContent txta-c"><?php echo $content['products_id']; ?></td>
-              <td class="dataTableContent txta-c"><?php echo $content['products_model']; ?></td>
+              <td class="dataTableContent txta-c"><?php echo htmlspecialchars((string)$content['products_model'], ENT_COMPAT | (defined('ENT_HTML5') ? ENT_HTML5 : 0), 'ISO-8859-1', false); ?></td>
                 <?php
                 if( USE_ADMIN_THUMBS_IN_LIST=='true' ) { ?>
                  <td class="dataTableContent txta-c">

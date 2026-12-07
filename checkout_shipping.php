@@ -106,6 +106,13 @@ if ($order->content_type == 'virtual' || ($order->content_type == 'virtual_weigh
 	xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, xtc_get_all_get_params(), 'SSL'));
 }
 
+require_once (DIR_FS_INC.'xtc_check_address_country.inc.php');
+if (!xtc_check_address_country($_SESSION['sendto'], $_SESSION['customer_id'])) {
+  xtc_forget_checkout_shipping_address();
+  $messageStack->add_session('checkout_address', xtc_checkout_shipping_country_error());
+  xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_SHIPPING_ADDRESS, '', 'SSL'));
+}
+
 $total_weight = $_SESSION['cart']->show_weight();
 $total_count = $_SESSION['cart']->count_contents();
 

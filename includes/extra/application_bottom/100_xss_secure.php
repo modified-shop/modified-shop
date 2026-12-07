@@ -29,7 +29,7 @@
                      '',
                      '',
                      'Security Alert - '.STORE_NAME,
-                     nl2br($mail_txt),
+                     nl2br(htmlspecialchars($mail_txt, ENT_QUOTES, 'UTF-8')),
                      $mail_txt
                      );
       

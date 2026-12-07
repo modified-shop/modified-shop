@@ -85,7 +85,14 @@ if (isset ($_POST['action']) && ($_POST['action'] == 'submit')) {
                                             AND address_book_id = '".(int)$_SESSION['sendto']."'");
     $check_address = xtc_db_fetch_array($check_address_query);
 
-    if ($check_address['total'] == '1') {
+    require_once (DIR_FS_INC.'xtc_check_address_country.inc.php');
+    if ($check_address['total'] == '1'
+        && !xtc_check_address_country($_SESSION['sendto'], $_SESSION['customer_id'])
+        )
+    {
+      xtc_forget_checkout_shipping_address();
+      $messageStack->add('checkout_address', xtc_checkout_shipping_country_error());
+    } elseif ($check_address['total'] == '1') {
       if ($reset_shipping == true) {
         unset($_SESSION['shipping']);
         if (isset($_SESSION['paypal']['PayerID'])

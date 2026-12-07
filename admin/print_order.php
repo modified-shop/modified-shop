@@ -39,8 +39,8 @@
   include_once(DIR_FS_CATALOG.DIR_WS_CLASSES .'xtcPrice.php');
   $xtPrice = new xtcPrice($order->info['currency'], $order->info['status']);
 
-  $order_total = $order->getTotalData($order->info['order_id']);
-  $order_data = $order->getOrderData($order->info['order_id']);
+  $order_total = $order->getTotalData($order->info['order_id'], true);
+  $order_data = $order->getOrderData($order->info['order_id'], true);
 
   $smarty->assign('order_data', $order_data);
   $smarty->assign('order_total', $order_total['data']);

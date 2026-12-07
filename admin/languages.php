@@ -25,30 +25,74 @@
   $action = (isset($_GET['action']) ? $_GET['action'] : '');
   $page = (isset($_GET['page']) ? (int)$_GET['page'] : 1);
 
+  require_once(DIR_FS_INC.'xtc_input_validation.inc.php');
+  require_once(DIR_FS_INC.'admin_settings_validation.inc.php');
+  $settings_action = (isset($_GET['action']) ? $_GET['action'] : '');
+  if ($settings_action === 'insert' || $settings_action === 'save') {
+    $settings_id = ($settings_action === 'save' && isset($_GET['lID'])) ? (int)$_GET['lID'] : 0;
+    $settings_row = false;
+    if ($settings_id > 0) {
+      $settings_query = xtc_db_query("SELECT code, directory, image FROM ".TABLE_LANGUAGES." WHERE languages_id = '".$settings_id."'");
+      $settings_row = xtc_db_fetch_array($settings_query);
+    }
+    $settings_code = admin_setting_input('code');
+    $settings_directory = admin_setting_input('directory');
+    $settings_image = admin_setting_input('image');
+    $settings_errors = admin_setting_language_errors($settings_code, $settings_directory, $settings_image, $settings_row, $settings_id, 'lang');
+    if (count($settings_errors) > 0) {
+      foreach ($settings_errors as $settings_error) {
+        $messageStack->add_session($settings_error, 'error');
+      }
+      xtc_redirect(xtc_href_link(FILENAME_LANGUAGES, 'page='.(isset($_GET['page']) ? (int)$_GET['page'] : 1).($settings_action === 'save' ? '&lID='.$settings_id.'&action=edit' : '&action=new')));
+    }
+  }
+
   if (xtc_not_null($action)) {
     switch ($action) {
       case 'setlflag':
         $lID = (int)$_GET['lID'];
         $status = (int)$_GET['flag'];
+        if ((int)$status === 1) {
+          $language_check_id = (isset($_GET['lID']) ? (int)$_GET['lID'] : 0);
+          $language_check_query = xtc_db_query("SELECT directory FROM ".TABLE_LANGUAGES." WHERE languages_id = '".$language_check_id."'");
+          $language_check = xtc_db_fetch_array($language_check_query);
+          if (!is_array($language_check) || !admin_setting_language_files($language_check['directory'])) {
+            $messageStack->add_session('The shop language file is missing.', 'error');
+            xtc_redirect(xtc_href_link(FILENAME_LANGUAGES, 'lID='.$language_check_id));
+          }
+        }
         xtc_db_query("update " . TABLE_LANGUAGES . " set status = '" . xtc_db_input($status) . "' WHERE languages_id = '" . xtc_db_input($lID) . "'");
         xtc_redirect(xtc_href_link(FILENAME_LANGUAGES, 'page=' . $page . '&lID=' . $lID));
         break;
        case 'setladminflag':
         $lID = (int)$_GET['lID'];
         $status_admin = (int)$_GET['adminflag'];
+        if ((int)$status_admin === 1) {
+          $language_check_id = (isset($_GET['lID']) ? (int)$_GET['lID'] : 0);
+          $language_check_query = xtc_db_query("SELECT directory FROM ".TABLE_LANGUAGES." WHERE languages_id = '".$language_check_id."'");
+          $language_check = xtc_db_fetch_array($language_check_query);
+          if (!is_array($language_check) || !admin_setting_language_files($language_check['directory'])) {
+            $messageStack->add_session('The shop language file is missing.', 'error');
+            xtc_redirect(xtc_href_link(FILENAME_LANGUAGES, 'lID='.$language_check_id));
+          }
+        }
         xtc_db_query("update " . TABLE_LANGUAGES . " set status_admin = '" . xtc_db_input($status_admin) . "' WHERE languages_id = '" . xtc_db_input($lID) . "'");
         xtc_redirect(xtc_href_link(FILENAME_LANGUAGES, 'page=' . $page . '&lID=' . $lID));
         break;
       case 'insert':
+        $charset_value = get_language_charset(isset($_POST['language_charset']) ? $_POST['language_charset'] : '');
         $sql_data_array = array(
-            'name' => xtc_db_prepare_input($_POST['name']), 
-            'code' => xtc_db_prepare_input($_POST['code']),  
-            'image' => xtc_db_prepare_input($_POST['image']),  
-            'directory' => xtc_db_prepare_input($_POST['directory']),  
+            'name' => str_replace('"', '', strip_tags(admin_setting_input('name'))), 
+            'code' => $settings_code,  
+            'image' => $settings_image,  
+            'directory' => $settings_directory,  
             'sort_order' => xtc_db_prepare_input($_POST['sort_order']), 
             'language_charset' => $charset_value,
           );
-        xtc_db_perform(TABLE_LANGUAGES, $sql_data_array);      
+        if (!xtc_db_perform(TABLE_LANGUAGES, $sql_data_array)) {
+          $messageStack->add_session('The setting was not saved.', 'error');
+          xtc_redirect(xtc_href_link(FILENAME_LANGUAGES, 'page='.(isset($_GET['page']) ? (int)$_GET['page'] : 1).($settings_action === 'save' ? '&lID='.$settings_id.'&action=edit' : '&action=new')));
+        }
         $lID = xtc_db_insert_id();
 
         // create additional customers status
@@ -77,17 +121,26 @@
       case 'save':
         $lID = (int)$_GET['lID'];
        
+        $charset_value = normalize_charset(isset($_POST['language_charset']) ? $_POST['language_charset'] : '');
+        if ($charset_value === '') {
+          $charset_query = xtc_db_query("SELECT language_charset FROM ".TABLE_LANGUAGES." WHERE languages_id = '".(int)$lID."'");
+          $charset_current = xtc_db_fetch_array($charset_query);
+          $charset_value = get_language_charset(is_array($charset_current) ? $charset_current['language_charset'] : '');
+        }
         $sql_data_array = array(
-          'name' => xtc_db_prepare_input($_POST['name']), 
-          'code' => xtc_db_prepare_input($_POST['code']),  
-          'image' => xtc_db_prepare_input($_POST['image']),  
-          'directory' => xtc_db_prepare_input($_POST['directory']),  
+          'name' => str_replace('"', '', strip_tags(admin_setting_input('name'))), 
+          'code' => $settings_code,  
+          'image' => $settings_image,  
+          'directory' => $settings_directory,  
           //'status' => xtc_db_prepare_input($_POST['status']),  
           'sort_order' => xtc_db_prepare_input($_POST['sort_order']), 
           'language_charset' => $charset_value,
           //'status_admin' => xtc_db_prepare_input($_POST['status_admin'])
         ); 
-        xtc_db_perform(TABLE_LANGUAGES, $sql_data_array, 'update', 'languages_id = \''.$lID.'\'');        
+        if (!xtc_db_perform(TABLE_LANGUAGES, $sql_data_array, 'update', 'languages_id = \''.$lID.'\'')) {
+          $messageStack->add_session('The setting was not saved.', 'error');
+          xtc_redirect(xtc_href_link(FILENAME_LANGUAGES, 'page='.(isset($_GET['page']) ? (int)$_GET['page'] : 1).($settings_action === 'save' ? '&lID='.$settings_id.'&action=edit' : '&action=new')));
+        }
         
         if (isset($_POST['default']) && $_POST['default'] == 'on') {
           xtc_db_query("UPDATE " . TABLE_CONFIGURATION . " 
@@ -455,18 +508,18 @@
                     <td class="dataTableContent">
                       <?php
                       if ($languages['status'] == 1) {
-                        echo xtc_image(DIR_WS_IMAGES . 'icon_status_green.gif', IMAGE_ICON_STATUS_GREEN, 12, 12, 'style="margin-left: 5px;"') . '<a href="' . xtc_href_link(FILENAME_LANGUAGES, xtc_get_all_get_params(array('page', 'action', 'lID')) . 'action=setlflag&flag=0&lID=' . $languages['languages_id'] . '&page='.$page) . '">' . xtc_image(DIR_WS_IMAGES . 'icon_status_red_light.gif', IMAGE_ICON_STATUS_RED_LIGHT, 12, 12, 'style="margin-left: 5px;"') . '</a>';
+                        echo xtc_image(DIR_WS_IMAGES . 'icon_status_green.gif', IMAGE_ICON_STATUS_GREEN, 12, 12, 'style="margin-left: 5px;"') . '<a onclick="return postLink(this, event)" href="' . xtc_href_link(FILENAME_LANGUAGES, xtc_get_all_get_params(array('page', 'action', 'lID')) . 'action=setlflag&flag=0&lID=' . $languages['languages_id'] . '&page='.$page) . '">' . xtc_image(DIR_WS_IMAGES . 'icon_status_red_light.gif', IMAGE_ICON_STATUS_RED_LIGHT, 12, 12, 'style="margin-left: 5px;"') . '</a>';
                       } else {
-                        echo '<a href="' . xtc_href_link(FILENAME_LANGUAGES, xtc_get_all_get_params(array('page', 'action', 'lID')) . 'action=setlflag&flag=1&lID=' . $languages['languages_id'].'&page='.$page) . '">' . xtc_image(DIR_WS_IMAGES . 'icon_status_green_light.gif', IMAGE_ICON_STATUS_GREEN_LIGHT, 12, 12, 'style="margin-left: 5px;"') . '</a>' . xtc_image(DIR_WS_IMAGES . 'icon_status_red.gif', IMAGE_ICON_STATUS_RED, 12, 12, 'style="margin-left: 5px;"');
+                        echo '<a onclick="return postLink(this, event)" href="' . xtc_href_link(FILENAME_LANGUAGES, xtc_get_all_get_params(array('page', 'action', 'lID')) . 'action=setlflag&flag=1&lID=' . $languages['languages_id'].'&page='.$page) . '">' . xtc_image(DIR_WS_IMAGES . 'icon_status_green_light.gif', IMAGE_ICON_STATUS_GREEN_LIGHT, 12, 12, 'style="margin-left: 5px;"') . '</a>' . xtc_image(DIR_WS_IMAGES . 'icon_status_red.gif', IMAGE_ICON_STATUS_RED, 12, 12, 'style="margin-left: 5px;"');
                       }
                       ?>
                     </td>
                     <td class="dataTableContent">
                       <?php
                       if ($languages['status_admin'] == 1) {
-                        echo xtc_image(DIR_WS_IMAGES . 'icon_status_green.gif', IMAGE_ICON_STATUS_GREEN, 12, 12, 'style="margin-left: 5px;"') . '<a href="' . xtc_href_link(FILENAME_LANGUAGES, xtc_get_all_get_params(array('page', 'action', 'lID')) . 'action=setladminflag&adminflag=0&lID=' . $languages['languages_id'] . '&page='.$page) . '">' . xtc_image(DIR_WS_IMAGES . 'icon_status_red_light.gif', IMAGE_ICON_STATUS_RED_LIGHT, 12, 12, 'style="margin-left: 5px;"') . '</a>';
+                        echo xtc_image(DIR_WS_IMAGES . 'icon_status_green.gif', IMAGE_ICON_STATUS_GREEN, 12, 12, 'style="margin-left: 5px;"') . '<a onclick="return postLink(this, event)" href="' . xtc_href_link(FILENAME_LANGUAGES, xtc_get_all_get_params(array('page', 'action', 'lID')) . 'action=setladminflag&adminflag=0&lID=' . $languages['languages_id'] . '&page='.$page) . '">' . xtc_image(DIR_WS_IMAGES . 'icon_status_red_light.gif', IMAGE_ICON_STATUS_RED_LIGHT, 12, 12, 'style="margin-left: 5px;"') . '</a>';
                       } else {
-                        echo '<a href="' . xtc_href_link(FILENAME_LANGUAGES, xtc_get_all_get_params(array('page', 'action', 'lID')) . 'action=setladminflag&adminflag=1&lID=' . $languages['languages_id'].'&page='.$page) . '">' . xtc_image(DIR_WS_IMAGES . 'icon_status_green_light.gif', IMAGE_ICON_STATUS_GREEN_LIGHT, 12, 12, 'style="margin-left: 5px;"') . '</a>' . xtc_image(DIR_WS_IMAGES . 'icon_status_red.gif', IMAGE_ICON_STATUS_RED, 12, 12, 'style="margin-left: 5px;"');
+                        echo '<a onclick="return postLink(this, event)" href="' . xtc_href_link(FILENAME_LANGUAGES, xtc_get_all_get_params(array('page', 'action', 'lID')) . 'action=setladminflag&adminflag=1&lID=' . $languages['languages_id'].'&page='.$page) . '">' . xtc_image(DIR_WS_IMAGES . 'icon_status_green_light.gif', IMAGE_ICON_STATUS_GREEN_LIGHT, 12, 12, 'style="margin-left: 5px;"') . '</a>' . xtc_image(DIR_WS_IMAGES . 'icon_status_red.gif', IMAGE_ICON_STATUS_RED, 12, 12, 'style="margin-left: 5px;"');
                       }
                       ?>
                     </td>                            
@@ -565,7 +618,7 @@
                 $heading[] = array('text' => '<b>' . TEXT_INFO_HEADING_DELETE_LANGUAGE . '</b>');
                 $contents[] = array('text' => TEXT_INFO_DELETE_INTRO);
                 $contents[] = array('text' => '<br /><b>' . $lInfo->name . '</b>');
-                $contents[] = array('align' => 'center', 'text' => '<br />' . (($remove_language) ? '<a class="button" onclick="this.blur();" href="' . xtc_href_link(FILENAME_LANGUAGES, 'page=' . $page . '&lID=' . $lInfo->languages_id . '&action=deleteconfirm') . '">' . BUTTON_DELETE . '</a>' : '') . ' <a class="button" onclick="this.blur();" href="' . xtc_href_link(FILENAME_LANGUAGES, 'page=' . $page . '&lID=' . $lInfo->languages_id) . '">' . BUTTON_CANCEL . '</a>');
+                $contents[] = array('align' => 'center', 'text' => '<br />' . (($remove_language) ? '<a class="button" onclick="this.blur(); return postLink(this, event);" href="' . xtc_href_link(FILENAME_LANGUAGES, 'page=' . $page . '&lID=' . $lInfo->languages_id . '&action=deleteconfirm') . '">' . BUTTON_DELETE . '</a>' : '') . ' <a class="button" onclick="this.blur();" href="' . xtc_href_link(FILENAME_LANGUAGES, 'page=' . $page . '&lID=' . $lInfo->languages_id) . '">' . BUTTON_CANCEL . '</a>');
                 break;
               default:
                 if (is_object($lInfo)) {

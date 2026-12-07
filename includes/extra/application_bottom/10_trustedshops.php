@@ -125,6 +125,7 @@
         <span id="tsCheckoutOrderCurrency"><?php echo $orders['currency']; ?></span>
         <span id="tsCheckoutOrderPaymentType"><?php echo $paymenttype; ?></span>
         <?php
+        require_once(DIR_FS_INC.'encode_order_model_number.inc.php');
         $item_query = xtc_db_query("SELECT op.products_id,
                                            op.orders_products_id,
                                            op.products_model,
@@ -148,9 +149,9 @@
             <span class="tsCheckoutProductUrl"><?php echo xtc_href_link(FILENAME_PRODUCT_INFO, 'products_id='.$item['products_id'], 'NONSSL', false, false); ?></span>
             <span class="tsCheckoutProductImageUrl"><?php echo (($item['products_image'] != '') ? xtc_href_link(DIR_WS_INFO_IMAGES.$item['products_image'], '', 'NONSSL', false, false) : ''); ?></span>
             <span class="tsCheckoutProductName"><?php echo $item['products_name']; ?></span>
-            <span class="tsCheckoutProductSKU"><?php echo $item['products_model']; ?></span>
-            <span class="tsCheckoutProductGTIN"><?php echo $item['products_ean']; ?></span>
-            <span class="tsCheckoutProductMPN"><?php echo $item['products_manufacturers_model']; ?></span>
+            <span class="tsCheckoutProductSKU"><?php echo encode_order_model_number($item['products_model'], $item['orders_products_id']); ?></span>
+            <span class="tsCheckoutProductGTIN"><?php echo htmlspecialchars((string)$item['products_ean'], ENT_QUOTES | (defined('ENT_HTML5') ? ENT_HTML5 : 0), 'ISO-8859-1', false); ?></span>
+            <span class="tsCheckoutProductMPN"><?php echo htmlspecialchars((string)$item['products_manufacturers_model'], ENT_QUOTES | (defined('ENT_HTML5') ? ENT_HTML5 : 0), 'ISO-8859-1', false); ?></span>
             <span class="tsCheckoutProductBrand"><?php echo $item['manufacturers_name']; ?></span>
           </span>
         <?php

@@ -16,6 +16,7 @@
    Released under the GNU General Public License
    --------------------------------------------------------------*/
   defined( '_VALID_XTC' ) or die( 'Direct Access to this location is not allowed.' );
+  require_once(DIR_FS_INC.'clean_html_output.inc.php');
 
   // The HTML href link wrapper function
   require_once (DIR_FS_INC . 'xtc_href_link.inc.php');
@@ -36,6 +37,7 @@
     }
     $image = '<img src="' . $src . '"';
     if ($alt != '') {
+      $alt = security_output_attribute($alt);
       $image .= ' alt="' . $alt . '" title="' . $alt . '"';
     }
     if ($width != '') {
@@ -63,6 +65,19 @@
 
   // javascript to dynamically update the states/provinces list when the country is changed
   // TABLES: zones
+  function xtc_encode_zone_label($value) {
+    $value = (string)$value;
+    $charset = isset($_SESSION['language_charset']) ? $_SESSION['language_charset'] : 'ISO-8859-15';
+    if (strtoupper($charset) != 'UTF-8') {
+      $value = iconv($charset, 'UTF-8//IGNORE', $value);
+    }
+    $entity_flags = ENT_QUOTES | (defined('ENT_HTML5') ? ENT_HTML5 : 0);
+    $json_flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
+    $json_flags |= (defined('JSON_INVALID_UTF8_SUBSTITUTE') ? JSON_INVALID_UTF8_SUBSTITUTE : 0);
+    $encoded = json_encode(html_entity_decode((string)$value, $entity_flags, 'UTF-8'), $json_flags);
+    return ($encoded !== false ? $encoded : '""');
+  }
+
   function xtc_js_zone_list($country, $form, $field) {
     $countries_query = xtc_db_query("select distinct zone_country_id from " . TABLE_ZONES . " order by zone_country_id");
     $num_country = 1;
@@ -71,19 +86,19 @@
       if ($num_country == 1) {
         $output_string .= '  if (' . $country . ' == "' . (int)$countries['zone_country_id'] . '") {' . "\n";
       } else {
-        $output_string .= '  } else if (' . $country . ' == "' . $countries['zone_country_id'] . '") {' . "\n";
+        $output_string .= '  } else if (' . $country . ' == "' . (int)$countries['zone_country_id'] . '") {' . "\n";
       }
-      $states_query = xtc_db_query("select zone_name, zone_id from " . TABLE_ZONES . " where zone_country_id = '" . $countries['zone_country_id'] . "' order by zone_name");
+      $states_query = xtc_db_query("select zone_name, zone_id from " . TABLE_ZONES . " where zone_country_id = '" . (int)$countries['zone_country_id'] . "' order by zone_name");
       $num_state = 1;
      while ($states = xtc_db_fetch_array($states_query)) {
-        if ($num_state == '1') $output_string .= '    ' . $form . '.' . $field . '.options[0] = new Option("' . html_entity_decode(PLEASE_SELECT, ENT_COMPAT, strtoupper($_SESSION['language_charset']))  . '", "");' . "\n";
-        $output_string .= '    ' . $form . '.' . $field . '.options[' . $num_state . '] = new Option("' . $states['zone_name'] . '", "' . $states['zone_id'] . '");' . "\n";
+        if ($num_state == '1') $output_string .= '    ' . $form . '.' . $field . '.options[0] = new Option(' . xtc_encode_zone_label(PLEASE_SELECT) . ', "");' . "\n";
+        $output_string .= '    ' . $form . '.' . $field . '.options[' . $num_state . '] = new Option(' . xtc_encode_zone_label($states['zone_name']) . ', "' . (int)$states['zone_id'] . '");' . "\n";
         $num_state++;
       }
       $num_country++;
     }
     $output_string .= '  } else {' . "\n" .
-                      '    ' . $form . '.' . $field . '.options[0] = new Option("' . html_entity_decode(TYPE_BELOW, ENT_COMPAT, strtoupper($_SESSION['language_charset'])). '", "");' . "\n" .
+                      '    ' . $form . '.' . $field . '.options[0] = new Option(' . xtc_encode_zone_label(TYPE_BELOW) . ', "");' . "\n" .
                       '  }' . "\n";
     return $output_string;
   }
@@ -105,6 +120,16 @@
       $form .= '<input type="hidden" name="'.$_SESSION['CSRFName'].'" value="'.$_SESSION['CSRFToken'].'">';
     }
 
+    if (strtolower($method) === 'post') {
+      require_once(DIR_FS_INC.'admin_write_guard.inc.php');
+      $admin_write_pages = admin_write_actions();
+      $action_path = parse_url($action, PHP_URL_PATH);
+      if (is_string($action_path) && parse_url($action, PHP_URL_HOST) === null
+          && isset($admin_write_pages[basename($action_path)])) {
+        $form .= admin_write_token_field();
+      }
+    }
+
     return $form;
   }
 
@@ -112,15 +137,15 @@
   function xtc_draw_input_field($name, $value = '', $parameters = '', $required = false, $type = 'text', $reinsert_value = true) {
     $field = '<input type="' . $type . '" name="' . $name . '"';
     if (isset($GLOBALS[$name]) 
-        && !is_object($GLOBALS[$name]) 
-        && !is_array($GLOBALS[$name]) 
+        && is_scalar($GLOBALS[$name])
         && ($reinsert_value) 
         ) 
     {
       $field .= ' value="' . encode_htmlspecialchars(trim($GLOBALS[$name])) . '"';
-    } elseif ((gettype($value) == 'double' && $value > 0) 
+    } elseif (is_scalar($value)
+              && ((gettype($value) == 'double' && $value > 0) 
               || (gettype($value) != 'double' && $value != '')
-              )
+              ))
     {
       $field .= ' value="' . encode_htmlspecialchars(trim($value)) . '"';
     }
@@ -137,13 +162,12 @@
   function xtc_draw_small_input_field($name, $value = '', $parameters = '', $required = false, $type = 'text', $reinsert_value = true) {
     $field = '<input type="' . $type . '" size="3" name="' . $name . '"';
     if (isset($GLOBALS[$name]) 
-        && !is_object($GLOBALS[$name]) 
-        && !is_array($GLOBALS[$name]) 
+        && is_scalar($GLOBALS[$name])
         && ($reinsert_value) 
         ) 
     {
       $field .= ' value="' . encode_htmlspecialchars(trim($GLOBALS[$name])) . '"';
-    } elseif ($value != '') {
+    } elseif (is_scalar($value) && $value != '') {
       $field .= ' value="' . encode_htmlspecialchars(trim($value)) . '"';
     }
     if ($parameters != '') {
@@ -287,14 +311,16 @@
     $selText = '';
     if (is_array($values)) {
       foreach ($values as $key=>$val) {
-        $field .= '<option value="' .$val['id'] . '"';
-        $li .= '<li data-val="' .$val['id'] . '"';
-        if ((strlen($val['id']) > 0 
+        $val_text = preg_replace(array('#<!--.*?(-->|$)#s', '#</?[a-z][^>]*>#i'), '', (string)$val['text']);
+        $flags = ENT_QUOTES | (defined('ENT_HTML5') ? ENT_HTML5 | ENT_SUBSTITUTE : 0);
+        $val_text = htmlspecialchars($val_text, $flags, 'ISO-8859-1', false);
+        $field .= '<option value="' .htmlspecialchars((string)$val['id'], ENT_QUOTES, 'ISO-8859-1') . '"';
+        $li .= '<li data-val="' .htmlspecialchars((string)$val['id'], ENT_QUOTES, 'ISO-8859-1') . '"';
+        if ((strlen((string)$val['id']) > 0 
              && isset($GLOBALS[$name]) 
-             && !is_object($GLOBALS[$name]) 
-             && !is_array($GLOBALS[$name]) 
+             && is_scalar($GLOBALS[$name]) 
              && (string)$GLOBALS[$name] == (string)$val['id']
-             ) || ((string)$default == (string)$val['id'])
+             ) || (is_scalar($default) && (string)$default == (string)$val['id'])
             )
         {
           $field .= ' selected="selected"';

@@ -48,8 +48,8 @@ if ($customer_id > 0
   $smarty->assign('csID', $order->customer['csID']);
   
   // get products data
-  $order_total = $order->getTotalData($oID);
-  $smarty->assign('order_data', $order->getOrderData($oID));
+  $order_total = $order->getTotalData($oID, true);
+  $smarty->assign('order_data', $order->getOrderData($oID, true));
   $smarty->assign('order_total', $order_total['data']);
 
   // allow duty-note in print_order

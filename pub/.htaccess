@@ -12,3 +12,12 @@
 # This is used with Apache WebServers
 
 AddType application/octet-stream .zip .rar .pdf .doc .xls .txt .mov .avi .mpg .mpeg .jpg .jpeg .png .gif .bmp .psd .tif .tiff .wmf .eps .cdr .svg
+
+# Purchased files are served through download.php after an entitlement check.
+<IfModule mod_authz_core.c>
+  Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+  Order Allow,Deny
+  Deny from all
+</IfModule>

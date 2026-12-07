@@ -28,6 +28,11 @@
 
 
   require('includes/application_top.php');
+  require_once(DIR_FS_INC.'admin_form_posted.inc.php');
+  if (isset($_GET['action']) && in_array($_GET['action'], array('deleteconfirm'), true) && !admin_form_posted()) {
+    $messageStack->add_session((defined('ERROR_ADMIN_ACTION_TOKEN') ? ERROR_ADMIN_ACTION_TOKEN : 'The form has expired. Reload the page and try again.'), 'warning');
+    xtc_redirect(xtc_href_link('gv_sent.php', xtc_get_all_get_params(array('action', 'gid', 'uid', 'cID', 'cid'))));
+  }
 
   //display per page
   $cfg_max_display_results_key = 'MAX_DISPLAY_GV_SENT_RESULTS';
@@ -132,14 +137,15 @@
                 case 'delete':
                   $heading[] = array('text' => '<b>[' . $gInfo->coupon_id . '] ' . ' ' . $currencies->format($gInfo->coupon_amount).'</b>');
                   $contents[] = array('text' => TEXT_INFO_DELETE_INTRO);
-                  $contents[] = array('align' => 'center', 'text' => '<a class="button col-red" onclick="this.blur();" href="' . xtc_href_link(FILENAME_GV_SENT,'action=deleteconfirm&gid='.$gInfo->coupon_id,'NONSSL').'">'. BUTTON_CONFIRM . '</a> <a class="button" onclick="this.blur();" href="' . xtc_href_link(FILENAME_GV_SENT,'action=cancel&gid=' . $gInfo->unique_id,'NONSSL') . '">' . BUTTON_CANCEL . '</a>');
+                  $contents[] = array('align' => 'center', 'text' => '<a class="button col-red" onclick="this.blur(); return postLink(this, event);" href="' . xtc_href_link(FILENAME_GV_SENT,'action=deleteconfirm&gid='.$gInfo->coupon_id,'NONSSL').'">'. BUTTON_CONFIRM . '</a> <a class="button" onclick="this.blur();" href="' . xtc_href_link(FILENAME_GV_SENT,'action=cancel&gid=' . $gInfo->unique_id,'NONSSL') . '">' . BUTTON_CANCEL . '</a>');
                   break;
                 
                 default:
                   $heading[] = array('text' => '<b>[' . $gInfo->coupon_id . '] ' . ' ' . $currencies->format($gInfo->coupon_amount).'</b>');
                   $redeem_query = xtc_db_query("SELECT * 
                                                   FROM " . TABLE_COUPON_REDEEM_TRACK . " 
-                                                 WHERE coupon_id = '" . $gInfo->coupon_id . "'");
+                                                 WHERE coupon_id = '" . $gInfo->coupon_id . "'
+                                                   AND redeem_date <> '0000-00-00 00:00:00'");
                   $redeemed = xtc_db_num_rows($redeem_query);
                   $contents[] = array('text' => TEXT_INFO_SENDERS_ID . ' ' . $gInfo->customer_id_sent);
                   $contents[] = array('text' => TEXT_INFO_AMOUNT_SENT . ' ' . (($gInfo->coupon_type == 'P') ? (int)$gInfo->coupon_amount.'%' : $currencies->format($gInfo->coupon_amount)));

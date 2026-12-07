@@ -96,6 +96,19 @@ if (!$filter_smarty->is_cached(CURRENT_TEMPLATE.'/module/listing_filter.html', $
       $filter_where .= "AND p.products_id IN (".implode(', ', $tags_array).")";
     }
   
+    $category_check = '';
+    if (!(isset($current_category_id) && $current_category_id > 0) && basename($PHP_SELF) != FILENAME_ADVANCED_SEARCH_RESULT) {
+      $category_check = " AND EXISTS (
+                            SELECT 1
+                              FROM ".TABLE_PRODUCTS_TO_CATEGORIES." p2c
+                              JOIN ".TABLE_CATEGORIES." c
+                                   ON c.categories_id = p2c.categories_id
+                                      AND c.categories_status = 1
+                                          ".CATEGORIES_CONDITIONS_C."
+                             WHERE p2c.products_id = p.products_id
+                           ) ";
+    }
+
     // manufacturers
     $join = '';
     $where = '';

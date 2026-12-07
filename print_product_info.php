@@ -82,7 +82,7 @@ if (!is_object($product) || $product->isProduct() === false || $language_not_fou
   // load all definitions from product class
   $productDataArray = $product->buildDataArray($product->data, 'info', false);
   foreach ($productDataArray as $key => $value) {
-    $info_smarty->assign($key, $value);
+    $info_smarty->assign($key, (in_array($key, array('PRODUCTS_MODEL', 'PRODUCTS_MANUFACTURERS_MODEL', 'PRODUCTS_EAN'), true) && is_string($value)) ? htmlspecialchars($value, ENT_QUOTES | (defined('ENT_HTML5') ? ENT_HTML5 : 0), 'ISO-8859-1', false) : $value);
   }
 
   /*

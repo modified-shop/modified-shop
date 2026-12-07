@@ -11,6 +11,8 @@
    --------------------------------------------------------------*/   
   
   defined( '_VALID_XTC' ) or die( 'Direct Access to this location is not allowed.' );
+  require_once(DIR_FS_INC.'clean_html_output.inc.php');
+  require_once(DIR_FS_INC.'encode_order_model_number.inc.php');
   ?>
   
   <div class="pageHeadingImage"><?php echo xtc_image(DIR_WS_ICONS.'heading/icon_orders.png'); ?></div>
@@ -246,7 +248,7 @@
            <table border="0" cellspacing="0" cellpadding="2">
             <?php
               for ($i = 0, $n = sizeof($order->totals); $i < $n; $i ++) {
-                echo '                <tr>'.PHP_EOL.'                  <td align="right" class="smallText">'.$order->totals[$i]['title'].'</td>'.PHP_EOL;
+                echo '                <tr>'.PHP_EOL.'                  <td align="right" class="smallText">'.clean_stored_order_total_title($order->totals[$i]['title'], $order->totals[$i]['class']).'</td>'.PHP_EOL;
                 echo '                  <td align="right" class="smallText">'.$order->totals[$i]['text'].'</td>'.PHP_EOL;
                 echo '                </tr>'.PHP_EOL;
               }
@@ -334,7 +336,7 @@
               <td class="smallText" align="center">
               <?php
                 if (!isset($tracking['external']) || $tracking['external'] == '0') {
-                  echo '<a href="'.xtc_href_link(FILENAME_ORDERS, 'oID='.$oID.'&tID='.$tracking['tracking_id'].'&action=deletetracking').'">'.xtc_image(DIR_WS_ICONS.'cross.gif', ICON_DELETE).'</a>'.PHP_EOL;
+                  echo '<a onclick="return postLink(this, event)" href="'.xtc_href_link(FILENAME_ORDERS, 'oID='.$oID.'&tID='.$tracking['tracking_id'].'&action=deletetracking').'">'.xtc_image(DIR_WS_ICONS.'cross.gif', ICON_DELETE).'</a>'.PHP_EOL;
                 }
               ?>
               </td>
@@ -484,10 +486,10 @@
           <div class="flt-r"> 
             <?php
             if (defined('MODULE_ORDER_MAIL_STEP_STATUS') && MODULE_ORDER_MAIL_STEP_STATUS == 'true') {
-              echo '<a class="button" href="'.xtc_href_link(FILENAME_ORDERS, xtc_get_all_get_params(array ('oID', 'action')).'oID='.$oID.'&action=send_order_mail&site=1').'">'.BUTTON_ORDER_MAIL_STEP.'</a>';
+              echo '<a onclick="return postLink(this, event)" class="button" href="'.xtc_href_link(FILENAME_ORDERS, xtc_get_all_get_params(array ('oID', 'action')).'oID='.$oID.'&action=send_order_mail&site=1').'">'.BUTTON_ORDER_MAIL_STEP.'</a>';
             }
             ?>
-            <a class="button" href="<?php echo xtc_href_link(FILENAME_ORDERS, xtc_get_all_get_params(array ('oID', 'action')).'oID='.$oID.'&action=send&site=1'); ?>"><?php echo BUTTON_ORDER_CONFIRMATION; ?></a>
+            <a onclick="return postLink(this, event)" class="button" href="<?php echo xtc_href_link(FILENAME_ORDERS, xtc_get_all_get_params(array ('oID', 'action')).'oID='.$oID.'&action=send&site=1'); ?>"><?php echo BUTTON_ORDER_CONFIRMATION; ?></a>
             <?php
             if (ACTIVATE_GIFT_SYSTEM == 'true' 
                 && ((defined('MODULE_ORDER_TOTAL_GV_STATUS') && MODULE_ORDER_TOTAL_GV_STATUS == 'true') 
@@ -502,7 +504,7 @@
                 && $order->info['ibn_billnr'] == ''
                 )
             {
-              echo '<a class="button ibillnr-btn" href="'.xtc_href_link(FILENAME_ORDERS, xtc_get_all_get_params(array ('oID', 'action')).'oID='.$oID.'&action=custom&subaction=set_ibillnr').'">'.BUTTON_BILL.'</a>';
+              echo '<a onclick="return postLink(this, event)" class="button ibillnr-btn" href="'.xtc_href_link(FILENAME_ORDERS, xtc_get_all_get_params(array ('oID', 'action')).'oID='.$oID.'&action=custom&subaction=set_ibillnr').'">'.BUTTON_BILL.'</a>';
             }
             ?>
             <a class="button" href="Javascript:void(0)" onclick="window.open('<?php echo xtc_href_link(FILENAME_PRINT_ORDER,'oID='.$oID); ?>', 'popup', 'toolbar=no,location=no,directories=no,status=no,menubar=no,scrollbars=yes,resizable=yes,copyhistory=no, width=800, height=750')"><?php echo BUTTON_INVOICE; ?></a>

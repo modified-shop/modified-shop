@@ -358,7 +358,8 @@ class newsletter {
         
               $smarty->assign('SEND_COUPON', 'true');
               $smarty->assign('COUPON_DESC', $coupon_desc['coupon_description']);
-              $smarty->assign('COUPON_CODE', $coupon['coupon_code']);
+              $mail_coupon_code = $coupon['coupon_code'];
+              $smarty->assign('COUPON_CODE', encode_htmlspecialchars($mail_coupon_code, ENT_NOQUOTES));
             }
           }
         }
@@ -374,6 +375,10 @@ class newsletter {
       
       $smarty->caching = 0;
       $html_mail = $smarty->fetch(CURRENT_TEMPLATE.'/mail/'.$_SESSION['language'].'/newsletter_mail.html');
+      if (isset($mail_coupon_code)) {
+        $smarty->assign('COUPON_CODE', $mail_coupon_code);
+        unset($mail_coupon_code);
+      }
       $txt_mail = $smarty->fetch(CURRENT_TEMPLATE.'/mail/'.$_SESSION['language'].'/newsletter_mail.txt');
       
       xtc_php_mail(EMAIL_SUPPORT_ADDRESS,

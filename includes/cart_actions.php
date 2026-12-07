@@ -305,6 +305,10 @@ if (xtc_not_null($action) && basename($PHP_SELF) != FILENAME_COOKIE_USAGE) {
       if (defined('MODULE_PAYMENT_PAYPALCART_STATUS')
           && MODULE_PAYMENT_PAYPALCART_STATUS == 'True')
       {
+        if (STOCK_ALLOW_CHECKOUT != 'true' && $_SESSION['cart']->has_stock_shortage()) {
+          $_SESSION['any_out_of_stock'] = 1;
+          xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART));
+        }
         require_once(DIR_FS_EXTERNAL.'paypal/classes/PayPalPayment.php');
         $paypal_cart = new PayPalPayment('paypalcart');
         $paypal_cart->payment_redirect(true);

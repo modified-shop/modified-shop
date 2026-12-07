@@ -67,7 +67,7 @@
       ?>
       <div class="pageHeadingImage"><?php echo xtc_image(DIR_WS_ICONS.'heading/icon_customers.png'); ?></div>
       <div class="flt-l">
-        <div class="pageHeading"><?php echo $cInfo->customers_lastname.' '.$cInfo->customers_firstname; ?></div>
+        <div class="pageHeading"><?php echo encode_htmlspecialchars($cInfo->customers_lastname).' '.encode_htmlspecialchars($cInfo->customers_firstname); ?></div>
         <div class="main pdg2"><?php echo BOX_HEADING_CUSTOMERS; ?></div>
       </div>
       <div class="clear"></div>
@@ -121,7 +121,7 @@
                   if ($entry_firstname_error == true) {
                     echo xtc_draw_input_field('customers_firstname', $cInfo->customers_firstname).'&nbsp;'.ENTRY_FIRST_NAME_ERROR;
                   } else {
-                    echo $cInfo->customers_firstname.xtc_draw_hidden_field('customers_firstname', $cInfo->customers_firstname);
+                    echo encode_htmlspecialchars($cInfo->customers_firstname).xtc_draw_hidden_field('customers_firstname', encode_htmlspecialchars($cInfo->customers_firstname));
                   }
                 } else {
                   echo xtc_draw_input_field('customers_firstname', $cInfo->customers_firstname, '', true);
@@ -137,7 +137,7 @@
                   if ($entry_lastname_error == true) {
                     echo xtc_draw_input_field('customers_lastname', $cInfo->customers_lastname).'&nbsp;'.ENTRY_LAST_NAME_ERROR;
                   } else {
-                    echo $cInfo->customers_lastname.xtc_draw_hidden_field('customers_lastname', $cInfo->customers_lastname);
+                    echo encode_htmlspecialchars($cInfo->customers_lastname).xtc_draw_hidden_field('customers_lastname', encode_htmlspecialchars($cInfo->customers_lastname));
                   }
                 } else {
                   echo xtc_draw_input_field('customers_lastname', $cInfo->customers_lastname, '', true);
@@ -156,7 +156,7 @@
                   if ($entry_date_of_birth_error == true) {
                     echo xtc_draw_input_field('customers_dob', xtc_date_short($cInfo->customers_dob)).'&nbsp;'.ENTRY_DATE_OF_BIRTH_ERROR;
                   } else {
-                    echo xtc_date_short($cInfo->customers_dob).xtc_draw_hidden_field('customers_dob', xtc_date_short($cInfo->customers_dob));
+                    echo encode_htmlspecialchars(xtc_date_short($cInfo->customers_dob)).xtc_draw_hidden_field('customers_dob', xtc_date_short($cInfo->customers_dob));
                   }
                 } else {
                   echo xtc_draw_input_field('customers_dob', xtc_date_short($cInfo->customers_dob), '', true);
@@ -449,7 +449,7 @@
               <?php
                 if ($error == true) {
                   if (isset($entry_password_error) && $entry_password_error == true) {
-                    echo xtc_draw_password_field('customers_password', $cInfo->customers_password, false, 'autocomplete="off" readonly="readonly" onfocus="this.removeAttribute(\'readonly\');" onblur="this.setAttribute(\'readonly\', \'readonly\');"').'&nbsp;'.ENTRY_PASSWORD_ERROR;
+                    echo xtc_draw_password_field('customers_password', $cInfo->customers_password, false, 'autocomplete="off" readonly="readonly" onfocus="this.removeAttribute(\'readonly\');" onblur="this.setAttribute(\'readonly\', \'readonly\');"').'&nbsp;'.implode('<br />', $entry_password_length_errors);
                   } else {
                     echo xtc_draw_password_field('customers_password', $cInfo->customers_password, false, 'autocomplete="off" readonly="readonly" onfocus="this.removeAttribute(\'readonly\');" onblur="this.setAttribute(\'readonly\', \'readonly\');"');
                   }

@@ -37,6 +37,8 @@
     }
 
     function process() {
+      require_once(DIR_FS_INC.'xtc_get_tax_description.inc.php');
+      require_once(DIR_FS_INC.'clean_html_output.inc.php');
       global $order, $xtPrice, $main, $PHP_SELF;
 
       if ($_SESSION['customers_status']['customers_status_show_price_tax'] == 0 
@@ -53,6 +55,7 @@
 
       foreach ($order->info['tax_groups'] as $key => $value) {
         if ($value > 0) {
+          $tax_title = xtc_get_tax_description_html($key);
           if (defined('MODULE_ORDER_TOTAL_SUBTOTAL_NO_TAX_STATUS')
               && MODULE_ORDER_TOTAL_SUBTOTAL_NO_TAX_STATUS == 'true'
               && strpos(basename($PHP_SELF), 'checkout') !== false
@@ -60,11 +63,12 @@
               )
           {
             $key = str_replace(TAX_ADD_TAX, TAX_NO_TAX, $key);
+            $tax_title = str_replace(TAX_ADD_TAX, TAX_NO_TAX, $tax_title);
           }
 
           if ($_SESSION['customers_status']['customers_status_show_price_tax'] != 0) {
             $order->info['allow_tax'] = 1; //customer
-            $this->output[] = array('title' => $key . ':',
+            $this->output[] = array('title' => clean_html_output($tax_title, 254) . ':',
                                     'text' => $xtPrice->xtcFormat($value,true),
                                     'value' => $xtPrice->xtcFormat($value, false));
           }
@@ -74,7 +78,7 @@
               ) 
           {
             $order->info['allow_tax'] = 2; //merchant
-            $this->output[] = array('title' => $key .':',
+            $this->output[] = array('title' => clean_html_output($tax_title, 254) . ':',
                                     'text' => $xtPrice->xtcFormat($value,true),
                                     'value' => $xtPrice->xtcFormat($value, false));
           }
@@ -85,7 +89,7 @@
               ) 
           {
             $order->info['allow_tax'] = 3; //merchant EU, shipping to store country
-            $this->output[] = array('title' => $key .':',
+            $this->output[] = array('title' => clean_html_output($tax_title, 254) . ':',
                                     'text' => $xtPrice->xtcFormat($value,true),
                                     'value' => $xtPrice->xtcFormat($value, false));
           }

@@ -22,6 +22,7 @@
    --------------------------------------------------------------*/
    
 defined('_VALID_XTC') or die('Direct Access to this location is not allowed.');
+require_once(DIR_FS_INC.'parse_multi_language_html.inc.php');
 require_once (DIR_FS_INC.'xtc_get_tax_rate.inc.php');
 
 require_once (DIR_FS_CATALOG.DIR_WS_CLASSES.'xtcPrice.php');

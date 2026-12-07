@@ -256,6 +256,29 @@ class xtcImport {
                 $line_data[$name] = $line[$key];
             }
 
+            require_once(DIR_FS_INC.'xtc_filter_admin_content.inc.php');
+            $csv_columns = array('p_model' => 'products_model', 'p_man' => 'products_manufacturers_model',
+                                 'p_ean' => 'products_ean', 'p_manufacturer' => 'manufacturers_name',
+                                 'p_name' => 'products_name', 'p_desc' => 'products_description',
+                                 'p_shortdesc' => 'products_short_description', 'p_orderdesc' => 'products_order_description',
+                                 'p_cat' => 'categories_name');
+            $skip_row = false;
+            foreach ($line_data as $column => $raw_value) {
+                $parts = explode('.', $column, 2);
+                if (!isset($csv_columns[$parts[0]]) || !is_string($raw_value) || strpos($raw_value, '<') === false) continue;
+                $key = $csv_columns[$parts[0]];
+                $input = array($key => $raw_value);
+                $changed = false;
+                xtc_filter_admin_content_fields($input, $changed);
+                if ($input[$key] !== $raw_value && in_array($parts[0], array('p_model', 'p_cat', 'p_manufacturer'), true)) {
+                    // A changed lookup key could update a different product or category.
+                    $this->errorLog[] = 'CSV row skipped: check the model, category or manufacturer in row '.(int)$row;
+                    $skip_row = true;
+                    break;
+                }
+                $line_data[$column] = $input[$key];
+            }
+            if ($skip_row) continue;
             if ($line_data['p_model'] != '') {
                 if ($line_data['p_cat.0'] != '' || $this->FileSheme['p_cat.0'] != 'Y') { // if cat data field is empty or not existing
                     if ($this->FileSheme['p_cat.0'] != 'Y') { // if cat data field is not existing
@@ -919,9 +942,7 @@ class xtcExport {
     *F exportProdFile . . . . . . . . . . . . . . . . . . . . . .  exportProdFile
     **
     ****************************************************************************/
-    function exportProdFile() {
-
-        $fp = fopen(DIR_FS_CATALOG.'export/'.$this->filename, "w+");
+    function exportProdFile($fp) {
         $line = '';
         $headings = array('XTSOL',
                   'p_model',
@@ -1115,7 +1136,6 @@ class xtcExport {
 
             fputs($fp, $line."\n");
         }
-        fclose($fp);
 
         return array (
             0 => $this->counter, 1 => '',

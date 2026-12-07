@@ -54,7 +54,7 @@ require('includes/application_top.php');
             echo '<tr class="dataTableRow">';
             echo '  <td class="dataTableContent">'.$products['products_id'].'</td>';
             echo '  <td class="dataTableContent">'.$products['products_name'].'</td>';
-            echo '  <td class="dataTableContent">'.$products['products_model'].'</td>';
+            echo '  <td class="dataTableContent">'.htmlspecialchars((string)$products['products_model'], ENT_COMPAT | (defined('ENT_HTML5') ? ENT_HTML5 : 0), 'ISO-8859-1', false).'</td>';
             echo '</tr>';
           }
         ?>

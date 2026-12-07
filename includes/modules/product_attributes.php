@@ -127,7 +127,7 @@ if (!$module_smarty->is_cached(CURRENT_TEMPLATE.'/module/product_options/'.$prod
           $products_options_data[$row]['DATA'][$col] = array(
             'ID' => $products_options['products_options_values_id'],
             'TEXT' => $products_options['products_options_values_name'],
-            'MODEL' => $products_options['attributes_model'],
+            'MODEL' => htmlspecialchars((string)$products_options['attributes_model'], ENT_COMPAT | (defined('ENT_HTML5') ? ENT_HTML5 : 0), 'ISO-8859-1', false),
             'PRICE' => '',
             'FULL_PRICE' => '',
             'PLAIN_PRICE' => '',
@@ -161,7 +161,7 @@ if (!$module_smarty->is_cached(CURRENT_TEMPLATE.'/module/product_options/'.$prod
           $products_options_data[$row]['DATA'][$col] = array(
             'ID' => $products_options['products_options_values_id'],
             'TEXT' => $products_options['products_options_values_name'],
-            'MODEL' => $products_options['attributes_model'],
+            'MODEL' => htmlspecialchars((string)$products_options['attributes_model'], ENT_COMPAT | (defined('ENT_HTML5') ? ENT_HTML5 : 0), 'ISO-8859-1', false),
             'PRICE' => $xtPrice->xtcFormat($price, true),
             'FULL_PRICE' => $xtPrice->xtcFormat($full, true),
             'PLAIN_PRICE' => $xtPrice->xtcFormat($price,false),
