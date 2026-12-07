@@ -320,16 +320,17 @@ class EMOS{
 /** global Functions */
 
 function getEmosECEvent($item, $event){
+	$emos = new EMOS();
 	$out="";
-	$out .= "emos_ecEvent('$event',"
-	."'$item->productID',"
-	."'".$this->urlValue($item->productName)."',"
-	."'$item->price',"
-	."'".$this->urlValue($item->productGroup)."',"
-	."'$item->quantity',"
-	."'$item->variant1'"
-	."'$item->variant2'"
-	."'$item->variant3');";
+	$out .= "emos_ecEvent('".$emos->jsValue($event)."',"
+	."'".$emos->jsValue($item->productID)."',"
+	."'".$emos->urlValue($item->productName, true)."',"
+	."'".$emos->jsValue($item->price)."',"
+	."'".$emos->urlValue($item->productGroup, true)."',"
+	."'".$emos->jsValue($item->quantity)."',"
+	."'".$emos->jsValue($item->variant1)."',"
+	."'".$emos->jsValue($item->variant2)."',"
+	."'".$emos->jsValue($item->variant3)."');";
 	return $out;
 }
 
