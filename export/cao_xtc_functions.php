@@ -2984,6 +2984,11 @@ function SendLog ()
         break;
     }
 
+    // trimmed after the cleaning as in the admin, CAO looks a unit up by its trimmed name
+    if (is_string($clean)) {
+      $clean = trim($clean);
+    }
+
     // xtc_db_perform() would write these as sql values instead of text
     if ($clean !== $value && in_array($clean, array('null', 'now()'), true)) {
       $clean = '';
