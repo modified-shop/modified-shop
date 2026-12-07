@@ -11,6 +11,12 @@
    ---------------------------------------------------------------------------------------*/
   
   
+  if (empty($_SESSION['visited']['system_updates'])) {
+    unset($_SESSION['visited']['updatenow']);
+    $messageStack->add_session('update', TEXT_UPDATE_SECURITY_SEQUENCE, 'error');
+    xtc_redirect(xtc_href_link(DIR_WS_INSTALLER.'update.php', '', $request_type));
+  }
+
   include(DIR_FS_INSTALLER.'includes/update_data.php');
     
   if (isset($_SESSION['db_update'])) {

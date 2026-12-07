@@ -10,6 +10,9 @@
 #GTB - 2026-07-20 - changed database_version
 INSERT INTO `database_version` (`version`, `date_added`) VALUES ('MOD_3.3.1', NOW());
 
+# Session identifiers change with this release.
+DELETE FROM `whos_online`;
+
 # Record voucher debits and special offers reserved by each order.
 CREATE TABLE IF NOT EXISTS `orders_bookings` (
   `orders_bookings_id` INT(11) NOT NULL AUTO_INCREMENT,

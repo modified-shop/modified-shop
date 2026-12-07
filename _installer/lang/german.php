@@ -68,7 +68,8 @@
   define('TEXT_UPDATE_SYSTEM', 'System Updates');
   define('TEXT_UPDATE_SYSTEM_SUCCESS', 'System Updates wurden erfolgreich ausgef&uuml;hrt');
   define('TEXT_UPDATE_MODULE_SCHEMA_ERROR', 'Das Datenbankupdate f&uuml;r %s ist fehlgeschlagen. Pr&uuml;fen Sie die Modultabellen und starten Sie das Systemupdate erneut.');
-  define('TEXT_UPDATE_MODULE_SCHEMA_UNKNOWN', 'Der Installer konnte die Konfiguration f&uuml;r %s nicht eindeutig zuordnen. Pr&uuml;fe den Modulstatus und die Liste der installierten Module. Starte danach das Systemupdate erneut.');
+  define('TEXT_UPDATE_MODULE_SCHEMA_UNKNOWN', 'Der Installer hat das Schema-Update f&uuml;r %s &uuml;bersprungen, weil die Modulregistrierung nicht eindeutig ist. Pr&uuml;fen Sie den Modulstatus und die Liste der installierten Module. F&uuml;hren Sie das Systemupdate nach der Korrektur erneut aus.');
+  define('TEXT_UPDATE_SECURITY_SEQUENCE', 'Schlie&szlig;en Sie zuerst das SQL-Update ab. F&uuml;hren Sie danach das Systemupdate und anschlie&szlig;end das Datenbankstruktur-Update aus. Falls das SQL-Update abgebrochen wurde, setzen Sie es fort oder stellen Sie vor dem Neustart Ihre Sicherung wieder her.');
   define('TEXT_UPDATE_SECURITY_DATA_ERROR', 'Das Systemupdate wurde angehalten. Pr&uuml;fen Sie den Datenbestand f&uuml;r %s und starten Sie den Schritt erneut.');
   define('TEXT_PAYMENT_INSTALL_ADMIN', 'Schlie&szlig;en Sie das Shopupdate ab. Pr&uuml;fen und installieren Sie das Zahlungsmodul anschlie&szlig;end in der Modulverwaltung.');
   define('TEXT_CHECK_UPDATE', 'Update pr&uuml;fen');

@@ -427,6 +427,9 @@
         break;
 
       case 'finish':
+        if ($messageStack->size('update', 'warning') > 0) {
+          $smarty->assign('warning_message', $messageStack->output('update', 'warning'));
+        }
         $smarty->assign('BUTTON_BACK', '<a href="'.xtc_href_link(DIR_WS_INSTALLER, 'action=shop', $request_type).'">'.BUTTON_SHOP.'</a>');
         $smarty->assign('FINISH_INFO', TEXT_AUTOUPDATER_FINISH_INFO);
 

@@ -135,7 +135,6 @@
   if (isset($_GET['action'])) {
     switch ($_GET['action']) {
       case 'system_updates':
-        $_SESSION['visited']['system_updates'] = 'system_updates';
         include(DIR_FS_INSTALLER.'includes/update_system.php');
         $messageStack->add_session('update', TEXT_UPDATE_SYSTEM_SUCCESS, 'success');
         xtc_redirect(xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), '', $request_type));
@@ -239,7 +238,6 @@
           $smarty->assign('PROCESSING', 'db_update');
           $smarty->clear_assign('BUTTON_SUBMIT');
           $smarty->clear_assign('BUTTON_BACK');
-          $_SESSION['visited']['sql_update'] = 'sql_update';
         }
         
         $sql_data_array = array();
@@ -681,6 +679,9 @@
   
   if ($messageStack->size('update') > 0) {
     $smarty->assign('error_message', $messageStack->output('update'));
+  }
+  if ($messageStack->size('update', 'warning') > 0) {
+    $smarty->assign('warning_message', $messageStack->output('update', 'warning'));
   }
   if ($messageStack->size('update', 'success') > 0) {
     $smarty->assign('success_message', $messageStack->output('update', 'success'));

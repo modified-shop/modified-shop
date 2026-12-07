@@ -11,13 +11,18 @@
    ---------------------------------------------------------------------------------------*/
 
   require_once(DIR_FS_INSTALLER.'includes/update_security.php');
+  unset($_SESSION['visited']['system_updates'], $_SESSION['visited']['updatenow']);
   installer_check_security_files();
 
-  $security_step = 'coupon_gv_customer.amount';
-  $security_message = TEXT_UPDATE_SECURITY_DATA_ERROR;
+  $security_step = '';
+  $security_message = TEXT_UPDATE_SECURITY_SEQUENCE;
   $security_detail = '';
-  $security_modules_pending = false;
   try {
+    if (!installer_security_sql_ready()) {
+      throw new Exception();
+    }
+    $security_step = 'coupon_gv_customer.amount';
+    $security_message = TEXT_UPDATE_SECURITY_DATA_ERROR;
     installer_widen_security_column('coupon_gv_customer', 'amount');
     $security_step = 'orders_bookings.value';
     installer_widen_security_column('orders_bookings', 'value');
@@ -30,19 +35,18 @@
     foreach ($security_modules as $security_module => $security_state) {
       $security_step = strtoupper($security_module);
       if ($security_state === 'unknown') {
-        $security_modules_pending = true;
-        $messageStack->add_session('update', sprintf(TEXT_UPDATE_MODULE_SCHEMA_UNKNOWN, $security_step), 'error');
+        $messageStack->add_session('update', sprintf(TEXT_UPDATE_MODULE_SCHEMA_UNKNOWN, $security_step), 'warning');
       } elseif ($security_state === 'installed' && !security_update_module_schema($security_module, true, false, $security_detail)) {
         throw new Exception($security_step);
       }
     }
-    if (!$security_modules_pending && $security_modules['paypal'] === 'installed') {
+    if ($security_modules['paypal'] === 'installed'
+        || ($security_modules['paypal'] === 'unknown' && installer_has_paypal_config())) {
       $security_step = 'PAYPAL_LINK_TOKEN_MIGRATION_TIMESTAMP';
       $security_message = TEXT_UPDATE_SECURITY_DATA_ERROR;
       installer_update_paypal_link_timestamp();
     }
   } catch (Exception $e) {
-    unset($_SESSION['visited']['system_updates']);
     $messageStack->add_session('update', sprintf($security_message, $security_step).($security_detail !== '' ? ' '.htmlspecialchars($security_detail, ENT_QUOTES, 'UTF-8') : ''), 'error');
     xtc_redirect(xtc_href_link(DIR_WS_INSTALLER.'update.php', '', $request_type));
   }
@@ -550,7 +554,4 @@
     }
   }
 
-  if ($security_modules_pending) {
-    unset($_SESSION['visited']['system_updates']);
-    xtc_redirect(xtc_href_link(DIR_WS_INSTALLER.'update.php', '', $request_type));
-  }
+  $_SESSION['visited']['system_updates'] = 'system_updates';

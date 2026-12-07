@@ -8,6 +8,67 @@
    Released under the GNU General Public License
    ---------------------------------------------------------------------------------------*/
 
+function installer_security_sql_ready() {
+  if (isset($_SESSION['visited']['sql_update']) && $_SESSION['visited']['sql_update'] === 'pending') {
+    return false;
+  }
+  $version = get_database_version_installer();
+  if ($version['plain'] !== get_shop_version()) {
+    return false;
+  }
+  $required = array(
+    'coupon_gv_customer' => array('amount'),
+    'orders_bookings' => array('value'),
+    'customers' => array('password_request_key', 'password_request_count'),
+    'orders_products_download' => array('download_check_count', 'download_check_time'),
+    'specials' => array('specials_sold_out'),
+  );
+  foreach ($required as $table => $fields) {
+    $columns = security_update_mone('SELECT COUNT(*) AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
+                                      AND TABLE_NAME = '.security_update_mq(security_update_table($table)).'
+                                      AND COLUMN_NAME IN ('.implode(',', array_map('security_update_mq', $fields)).')');
+    if ((int)$columns['n'] !== count($fields)) {
+      return false;
+    }
+  }
+  if (isset($_SESSION['visited']['sql_update']) && $_SESSION['visited']['sql_update'] === 'sql_update') {
+    return true;
+  }
+
+  // A new installer session can resume after the version row was written at the start of the SQL file.
+  $config = security_update_mt('configuration');
+  $settings = security_update_query("SELECT configuration_key, configuration_value FROM ".$config."
+                                     WHERE configuration_key IN ('SMTP_VERIFY_CERTIFICATE','ENTRY_PASSWORD_MAX_LENGTH')");
+  $found = array();
+  while ($row = security_update_row($settings)) {
+    $key = strtoupper($row['configuration_key']);
+    if ($key === 'ENTRY_PASSWORD_MAX_LENGTH' && preg_match('/^0+$/D', (string)$row['configuration_value'])) {
+      return false;
+    }
+    $found[$key] = true;
+  }
+  if (count($found) !== 2) {
+    return false;
+  }
+
+  $obsolete = array(
+    'JUNIOR_STATUS', 'JUNIOR_ALLOWED', 'JUNIOR_INSTALLATION_ID', 'JUNIOR_CALLBACK_PASSWORD', 'JUNIOR_MD5_PASSWORD',
+    'JUNIOR_TRANSACTION_METHOD', 'JUNIOR_TESTMODE', 'JUNIOR_ZONE', 'JUNIOR_PREPARE_ORDER_STATUS_ID',
+    'JUNIOR_ORDER_STATUS_ID', 'JUNIOR_SORT_ORDER', 'STATUS', 'ID', 'MODE', 'ALLOWED', 'USEMD5', 'MD5KEY',
+    'USEPREAUTH', 'PREAUTH', 'ZONE', 'SORT_ORDER', 'ORDER_STATUS_ID',
+  );
+  $keys = array();
+  foreach ($obsolete as $suffix) {
+    $keys[] = security_update_mq('MODULE_PAYMENT_WORLDPAY_'.$suffix);
+  }
+  return !security_update_mone("SELECT 1 FROM ".$config."
+                                 WHERE configuration_key IN (".implode(',', $keys).")
+                                    OR (configuration_key = 'MODULE_PAYMENT_INSTALLED'
+                                        AND (FIND_IN_SET('worldpay_junior.php', REPLACE(configuration_value, ';', ','))
+                                             OR FIND_IN_SET('worldpay.php', REPLACE(configuration_value, ';', ','))))
+                                 LIMIT 1");
+}
+
 function installer_widen_security_column($table, $field) {
   $name = security_update_table($table);
   $column = security_update_mone('SHOW FULL COLUMNS FROM '.security_update_ident($name).' WHERE Field = '.security_update_mq($field));
@@ -47,6 +108,16 @@ function installer_widen_security_column($table, $field) {
     $definition .= ' COMMENT '.security_update_mq($column['Comment']);
   }
   security_update_query('ALTER TABLE '.security_update_ident($name).' MODIFY '.security_update_ident($field).' '.$definition);
+}
+
+// An unfamiliar payment registration may coexist with the standard PayPal module.
+function installer_has_paypal_config() {
+  $fields = security_update_mone("SELECT COUNT(*) AS n
+                                    FROM information_schema.COLUMNS c
+                                    JOIN information_schema.TABLES t USING (TABLE_SCHEMA, TABLE_NAME)
+                                   WHERE c.TABLE_SCHEMA = DATABASE() AND c.TABLE_NAME = ".security_update_mq(security_update_table('paypal_config'))."
+                                     AND t.TABLE_TYPE = 'BASE TABLE' AND c.COLUMN_NAME IN ('config_key','config_value')");
+  return (int)$fields['n'] === 2;
 }
 
 function installer_update_paypal_link_timestamp() {

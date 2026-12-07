@@ -12,6 +12,8 @@
 
   $sql_queue = DIR_FS_INSTALLER.'update/complete.sql';
   if ($action == 'processnow') {
+    unset($_SESSION['visited']['system_updates'], $_SESSION['visited']['updatenow']);
+    $_SESSION['visited']['sql_update'] = 'pending';
     unset($_SESSION['db_update']);
     if (!empty($sql_data_array) && !is_link($sql_queue)) {
       $queue_content = json_encode(array_map('base64_encode', $sql_data_array), JSON_PRETTY_PRINT);
@@ -51,6 +53,9 @@
       }
 
       $db_update['start'] ++;
+      if ($db_update['start'] == $db_update['num_tables']) {
+        $_SESSION['visited']['sql_update'] = 'sql_update';
+      }
       $_SESSION['db_update'] = $db_update;
     }
 
