@@ -147,7 +147,14 @@ if (isset ($_GET['action']) && $_GET['action'] == 'verified' && isset($_GET['key
                                          WHERE customers_id = '".(int)$customers_id."' 
                                            AND password_request_key = '".xtc_db_input($key)."'");
   $check_customer = xtc_db_fetch_array($check_customer_query);
-  if (!xtc_db_num_rows($check_customer_query) || $key == '') {
+  // a token stored before the update to hashed tokens is plain text until it expires
+  if (!xtc_db_num_rows($check_customer_query)
+      || !is_string($key)
+      || $key == ''
+      || (string)$check_customer['password_request_key'] == ''
+      || !hash_equals((string)$check_customer['password_request_key'], ((strlen((string)$check_customer['password_request_key']) == 64) ? hash('sha256', $key) : $key))
+      )
+  {
     $case = 'no_account';
     $messageStack->add('password_double_opt_in', TEXT_NO_ACCOUNT);
   } elseif (time() > (strtotime($check_customer['password_request_time']) + VALID_REQUEST_TIME)) {
