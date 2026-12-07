@@ -12,6 +12,9 @@
 
   defined( '_VALID_XTC' ) or die( 'Direct Access to this location is not allowed.' );
 
+  require_once(DIR_FS_INC.'check_export_filename.inc.php');
+  require_once(DIR_FS_INC.'check_export_target.inc.php');
+
   class products_export {
   
     var $code;
