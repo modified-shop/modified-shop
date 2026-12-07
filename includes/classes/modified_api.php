@@ -110,7 +110,11 @@
     /**
      * request
      */
-    public static function request($path, $data = '', $timeout = 5) {
+    public static function request($path, $data = '', $timeout = 5, $clean_response = true) {
+      if (!function_exists('curl_init')) {
+        trigger_error('Could not reach external host: cURL is not available.', E_USER_WARNING);
+        return array();
+      }
       
       self::$_endpoint = rtrim(self::$_endpoint, '/').'/';
       $path = ltrim($path, '/');
@@ -153,7 +157,6 @@
 
       $result = curl_exec($ch);
       $httpStatus = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-      curl_close($ch);
 
       if ($httpStatus < 200 || $httpStatus >= 300) {
         trigger_error('Could not reach external host: '.$path.'. Exit with Status: '.$httpStatus.((curl_errno($ch) > 0) ? ' ('.curl_error($ch).')' : ''), E_USER_WARNING);
@@ -165,7 +168,7 @@
         $response = json_decode($result, true);
       }
       
-      return self::clean($response);
+      return $clean_response ? self::clean($response) : $response;
     }
     
   }

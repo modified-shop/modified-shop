@@ -60,6 +60,80 @@
   }
 
   
+  /**
+   * installer_check_installed_modules()
+   *
+   * the lists of installed modules end up in include paths
+   *
+   * @param string $key configuration key
+   * @param string $value configuration value
+   * @return string the value, for a module list only its plain file names
+   */
+  function installer_check_installed_modules($key, $value) {
+    static $keys = array(
+      'MODULE_CATEGORIES_INSTALLED' => true,
+      'MODULE_CHECKOUT_INSTALLED' => true,
+      'MODULE_EXPORT_INSTALLED' => true,
+      'MODULE_MAIN_INSTALLED' => true,
+      'MODULE_ORDER_INSTALLED' => true,
+      'MODULE_ORDER_TOTAL_INSTALLED' => true,
+      'MODULE_PAYMENT_INSTALLED' => true,
+      'MODULE_PRODUCT_INSTALLED' => true,
+      'MODULE_SHIPPING_INSTALLED' => true,
+      'MODULE_SHOPPING_CART_INSTALLED' => true,
+      'MODULE_SYSTEM_INSTALLED' => true,
+      'MODULE_XTCPRICE_INSTALLED' => true,
+    );
+
+    if (!isset($keys[$key]) || !is_string($value) || $value == '') {
+      return $value;
+    }
+
+    $modules = array();
+    foreach (explode(';', $value) as $module) {
+      if (preg_match('/^[A-Za-z0-9_]+\.php$/D', $module)) {
+        $modules[] = $module;
+      }
+    }
+
+    return implode(';', $modules);
+  }
+
+
+  /**
+   * get_update_request()
+   *
+   * @param mixed $response answer of the support endpoint
+   * @return array|false recipient, subject and message of the update request, false if the answer does not fit
+   */
+  function get_update_request($response) {
+    if (!is_array($response)
+        || !isset($response['mail'], $response['stack'])
+        || !is_array($response['mail'])
+        || !is_array($response['stack'])
+        || !isset($response['mail']['address'])
+        || !is_string($response['mail']['address'])
+        || !preg_match('/^[A-Za-z0-9._%+-]+@modified-shop\.org$/D', $response['mail']['address'])
+        )
+    {
+      return false;
+    }
+
+    $request = array('address' => $response['mail']['address']);
+
+    foreach (array('name', 'templatesubject') as $key) {
+      $value = ((isset($response['mail'][$key]) && is_string($response['mail'][$key])) ? $response['mail'][$key] : '');
+      $request[$key] = preg_replace('/[\x00-\x1F\x7F]+/', ' ', strip_tags($value));
+    }
+
+    // the message keeps its entities, anything else is text
+    $success = ((isset($response['stack']['success']) && is_string($response['stack']['success'])) ? $response['stack']['success'] : '');
+    $request['success'] = htmlspecialchars(strip_tags($success), ENT_QUOTES, 'UTF-8', false);
+
+    return $request;
+  }
+
+
   function rrmdir($dir) {
     global $unlinked_files, $error;
     
@@ -92,21 +166,29 @@
   }
   
   
+  // both use the checks of admin/includes/functions/db_functions.php where the files of the shop have them already
   function check_schema($entry) {
     $schema = glob(DIR_FS_BACKUP . $entry . "/schema.{sql,sql.gz,gz,zip}", GLOB_BRACE);
-    if (isset($schema[0])) return basename($schema[0]);
+    if (isset($schema[0]) && (!function_exists('backup_entry_path') || backup_entry_path(basename($schema[0]), $entry) !== false)) return basename($schema[0]);
   }
 
 
   function calculate_filesize($entry) {
-    if (is_dir(DIR_FS_BACKUP . $entry)) {
-      $total = 0;      
-      foreach (glob(DIR_FS_BACKUP . $entry . "/*.{sql,gz,zip}", GLOB_BRACE) as $files) {      
-        $total += filesize($files);
+    if (!function_exists('backup_entry_stat')) {
+      if (is_dir(DIR_FS_BACKUP . $entry)) {
+        $total = 0;
+        foreach (glob(DIR_FS_BACKUP . $entry . "/*.{sql,gz,zip}", GLOB_BRACE) as $files) {
+          $total += filesize($files);
+        }
+        return number_format($total);
       }
-      return number_format($total);
+      return number_format(filesize(DIR_FS_BACKUP . $entry));
     }
-    return number_format(filesize(DIR_FS_BACKUP . $entry));
+    $stat = backup_entry_stat($entry);
+    if ($stat !== false && $stat['is_dir']) {
+      return number_format(backup_folder_size($entry, array('sql', 'gz', 'zip')));
+    }
+    return number_format(($stat !== false && $stat['is_file']) ? $stat['size'] : 0);
   }
 
 
@@ -228,8 +310,11 @@
     static $database_tables;
     
     if (!isset($database_tables)) {
-      $database_tables = array();
       $tables_query = xtc_db_query("SHOW TABLES");
+      if ($tables_query === false) {
+        return false;
+      }
+      $database_tables = array();
       while ($tables = xtc_db_fetch_array($tables_query)) {
         $database_tables[] = $tables['Tables_in_'.DB_DATABASE];
       }
@@ -241,9 +326,14 @@
       
       if (in_array($table, $database_tables)) {
         $check_query = xtc_db_query("SHOW KEYS FROM `".$table."` WHERE Key_name = 'PRIMARY'");
+        if ($check_query === false) {
+          return false;
+        }
         if (xtc_db_num_rows($check_query) > 0) {
           $add_sql = "ALTER TABLE `".$table."` DROP PRIMARY KEY";
-          xtc_db_query($add_sql);
+          if (xtc_db_query($add_sql) === false) {
+            return false;
+          }
           installer_log('EXECUTED SQL: '.$add_sql);
         }
       }
@@ -253,11 +343,16 @@
       
       if (in_array($table, $database_tables)) {
         $check_query = xtc_db_query("SHOW KEYS FROM `".$table."` WHERE Key_name = '".$key."'");
+        if ($check_query === false) {
+          return false;
+        }
         if (xtc_db_num_rows($check_query) > 0) {
           $check = xtc_db_fetch_array($check_query);
           if (strtolower($check['Key_name']) == strtolower($key)) {
             $add_sql = "ALTER TABLE `".$table."` DROP INDEX `".$check['Key_name']."`";
-            xtc_db_query($add_sql);
+            if (xtc_db_query($add_sql) === false) {
+              return false;
+            }
             installer_log('EXECUTED SQL: '.$add_sql);
           }
         }
@@ -270,11 +365,16 @@
           $key = preg_replace("'[\r\n\s]+'", '', str_replace('`', '', $matches[3]));
         
           $check_query = xtc_db_query("SHOW KEYS FROM `".$table."` WHERE Key_name = '".$key."'");
+          if ($check_query === false) {
+            return false;
+          }
           if (xtc_db_num_rows($check_query) > 0) {
             $check = xtc_db_fetch_array($check_query);
             if (strtolower($check['Key_name']) == strtolower($key)) {
               $add_sql = "ALTER TABLE `".$table."` DROP INDEX `".$check['Key_name']."`";
-              xtc_db_query($add_sql);
+              if (xtc_db_query($add_sql) === false) {
+                return false;
+              }
               installer_log('EXECUTED SQL: '.$add_sql);
             }
           }
@@ -283,6 +383,9 @@
           $column = preg_replace("'[\r\n\s]+'", '', str_replace('`', '', $matches[2]));
         
           $check_query = xtc_db_query("SHOW COLUMNS FROM `".$table."` LIKE '".$column."'");
+          if ($check_query === false) {
+            return false;
+          }
           if (xtc_db_num_rows($check_query) > 0) {
             $execute = false;
           }
@@ -295,6 +398,9 @@
         $column = preg_replace("'[\r\n\s]+'", '', str_replace('`', '', $matches[2]));
 
         $check_query = xtc_db_query("SHOW COLUMNS FROM `".$table."` LIKE '".$column."'");
+        if ($check_query === false) {
+          return false;
+        }
         if (xtc_db_num_rows($check_query) < 1) {
           $execute = false;
         }      
@@ -307,9 +413,14 @@
           $column = preg_replace("'[\r\n\s]+'", '', str_replace('`', '', $matches[2]));
         
           $check_query = xtc_db_query("SHOW COLUMNS FROM `".$table."` LIKE '".$column."'");
+          if ($check_query === false) {
+            return false;
+          }
           if (xtc_db_num_rows($check_query) > 0) {
             $add_sql = "ALTER TABLE `".$table."` DROP `".$column."`";
-            xtc_db_query($add_sql);
+            if (xtc_db_query($add_sql) === false) {
+              return false;
+            }
             installer_log('EXECUTED SQL: '.$add_sql);
           }
           $execute = false;
@@ -318,11 +429,14 @@
     }
 
     if ($execute === true) {
-      xtc_db_query($sql);
+      if (xtc_db_query($sql) === false) {
+        return false;
+      }
       installer_log('EXECUTED SQL: '.$sql);
     } else {
       installer_log('NOT EXECUTED SQL: '.$sql);
-    }   
+    }
+    return true;
   }
   
   
@@ -463,6 +577,65 @@
   }
 
 
+  function installer_api_request($path) {
+    if (!function_exists('curl_init')) {
+      return array();
+    }
+    // During the first update step the shop can still use its older API client.
+    modified_api::reset();
+    modified_api::setOptions(array(
+      CURLOPT_SSL_VERIFYHOST => 2,
+      CURLOPT_SSL_VERIFYPEER => true,
+      CURLOPT_FOLLOWLOCATION => false,
+    ));
+    $response = modified_api::request($path);
+    return is_array($response) ? $response : array();
+  }
+
+
+  function get_update_sql_files($database_version) {
+    $shop_version = get_shop_version();
+    if ($database_version === $shop_version) {
+      return array();
+    }
+
+    if ($database_version === '3.3.0' && $shop_version === '3.3.1') {
+      $names = array('update_3.3.0_to_3.3.1.sql');
+    } else {
+      $names = installer_api_request('modified/version/update/'.$database_version);
+    }
+
+    if (!is_array($names)) {
+      return array();
+    }
+    $updates = array();
+    foreach ($names as $name) {
+      if (is_string($name) && preg_match('/^update_([0-9.]+)_to_([0-9.]+)\.sql$/D', $name, $match)) {
+        if (isset($updates[$match[1]]) && $updates[$match[1]] !== $match[2]) {
+          return array();
+        }
+        $updates[$match[1]] = $match[2];
+      }
+    }
+
+    $files = array();
+    while (isset($updates[$database_version])) {
+      $next = $updates[$database_version];
+      $name = 'update_'.$database_version.'_to_'.$next.'.sql';
+      $path = DIR_FS_INSTALLER.'update/'.$name;
+      if (version_compare($next, $database_version, '<=') || !is_file($path) || is_link($path) || !is_readable($path)) {
+        return array();
+      }
+      $files[] = $name;
+      if ($next === $shop_version) {
+        return $files;
+      }
+      $database_version = $next;
+    }
+    return array();
+  }
+
+
   function get_database_version_installer() {
     $check_query = xtc_db_query("SHOW COLUMNS FROM ".TABLE_DATABASE_VERSION." LIKE 'id'");
     if (xtc_db_num_rows($check_query) < 1) {
@@ -511,8 +684,7 @@
       if ($version == '') {
         $version = get_shop_version();
       }
-      modified_api::reset();
-      $files_array = modified_api::request('modified/version/check/'.$version);
+      $files_array = installer_api_request('modified/version/check/'.$version);
 
       unset($files_array['/admin/images/graphs/banner_infobox-1.png']);
       unset($files_array['/images/banner/modified_banner_mobile.jpg']);
@@ -541,6 +713,35 @@
     }
     
     return $checksum_array;
+  }
+
+
+  function installer_open_diff_backup($name) {
+    if (!is_string($name) || !preg_match('/^backup_[0-9]{4}(?:-[0-9]{2}){4}\.zip$/D', $name)) {
+      return false;
+    }
+    $directory = realpath(DIR_FS_CATALOG.DIR_ADMIN.'backups');
+    if ($directory === false) {
+      return false;
+    }
+    $path = $directory.DIRECTORY_SEPARATOR.$name;
+    clearstatcache(true);
+    if (realpath($path) !== $path || !is_file($path)) {
+      return false;
+    }
+    $stream = @fopen($path, 'rb');
+    if ($stream === false) {
+      return false;
+    }
+    clearstatcache(true);
+    $opened = fstat($stream);
+    $entry = @lstat($path);
+    if (!$opened || !$entry || realpath($path) !== $path || ($entry['mode'] & 0170000) != 0100000
+        || !$opened['ino'] || $opened['dev'] != $entry['dev'] || $opened['ino'] != $entry['ino']) {
+      fclose($stream);
+      return false;
+    }
+    return $stream;
   }
 
 
@@ -575,39 +776,34 @@
   function update_shop() {
     global $messageStack;
     
-    modified_api::reset();
-    $response = modified_api::request('modified/version/install/');
-
-    if (is_dir(DIR_FS_INSTALLER.'tmp')) {
-      rrmdir(DIR_WS_INSTALLER.'tmp');
+    $response = installer_api_request('modified/version/install/');
+    if (!is_array($response) || !isset($response['download'], $response['filename'])
+        || !installer_package_url($response['download'])
+        || !installer_package_name($response['filename'])
+        || !class_exists('ZipArchive') || !function_exists('curl_init')) {
+      $messageStack->add('update', ERROR_INVALID_UPDATE_DOWNLOAD);
+      return false;
     }
-    
-    if (mkdir(DIR_FS_INSTALLER.'tmp', 0755)) {
-      // save install
+
+    if (@mkdir(DIR_FS_INSTALLER.'tmp', 0700)) {
       set_time_limit(0);
-      $fp = fopen (DIR_FS_INSTALLER.'tmp/'.$response['filename'], 'w+');
-      $ch = curl_init($response['download']);
-      curl_setopt($ch, CURLOPT_TIMEOUT, 600);
-      curl_setopt($ch, CURLOPT_FILE, $fp); 
-      curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-      curl_exec($ch); 
-      curl_close($ch);
-      fclose($fp);
-      
-      if (mkdir(DIR_FS_INSTALLER.'tmp/update', 0755, true)) {
-        // extract install
-        $zip = new ZipArchive();
-        if ($zip->open(DIR_FS_INSTALLER.'tmp/'.$response['filename']) === true) {    
-          $zip->extractTo(DIR_FS_INSTALLER.'tmp/update');
-          $zip->close();
-        } else {
-          $messageStack->add('update', ERROR_INVALID_UPDATE_DOWNLOAD);
-          return false;
-        }
-    
+      $archive = DIR_FS_INSTALLER.'tmp/'.$response['filename'];
+      $stream = @fopen($archive, 'wb');
+      $downloaded = false;
+      if ($stream !== false) {
+        $downloaded = installer_package_fetch($response['download'], $stream, 600);
+        fclose($stream);
+      }
+      if ($downloaded === false || !installer_package_extract($archive, DIR_FS_INSTALLER.'tmp/update')) {
+        rrmdir(DIR_WS_INSTALLER.'tmp');
+        $messageStack->add('update', ERROR_INVALID_UPDATE_DOWNLOAD);
+        return false;
+      }
+
+      if (is_dir(DIR_FS_INSTALLER.'tmp/update')) {
         // process
         $shoproot = DIR_FS_INSTALLER.'tmp/update/'.substr($response['filename'], 0, -4).'/shoproot';
-        if (is_dir($shoproot)) {
+        if (is_file($shoproot.'/index.php')) {
           foreach ((new RecursiveIteratorIterator(new RecursiveDirectoryIterator($shoproot, RecursiveDirectoryIterator::SKIP_DOTS))) as $file) {
             $install_path = str_replace($shoproot, DIR_FS_CATALOG, $file->getPath());
             $install_path = rtrim($install_path, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR;
@@ -617,16 +813,30 @@
             if (strpos($install_path.$file->getFilename(), DIR_FS_CATALOG.'includes/configure.php') !== false
                 || strpos($install_path.$file->getFilename(), DIR_FS_CATALOG.'includes/local/configure.php') !== false
                 || strpos($install_path.$file->getFilename(), DIR_FS_INSTALLER) !== false
+                || $install_path.$file->getFilename() === DIR_FS_CATALOG.'_installer.php'
                 ) 
             {
               continue;
             }
             
             if (!is_dir($install_path)) {
-              mkdir($install_path, 0755, true);
+              if (!mkdir($install_path, 0755, true)) {
+                rrmdir(DIR_WS_INSTALLER.'tmp');
+                $messageStack->add('update', ERROR_CREATE_TMP_DIR);
+                return false;
+              }
             }
-            rename($file->getPathname(), $install_path.$file->getFilename());
+            if (is_link($install_path.$file->getFilename())
+                || !rename($file->getPathname(), $install_path.$file->getFilename())) {
+              rrmdir(DIR_WS_INSTALLER.'tmp');
+              $messageStack->add('update', ERROR_INVALID_UPDATE_DOWNLOAD);
+              return false;
+            }
           }
+        } else {
+          rrmdir(DIR_WS_INSTALLER.'tmp');
+          $messageStack->add('update', ERROR_INVALID_UPDATE_DOWNLOAD);
+          return false;
         }
       } else {
         $messageStack->add('update', ERROR_CREATE_TMP_DIR);
@@ -637,6 +847,7 @@
       return false;
     }
     
+    rrmdir(DIR_WS_INSTALLER.'tmp');
     return true;
   }
 
@@ -678,3 +889,135 @@
   function installer_log($messages) {
     error_log($messages."\n", 3, DIR_FS_LOG.'mod_installer_info_'.date('Y-m-d').'.log');
   }
+
+  /**
+   * installer_token()
+   *
+   * @return string token of this installer session
+   */
+  function installer_token() {
+    if (!isset($_SESSION['installer_token'])
+        || !is_string($_SESSION['installer_token'])
+        || strlen($_SESSION['installer_token']) != 32
+        )
+    {
+      $_SESSION['installer_token'] = bin2hex(random_bytes(16));
+    }
+
+    return $_SESSION['installer_token'];
+  }
+
+
+  /**
+   * installer_check_token()
+   *
+   * a request does something if it carries an action or posted fields
+   *
+   * @return bool false if the request came without the token and lost its action
+   */
+  function installer_check_token() {
+    $token = installer_token();
+
+    $sent = '';
+    if (isset($_POST['installer_token']) && is_string($_POST['installer_token'])) {
+      $sent = $_POST['installer_token'];
+    } elseif (isset($_SERVER['HTTP_X_INSTALLER_TOKEN']) && is_string($_SERVER['HTTP_X_INSTALLER_TOKEN'])) {
+      $sent = $_SERVER['HTTP_X_INSTALLER_TOKEN'];
+    } elseif (isset($_GET['installer_token']) && is_string($_GET['installer_token'])) {
+      $sent = $_GET['installer_token'];
+    }
+    unset($_POST['installer_token'], $_GET['installer_token']);
+
+    if ((!isset($_GET['action']) && !isset($_GET['uaction']) && !isset($_GET['step']) && count($_POST) < 1)
+        || hash_equals($token, $sent)
+        )
+    {
+      return true;
+    }
+
+    unset($_GET['action'], $_GET['uaction'], $_GET['step']);
+    $_POST = array();
+
+    return false;
+  }
+
+
+  function installer_package_url($url) {
+    return is_string($url)
+           && preg_match('~^https://(?:[A-Za-z0-9-]+\.)*modified-shop\.org(?:[/?][\x21-\x7E]*)?$~D', $url)
+           && strpos($url, '\\') === false;
+  }
+
+  function installer_package_name($name) {
+    return is_string($name) && preg_match('/^[A-Za-z0-9_][A-Za-z0-9._-]*\.zip$/D', $name);
+  }
+
+  function installer_package_fetch($url, $stream = null, $timeout = 10) {
+    for ($redirects = 0; $redirects <= 5 && installer_package_url($url); $redirects++) {
+      $handle = curl_init($url);
+      if ($handle === false) {
+        return false;
+      }
+
+      curl_setopt_array($handle, array(
+        CURLOPT_RETURNTRANSFER => $stream === null,
+        CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_TIMEOUT => $timeout,
+        CURLOPT_CONNECTTIMEOUT => 10,
+        CURLOPT_SSL_VERIFYHOST => 2,
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_USERAGENT => 'modified.eCommerce.Shopsoftware'
+      ));
+      if ($stream !== null) {
+        curl_setopt($handle, CURLOPT_FILE, $stream);
+      }
+      $result = curl_exec($handle);
+      $status = curl_getinfo($handle, CURLINFO_HTTP_CODE);
+      if ($result !== false && $status >= 200 && $status < 300) {
+        return $result;
+      }
+      if ($result === false || $status < 300 || $status >= 400 || !defined('CURLINFO_REDIRECT_URL')) {
+        return false;
+      }
+
+      $url = curl_getinfo($handle, CURLINFO_REDIRECT_URL);
+      if ($stream !== null && (!ftruncate($stream, 0) || !rewind($stream))) {
+        return false;
+      }
+    }
+
+    return false;
+  }
+
+  function installer_package_extract($archive, $directory) {
+    $zip = new ZipArchive();
+    if ($zip->open($archive, ZipArchive::CHECKCONS) !== true) {
+      return false;
+    }
+
+    for ($i = 0; $i < $zip->numFiles; $i++) {
+      $entry = $zip->getNameIndex($i);
+      if (!is_string($entry)
+          || $entry === ''
+          || strpbrk($entry, "\\:\x00") !== false
+          || $entry[0] === '/'
+          || preg_match('~(?:^|/)\.{1,2}(?:/|$)~', $entry)
+          ) {
+        $zip->close();
+        return false;
+      }
+
+      if (method_exists($zip, 'getExternalAttributesIndex')
+          && $zip->getExternalAttributesIndex($i, $system, $attributes)
+          && $system == 3
+          && (($attributes >> 16) & 0170000) == 0120000
+          ) {
+        $zip->close();
+        return false;
+      }
+    }
+
+    $extracted = $zip->extractTo($directory);
+    return $zip->close() && $extracted;
+  }
+

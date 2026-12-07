@@ -22,9 +22,6 @@
   require_once (DIR_WS_CLASSES.'modified_api.php');
 
   // include needed functions
-  require_once (DIR_FS_INC.'xtc_random_name.inc.php');
-  require_once (DIR_FS_INC.'xtc_unlink_temp_dir.inc.php');
-  require_once (DIR_FS_INC.'readfile_chunked.inc.php');
   require_once (DIR_FS_INC.'xtc_get_shop_conf.inc.php'); 
   require_once (DIR_FS_INC.'xtc_php_mail.inc.php');
 
@@ -34,7 +31,7 @@
   // load configuration
   $configuration_query = xtc_db_query('SELECT configuration_key, configuration_value FROM '.TABLE_CONFIGURATION);
   while ($configuration = xtc_db_fetch_array($configuration_query)) {
-    defined($configuration['configuration_key']) OR define($configuration['configuration_key'], stripslashes($configuration['configuration_value']));
+    defined($configuration['configuration_key']) OR define($configuration['configuration_key'], installer_check_installed_modules($configuration['configuration_key'], stripslashes($configuration['configuration_value'])));
   }
 
   // language
@@ -51,10 +48,9 @@
       && $_GET['action'] == 'request'
       )
   {
-    modified_api::reset();
-    $response = modified_api::request('modified/support/'.$_SESSION['language_code']);
+    $response = get_update_request(installer_api_request('modified/support/'.$_SESSION['language_code']));
     
-    if (!is_array($response) || count($response) < 1) {
+    if ($response === false) {
       $messageStack->add_session('update', TEXT_AUTOUPDATER_SUPPORT_ALTERNATIVE);
     } else {
       $message_array = array(
@@ -71,18 +67,20 @@
   
       xtc_php_mail(EMAIL_SUPPORT_ADDRESS, 
                    EMAIL_SUPPORT_NAME, 
-                   $response['mail']['address'], 
-                   $response['mail']['name'], 
+                   $response['address'], 
+                   $response['name'], 
                    EMAIL_SUPPORT_FORWARDING_STRING, 
                    EMAIL_SUPPORT_REPLY_ADDRESS, 
                    EMAIL_SUPPORT_REPLY_ADDRESS_NAME, 
                    '', 
                    '', 
-                   $response['mail']['templatesubject'].STORE_NAME, 
-                   nl2br($message), 
+                   $response['templatesubject'].STORE_NAME, 
+                   nl2br(encode_htmlspecialchars($message)), 
                    $message);
     
-      $messageStack->add_session('update', $response['stack']['success'], 'success');
+      if ($response['success'] != '') {
+        $messageStack->add_session('update', $response['success'], 'success');
+      }
     }
 
     $_SESSION['template_request'] = true;
@@ -333,10 +331,18 @@
         $modulelist[$step - 1]['BUTTON'] = '<i class="fas fa-clock fa-spin"></i>';
         
         if (!isset($_SESSION['sql_files'])) {
-          modified_api::reset();
-          $_SESSION['sql_files'] = modified_api::request('modified/version/update/'.$_SESSION['dbversion']);
+          $_SESSION['sql_files'] = get_update_sql_files($_SESSION['dbversion']);
         }
         
+        if (empty($_SESSION['sql_files'])) {
+          if ($_SESSION['dbversion'] !== get_shop_version()) {
+            $messageStack->add('update', ERROR_SQL_UPDATE_NO_FILE, 'error');
+            $smarty->clear_assign('FORM_ACTION');
+            $modulelist[$step - 1]['BUTTON'] = '<i class="fas fa-exclamation-triangle"></i>';
+          }
+          break;
+        }
+
         if ((isset($_GET['action']) && $_GET['action'] == 'processnow') 
             || (isset($_GET['action']) && $_GET['action'] == 'sql_update_process')
             )
@@ -358,7 +364,7 @@
               $sql_data = sql_update(DIR_FS_INSTALLER.'update/'.$sql_file);
               $sql_data_array = array_merge($sql_data_array, $sql_data);
             }
-          } elseif (is_file(DIR_FS_INSTALLER.'update/complete.sql')) {
+          } elseif ($action == 'sql_update_process' && is_file(DIR_FS_INSTALLER.'update/complete.sql')) {
             $sql_data_content = file_get_contents(DIR_FS_INSTALLER.'update/complete.sql');
             $sql_data_array = json_decode($sql_data_content, true);
             $sql_data_array = array_map('base64_decode', $sql_data_array);
@@ -438,10 +444,17 @@
         $smarty->assign('BUTTON_BACK', '<a href="'.xtc_href_link(DIR_WS_INSTALLER, 'action=shop', $request_type).'">'.BUTTON_SHOP.'</a>');
         $smarty->assign('FINISH_INFO', TEXT_AUTOUPDATER_FINISH_INFO);
 
-        modified_api::reset();
-        $notes = modified_api::request('modified/version/notes/'.$_SESSION['dbversion']);
+        $notes = installer_api_request('modified/version/notes/'.$_SESSION['dbversion']);
         if (is_array($notes) && count($notes) > 0) {
-          $smarty->assign('NOTES', $notes);
+          if (is_file(DIR_FS_INC.'filter_external_html.inc.php')) {
+            require_once(DIR_FS_INC.'filter_external_html.inc.php');
+            $notes = array_map('filter_external_html', $notes);
+          } else {
+            $notes = array_map(function ($note) {
+              return is_string($note) ? htmlspecialchars(strip_tags($note), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false) : '';
+            }, $notes);
+          }
+          $smarty->assign('NOTES', array_filter($notes, 'strlen'));
         }
                 
         if (isset($_SESSION['offline'])
@@ -468,33 +481,17 @@
   if (isset($_GET['action'])) {
     switch ($_GET['action']) {
       case 'download':
-        $filename = ((isset($_GET['file'])) ? $_GET['file'] : '');
-        if (is_file(DIR_FS_CATALOG.DIR_ADMIN.'backups/'.$filename)) {
-          if (function_exists('symlink')) {
-            xtc_unlink_temp_dir(DIR_FS_DOWNLOAD_PUBLIC);
-            $tempdir = xtc_random_name();
-            umask(0000);
-            mkdir(DIR_FS_DOWNLOAD_PUBLIC.$tempdir, 0777);
-            if (!symlink(DIR_FS_CATALOG.DIR_ADMIN.'backups/'.$filename, DIR_FS_DOWNLOAD_PUBLIC.$tempdir.'/'.$filename)) {
-              link(DIR_FS_CATALOG.DIR_ADMIN.'backups/'.$filename, DIR_FS_DOWNLOAD_PUBLIC.$tempdir.'/'.$filename); 
-            }
-            xtc_redirect(DIR_WS_DOWNLOAD_PUBLIC.$tempdir.'/'.$filename);
-          } else {
-            //Set chunk size for download
-            $chunksize = 1 * (1024 * 1024);
-            // Now send the file with header() magic
-            header("Expires: Mon, 26 Nov 1962 00:00:00 GMT");
-            header("Last-Modified: ".gmdate("D,d M Y H:i:s")." GMT");
-            header("Cache-Control: no-cache, must-revalidate");
-            header("Pragma: no-cache");
-            header("Content-Type: Application/octet-stream");
-            header("Content-Length: ".filesize(DIR_FS_CATALOG.DIR_ADMIN.'backups/'.$filename));
-            header("Content-disposition: attachment; filename=\"".$filename."\"");
-            // This will work on all systems, but will need considerable resources
-            // We could also loop with fread($fp, 4096) to save memory
-            readfile_chunked(DIR_FS_CATALOG.DIR_ADMIN.'backups/'.$filename, $chunksize);
-            exit();
-          }
+        $filename = isset($_GET['file']) ? $_GET['file'] : '';
+        $stream = installer_open_diff_backup($filename);
+        if ($stream !== false) {
+          $stat = fstat($stream);
+          header('Cache-Control: no-store');
+          header('Content-Type: application/zip');
+          header('Content-Length: '.$stat['size']);
+          header('Content-Disposition: attachment; filename="'.$filename.'"');
+          fpassthru($stream);
+          fclose($stream);
+          exit();
         }
         break;
 
@@ -646,13 +643,15 @@
         $smarty->assign('JAVASCRIPTDBCHECK', $javascriptdbcheck);
 
         $smarty->assign('UPDATE_ACTION', 'db_convert');
-        if ((isset($_POST['action']) && $_POST['action'] == 'convertnow') 
-            || (isset($_GET['action']) && $_GET['action'] == 'convertdb')
-            )
-        {
+        $convert_now = (isset($_POST['action']) && $_POST['action'] == 'convertnow');
+        $convert_values = ($convert_now && isset($_POST['db_charset'], $_POST['db_engine'])
+                           && in_array($_POST['db_charset'], array('latin1', 'utf8', 'utf8mb4'), true)
+                           && in_array($_POST['db_engine'], array('MyISAM', 'InnoDB'), true)
+                           && ($_POST['db_charset'] != 'utf8mb4' || $_POST['db_engine'] == 'InnoDB'));
+        if ($convert_values || (!$convert_now && isset($_GET['action']) && $_GET['action'] == 'convertdb')) {
           define('_VALID_XTC', true);
           $action = (isset($_GET['action']) ? $_GET['action'] : '');
-          if (isset($_POST['action']) && $_POST['action'] == 'convertnow') {
+          if ($convert_values) {
             $action = 'convertnow';
 
             $new_db_charset = $_POST['db_charset'];

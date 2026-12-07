@@ -86,13 +86,14 @@
     function update_status() {
       global $order;
 
+      $order_status_ids = array_map('intval', explode(',', MODULE_PAYMENT_BANKTRANSFER_MIN_ORDER_STATUS_ID));
       $check_order_query = xtc_db_query("SELECT COUNT(*) as count 
                                            FROM ".TABLE_ORDERS." 
                                           WHERE customers_id = '".(int) $_SESSION['customer_id']."' 
-                                            AND orders_status IN (".MODULE_PAYMENT_BANKTRANSFER_MIN_ORDER_STATUS_ID.")");
+                                            AND orders_status IN (".implode(',', $order_status_ids).")");
       $order_check = xtc_db_fetch_array($check_order_query);
 
-      if ($order_check['count'] < MODULE_PAYMENT_BANKTRANSFER_MIN_ORDER) {
+      if ((int)$order_check['count'] < MODULE_PAYMENT_BANKTRANSFER_MIN_ORDER) {
         $check_flag = false;
         $this->enabled = false;
       } else {
@@ -348,15 +349,15 @@
           'title' => $this->title,
           'fields' => array(
             array('title' => MODULE_PAYMENT_BANKTRANSFER_TEXT_BANK_OWNER,
-                  'field' => $this->banktransfer_owner),
+                  'field' => encode_htmlspecialchars($this->banktransfer_owner, ENT_COMPAT | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0))),
             array('title' => (($this->iban_mode) ? MODULE_PAYMENT_BANKTRANSFER_TEXT_BANK_IBAN : MODULE_PAYMENT_BANKTRANSFER_TEXT_BANK_NUMBER),
-                  'field' => (($this->iban_mode) ? $this->banktransfer_iban : $this->banktransfer_number)),
+                  'field' => encode_htmlspecialchars((($this->iban_mode) ? $this->banktransfer_iban : $this->banktransfer_number), ENT_COMPAT | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0))),
             array('title' => (($this->iban_mode) ? MODULE_PAYMENT_BANKTRANSFER_TEXT_BANK_BIC : MODULE_PAYMENT_BANKTRANSFER_TEXT_BANK_BLZ),
-                  'field' => (($this->iban_mode) ? $this->banktransfer_bic : $this->banktransfer_blz)),
+                  'field' => encode_htmlspecialchars((($this->iban_mode) ? $this->banktransfer_bic : $this->banktransfer_blz), ENT_COMPAT | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0))),
             array('title' => MODULE_PAYMENT_BANKTRANSFER_TEXT_BANK_NAME,
-                  'field' => $this->banktransfer_bankname),
+                  'field' => encode_htmlspecialchars($this->banktransfer_bankname, ENT_COMPAT | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0))),
             array('title' => MODULE_PAYMENT_BANKTRANSFER_TEXT_BANK_OWNER_EMAIL,
-                  'field' => $this->banktransfer_owner_email),
+                  'field' => encode_htmlspecialchars($this->banktransfer_owner_email, ENT_COMPAT | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0))),
           )
         );
       }
@@ -370,13 +371,13 @@
     }
 
     function process_button() {      
-      $process_button_string = xtc_draw_hidden_field('banktransfer_blz', $this->banktransfer_blz) .
-                               xtc_draw_hidden_field('banktransfer_bankname', $this->banktransfer_bankname).
-                               xtc_draw_hidden_field('banktransfer_number', $this->banktransfer_number) .
-                               xtc_draw_hidden_field('banktransfer_iban', $this->banktransfer_iban) .
-                               xtc_draw_hidden_field('banktransfer_bic', $this->banktransfer_bic) .
-                               xtc_draw_hidden_field('banktransfer_owner', $this->banktransfer_owner) .
-                               xtc_draw_hidden_field('banktransfer_owner_email', $this->banktransfer_owner_email) .
+      $process_button_string = xtc_draw_hidden_field('banktransfer_blz', encode_htmlspecialchars($this->banktransfer_blz, ENT_COMPAT | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0))) .
+                               xtc_draw_hidden_field('banktransfer_bankname', encode_htmlspecialchars($this->banktransfer_bankname, ENT_COMPAT | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0))).
+                               xtc_draw_hidden_field('banktransfer_number', encode_htmlspecialchars($this->banktransfer_number, ENT_COMPAT | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0))) .
+                               xtc_draw_hidden_field('banktransfer_iban', encode_htmlspecialchars($this->banktransfer_iban, ENT_COMPAT | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0))) .
+                               xtc_draw_hidden_field('banktransfer_bic', encode_htmlspecialchars($this->banktransfer_bic, ENT_COMPAT | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0))) .
+                               xtc_draw_hidden_field('banktransfer_owner', encode_htmlspecialchars($this->banktransfer_owner, ENT_COMPAT | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0))) .
+                               xtc_draw_hidden_field('banktransfer_owner_email', encode_htmlspecialchars($this->banktransfer_owner_email, ENT_COMPAT | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0))) .
                                xtc_draw_hidden_field('banktransfer_status', $this->banktransfer_status) .
                                xtc_draw_hidden_field('banktransfer_prz', $this->banktransfer_prz) .
                                (isset($_POST['banktransfer_fax'])? xtc_draw_hidden_field('banktransfer_fax', $this->banktransfer_fax):'');
@@ -436,7 +437,7 @@
         $smarty->assign('PAYMENT_BANKTRANSFER_TOTAL', $xtPrice->xtcFormat(get_order_total($insert_id), true));
         $smarty->assign('PAYMENT_BANKTRANSFER_MANDATE_REFERENCE', MODULE_PAYMENT_BANKTRANSFER_REFERENCE_PREFIX . $insert_id);
         $smarty->assign('PAYMENT_BANKTRANSFER_IBAN', substr($banktransfer_data['banktransfer_iban'], 0, 8) . str_repeat('*', (strlen($banktransfer_data['banktransfer_iban']) - 10)) . substr($banktransfer_data['banktransfer_iban'], -2));
-        $smarty->assign('PAYMENT_BANKTRANSFER_BANKNAME', $banktransfer_data['banktransfer_bankname']);
+        $smarty->assign('PAYMENT_BANKTRANSFER_BANKNAME', encode_htmlspecialchars($banktransfer_data['banktransfer_bankname'], ENT_NOQUOTES));
       
         $sepa_info = $smarty->fetch(CURRENT_TEMPLATE.'/mail/'.$_SESSION['language'].'/sepa_info.html');
         

@@ -105,6 +105,10 @@ if (isset($_GET['module']) && $_GET['module'] != '') {
 if (isset($_GET['action'])) {
   switch ($_GET['action']) {
     case 'send':
+      if (count($response) < 1) {
+        break;
+      }
+
       if (isset($response['form']) 
           && is_array($response['form'])
           )
@@ -169,7 +173,7 @@ if (isset($_GET['action'])) {
                      '', 
                      '', 
                      $response['mail']['subject'].STORE_NAME, 
-                     nl2br($message), 
+                     nl2br(filter_external_text($message, $_SESSION['language_charset'])), 
                      $message);
         
         $messageStack->add_session($response['stack']['success'], 'success');

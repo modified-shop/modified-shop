@@ -66,6 +66,11 @@
   define('TEXT_UPDATE_CONFIG', 'Konfiguration aktualisieren');
   define('TEXT_UPDATE_SYSTEM', 'System Updates');
   define('TEXT_UPDATE_SYSTEM_SUCCESS', 'System Updates wurden erfolgreich ausgef&uuml;hrt');
+  define('TEXT_UPDATE_MODULE_SCHEMA_ERROR', 'Das Datenbankupdate f&uuml;r %s ist fehlgeschlagen. Pr&uuml;fe die Modultabellen und starte das Systemupdate erneut.');
+  define('TEXT_UPDATE_MODULE_SCHEMA_UNKNOWN', 'Pr&uuml;fe die Dateien und Tabellen von %s separat. Der Installer konnte den Modulstand nicht zuordnen. Kl&auml;re den Modulstand mit deinem Anbieter und starte das Systemupdate danach erneut.');
+  define('TEXT_UPDATE_SECURITY_DATA_ERROR', 'Das Systemupdate wurde angehalten. Pr&uuml;fe den Datenbestand f&uuml;r %s und starte den Schritt erneut.');
+  define('TEXT_UPDATE_SECURITY_SEQUENCE', 'F&uuml;hre zuerst das SQL-Update und danach das Systemupdate erfolgreich aus. Wiederhole anschlie&szlig;end die Datenbankpr&uuml;fung.');
+  define('TEXT_PAYMENT_INSTALL_ADMIN', 'Schlie&szlig;e das Shopupdate ab. Pr&uuml;fe und installiere das Zahlungsmodul anschlie&szlig;end in der Modulverwaltung.');
   define('TEXT_CHECK_UPDATE', 'Update pr&uuml;fen');
   define('TEXT_DO_UPDATE', 'Update ausf&uuml;hren');
   define('TEXT_DELETE_FILES', 'Alte Dateien l&ouml;schen');
@@ -94,11 +99,13 @@
   define('TEXT_DB_CONVERT_DESC', 'Sie k&ouml;nnen hier Ihre Datenbank kovertieren.<div class="errormessage">Es erfolgt keine Konvertierung der Inhalte. Es wird nur die Collation und die Charset der Tabellen ge&auml;ndert.</div>');
   define('TEXT_INFO_DO_CONVERT', 'Die Datenbank wird kovertiert!');
   define('TEXT_INFO_DO_CONVERT_OK', 'Die Datenbank wurde erfolgreich kovertiert!');
+  define('TEXT_INFO_DO_CONVERT_STOPPED', 'Die Konvertierung wurde angehalten: UTF-8 MB4 benötigt die Engine InnoDB. Bitte gehen Sie zurück und starten Sie die Konvertierung erneut.');
 
   define('TEXT_DB_RESTORE', 'Datenbank Wiederherstellung');
   define('TEXT_DB_RESTORE_DESC', 'Sie k&ouml;nnen hier Ihre Datenbank aus einem vorhandenen Backup wiederherstellen.');
   define('TEXT_INFO_DO_RESTORE', 'Die Datenbank wird wiederhergestellt!');
   define('TEXT_INFO_DO_RESTORE_OK', 'Die Datenbank wurde erfolgreich wiederhergestellt!');
+  define('TEXT_DB_RESTORE_FILE_ERROR', 'Die ausgew&auml;hlte Sicherung kann nicht gelesen werden. Es wurde nichts wiederhergestellt.');
   
   define('TEXT_UPDATER_ORDER', 'Update Schritte');
   define('TEXT_DB_BACKUP_OPTIONS', 'Datenbank Optionen');
@@ -243,6 +250,8 @@
   define('ENTRY_POST_CODE_ERROR', 'Ihre Postleitzahl muss aus mindestens ' . ENTRY_POSTCODE_MIN_LENGTH . ' Zeichen bestehen.');
   define('ENTRY_CITY_ERROR', 'Ort muss aus mindestens ' . ENTRY_CITY_MIN_LENGTH . ' Zeichen bestehen.');
   define('ENTRY_PASSWORD_ERROR', 'Ihr Passwort muss aus mindestens ' . ENTRY_PASSWORD_MIN_LENGTH . ' Zeichen bestehen.');
+  define('ENTRY_PASSWORD_ERROR_MAX_LENGTH', 'Ihr Passwort darf aus h&ouml;chstens %s Zeichen bestehen.');
+  define('ENTRY_PASSWORD_ERROR_BCRYPT_LENGTH', 'Ihr Passwort &uuml;berschreitet die 72-Byte-Grenze von bcrypt.');
   define('ENTRY_PASSWORD_ERROR_MIN_LOWER', 'Ihr Passwort muss mindestens %s Kleinbuchstaben enthalten.');
   define('ENTRY_PASSWORD_ERROR_MIN_UPPER', 'Ihr Passwort muss mindestens %s Grossbuchstaben enthalten.');
   define('ENTRY_PASSWORD_ERROR_MIN_NUM', 'Ihr Passwort muss mindestens %s Zahl enthalten.');

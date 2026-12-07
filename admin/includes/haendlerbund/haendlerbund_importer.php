@@ -56,6 +56,13 @@ class haendlerbund_importer
                 curl_setopt($curl, CURLOPT_USERAGENT, "INPUT DATA SCRIPT");
                 curl_setopt($curl, CURLOPT_URL, $url);
                 $result = curl_exec($curl);
+                $http_code = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+                if ($result === false || trim($result) == ''
+                    || ($http_code != 200 && !preg_match("/DOCUMENT_NOT_AVAILABLE|SHOP_NOT_FOUND/i", $result))
+                    )
+                {
+                  continue;
+                }
                 curl_close($curl);
 
                 $result = str_replace("€", "&euro;", $result);

@@ -13,6 +13,8 @@
   require_once(DIR_FS_INC.'get_database_version.inc.php');
   require_once(DIR_FS_CATALOG.'includes/classes/modified_api.php');
   
+  require_once(DIR_FS_INC.'filter_external_html.inc.php');
+
   function get_newsfeed() {
     $time = time();
 
@@ -69,8 +71,8 @@
                                                 news_date)
                                         VALUES ('".xtc_db_input(decode_htmlentities(trim(decode_utf8($item['title']))))."', 
                                                 '".xtc_db_input(decode_htmlentities(trim(decode_utf8($item['description']))))."', 
-                                                '".xtc_db_input(decode_utf8($item['link']))."', 
-                                                '".xtc_db_input(strtotime($item['pubDate']))."')
+                                                '".xtc_db_input(decode_utf8($news_link))."', 
+                                                '".(int)$news_date."')
                         ON DUPLICATE KEY UPDATE news_title = '".xtc_db_input(decode_htmlentities(trim(decode_utf8($item['title']))))."', 
                                                 news_text = '".xtc_db_input(decode_htmlentities(trim(decode_utf8($item['description']))))."', 
                                                 news_date = '".(int)$news_date."'");

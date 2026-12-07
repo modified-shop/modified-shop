@@ -66,6 +66,11 @@
   define('TEXT_UPDATE_CONFIG', 'Update configuration');
   define('TEXT_UPDATE_SYSTEM', 'System updates');
   define('TEXT_UPDATE_SYSTEM_SUCCESS', 'System updates executed successful');
+  define('TEXT_UPDATE_MODULE_SCHEMA_ERROR', 'The database update for %s failed. Check the module tables and run the system update again.');
+  define('TEXT_UPDATE_MODULE_SCHEMA_UNKNOWN', 'Check the files and tables for %s separately. The installer could not identify the module version. Check the module version with your provider, then run the system update again.');
+  define('TEXT_UPDATE_SECURITY_DATA_ERROR', 'The system update stopped. Check the existing data for %s and run this step again.');
+  define('TEXT_UPDATE_SECURITY_SEQUENCE', 'Complete the SQL update, then the system update. Run the database check again afterwards.');
+  define('TEXT_PAYMENT_INSTALL_ADMIN', 'Complete the shop update. Then check and install the payment module in the module administration.');
   define('TEXT_CHECK_UPDATE', 'Check Update');
   define('TEXT_DO_UPDATE', 'Update process');
   define('TEXT_DELETE_FILES', 'Delete obsolete files');
@@ -94,11 +99,13 @@
   define('TEXT_DB_CONVERT_DESC', 'You can convert your database here.<div class="errormessage">The content is not converted. Only the collation and character set of the tables are changed.</div>');
   define('TEXT_INFO_DO_CONVERT', 'The database is being converted!');
   define('TEXT_INFO_DO_CONVERT_OK', 'The database was converted successfully!');
+  define('TEXT_INFO_DO_CONVERT_STOPPED', 'The conversion was stopped: UTF-8 MB4 needs the InnoDB engine. Please go back and start the conversion again.');
 
   define('TEXT_DB_RESTORE', 'Database restore');
   define('TEXT_DB_RESTORE_DESC', 'You can restore your database from an existing backup here.');
   define('TEXT_INFO_DO_RESTORE', 'The database is being restored!');
   define('TEXT_INFO_DO_RESTORE_OK', 'The database was restored successfully!');
+  define('TEXT_DB_RESTORE_FILE_ERROR', 'The selected backup cannot be read. Nothing was restored.');
   
   define('TEXT_UPDATER_ORDER', 'Update steps');
   define('TEXT_DB_BACKUP_OPTIONS', 'Database options');
@@ -127,6 +134,7 @@
   define('TEXT_INFO_DO_BACKUP', 'The database is being backed up!');
   define('TEXT_INFO_WAIT', 'Please wait!');
   define('TEXT_INFO_FINISH', 'FINISH!');
+  define('TEXT_INFO_CONVERT', 'Tables converted: ');
   define('TEXT_INFO_UPDATE', 'Datasets updated: ');
   define('TEXT_INFO_RESTORE', 'Tables restored: ');
   define('TEXT_INFO_BACKUP', 'Tables backed up: ');
@@ -242,6 +250,8 @@
   define('ENTRY_POST_CODE_ERROR', 'Your postcode must consist of at least ' . ENTRY_POSTCODE_MIN_LENGTH . ' characters.');
   define('ENTRY_CITY_ERROR', 'City must consist of at least ' . ENTRY_CITY_MIN_LENGTH . ' characters.');
   define('ENTRY_PASSWORD_ERROR', 'Your password must consist of at least ' . ENTRY_PASSWORD_MIN_LENGTH . ' characters.');
+  define('ENTRY_PASSWORD_ERROR_MAX_LENGTH', 'Your password must not exceed %s characters.');
+  define('ENTRY_PASSWORD_ERROR_BCRYPT_LENGTH', 'Your password exceeds the 72-byte limit of bcrypt.');
   define('ENTRY_PASSWORD_ERROR_MIN_LOWER', 'Password must contain at least %s lowercase characters');
   define('ENTRY_PASSWORD_ERROR_MIN_UPPER', 'Password must contain at least %s uppercase characters');
   define('ENTRY_PASSWORD_ERROR_MIN_NUM', 'Password must contain at least %s numbers');

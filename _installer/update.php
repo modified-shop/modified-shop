@@ -30,7 +30,7 @@
   // load configuration
   $configuration_query = xtc_db_query('SELECT configuration_key, configuration_value FROM '.TABLE_CONFIGURATION);
   while ($configuration = xtc_db_fetch_array($configuration_query)) {
-    defined($configuration['configuration_key']) OR define($configuration['configuration_key'], stripslashes($configuration['configuration_value']));
+    defined($configuration['configuration_key']) OR define($configuration['configuration_key'], installer_check_installed_modules($configuration['configuration_key'], stripslashes($configuration['configuration_value'])));
   }
 
   // language
@@ -49,10 +49,9 @@
       && $_GET['action'] == 'request'
       )
   {
-    modified_api::reset();
-    $response = modified_api::request('modified/support/'.$_SESSION['language_code']);
+    $response = get_update_request(installer_api_request('modified/support/'.$_SESSION['language_code']));
     
-    if (!is_array($response) || count($response) < 1) {
+    if ($response === false) {
       $messageStack->add_session('update', TEXT_AUTOUPDATER_SUPPORT_ALTERNATIVE);
     } else {
       $message_array = array(
@@ -69,18 +68,20 @@
   
       xtc_php_mail(EMAIL_SUPPORT_ADDRESS, 
                    EMAIL_SUPPORT_NAME, 
-                   $response['mail']['address'], 
-                   $response['mail']['name'], 
+                   $response['address'], 
+                   $response['name'], 
                    EMAIL_SUPPORT_FORWARDING_STRING, 
                    EMAIL_SUPPORT_REPLY_ADDRESS, 
                    EMAIL_SUPPORT_REPLY_ADDRESS_NAME, 
                    '', 
                    '', 
-                   $response['mail']['templatesubject'].STORE_NAME, 
-                   nl2br($message), 
+                   $response['templatesubject'].STORE_NAME, 
+                   nl2br(encode_htmlspecialchars($message)), 
                    $message);
     
-      $messageStack->add_session('update', $response['stack']['success'], 'success');
+      if ($response['success'] != '') {
+        $messageStack->add_session('update', $response['success'], 'success');
+      }
     }
 
     $_SESSION['template_request'] = true;
@@ -188,6 +189,12 @@
       case 'sql_update':
       case 'sql_update_confirm':
       case 'sql_update_process':
+        $sql_files_array = array();
+        if ($_GET['action'] !== 'sql_update_process') {
+          $dbversion = get_database_version_installer();
+          $sql_files_array = get_update_sql_files($dbversion['plain']);
+        }
+
         // form
         $smarty->assign('FORM_ACTION', xtc_draw_form('sql_update', xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), 'action=sql_update_confirm', $request_type), 'post').xtc_draw_hidden_field('action', 'processnow').xtc_draw_hidden_field(xtc_session_name(), xtc_session_id()));
         $smarty->assign('BUTTON_SUBMIT', '<button type="submit">'.BUTTON_SUBMIT.'</button>');
@@ -203,14 +210,13 @@
             $action = 'processnow';
           }
 
-          if (isset($_POST['sql_files']) 
-              && is_array($_POST['sql_files']) 
-              && count($_POST['sql_files']) > 0
-              && $action == 'processnow'
-              )
-          {
+          if ($action == 'processnow') {
+            if (empty($sql_files_array) || !isset($_POST['sql_files']) || $_POST['sql_files'] !== $sql_files_array) {
+              $messageStack->add_session('update', ERROR_SQL_UPDATE_NO_FILE, 'error');
+              xtc_redirect(xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), 'action=sql_update&installer_token='.installer_token(), $request_type));
+            }
             $sql_data_array = array();
-            foreach ($_POST['sql_files'] as $sql_file) {
+            foreach ($sql_files_array as $sql_file) {
               $sql_data = sql_update(DIR_FS_INSTALLER.'update/'.$sql_file);
               $sql_data_array = array_merge($sql_data_array, $sql_data);
             }
@@ -241,33 +247,12 @@
           $smarty->assign('PROCESSING', 'db_update');
           $smarty->clear_assign('BUTTON_SUBMIT');
           $smarty->clear_assign('BUTTON_BACK');
-          $_SESSION['visited']['sql_update'] = 'sql_update';
-        }
-        
-        // DB version
-        $dbversion = get_database_version_installer();
-        
-        modified_api::reset();
-        $sql_files = modified_api::request('modified/version/update/'.$dbversion['plain']);
-
-        $sql_data_array = array();
-        $sql_files_array = array();
-        if (is_array($sql_files)) {
-          $dir = opendir(DIR_FS_INSTALLER.'update/');
-          while($file = readdir($dir)) {
-            if (strpos($file, '.sql') !== false 
-                && strpos($file, 'update') !== false
-                && in_array($file, $sql_files)
-                )
-            {
-              $sql_files_array[] = $file;
-            }
+          if (empty($_SESSION['db_update']['security_331'])) {
+            $_SESSION['visited']['sql_update'] = 'sql_update';
           }
-          sort($sql_files_array);
         }
         
-        $sql_files_array = array_unique($sql_files_array);
-        
+        $sql_data_array = array();
         if (count($sql_files_array) > 0) {
           foreach ($sql_files_array as $file) {
             $sql_data_array[] = array(
@@ -293,7 +278,7 @@
               }
             }
           }
-          xtc_redirect(xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), 'action=sql_manuell', $request_type));
+          xtc_redirect(xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), 'action=sql_manuell'.'&installer_token='.installer_token(), $request_type));
         }
         $smarty->assign('UPDATE_ACTION', 'sql_manuell');
         $smarty->assign('SQL_MANUELL', xtc_draw_textarea_field('sql', 'soft', '60', '5'));
@@ -338,7 +323,9 @@
 
           $smarty->assign('PROCESSING', 'db_update');
           $smarty->clear_assign('BUTTON_BACK');
-          $_SESSION['visited']['updatenow'] = 'updatenow';
+          if (empty($_SESSION['db_update']['security_331'])) {
+            $_SESSION['visited']['updatenow'] = 'updatenow';
+          }
         }
         break;
         
@@ -430,11 +417,26 @@
         $smarty->assign('BUTTON_BACK', '<a href="'.xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), '', $request_type).'">'.BUTTON_BACK.'</a>');
         $smarty->assign('FORM_END', '</form>');
 
+        defined('_VALID_XTC') or define('_VALID_XTC', true);
+        include_once (DIR_FS_CATALOG.DIR_ADMIN.'includes/functions/db_functions.php');
+        // an installer that is newer than the files of the shop has the checks of the entries only after the update
+        $backup_checks = function_exists('backup_entry_stat');
+
         $sql_data_array = array();
         $sql_files_array = array();
         $dir = opendir(DIR_FS_BACKUP);
         while($file = readdir($dir)) {
-          if (is_file($file) && strpos($file, '.sql') !== false || strpos($file, '.gz') !== false) {
+          if ($backup_checks === true) {
+            // only a file or folder of the backup directory itself is offered, as on the backup page of the administration
+            $entry_stat = backup_entry_stat($file);
+            if ($entry_stat === false || (!$entry_stat['is_file'] && !$entry_stat['is_dir'])) {
+              continue;
+            }
+            $backup_file = ($entry_stat['is_file'] && (substr($file, -4) == '.sql' || substr($file, -3) == '.gz'));
+          } else {
+            $backup_file = (is_file($file) && strpos($file, '.sql') !== false || strpos($file, '.gz') !== false);
+          }
+          if ($backup_file) {
             $sql_files_array[] = $file;
           } else {
             $schema = check_schema($file);
@@ -446,11 +448,20 @@
         rsort($sql_files_array);
         
         foreach ($sql_files_array as $file) {
+          if ($backup_checks === true) {
+            $entry_stat = backup_entry_stat($file);
+            if ($entry_stat === false) {
+              continue;
+            }
+            $mtime = $entry_stat['mtime'];
+          } else {
+            $mtime = filemtime(DIR_FS_BACKUP.$file);
+          }
           $sql_data_array[] = array(
             'NAME' => $file,
-            'MTIME' => filemtime(DIR_FS_BACKUP.$file),
+            'MTIME' => $mtime,
             'SIZE' => calculate_filesize($file).' bytes',
-            'DATE' => date('Y-m-d H:i:s', filemtime(DIR_FS_BACKUP.$file)),
+            'DATE' => date('Y-m-d H:i:s', $mtime),
             'CHECKBOX' => xtc_draw_radio_field('restore_file', $file, false, 'id="'.$file.'"'),
           );
         }
@@ -462,9 +473,6 @@
             || (isset($_GET['action']) && $_GET['action'] == 'restoredb')
             )
         {
-          define('_VALID_XTC', true);
-          include (DIR_FS_CATALOG.DIR_ADMIN.'includes/functions/db_functions.php');
-          
           $action = (isset($_GET['action']) ? $_GET['action'] : '');
           if (isset($_POST['action']) && $_POST['action'] == 'restorenow') {
             unset($_SESSION['restore']);
@@ -480,22 +488,47 @@
             $check_utf8 = (strpos($utf8_array['Collation'], 'utf8') === false ? false : true);
   
             $restore['restore_dir'] = '';
-            if (is_dir(DIR_FS_BACKUP.$_GET['file'])) {
+            $file_array = array('readable' => false);
+            if ($backup_checks === true) {
+              $entry_stat = backup_entry_stat(isset($_GET['file']) ? $_GET['file'] : '');
+              if ($entry_stat !== false && $entry_stat['is_dir']) {
+                $restore['restore_dir'] = $_GET['file'];
+                $schema = check_schema($_GET['file']);
+                if ($schema != '') {
+                  $file_array = getBackupData($schema, $_GET['file'].'/');
+                }
+              } elseif ($entry_stat !== false && $entry_stat['is_file']) {
+                $file_array = getBackupData($_GET['file']);
+              }
+
+              // the conversion is decided by what the backup says about itself: one that cannot be read is not restored
+              if ($file_array['readable'] !== true) {
+                if ($action == 'restoredb') {
+                  // a step without a running restore, as before
+                  die('Direct Access to this location is not allowed.');
+                }
+                $messageStack->add_session('update', TEXT_DB_RESTORE_FILE_ERROR, 'error');
+                xtc_redirect(xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), 'action=db_restore&installer_token='.installer_token(), $request_type));
+              }
+            } elseif (isset($_GET['file']) && is_dir(DIR_FS_BACKUP.$_GET['file'])) {
               $restore['restore_dir'] = $_GET['file'];
               $schema = check_schema($_GET['file']);
               if ($schema != '') {
                 $file_array = getBackupData($schema, $_GET['file'].'/');
               }
-            } else {
+            } elseif (isset($_GET['file'])) {
               $file_array = getBackupData($_GET['file']);
             }
   
-            if (!$check_utf8 && $file_array['charset'] == 'utf8') {
+            if (!$check_utf8 && isset($file_array['charset']) && $file_array['charset'] == 'utf8') {
               $_POST['utf8-convert'] = 'yes';
             }
             
-            $_POST['restore_type'] = 'all';
-            $_POST['restore_dir'] = $restore['restore_dir'];
+            // only a backup folder has files to choose from: for a single file the restore would take every file of the directory
+            if ($restore['restore_dir'] != '') {
+              $_POST['restore_type'] = 'all';
+              $_POST['restore_dir'] = $restore['restore_dir'];
+            }
           } else {
             $_GET['file'] = $_SESSION['restore']['restore_file'];
           }
@@ -593,13 +626,15 @@
         $smarty->assign('JAVASCRIPTDBCHECK', $javascriptdbcheck);
 
         $smarty->assign('UPDATE_ACTION', 'db_convert');
-        if ((isset($_POST['action']) && $_POST['action'] == 'convertnow') 
-            || (isset($_GET['action']) && $_GET['action'] == 'convertdb')
-            )
-        {
+        $convert_now = (isset($_POST['action']) && $_POST['action'] == 'convertnow');
+        $convert_values = ($convert_now && isset($_POST['db_charset'], $_POST['db_engine'])
+                           && in_array($_POST['db_charset'], array('latin1', 'utf8', 'utf8mb4'), true)
+                           && in_array($_POST['db_engine'], array('MyISAM', 'InnoDB'), true)
+                           && ($_POST['db_charset'] != 'utf8mb4' || $_POST['db_engine'] == 'InnoDB'));
+        if ($convert_values || (!$convert_now && isset($_GET['action']) && $_GET['action'] == 'convertdb')) {
           define('_VALID_XTC', true);
           $action = (isset($_GET['action']) ? $_GET['action'] : '');
-          if (isset($_POST['action']) && $_POST['action'] == 'convertnow') {
+          if ($convert_values) {
             $action = 'convertnow';
 
             $new_db_charset = $_POST['db_charset'];

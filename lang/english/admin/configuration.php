@@ -116,6 +116,8 @@ define('ENTRY_TELEPHONE_MIN_LENGTH_TITLE' , 'Telephone Number');
 define('ENTRY_TELEPHONE_MIN_LENGTH_DESC' , 'Minimum length of telephone number');
 define('ENTRY_PASSWORD_MIN_LENGTH_TITLE' , 'Password');
 define('ENTRY_PASSWORD_MIN_LENGTH_DESC' , 'Minimum length of password');
+define('ENTRY_PASSWORD_MAX_LENGTH_TITLE', 'Password (maximum)');
+define('ENTRY_PASSWORD_MAX_LENGTH_DESC', 'Maximum password length in characters (0 = automatic).');
 
 define('REVIEW_TEXT_MIN_LENGTH_TITLE' , 'Reviews');
 define('REVIEW_TEXT_MIN_LENGTH_DESC' , 'Minimum length of review text');
@@ -474,7 +476,7 @@ define('SESSION_CHECK_USER_AGENT_DESC' , 'Validate the client\'s browser user ag
 define('SESSION_CHECK_IP_ADDRESS_TITLE' , 'Check IP Address');
 define('SESSION_CHECK_IP_ADDRESS_DESC' , 'Validate the client\'s IP address on every page request. (Default &quot;false&quot;)'.SESSION_WARNING);
 define('SESSION_RECREATE_TITLE' , 'Recreate Session');
-define('SESSION_RECREATE_DESC' , 'Recreate the session to generate a new session ID when a customer logs on or creates an account (PHP >=4.1 needed). (Default &quot;false&quot;)'.SESSION_WARNING);
+define('SESSION_RECREATE_DESC' , 'Recreate the session ID after an e-mail or password change where supported. Sign-in renews the ID independently of this setting. Shops using separate HTTP and HTTPS domains retain their session ID at sign-in.'.SESSION_WARNING);
 define('SESSION_DELETE_OLD_COOKIES_TITLE' , 'Delete Session Cookie');
 define('SESSION_DELETE_OLD_COOKIES_DESC' , 'Should old session cookies be deleted? After updating from shop version <= 2.0.1.0 it is recommended to enable this option. (Default &quot;false&quot;)'.SESSION_WARNING);
 
