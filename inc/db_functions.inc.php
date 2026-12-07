@@ -38,6 +38,8 @@
     global ${$link};
     
     if (!is_array($data) || count($data) < 1) {
+      // as for a failed query, a reused variable keeps nothing of an earlier statement
+      $query_info = array('success' => false, 'affected_rows' => -1, 'insert_id' => 0);
       return false;
     }
         
