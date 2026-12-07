@@ -46,11 +46,12 @@
       if ($orders_id < 1 || $orders_id != $locked_id) {
         return false;
       }
-      // without an answer the lock may be held or gone: the request locks no order any more, also not this one (-1)
+      // without an answer the lock may be held or gone: the request locks no order any more, also not this one (-1);
+      // the state is set before the query, a query hook may end it with an exception after the server let go
+      $locked_id = -1;
       $release_query = xtc_db_query("SELECT RELEASE_LOCK('".xtc_db_input(xtc_order_lock_name($orders_id))."') AS order_unlock", 'order_lock_link');
       $release_lock = (($release_query !== false) ? xtc_db_fetch_array($release_query) : false);
       if (!is_array($release_lock)) {
-        $locked_id = -1;
         return false;
       }
       $locked_id = 0;
@@ -67,19 +68,23 @@
       return null;
     }
 
+    // a lock without its answer may be held all the same, also when a query hook ends the query with an exception: until
+    // an answer tells otherwise the request locks no other order (-1)
+    $locked_id = -1;
     $lock_query = xtc_db_query("SELECT GET_LOCK('".xtc_db_input(xtc_order_lock_name($orders_id))."', ".max(0, (int)$timeout).") AS order_lock", 'order_lock_link');
     $lock = (($lock_query !== false) ? xtc_db_fetch_array($lock_query) : false);
     if (is_array($lock) && isset($lock['order_lock']) && $lock['order_lock'] == '1') {
       $locked_id = $orders_id;
       return true;
     }
-    // a lock without its answer may be held all the same: it is let go, and until that is confirmed the request locks
-    // no other order (-1)
-    if (!is_array($lock)) {
+    if (is_array($lock)) {
+      $locked_id = 0;
+    } else {
+      // it is let go, and only a confirmed release frees the request for another order
       $release_query = xtc_db_query("SELECT RELEASE_LOCK('".xtc_db_input(xtc_order_lock_name($orders_id))."') AS order_unlock", 'order_lock_link');
       $release_lock = (($release_query !== false) ? xtc_db_fetch_array($release_query) : false);
-      if (!is_array($release_lock)) {
-        $locked_id = -1;
+      if (is_array($release_lock)) {
+        $locked_id = 0;
       }
     }
 
