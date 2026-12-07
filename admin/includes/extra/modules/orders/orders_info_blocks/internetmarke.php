@@ -79,8 +79,7 @@
               }
             }
             if (count($PageFormats) === 0) {
-              $format_warning = defined('TEXT_IM_LABEL_FORMAT_INVALID') ? TEXT_IM_LABEL_FORMAT_INVALID : TEXT_INTERNETMARKE_PORTO;
-              echo '<td colspan="4" class="txta-c warning_message">'.$format_warning.'</td>';
+              echo '<td colspan="4" class="txta-c warning_message">'.TEXT_IM_LABEL_FORMAT_INVALID.'</td>';
             } elseif (count($price_array) === 0) {
               echo '<td colspan="4" class="txta-c warning_message">'.TEXT_INTERNETMARKE_PORTO.'</td>';
             } else {
