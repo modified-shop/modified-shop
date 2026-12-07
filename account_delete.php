@@ -35,7 +35,7 @@ if (!isset($_SESSION['customer_id'])) {
 // clear session
 clear_checkout_session();
 
-if ($_SESSION['customer_id'] == 1) {
+if (isset($_SESSION['customer_id']) && $_SESSION['customer_id'] == 1) {
   xtc_redirect(xtc_href_link(FILENAME_DEFAULT),'NONSSL');
 }
 
