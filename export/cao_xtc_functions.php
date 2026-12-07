@@ -1566,7 +1566,7 @@ function ManufacturersUpdate ()
     else $exists = 0;
 
     // Variablen nur ueberschreiben wenn als Parameter vorhanden !!!
-    if (isset($_POST['manufacturers_name'])) $manufacturers_name = cao_remove_active_content('manufacturers_name', xtc_db_prepare_input($_POST['manufacturers_name']));
+    if (isset($_POST['manufacturers_name'])) $manufacturers_name = xtc_db_prepare_input($_POST['manufacturers_name']);
     if (isset($_POST['manufacturers_image'])) $manufacturers_image = xtc_db_prepare_input($_POST['manufacturers_image']);
 
     $sql_data_array = array('manufacturers_id' => $manufacturers_id,
@@ -1574,6 +1574,7 @@ function ManufacturersUpdate ()
                            'manufacturers_image' => $manufacturers_image);
 
     $sql_data_array = encode_request($sql_data_array);
+    if (isset($_POST['manufacturers_name'])) $sql_data_array['manufacturers_name'] = cao_remove_active_content('manufacturers_name', $sql_data_array['manufacturers_name']);
     
     if ($exists==0) // Neuanlage (ID wird von CAO virgegeben !!!)
     {
@@ -1969,17 +1970,17 @@ function ProductsUpdate ()
     }
 
     // uebergebene Daten einsetzen
-    if (isset($_POST['products_name'][$LangID]))              $products_name              = cao_remove_active_content('products_name', xtc_db_prepare_input($_POST['products_name'][$LangID]));
-    if (isset($_POST['products_description'][$LangID]))       $products_description       = cao_remove_active_content('products_description', xtc_db_prepare_input($_POST['products_description'][$LangID]));
-    if (isset($_POST['products_short_description'][$LangID])) $products_short_description = cao_remove_active_content('products_short_description', xtc_db_prepare_input($_POST['products_short_description'][$LangID]));
+    if (isset($_POST['products_name'][$LangID]))              $products_name              = xtc_db_prepare_input($_POST['products_name'][$LangID]);
+    if (isset($_POST['products_description'][$LangID]))       $products_description       = xtc_db_prepare_input($_POST['products_description'][$LangID]);
+    if (isset($_POST['products_short_description'][$LangID])) $products_short_description = xtc_db_prepare_input($_POST['products_short_description'][$LangID]);
     if (isset($_POST['products_meta_title'][$LangID]))        $products_meta_title        = xtc_db_prepare_input($_POST['products_meta_title'][$LangID]);
     if (isset($_POST['products_meta_description'][$LangID]))  $products_meta_description  = xtc_db_prepare_input($_POST['products_meta_description'][$LangID]);
     if (isset($_POST['products_meta_keywords'][$LangID]))     $products_meta_keywords     = xtc_db_prepare_input($_POST['products_meta_keywords'][$LangID]);
     if (isset($_POST['products_url'][$LangID]))               $products_url               = xtc_db_prepare_input($_POST['products_url'][$LangID]);
 
     //NEU 20051004 JP
-    if (isset($_POST['products_shop_long_description'][$LangID]))  $products_description       = cao_remove_active_content('products_description', xtc_db_prepare_input($_POST['products_shop_long_description'][$LangID]));
-    if (isset($_POST['products_shop_short_description'][$LangID])) $products_short_description = cao_remove_active_content('products_short_description', xtc_db_prepare_input($_POST['products_shop_short_description'][$LangID]));
+    if (isset($_POST['products_shop_long_description'][$LangID]))  $products_description       = xtc_db_prepare_input($_POST['products_shop_long_description'][$LangID]);
+    if (isset($_POST['products_shop_short_description'][$LangID])) $products_short_description = xtc_db_prepare_input($_POST['products_shop_short_description'][$LangID]);
 
     $sql_data_array = array('products_name' => $products_name,
                             'products_description' => $products_description,
@@ -1990,6 +1991,10 @@ function ProductsUpdate ()
                             'products_url' => $products_url);
 
     $sql_data_array = encode_request($sql_data_array);
+    // only the texts CAO sent, after their one charset conversion
+    if (isset($_POST['products_name'][$LangID])) $sql_data_array['products_name'] = cao_remove_active_content('products_name', $sql_data_array['products_name']);
+    if (isset($_POST['products_description'][$LangID]) || isset($_POST['products_shop_long_description'][$LangID])) $sql_data_array['products_description'] = cao_remove_active_content('products_description', $sql_data_array['products_description']);
+    if (isset($_POST['products_short_description'][$LangID]) || isset($_POST['products_shop_short_description'][$LangID])) $sql_data_array['products_short_description'] = cao_remove_active_content('products_short_description', $sql_data_array['products_short_description']);
     
     if ($exists==0) // Insert
     {
@@ -2299,9 +2304,9 @@ function CategoriesUpdate ()
       }
 
       // uebergebene Daten einsetzen
-      if (isset($_POST['name']))                        $categories_name             = cao_remove_active_content('categories_name', xtc_db_prepare_input(UrlDecode($_POST['name'])));
-      if (isset($_POST['descr']))                       $categories_description = cao_remove_active_content('categories_description', xtc_db_prepare_input(UrlDecode($_POST['descr'])));
-      if (isset($_POST['categories_heading_title']))    $categories_heading_title    = cao_remove_active_content('categories_heading_title', xtc_db_prepare_input(UrlDecode($_POST['categories_heading_title'])));
+      if (isset($_POST['name']))                        $categories_name             = xtc_db_prepare_input(UrlDecode($_POST['name']));
+      if (isset($_POST['descr']))                       $categories_description = xtc_db_prepare_input(UrlDecode($_POST['descr']));
+      if (isset($_POST['categories_heading_title']))    $categories_heading_title    = xtc_db_prepare_input(UrlDecode($_POST['categories_heading_title']));
       if (isset($_POST['categories_meta_title']))       $categories_meta_title       = xtc_db_prepare_input(UrlDecode($_POST['categories_meta_title']));
       if (isset($_POST['categories_meta_description'])) $categories_meta_description = xtc_db_prepare_input(UrlDecode($_POST['categories_meta_description']));
       if (isset($_POST['categories_meta_keywords']))    $categories_meta_keywords    = xtc_db_prepare_input(UrlDecode($_POST['categories_meta_keywords']));
@@ -2314,6 +2319,9 @@ function CategoriesUpdate ()
                               'categories_meta_keywords'    => $categories_meta_keywords);
 
       $sql_data_array = encode_request($sql_data_array);
+      if (isset($_POST['name']))                     $sql_data_array['categories_name']          = cao_remove_active_content('categories_name', $sql_data_array['categories_name']);
+      if (isset($_POST['descr']))                    $sql_data_array['categories_description']   = cao_remove_active_content('categories_description', $sql_data_array['categories_description']);
+      if (isset($_POST['categories_heading_title'])) $sql_data_array['categories_heading_title'] = cao_remove_active_content('categories_heading_title', $sql_data_array['categories_heading_title']);
 
       if ($exists==0) // Insert
       {
@@ -2971,9 +2979,7 @@ function SendLog ()
         $clean = xtc_remove_active_content_keep($value, $removed, true);
         break;
       default:
-        // in the charset encode_request() stores the text in, the cleaning writes references as characters
-        $text = encode_request(array($value));
-        $value = $text[0];
+        // texts come after encode_request(), the cleaning writes references as characters of the stored charset
         $clean = xtc_remove_active_content($value, $removed);
         break;
     }
