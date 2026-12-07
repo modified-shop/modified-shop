@@ -184,7 +184,7 @@ function SendCategories ()
     {
       $details = encode_request($details);
       
-      $schema .= "<CATEGORIES_DESCRIPTION ID='" . $details["language_id"] ."' CODE='" . $details["lang_code"] . "' NAME='" . $details["lang_name"] . "'>\n";
+      $schema .= "<CATEGORIES_DESCRIPTION ID='" . $details["language_id"] ."' CODE='" . encode_htmlspecialchars($details["lang_code"], ENT_QUOTES) . "' NAME='" . encode_htmlspecialchars($details["lang_name"], ENT_QUOTES) . "'>\n";
       $schema .= "<NAME>" . encode_htmlspecialchars($details["categories_name"]) . "</NAME>" . "\n";
       $schema .= "<HEADING_TITLE>" . encode_htmlspecialchars($details["categories_heading_title"]) . "</HEADING_TITLE>" . "\n";
       $schema .= "<DESCRIPTION>" . encode_htmlspecialchars($details["categories_description"]) . "</DESCRIPTION>" . "\n";
@@ -254,7 +254,7 @@ function  SendManufacturers ()
     {
       $details = encode_request($details);
       
-      $schema .= "<MANUFACTURERS_DESCRIPTION ID='" . $details["languages_id"] ."' CODE='" . $details["lang_code"] . "' NAME='" . $details["lang_name"] . "'>\n";
+      $schema .= "<MANUFACTURERS_DESCRIPTION ID='" . $details["languages_id"] ."' CODE='" . encode_htmlspecialchars($details["lang_code"], ENT_QUOTES) . "' NAME='" . encode_htmlspecialchars($details["lang_name"], ENT_QUOTES) . "'>\n";
       $schema .= "<URL>" . encode_htmlspecialchars($details["manufacturers_url"]) . "</URL>" . "\n" ;
       $schema .= "<URL_CLICK>" . $details["url_clicked"] . "</URL_CLICK>" . "\n" ;
       $schema .= "<DATE_LAST_CLICK>" . $details["date_last_click"] . "</DATE_LAST_CLICK>" . "\n" ;
@@ -286,7 +286,7 @@ function SendOrders ()
   $sql ="select c.countries_id, o.* from " . TABLE_ORDERS . " o JOIN ".TABLE_COUNTRIES." c on o.delivery_country_iso_code_2 = c.countries_iso_code_2 where o.orders_id >= '" . xtc_db_input($order_from) . "'";
   
   if ($order_to) {
-    $sql .= " and orders_id <= " . $order_to;
+    $sql .= " and orders_id <= " . (int)$order_to;
   }
 
   if (!$order_status && !$order_from) {
@@ -791,7 +791,7 @@ function SendProducts ()
     {
       $details = encode_request($details);
       
-      $schema .= "<PRODUCT_DESCRIPTION ID='" . $details["language_id"] ."' CODE='" . $details["language_code"] . "' NAME='" . $details["language_name"] . "'>\n";
+      $schema .= "<PRODUCT_DESCRIPTION ID='" . $details["language_id"] ."' CODE='" . encode_htmlspecialchars($details["language_code"], ENT_QUOTES) . "' NAME='" . encode_htmlspecialchars($details["language_name"], ENT_QUOTES) . "'>\n";
 
       if ($details["products_name"] !='Array')
       {
@@ -1109,7 +1109,7 @@ function SendHTMLHeader ()
   header ("Last-Modified: ". gmdate ("D, d M Y H:i:s"). " GMT");  // immer geändert
   header ("Cache-Control: no-cache, must-revalidate"); // HTTP/1.1
   header ("Pragma: no-cache"); // HTTP/1.0
-  header ("Content-type: text/html");
+  header ("Content-type: text/html; charset=" . CHARSET);
 }
 
 //--------------------------------------------------------------
@@ -1141,8 +1141,6 @@ function ShowHTMLMenu ()
 <a href="<?php echo $Url; ?>&action=orders_export">Ausgabe XML Orders</a><br>
 <br>
 <a href="<?php echo $Url; ?>&action=config_export">Ausgabe XML Shop-Config</a><br>
-<br>
-<a href="<?php echo $Url; ?>&action=update_tables">MySQL-Tabellen f&uuml;r die verwendung mit CAO-Faktura aktualisieren</a><br>
 <br>
 <a href="<?php echo $Url; ?>&action=send_log">aktuelles Transfer-Log ansehen (die le. 100 Eintr&auml;ge)</a><br>
 </body>
@@ -1579,7 +1577,7 @@ function ProductsUpdate ()
       $vpe_name = xtc_db_prepare_input($_POST['products_me']);
 
       $vpe_query = xtc_db_query("select products_vpe_id from " . TABLE_PRODUCTS_VPE .
-                                " where products_vpe_name='" . $vpe_name . "' and " .
+                                " where products_vpe_name='" . xtc_db_input($vpe_name) . "' and " .
                                 "language_id='" . $LangID ."'");
       if ($vpe_res = xtc_db_fetch_array($vpe_query))
       {
@@ -1975,7 +1973,7 @@ function ProductsSpecialPriceUpdate ()
     */
     $sp_sql = "select specials_id from " . TABLE_SPECIALS . " " .
               "where products_id='" . (int)$ProdID . "'";
-    $sp_query = xtc_db_query($sql);
+    $sp_query = xtc_db_query($sp_sql);
 
     if ($sp = xtc_db_fetch_array($sp_query))
     {
@@ -2534,7 +2532,7 @@ function CustomersUpdate ()
     else
   {
     $mode= 'APPEND';
-    if (strlen($_POST['customers_password'])==0)
+    if (!isset($sql_customers_data_array['customers_password']))
     {
       // generate PW if empty
       $pw=xtc_RandomString(8);
@@ -2614,7 +2612,7 @@ function CustomersErase ()
 
   $sec_query=xtc_db_query("SELECT customers_status FROM ".TABLE_CUSTOMERS." where customers_id='".$cID."'");
   $sec_data=xtc_db_fetch_array($sec_query);
-  if ($sec_data['customers_status']==0)
+  if (is_array($sec_data) && $sec_data['customers_status']==0)
   {
     print_xml_status (120, $_POST['action'], 'CAN NOT CHANGE ADMIN USER!', '', '', '');
     return;
@@ -2623,7 +2621,7 @@ function CustomersErase ()
   {
     xtc_db_query("update " . TABLE_REVIEWS . " set customers_id = null where customers_id = '" .  $cID . "'");
     xtc_db_query("delete from " . TABLE_ADDRESS_BOOK . " where customers_id = '" . $cID . "'");
-    xtc_db_query("delete from " . TABLE_CUSTOMERS . " where customers_id = '" .$cID . "'");
+    $res1 = xtc_db_query("delete from " . TABLE_CUSTOMERS . " where customers_id = '" .$cID . "'");
     xtc_db_query("delete from " . TABLE_CUSTOMERS_INFO . " where customers_info_id = '" . $cID. "'");
     xtc_db_query("delete from " . TABLE_CUSTOMERS_BASKET . " where customers_id = '" . $cID . "'");
     xtc_db_query("delete from " . TABLE_CUSTOMERS_BASKET_ATTRIBUTES . " where customers_id = '" . $cID . "'");
