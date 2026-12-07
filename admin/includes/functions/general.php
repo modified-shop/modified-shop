@@ -2068,7 +2068,7 @@
         $value = isset($value['text']) ? $value['text'] : $value;
       }
       $checkboxes .= '<label>';
-      $checkboxes .= xtc_draw_checkbox_field($name, $key, (bool)in_array($key, $checkedboxes));
+      $checkboxes .= xtc_draw_checkbox_field($name, $key, $checkbox_checked);
       $checkboxes .= $value . '</label><br>';
     }
     return $checkboxes;
@@ -2141,9 +2141,9 @@
       $email_fields .= '<div>'.PHP_EOL;
       $email_fields .= xtc_image(DIR_WS_LANGUAGES . $languages[$i]['directory'] .'/admin/images/'. $languages[$i]['image'], $languages[$i]['name'], '18px');
       if (trim($parameters[1]) == 'SMTP_PASSWORD') {
-        $email_fields .= xtc_draw_password_field(sprintf($name, trim($parameters[1])).'[' . strtoupper($languages[$i]['code']) . ']', parse_multi_language_value($parameters[0], $languages[$i]['code'], true), false , 'style="margin-left:2px; width:200px"');
+        $email_fields .= xtc_draw_password_field(sprintf($name, encode_htmlspecialchars(trim($parameters[1]), ENT_QUOTES)).'[' . strtoupper($languages[$i]['code']) . ']', parse_multi_language_value($parameters[0], $languages[$i]['code'], true), false , 'style="margin-left:2px; width:200px"');
       } else {
-        $email_fields .= xtc_draw_input_field(sprintf($name, trim($parameters[1])).'[' . strtoupper($languages[$i]['code']) . ']', parse_multi_language_value($parameters[0], $languages[$i]['code'], true), 'style="margin-left:2px; width:360px"');
+        $email_fields .= xtc_draw_input_field(sprintf($name, encode_htmlspecialchars(trim($parameters[1]), ENT_QUOTES)).'[' . strtoupper($languages[$i]['code']) . ']', parse_multi_language_value($parameters[0], $languages[$i]['code'], true), 'style="margin-left:2px; width:360px"');
       }
       $email_fields .= '</div>'.PHP_EOL;
     }
@@ -2230,7 +2230,7 @@
     while ($content = xtc_db_fetch_array($content_query)) {
       $content_array[] = array('id' => $content['content_group'], 'text' => $content['content_title'] . ' (coID: '.$content['content_group'].')');
     }
-    return xtc_draw_pull_down_menu(sprintf($name, $cfg_key), $content_array, $cfg_value);
+    return xtc_draw_pull_down_menu(sprintf($name, encode_htmlspecialchars($cfg_key, ENT_QUOTES)), $content_array, $cfg_value);
   }
 
   /**
@@ -2254,7 +2254,7 @@
     $content_query = xtc_db_query("SELECT content_title 
                                      FROM ".TABLE_CONTENT_MANAGER." 
                                     WHERE languages_id = '".(int)$_SESSION['languages_id']."' 
-                                      AND content_group = '".$content_group."'
+                                      AND content_group = '".xtc_db_input($content_group)."'
                                     LIMIT 1");
     if (xtc_db_num_rows($content_query) > 0) {
       $content = xtc_db_fetch_array($content_query);
@@ -2281,7 +2281,7 @@
       $cache_array[] = array('id' => $name, 'text' => ucwords(str_replace(array('.', '_'), ' ', $name)));
     }
 
-    return xtc_draw_pull_down_menu($cfg_key, $cache_array, $cfg_value);
+    return xtc_draw_pull_down_menu(encode_htmlspecialchars($cfg_key, ENT_QUOTES), $cache_array, $cfg_value);
   }
 
   /**
@@ -2319,7 +2319,7 @@
    * @return password input
    */
   function xtc_cfg_password_field($parameters, $name = '%s') {
-    return xtc_draw_password_field(sprintf($name, $parameters[1]), $parameters[0]);
+    return xtc_draw_password_field(sprintf($name, encode_htmlspecialchars($parameters[1], ENT_QUOTES)), $parameters[0]);
   }
 
   /**
