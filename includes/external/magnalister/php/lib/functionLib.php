@@ -1188,7 +1188,7 @@ function decodeData(&$array, $fieldName) {
 		return false;
 	}
 	foreach ($array as &$item) {
-		$data = unserialize($item[$fieldName]);
+		$data = magnaSafeUnserialize($item[$fieldName]);
 		unset($item[$fieldName]);
 		if (array_key_exists(0, $data)) {
 			mergeArrays($item, $data);

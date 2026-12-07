@@ -899,7 +899,8 @@ class MagnaDB {
 			       AND expire > "'.time().'"
 		', true);
 		if (!empty($result)) {
-			return @unserialize($result);
+			$unserialized = magnaSafeUnserialize($result);
+			return is_array($unserialized) ? $unserialized : array();
 		}
 		return array();
 	}
@@ -912,7 +913,8 @@ class MagnaDB {
 		', true);
 
 		if (!empty($result)) {
-			return @unserialize($result);
+			$unserialized = magnaSafeUnserialize($result);
+			return is_array($unserialized) ? $unserialized : array();
 		}
 		return array();
 	}

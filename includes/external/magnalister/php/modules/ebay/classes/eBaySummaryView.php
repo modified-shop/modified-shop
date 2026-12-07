@@ -322,7 +322,7 @@ class eBaySummaryView extends SimpleSummaryView {
 
 			++$fetchedElements;
 
-			$row['data'] = unserialize($row['data']);
+			$row['data'] = magnaSafeUnserialize($row['data']);
 
 			if (!array_key_exists($reset, $row['data'])) {
 				$this->ajaxReply['skiped'][] = $row['pID'];

@@ -965,7 +965,7 @@ MagnaDB::gi()->query('
 ');
 if (($allRequests = MagnaDB::gi()->fetchArray('SELECT * FROM '.TABLE_MAGNA_API_REQUESTS)) !== false) {
 	foreach ($allRequests as $request) {
-		$request['data'] = unserialize($request['data']);
+		$request['data'] = magnaSafeUnserialize($request['data']);
 		try {
 			MagnaConnector::gi()->submitRequest($request['data']);
 		} catch (MagnaException $e) {

@@ -933,7 +933,7 @@ class ReactHelper {
         // Decode existing category data (base64 + serialized)
         $categoryData = array();
         if (!empty($existing['category'])) {
-            $categoryData = @unserialize(base64_decode($existing['category']));
+            $categoryData = magnaSafeUnserialize(base64_decode($existing['category']));
             if (!is_array($categoryData)) {
                 $categoryData = array();
             }
@@ -942,7 +942,7 @@ class ReactHelper {
         // Decode existing data column (base64 + serialized)
         $dataColumn = array();
         if (!empty($existing['data'])) {
-            $dataColumn = @unserialize(base64_decode($existing['data']));
+            $dataColumn = magnaSafeUnserialize(base64_decode($existing['data']));
             if (!is_array($dataColumn)) {
                 $dataColumn = array();
             }
