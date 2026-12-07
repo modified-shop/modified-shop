@@ -161,8 +161,8 @@ class micropayment_callback
      */
     function getParam($key,$allowed)
     {
-        if(isset($_REQUEST[$key])) {
-            if(is_array($allowed) && in_array($_REQUEST[$key],$allowed)) {
+        if(isset($_REQUEST[$key]) && is_string($_REQUEST[$key])) {
+            if(is_array($allowed) && in_array($_REQUEST[$key],$allowed,true)) {
                 return $_REQUEST[$key];
             } elseif(!is_array($allowed) && preg_match($allowed,$_REQUEST[$key])) {
                 return $_REQUEST[$key];
@@ -258,22 +258,22 @@ class micropayment_callback
         foreach($data as $key=>$value) {
             switch($key) {
                 case 'auth':
-                    if(!preg_match(self::REGEX_SIMPLE_TEXT,$value)) {
+                    if(!is_string($value) || !preg_match(self::REGEX_SIMPLE_TEXT,$value)) {
                         $this->exitWithError(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_INVALID_REQUEST);
                     }
                 break;
                 case 'orderid':
-                    if(!preg_match(self::REGEX_INTEGER,$value)) {
+                    if(!is_string($value) || !preg_match(self::REGEX_INTEGER,$value)) {
                         $this->exitWithError(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_INVALID_REQUEST);
                     }
                 break;
                 case 'amount':
-                    if(!preg_match(self::REGEX_INTEGER,$value)) {
+                    if(!is_string($value) || !preg_match(self::REGEX_INTEGER,$value)) {
                         $this->exitWithError(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_INVALID_REQUEST);
                     }
                 break;
                 case 'function':
-                    if(!in_array($value,$this->allowedFunctions)) {
+                    if(!is_string($value) || !in_array($value,$this->allowedFunctions,true)) {
                         $this->exitWithError(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_INVALID_REQUEST);
                     }
                 break;
