@@ -164,6 +164,20 @@ class paypalgooglepay extends PayPalPaymentV2 {
     if (!in_array($PayPalOrder->status, array('COMPLETED', 'APPROVED'))) {
       xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
     }
+
+    $this->check_liability_shift();
+  }
+
+
+  // runs before the order is created and captured, so there is no order to remove
+  function check_liability_shift() {
+    if (!isset($_SESSION['paypal']['OrderID'])
+        || $this->CheckGooglePayOrder($_SESSION['paypal']['OrderID']) !== true
+        )
+    {
+      unset($_SESSION['paypal']);
+      xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
+    }
   }
 
 
