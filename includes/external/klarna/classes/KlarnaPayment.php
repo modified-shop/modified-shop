@@ -29,7 +29,7 @@ require_once(DIR_FS_CATALOG.'includes/classes/class.logger.php');
 
 
 // language
-if (is_file(DIR_FS_EXTERNAL.'klarna/lang/'.$_SESSION['language'].'.php')) {
+if (isset($_SESSION['language']) && is_file(DIR_FS_EXTERNAL.'klarna/lang/'.$_SESSION['language'].'.php')) {
   require_once(DIR_FS_EXTERNAL.'klarna/lang/'.$_SESSION['language'].'.php');
 } else {
   require_once(DIR_FS_EXTERNAL.'klarna/lang/english.php');

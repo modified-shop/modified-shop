@@ -572,6 +572,8 @@ class KlarnaPaymentBase extends KlarnaAutoload {
       'MODULE_PAYMENT_KLARNA_MERCHANT_ID',
       'MODULE_PAYMENT_KLARNA_SHARED_SECRET',
       'MODULE_PAYMENT_KLARNA_MODE',
+      'MODULE_PAYMENT_KLARNA_PENDING_STATUS_ID',
+      'MODULE_PAYMENT_KLARNA_REJECTED_STATUS_ID',
       'MODULE_PAYMENT_'.strtoupper($this->code).'_ORDER_STATUS_ID', 
       'MODULE_PAYMENT_'.strtoupper($this->code).'_SORT_ORDER', 
       'MODULE_PAYMENT_'.strtoupper($this->code).'_CAPTURE',
