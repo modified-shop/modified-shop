@@ -1695,12 +1695,26 @@ function ProductsUpdate ()
   {
     if (isset($_POST['products_me']))
     {
-      $vpe_name = cao_remove_active_content('products_vpe_name', xtc_db_prepare_input($_POST['products_me']));
+      $vpe_sent = xtc_db_prepare_input($_POST['products_me']);
+      $vpe_name = cao_remove_active_content('products_vpe_name', $vpe_sent);
 
       $vpe_query = xtc_db_query("select products_vpe_id from " . TABLE_PRODUCTS_VPE .
                                 " where products_vpe_name='" . xtc_db_input($vpe_name) . "' and " .
                                 "language_id='" . $LangID ."'");
-      if ($vpe_res = xtc_db_fetch_array($vpe_query))
+      $vpe_res = xtc_db_fetch_array($vpe_query);
+      if (!$vpe_res && $vpe_name !== $vpe_sent)
+      {
+        // a unit saved before the cleaning keeps its id and translations and gets the cleaned name
+        $vpe_query = xtc_db_query("select products_vpe_id from " . TABLE_PRODUCTS_VPE .
+                                  " where products_vpe_name='" . xtc_db_input($vpe_sent) . "' and " .
+                                  "language_id='" . $LangID ."'");
+        if ($vpe_res = xtc_db_fetch_array($vpe_query))
+        {
+          xtc_db_query("update " . TABLE_PRODUCTS_VPE . " set products_vpe_name='" . xtc_db_input($vpe_name) . "'" .
+                       " where products_vpe_id='" . (int)$vpe_res['products_vpe_id'] . "' and language_id='" . $LangID . "'");
+        }
+      }
+      if ($vpe_res)
       {
         //VPE existiert bereits
         $products_vpe_id = $vpe_res['products_vpe_id'];
