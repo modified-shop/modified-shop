@@ -88,7 +88,7 @@ function security_update_module_manifest($version) {
       'api/zettle/webhook.php' => '7a517f1af6051fd79a646c5e6ed005c0866222c61f49860fac1c9b1bffa8495f',
       'callback/klarna/notification.php' => '8c7f76e3de995de54ccfc2dbb4004fd0ba517d3b21908a491fa53f3c106a537c',
       'callback/micropayment/cleanup.php' => '96d8e2fa3b042a8d75630e0238bb9aeeaa40e577bfd8196cce4610da232d20e0',
-      'callback/micropayment/notification.php' => '3f4e0fa6f16f40b55aafe99a4396be9208796e8c3a60c4d669bc1f7748cd3bb4',
+      'callback/micropayment/notification.php' => '99034be4237452dcefb0d1685c8347e78eab40a5ede0a0966c3f87a076583425',
       'callback/payone/payone_callback.php' => '6d44ac7d7f6eea204a43594ed1bce18d1a35ba96fee6290d3e8a91973a1e1a3a',
       'callback/shipcloud/callback.php' => '868ac3552cbf0f08138addae24d78b75e942390d06fcaeb6e66ca2c3511d6b47',
       'includes/external/klarna/classes/KlarnaPayment.php' => '82ddb9bcb48f619f8bdcb901de01f7ee8c2de33be5bf36a1109fc420c9f8f22d',

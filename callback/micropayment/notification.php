@@ -428,7 +428,8 @@ class micropayment_callback
     function sendNewOrderEmail()
     {
         $orders_id = (int)$this->getParam('orderid', self::REGEX_INTEGER);
-        $orders_query = xtc_db_query("SELECT customers_id, customers_status, currency
+        $orders_query = xtc_db_query("SELECT customers_id, customers_status, currency,
+                                            customers_country_iso_code_2, delivery_state
                                        FROM ".TABLE_ORDERS."
                                       WHERE orders_id = '".$orders_id."'");
         if (xtc_db_num_rows($orders_query) < 1) {
@@ -451,6 +452,27 @@ class micropayment_callback
             $main = null;
             $xtPrice = new xtcPrice($orders['currency'], $orders['customers_status']);
             $smarty = new Smarty();
+
+            // Afterbuy needs the order's tax region independently of the visitor session.
+            if (AFTERBUY_ACTIVATED == 'true') {
+                $country_query = xtc_db_query("SELECT countries_id
+                                                FROM ".TABLE_COUNTRIES."
+                                               WHERE countries_iso_code_2 = '".xtc_db_input($orders['customers_country_iso_code_2'])."'");
+                $country = xtc_db_fetch_array($country_query);
+                $send_order_country_id = $country ? (int)$country['countries_id'] : 0;
+                $send_order_zone_id = -1;
+                if ($send_order_country_id > 0) {
+                    $zone_query = xtc_db_query("SELECT zone_id
+                                                 FROM ".TABLE_ZONES."
+                                                WHERE zone_name = '".xtc_db_input($orders['delivery_state'])."'
+                                                  AND zone_country_id = '".$send_order_country_id."'");
+                    $zone = xtc_db_fetch_array($zone_query);
+                    if ($zone) {
+                        $send_order_zone_id = (int)$zone['zone_id'];
+                    }
+                }
+            }
+
             include (DIR_FS_CATALOG.'send_order.php');
         } catch (Throwable $mail_error) {
             // Restore the caller's globals before propagating the mail error.
