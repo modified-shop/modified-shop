@@ -41,7 +41,7 @@ if (isset($send_order)) {
     $order_status = $orders['orders_status'];
   }
 } elseif (basename($PHP_SELF) != FILENAME_ACCOUNT_HISTORY_INFO) {
-  // Get last order id for checkout_success
+  // Get last order id for checkout_success, a checkout stopped at its voucher debit is none
   $orders_query = xtc_db_query("SELECT orders_id, 
                                        orders_status 
                                   FROM ".TABLE_ORDERS." 

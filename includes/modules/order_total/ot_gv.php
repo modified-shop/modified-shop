@@ -79,7 +79,11 @@ class ot_gv {
     if (isset ($_SESSION['cot_gv']) && $_SESSION['cot_gv'] == true) {
       $order_total = $this->get_order_total();
 
-      $od_amount = $this->calculate_credit($order_total);
+      // an order of this checkout that has its debit keeps it, the balance is lower by then
+      $od_amount = $this->booked_credit();
+      if ($od_amount === false) {
+        $od_amount = $this->calculate_credit($order_total);
+      }
       if ($this->calculate_tax != "None") {
         $this->calculate_tax_deduction($order_total, $od_amount, $this->calculate_tax);
       }
@@ -246,7 +250,8 @@ class ot_gv {
     $gv_payment_amount = $gv_result['amount'];
     
     if (($amount - $gv_payment_amount) <= 0) {
-      $gv_payment_amount = $amount;
+      // with something left to pay a converted deduction stays in whole cents, an unconverted one is the amount as before
+      $gv_payment_amount = (($whole_order === true || (float)$xtPrice->currencies[$xtPrice->actualCurr]['value'] == 1) ? $amount : $this->whole_cents($amount));
     }
     
     return $gv_payment_amount;
