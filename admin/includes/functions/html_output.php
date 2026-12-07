@@ -69,7 +69,7 @@
     $output_string = '';
     while ($countries = xtc_db_fetch_array($countries_query)) {
       if ($num_country == 1) {
-        $output_string .= '  if (' . $country . ' == "' . $countries['zone_country_id'] . '") {' . "\n";
+        $output_string .= '  if (' . $country . ' == "' . (int)$countries['zone_country_id'] . '") {' . "\n";
       } else {
         $output_string .= '  } else if (' . $country . ' == "' . $countries['zone_country_id'] . '") {' . "\n";
       }
@@ -299,10 +299,10 @@
         {
           $field .= ' selected="selected"';
           $li .= ' class="selected"';
-          $selText = $val['text'];
+          $selText = $val_text;
         }
-        $field .= '>' . $val['text'] . '</option>' . PHP_EOL;
-        $li .= '>'. PHP_EOL .'<label>' . $val['text'] . '</label>'. PHP_EOL . '</li>' . PHP_EOL;
+        $field .= '>' . $val_text . '</option>' . PHP_EOL;
+        $li .= '>'. PHP_EOL .'<label>' . $val_text . '</label>'. PHP_EOL . '</li>' . PHP_EOL;
       }
     }
     $field .= '</select>'. PHP_EOL;
