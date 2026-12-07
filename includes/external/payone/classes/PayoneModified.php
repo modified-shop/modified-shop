@@ -738,7 +738,8 @@ class PayoneModified {
 	public function getOrdersData($orders_id) {
 		$data = array();
 		// transaction data
-		$tx_query = xtc_db_query("SELECT * FROM `payone_transactions` WHERE `orders_id` = '".(int)$orders_id."'");
+		// the row of an unanswered request comes last, the admin shows the first one
+		$tx_query = xtc_db_query("SELECT * FROM `payone_transactions` WHERE `orders_id` = '".(int)$orders_id."' ORDER BY (`txid` = ''), `payone_transactions_id`");
 		$data['transactions'] = array();
 		while($tx_row = xtc_db_fetch_array($tx_query)) {
 			$data['transactions'][] = $tx_row;

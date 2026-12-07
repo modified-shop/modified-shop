@@ -44,6 +44,7 @@ class PayonePayment {
   var $service;
   var $request;
   var $response;
+  var $request_sent;
 	
 	function __construct() {
 		global $order, $PHP_SELF;
@@ -326,12 +327,32 @@ class PayonePayment {
 	}
 
 	function pre_confirmation_check() {
+		// an unanswered request that could not be stored blocks a new attempt until it is stored
+		if (isset($_SESSION['payone_unanswered']['orders_id'])) {
+			if ($this->payone->saveUnansweredTransaction($_SESSION['payone_unanswered']['orders_id'], $_SESSION['payone_unanswered']['credential'])) {
+				unset($_SESSION['payone_unanswered']);
+			} elseif ((time() - (int)$_SESSION['payone_unanswered']['time']) < PayoneModified::UNANSWERED_CHECKOUT_MINUTES * 60) {
+				$_SESSION['payone_error'] = PAYONE_NO_ANSWER;
+				xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
+			} else {
+				$this->payone->log("gave up storing the unanswered request of order ".(int)$_SESSION['payone_unanswered']['orders_id']);
+				unset($_SESSION['payone_unanswered']);
+			}
+		}
+
     // delete tmp order
     if (isset($_SESSION['tmp_payone_oID']) && is_numeric($_SESSION['tmp_payone_oID'])) {
       $this->_remove_order($_SESSION['tmp_payone_oID']);
     }
 	  unset($_SESSION['tmp_payone_oID']);
 	  unset($_SESSION['tmp_oID']);
+
+		// a new attempt could charge twice while PAYONE has not settled an unanswered one
+		$unanswered = $this->payone->getUnansweredCheckout($_SESSION['customer_id']);
+		if ($unanswered !== false) {
+			$_SESSION['payone_error'] = (($unanswered['accepted'] === true) ? sprintf(PAYONE_NO_ANSWER_ACCEPTED, $unanswered['orders_id']) : PAYONE_NO_ANSWER);
+			xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
+		}
 
 		if ($this->config['address_check']['active'] == 'true' && !$this->_addressesAreValidated()) {
 			$_SESSION['payone_error'] = 'address_changed';
@@ -651,6 +672,14 @@ class PayonePayment {
 	function _parse_response_payone_api($redirect=true) {
 	  global $insert_id;
 	  
+		// a request that never left the shop failed for sure, its order goes like a declined one
+		if ($this->response === null && $this->request_sent === false) {
+			$this->payone->log("authorization for order ".(int)$insert_id." not sent");
+			$_SESSION['payone_error'] = PAYMENT_ERROR;
+			$this->_remove_order($insert_id);
+			xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
+		}
+
 		if ($this->response instanceof Payone_Api_Response_Preauthorization_Approved || $this->response instanceof Payone_Api_Response_Authorization_Approved) {
 			$sql_data_array = array(
 				'bankaccountholder' => $this->response->getClearingBankaccountholder(),
@@ -704,7 +733,7 @@ class PayonePayment {
 			}
 		}
 		else {
-			die('unhandled response type');
+			$this->_keep_order_without_answer($insert_id);
 		}
   }	
 	
