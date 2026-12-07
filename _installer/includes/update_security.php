@@ -117,7 +117,14 @@ function installer_has_paypal_config() {
                                     JOIN information_schema.TABLES t USING (TABLE_SCHEMA, TABLE_NAME)
                                    WHERE c.TABLE_SCHEMA = DATABASE() AND c.TABLE_NAME = ".security_update_mq(security_update_table('paypal_config'))."
                                      AND t.TABLE_TYPE = 'BASE TABLE' AND c.COLUMN_NAME IN ('config_key','config_value')");
-  return (int)$fields['n'] === 2;
+  if ((int)$fields['n'] !== 2) {
+    return false;
+  }
+  $versions = security_update_query("SELECT DISTINCT BINARY config_value AS version FROM ".security_update_mt('paypal_config')."
+                                      WHERE config_key = 'PAYPAL_VERSION' LIMIT 2");
+  $row = security_update_row($versions);
+  return $row && !security_update_row($versions) && preg_match('/^[0-9]+(?:\.[0-9]+)+$/D', (string)$row['version'])
+         && trim($row['version'], '0.') !== '';
 }
 
 function installer_update_paypal_link_timestamp() {
@@ -134,8 +141,17 @@ function installer_update_paypal_link_timestamp() {
   }
 
   try {
-    $module = security_update_mone("SELECT config_value FROM ".$paypal_config." WHERE config_key = 'PAYPAL_VERSION'");
-    if (!$module || $module['config_value'] === '' || !version_compare($module['config_value'], '1.111', '<')) {
+    $versions = security_update_query("SELECT DISTINCT BINARY config_value AS version FROM ".$paypal_config."
+                                        WHERE config_key = 'PAYPAL_VERSION' LIMIT 2");
+    $row = security_update_row($versions);
+    if (!$row) {
+      return;
+    }
+    if (security_update_row($versions) || !preg_match('/^[0-9]+(?:\.[0-9]+)+$/D', (string)$row['version'])
+        || trim($row['version'], '0.') === '') {
+      throw new Exception('PAYPAL_VERSION');
+    }
+    if (!version_compare($row['version'], '1.111', '<')) {
       return;
     }
 
