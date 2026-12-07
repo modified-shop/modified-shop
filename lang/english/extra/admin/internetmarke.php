@@ -24,4 +24,5 @@
 
   define('TEXT_IM_LABEL_CREATED', 'Label created');
   define('TEXT_IM_LABEL_DELETED', 'Label deleted <b>Attention:</b> Label was only deleted not canceled!');
+  define('TEXT_IM_LABEL_TRACKING_DELETE_ERROR', 'The Internetmarke tracking entry could not be deleted.');
 ?>

@@ -24,4 +24,5 @@
 
   define('TEXT_IM_LABEL_CREATED', 'Label erstellt');
   define('TEXT_IM_LABEL_DELETED', 'Label gel&ouml;scht. <b>Achtung:</b> das Label wurde nur gel&ouml;scht, nicht aber storniert!');
+  define('TEXT_IM_LABEL_TRACKING_DELETE_ERROR', 'Der Internetmarke-Sendungseintrag konnte nicht gel&ouml;scht werden.');
 ?>

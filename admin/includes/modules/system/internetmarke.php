@@ -52,8 +52,8 @@
           $product_selection = (!isset($_GET['subaction'])
               || !in_array($_GET['subaction'], array('im_update', 'im_install'), true));
           if ($product_selection && !empty($_POST)) {
-            if (isset($_POST['pageformats'])) {
-              $pageformats = $this->normalizeIntegerArray($_POST['pageformats']);
+            if (isset($_POST['pageformats_rendered'])) {
+              $pageformats = $this->normalizeIntegerArray(isset($_POST['pageformats']) ? $_POST['pageformats'] : array());
               xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
                                SET configuration_value = '".xtc_db_input(implode(',', $pageformats))."'
                              WHERE configuration_key = 'MODULE_INTERNETMARKE_PAGEFORMATS'");
@@ -72,53 +72,54 @@
           if (isset($_GET['subaction'])) {
             switch ($_GET['subaction']) {
               case 'im_update':
-                $filename = DIR_FS_CATALOG.'cache/ppl.csv';
-                
                 modified_api::reset();
                 $response = modified_api::request('internetmarke/pplupdate');
-                
-                if ($response != null && is_array($response) && isset($response['requestURL'])) {
-                  // include needed functions
-                  require_once (DIR_FS_INC.'get_external_content.inc.php');
-
-                  $ppl_file_content = get_external_content($response['requestURL'], 3, false);
-                  file_put_contents($filename, $ppl_file_content);
+                $request_url = is_array($response) && isset($response['requestURL']) && is_scalar($response['requestURL'])
+                  ? trim((string)$response['requestURL']) : '';
+                $ppl_file_content = $this->downloadPriceList($request_url);
+                if (!is_string($ppl_file_content) || trim($ppl_file_content) === '') {
+                  $messageStack->add_session(MODULE_INTERNETMARKE_TEXT_UPDATE_ERROR, 'error');
+                  break;
                 }
 
-                if (!is_file($filename)) {
+                $handle = @fopen('php://temp', 'w+b');
+                if ($handle === false) {
+                  $messageStack->add_session(MODULE_INTERNETMARKE_TEXT_UPDATE_ERROR, 'error');
+                  break;
+                }
+                if (@fwrite($handle, $ppl_file_content) !== strlen($ppl_file_content) || !rewind($handle)) {
+                  fclose($handle);
                   $messageStack->add_session(MODULE_INTERNETMARKE_TEXT_UPDATE_ERROR, 'error');
                   break;
                 }
 
                 $products = array();
-                if (($handle = fopen($filename, "r")) !== false) {
-                  while (($data = fgetcsv($handle, 4096, ';', '"', '\\')) !== false) {
-                    if (!isset($data[2], $data[4], $data[5])) {
-                      continue;
-                    }
-
-                    $product_id = trim($data[2]);
-                    if (!ctype_digit($product_id)) {
-                      continue;
-                    }
-
-                    // PROID is a signed MySQL INT.
-                    $product_id = filter_var(ltrim($product_id, '0'), FILTER_VALIDATE_INT, array('options' => array('min_range' => 1, 'max_range' => 2147483647)));
-                    $price = str_replace(',', '.', trim($data[5]));
-                    if ($product_id === false || !is_numeric($price) || !is_finite((float)$price) || (float)$price <= 0) {
-                      continue;
-                    }
-
-                    $products[$product_id] = array(
-                      'PRODNAME' => encode_utf8($data[4], 'ISO-8859-15'),
-                      'PROPR' => $price,
-                    );
+                while (($data = fgetcsv($handle, 4096, ';', '"', '\\')) !== false) {
+                  if (!isset($data[2], $data[4], $data[5])) {
+                    continue;
                   }
-                  fclose($handle);
-                }
-                unlink($filename);
 
-                if (count($products) === 0) {
+                  $product_id = trim($data[2]);
+                  if (!ctype_digit($product_id)) {
+                    continue;
+                  }
+
+                  // PROID is a signed MySQL INT.
+                  $product_id = filter_var(ltrim($product_id, '0'), FILTER_VALIDATE_INT, array('options' => array('min_range' => 1, 'max_range' => 2147483647)));
+                  $price = str_replace(',', '.', trim($data[5]));
+                  if ($product_id === false || !is_numeric($price) || !is_finite((float)$price) || (float)$price <= 0) {
+                    continue;
+                  }
+
+                  $products[$product_id] = array(
+                    'PRODNAME' => encode_utf8($data[4], 'ISO-8859-15'),
+                    'PROPR' => $price,
+                  );
+                }
+                $read_complete = feof($handle);
+                fclose($handle);
+
+                if (!$read_complete || count($products) === 0) {
                   $messageStack->add_session(MODULE_INTERNETMARKE_TEXT_UPDATE_ERROR, 'error');
                   break;
                 }
@@ -168,6 +169,33 @@
           }
       }
 
+      private function downloadPriceList($request_url)
+      {
+          if (filter_var($request_url, FILTER_VALIDATE_URL) === false
+              || strtolower((string)parse_url($request_url, PHP_URL_SCHEME)) !== 'https'
+              )
+          {
+            return false;
+          }
+
+          $curl = curl_init($request_url);
+          if ($curl === false || !curl_setopt_array($curl, array(
+              CURLOPT_RETURNTRANSFER => true,
+              CURLOPT_TIMEOUT => 3,
+              CURLOPT_FOLLOWLOCATION => true,
+              CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+              CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
+              CURLOPT_SSL_VERIFYPEER => true,
+              CURLOPT_SSL_VERIFYHOST => 2,
+              )))
+          {
+            return false;
+          }
+
+          $content = curl_exec($curl);
+          return curl_getinfo($curl, CURLINFO_HTTP_CODE) === 200 ? $content : false;
+      }
+
       function display() 
       {
           global $messageStack;
@@ -183,8 +211,11 @@
           {
             $formats_array = explode(',', MODULE_INTERNETMARKE_PAGEFORMATS);
             $PageFormats = $internetmarke->getPageFormats();
-            foreach ($PageFormats as $data) {
-              $formats_string .= xtc_draw_checkbox_field('pageformats[]', $data['id'], in_array($data['id'], $formats_array)).' '.$data['text'].'<br>';
+            if (count($PageFormats) > 0) {
+              $formats_string = xtc_draw_hidden_field('pageformats_rendered', '1');
+              foreach ($PageFormats as $data) {
+                $formats_string .= xtc_draw_checkbox_field('pageformats[]', $data['id'], in_array($data['id'], $formats_array)).' '.encode_htmlspecialchars($data['text']).'<br>';
+              }
             }
           }
           
@@ -192,7 +223,7 @@
           $price_query = xtc_db_query("SELECT *
                                          FROM `internetmarke`");
           while ($price = xtc_db_fetch_array($price_query)) {
-            $price_string .= xtc_draw_checkbox_field('price[]', $price['PROID'], ($price['SEL'] != 0)).' '.$price['PRODNAME'].'<br>';
+            $price_string .= xtc_draw_checkbox_field('price[]', $price['PROID'], ($price['SEL'] != 0)).' '.encode_htmlspecialchars($price['PRODNAME']).'<br>';
           }
           
           return array(
