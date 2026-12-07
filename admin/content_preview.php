@@ -16,7 +16,7 @@
 require('includes/application_top.php');
 
 
-if ($_GET['pID']=='media') {
+if ($preview_media) {
 	$content_query=xtc_db_query("SELECT
  					content_file,
  					content_name,

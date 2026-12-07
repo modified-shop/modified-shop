@@ -363,6 +363,7 @@ if (!$action || $action == 'delete') {
   foreach ($files as $file) {
     if ($file->isDot() === false
         && $file->isDir() === false
+        && get_content_file_path($file->getFilename(), 'content') !== false
         )
     {
       $content_files[] = array(

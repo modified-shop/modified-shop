@@ -85,10 +85,9 @@ if ($language_not_found === true) {
     }
 
     $content_body = $shop_content_data['content_text'];
-    if ($shop_content_data['content_file'] != '' 
-        && is_file(DIR_FS_CATALOG.'media/content/'.$shop_content_data['content_file'])
-        )
-    {
+    require_once (DIR_FS_INC.'get_content_file_path.inc.php');
+    $content_file_path = get_content_file_path($shop_content_data['content_file']);
+    if ($content_file_path !== false) {
       ob_start();
       if (strpos($shop_content_data['content_file'], '.txt') !== false)
         echo '<pre>';

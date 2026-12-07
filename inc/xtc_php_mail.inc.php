@@ -245,8 +245,8 @@ function xtc_php_mail($from_email_address, $from_email_name,
   $attachments = array_unique($attachments); 
 
   // add attachments
-  for( $i = 0, $n = count($attachments); $i < $n; $i++) {
-    $mail->addAttachment($attachments[$i]);
+  foreach ($attachments as $attachment) {
+    $mail->addAttachment($attachment[0], $attachment[1]);
   }
 
   //Content

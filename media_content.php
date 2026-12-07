@@ -42,16 +42,15 @@ if (isset($_GET['coID']) && (int)$_GET['coID'] > 0) {
     $content_heading = $content_data['content_name'];
     $content_text = $content_data['file_comment'];
 
-    if ($content_data['content_file'] != '' 
-        && (is_file(DIR_FS_CATALOG.'media/content/'.$content_data['content_file'])
-            || is_file(DIR_FS_CATALOG.'media/products/'.$content_data['content_file']))
-        )
-    {
+    require_once (DIR_FS_INC.'get_content_file_path.inc.php');
+    $path = 'products';
+    $content_file_path = get_content_file_path($content_data['content_file'], $path, 'products');
+    if ($content_file_path === false) {
       $path = 'content';
-      if (is_file(DIR_FS_CATALOG.'media/products/'.$content_data['content_file'])) {
-        $path = 'products';
-      }
-      $mime_type = mime_content_type(DIR_FS_CATALOG.'media/'.$path.'/'.$content_data['content_file']);
+      $content_file_path = get_content_file_path($content_data['content_file'], $path, 'products');
+    }
+    if ($content_file_path !== false) {
+      $mime_type = mime_content_type($content_file_path);
       ob_start();
       if (strpos($content_data['content_file'], '.txt') !== false)
         echo '<pre>';
