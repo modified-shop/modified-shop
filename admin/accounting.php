@@ -30,9 +30,11 @@
 
         $fields = xtc_db_query("SHOW COLUMNS FROM `".TABLE_ADMIN_ACCESS."` FROM `".DB_DATABASE."`");
         $columns = xtc_db_num_rows($fields);
+        $access_fields = array();
 
         while ($field = xtc_db_fetch_array($fields)) {
           if ($field['Field'] != 'customers_id') {
+            $access_fields[] = $field['Field'];
             xtc_db_query("UPDATE ".TABLE_ADMIN_ACCESS."
                              SET ".$field['Field']." = '0'
                            WHERE customers_id = '".(int)$_GET['cID']."'");
