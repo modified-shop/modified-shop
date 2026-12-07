@@ -107,9 +107,9 @@ class EMOS{
 	/** constructs a emos anchor tag */
 	function getAnchorTag($title="",$rel="",$rev=""){
 		$anchor = "<a name=\"emos_name\" "
-		."title=\"$title\" "
-		."rel=\"$rel\" "
-		."rev=\"$rev\"></a>$this->br";
+		."title=\"".$this->attributeValue($title)."\" "
+		."rel=\"".$this->attributeValue($rel)."\" "
+		."rev=\"".$this->attributeValue($rev)."\"></a>$this->br";
 		return $anchor;
 	}
 
@@ -233,10 +233,10 @@ class EMOS{
 		$out .= "<script type=\"text/javascript\">$this->br"
 		."<!--$this->br"
 		."$this->tab var $arrayName = new Array();$this->br"
-		."$this->tab $arrayName"."['0'] = '$billingID';$this->br"
-		."$this->tab $arrayName"."['1'] = '$customerNumber';$this->br"
-		."$this->tab $arrayName"."['2'] = '$ort';$this->br"
-		."$this->tab $arrayName"."['3'] = '$total';$this->br"
+		."$this->tab $arrayName"."['0'] = '".$this->jsValue($billingID)."';$this->br"
+		."$this->tab $arrayName"."['1'] = '".$this->jsValue($customerNumber)."';$this->br"
+		."$this->tab $arrayName"."['2'] = '".$this->jsValue($ort)."';$this->br"
+		."$this->tab $arrayName"."['3'] = '".$this->jsValue($total)."';$this->br"
 		."// -->$this->br"
 		."</script>$this->br";
 		return $out;
@@ -258,14 +258,14 @@ class EMOS{
 		foreach( $basket as $item){
 			$out .= $this->br;
 			$out .= "$this->tab $arrayName"."[$count]=new Array();$this->br";
-			$out .= "$this->tab $arrayName"."[$count][0]='$item->productID';$this->br";
-			$out .= "$this->tab $arrayName"."[$count][1]='".urlencode($item->productName)."';$this->br";
-			$out .= "$this->tab $arrayName"."[$count][2]='$item->price';$this->br";
-			$out .= "$this->tab $arrayName"."[$count][3]='".urlencode($item->productGroup)."';$this->br";
-			$out .= "$this->tab $arrayName"."[$count][4]='$item->quantity';$this->br";
-			$out .= "$this->tab $arrayName"."[$count][5]='$item->variant1';$this->br";
-			$out .= "$this->tab $arrayName"."[$count][6]='$item->variant2';$this->br";
-			$out .= "$this->tab $arrayName"."[$count][7]='$item->variant3';$this->br";
+			$out .= "$this->tab $arrayName"."[$count][0]='".$this->jsValue($item->productID)."';$this->br";
+			$out .= "$this->tab $arrayName"."[$count][1]='".$this->urlValue($item->productName)."';$this->br";
+			$out .= "$this->tab $arrayName"."[$count][2]='".$this->jsValue($item->price)."';$this->br";
+			$out .= "$this->tab $arrayName"."[$count][3]='".$this->urlValue($item->productGroup)."';$this->br";
+			$out .= "$this->tab $arrayName"."[$count][4]='".$this->jsValue($item->quantity)."';$this->br";
+			$out .= "$this->tab $arrayName"."[$count][5]='".$this->jsValue($item->variant1)."';$this->br";
+			$out .= "$this->tab $arrayName"."[$count][6]='".$this->jsValue($item->variant2)."';$this->br";
+			$out .= "$this->tab $arrayName"."[$count][7]='".$this->jsValue($item->variant3)."';$this->br";
 			$count++;
 		}
 		$out .= "// -->$this->br"
