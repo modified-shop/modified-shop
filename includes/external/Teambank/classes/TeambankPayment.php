@@ -101,6 +101,7 @@
       );
 
       $LoggingManager = new LoggingManager(DIR_FS_LOG.'mod_teambank_%s_'.((defined('RUN_MODE_ADMIN')) ? 'admin_' : '').'%s.log', $class, strtolower($this->loglevel));
+      $this->ecTransactionApi = $transactionApiInstance;
       $this->ecCheckout = new \Teambank\EasyCreditApiV3\Integration\Checkout(
         $webshopApiInstance,
         $transactionApiInstance,
