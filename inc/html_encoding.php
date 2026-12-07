@@ -116,8 +116,7 @@ function get_supported_charset()
  */
 function get_default_charset()
 {
-  $default_charset = isset($_SESSION['language_charset']) && in_array(strtoupper($_SESSION['language_charset']), get_supported_charset()) ? strtoupper($_SESSION['language_charset']) : ENCODE_DEFAULT_CHARSET;
-  return $default_charset;
+  return get_language_charset();
 }
 
 /**
