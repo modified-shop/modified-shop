@@ -30,6 +30,12 @@
                            );
     }
         
+    // shop data goes through json_encode, which needs UTF-8 also in ISO-8859-15 shops
+    $fb_json_flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE;
+    $fb_utf8 = function ($value) {
+      return encode_utf8((string)$value, get_language_charset(), true);
+    };
+
     $beginCode .= "
     !function (f, b, e, v, n, t, s) {
       if (f.fbq) return; n = f.fbq = function () {
@@ -68,8 +74,8 @@
       $products = xtc_db_fetch_array($products_query);
       $trackingCode .= '
       fbq(\'track\', \'AddToCart\', {
-        content_name: "'.$products['products_name'].'", 
-        content_ids: ["'.$products['products_model'].'"], 
+        content_name: '.json_encode($fb_utf8($products['products_name']), $fb_json_flags).', 
+        content_ids: '.json_encode(array($fb_utf8($products['products_model'])), $fb_json_flags).', 
         content_type: "product",
         currency: "'.$_SESSION['currency'].'", 
         value: '.$xtPrice->xtcGetPrice($products['products_id'], false, 1, $products['products_tax_class_id']).'
@@ -85,8 +91,8 @@
     {
       $trackingCode .= '
       fbq(\'track\', \'ViewContent\', {
-        content_name: "'.$product->data['products_name'].'", 
-        content_ids: ["'.$product->data['products_model'].'"], 
+        content_name: '.json_encode($fb_utf8($product->data['products_name']), $fb_json_flags).', 
+        content_ids: '.json_encode(array($fb_utf8($product->data['products_model'])), $fb_json_flags).', 
         content_type: "product",
         currency: "'.$_SESSION['currency'].'", 
         value: '.$xtPrice->xtcGetPrice($product->data['products_id'], false, 1, $product->data['products_tax_class_id']).'
@@ -123,7 +129,7 @@
 
       $trackingCode .= '
       fbq(\'track\', \'Purchase\', {
-        content: ['.implode(',', $items_array).'], 
+        content: '.json_encode($items_array, $fb_json_flags).', 
         content_type: "product",
         currency: "'.$orders['currency'].'", 
         value: '.$total.'
@@ -134,9 +140,12 @@
     ';
     }
     
-    $endCode .= '
+    // the consent tool only manages the script, not the noscript images
+    if ($fb_consent_given === true) {
+      $endCode .= $noscriptCode.'
   </noscript>
   ';
+    }
     
     $output = $beginCode . $trackingCode . $endCode;  
     

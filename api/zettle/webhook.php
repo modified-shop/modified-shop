@@ -84,30 +84,84 @@
       
       switch ($request['eventName']) {
         case 'InventoryBalanceChanged':
-          if (isset($data['balanceBefore'])
-              && is_array($data['balanceBefore'])
-              && isset($data['balanceAfter'])
-              && is_array($data['balanceAfter'])
-              )
-          {
-            foreach ($data['balanceBefore'] as $k => $inventory) {
-              $check_query = xtc_db_query("SELECT *
-                                             FROM ".TABLE_PAYPAL_ZETTLE_TO_PRODUCTS." pz2p
-                                             JOIN ".TABLE_PRODUCTS." p
-                                                  ON p.products_id = pz2p.products_id
-                                            WHERE pz2p.stock = 1
-                                              AND pz2p.products_uuid = '".xtc_db_input($inventory['productUuid'])."'
-                                              AND p.products_quantity != '".(float)$data['balanceAfter'][$k]['balance']."'");
-              if (xtc_db_num_rows($check_query) > 0) {
-                $check = xtc_db_fetch_array($check_query);
-            
-                $quantity = (float)($data['balanceAfter'][$k]['balance'] - $inventory['balance']);
-            
-                xtc_db_query("UPDATE ".TABLE_PRODUCTS."
-                                 SET products_quantity = products_quantity ".(($quantity > 0) ? '+ ' : '- ').abs($quantity)."
-                               WHERE products_id = '".(int)$check['products_id']."'");
-              }
+          // changes made by this shop come back as events and are already booked
+          if (isset($data['updated']['clientUuid']) && PayPalZettle::isOwnClient($data['updated']['clientUuid'])) {
+            break;
+          }
+
+          if (xtc_db_query("DELETE FROM ".TABLE_PAYPAL_ZETTLE_EVENTS." WHERE booked IN (0, 1) AND date_added < (NOW() - INTERVAL 7 DAY)") === false) {
+            header('HTTP/1.1 500 Internal Server Error');
+            break;
+          }
+
+          $engine_query = xtc_db_query("SELECT COUNT(*) AS transactional_tables
+                                         FROM information_schema.TABLES
+                                        WHERE TABLE_SCHEMA = DATABASE()
+                                          AND TABLE_NAME IN ('".xtc_db_input(TABLE_PRODUCTS)."',
+                                                             '".xtc_db_input(TABLE_PAYPAL_ZETTLE_EVENTS)."')
+                                          AND ENGINE = 'InnoDB'");
+          if ($engine_query === false || !($engines = xtc_db_fetch_array($engine_query))) {
+            header('HTTP/1.1 500 Internal Server Error');
+            break;
+          }
+          $transactional = ((int)$engines['transactional_tables'] === 2);
+
+          $event_failed = false;
+          foreach ($data['balanceBefore'] as $k => $inventory) {
+            $event_hash = sha1($request['payload'].'-'.$k);
+            $balance = (float)$data['balanceAfter'][$k]['balance'];
+            $quantity = (float)($balance - $inventory['balance']);
+            $delta = (($quantity > 0) ? '+ ' : '- ').abs($quantity);
+            $uuid = xtc_db_input($inventory['productUuid']);
+
+            if (xtc_db_query("INSERT IGNORE INTO ".TABLE_PAYPAL_ZETTLE_EVENTS." (event_hash, date_added) VALUES ('".$event_hash."', NOW())") === false) {
+              $event_failed = true;
+              continue;
             }
+
+            if ($transactional) {
+              // Book and close the receipt in the same statement, including unchanged or unmapped stock.
+              if (xtc_db_query("UPDATE ".TABLE_PAYPAL_ZETTLE_EVENTS." pze
+                               LEFT JOIN ".TABLE_PAYPAL_ZETTLE_TO_PRODUCTS." pz2p
+                                      ON pz2p.stock = 1 AND pz2p.products_uuid = '".$uuid."'
+                               LEFT JOIN ".TABLE_PRODUCTS." p ON p.products_id = pz2p.products_id
+                                     SET pze.booked = 1,
+                                         p.products_quantity = IF(p.products_quantity != '".$balance."',
+                                                                  p.products_quantity ".$delta.", p.products_quantity)
+                                   WHERE pze.event_hash = '".$event_hash."' AND pze.booked = 0") === false) {
+                $event_failed = true;
+              }
+              continue;
+            }
+
+            // Claim before a nontransactional write. A pending claim needs stock reconciliation after a failure.
+            if (xtc_db_query("UPDATE ".TABLE_PAYPAL_ZETTLE_EVENTS." SET booked = 2 WHERE event_hash = '".$event_hash."' AND booked = 0", 'db_link', $claim) === false) {
+              $event_failed = true;
+              continue;
+            }
+            if ($claim['affected_rows'] != 1) {
+              $receipt_query = xtc_db_query("SELECT booked FROM ".TABLE_PAYPAL_ZETTLE_EVENTS." WHERE event_hash = '".$event_hash."'");
+              $receipt = ($receipt_query === false) ? false : xtc_db_fetch_array($receipt_query);
+              if (!isset($receipt['booked']) || (int)$receipt['booked'] !== 1) {
+                $event_failed = true;
+              }
+              continue;
+            }
+
+            if (xtc_db_query("UPDATE ".TABLE_PRODUCTS." p
+                                JOIN ".TABLE_PAYPAL_ZETTLE_TO_PRODUCTS." pz2p ON pz2p.products_id = p.products_id
+                                 SET p.products_quantity = p.products_quantity ".$delta."
+                               WHERE pz2p.stock = 1 AND pz2p.products_uuid = '".$uuid."'
+                                 AND p.products_quantity != '".$balance."'") === false
+                || xtc_db_query("UPDATE ".TABLE_PAYPAL_ZETTLE_EVENTS." SET booked = 1 WHERE event_hash = '".$event_hash."' AND booked = 2") === false
+                )
+            {
+              $event_failed = true;
+            }
+          }
+
+          if ($event_failed === true) {
+            header('HTTP/1.1 500 Internal Server Error');
           }
           break;
         

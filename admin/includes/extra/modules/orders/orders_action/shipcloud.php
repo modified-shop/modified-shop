@@ -14,10 +14,19 @@
         
         case 'deletetracking':
           $tracking_id = (int)$_GET['tID'];
+          $tracking_query = xtc_db_query("SELECT tracking_id
+                                            FROM ".TABLE_ORDERS_TRACKING."
+                                           WHERE tracking_id = '".$tracking_id."'
+                                             AND orders_id = '".(int)$oID."'
+                                             AND external = '1'
+                                             AND sc_id != ''");
+          if ($tracking_query === false || xtc_db_num_rows($tracking_query) != 1) {
+            break;
+          }
           require_once(DIR_FS_EXTERNAL.'shipcloud/class.shipcloud.php');
           $shipcloud = new shipcloud($oID);
           $shipcloud->delete_label($tracking_id);
-          xtc_db_query("DELETE FROM ".TABLE_ORDERS_TRACKING." WHERE tracking_id = '".(int)$tracking_id."'");
+          xtc_db_query("DELETE FROM ".TABLE_ORDERS_TRACKING." WHERE tracking_id = '".(int)$tracking_id."' AND orders_id = '".(int)$oID."' AND external = '1' AND sc_id != ''");
           xtc_redirect(xtc_href_link(FILENAME_ORDERS, xtc_get_all_get_params(array('action','subaction')).'action=edit'));
           break;
       }

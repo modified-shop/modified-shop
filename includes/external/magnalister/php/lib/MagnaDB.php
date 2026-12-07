@@ -20,6 +20,8 @@
 
 defined('_VALID_XTC') or die('Direct Access to this location is not allowed.');
 
+require_once(dirname(__FILE__).'/functionLib.php');
+
 
 define('MAGNADB_ENABLE_LOGGING', MAGNA_DEBUG && false);
 

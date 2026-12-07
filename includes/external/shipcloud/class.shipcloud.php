@@ -38,14 +38,73 @@ class shipcloud {
   public function delete_label($tracking_id) {
     $sc_id_query = xtc_db_query("SELECT sc_id
                                    FROM ".TABLE_ORDERS_TRACKING."
-                                  WHERE tracking_id = '".(int)$tracking_id."'");
-    if (xtc_db_num_rows($sc_id_query) == 1) {
-      $sc_id = xtc_db_fetch_array($sc_id_query);      
-      $this->do_request('', self::SC_URL_LABEL.$sc_id['sc_id'], 'DELETE');
-    }  
+                                  WHERE tracking_id = '".(int)$tracking_id."'
+                                    AND external = '1'
+                                    AND sc_id != ''");
+    if ($sc_id_query === false || xtc_db_num_rows($sc_id_query) != 1) {
+      return false;
+    }
+    $shipment = xtc_db_fetch_array($sc_id_query);
+    $this->do_request('', self::SC_URL_LABEL.rawurlencode($shipment['sc_id']), 'DELETE');
   }
-  
-  
+
+
+  public function get_tracking_events($sc_id) {
+    $ch = curl_init();
+
+    // set options
+    curl_setopt($ch, CURLOPT_URL, self::SC_URL_LABEL.rawurlencode($sc_id));
+    curl_setopt($ch, CURLOPT_HTTPHEADER, array('Accept: application/json', 'Affiliate-ID: plugin.modified.zW7tF8ek'));
+    curl_setopt($ch, CURLOPT_USERPWD, MODULE_SHIPCLOUD_API);
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+
+    $response = curl_exec($ch);
+
+    if (curl_errno($ch)) {
+      $this->LoggingManager->log('INFO', curl_errno($ch), array('exception' => curl_error($ch)));
+      return null;
+    }
+
+    $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    if ($status == 404) {
+      return false;
+    }
+
+    $shipment = json_decode((string)$response, true);
+    if ($status != 200
+        || !is_array($shipment)
+        || !isset($shipment['id'])
+        || !is_string($shipment['id'])
+        || strcasecmp($shipment['id'], $sc_id) != 0
+        )
+    {
+      $this->LoggingManager->log('INFO', 'get_tracking_events', array('exception' => 'status '.$status.' for shipment '.$sc_id));
+      return null;
+    }
+
+    $events = array();
+    if (isset($shipment['packages']) && is_array($shipment['packages'])) {
+      foreach ($shipment['packages'] as $package) {
+        if (!is_array($package) || !isset($package['tracking_events']) || !is_array($package['tracking_events'])) {
+          continue;
+        }
+        foreach ($package['tracking_events'] as $event) {
+          if (is_array($event) && isset($event['status']) && is_string($event['status'])) {
+            $event_status = strtolower($event['status']);
+            $events[$event_status] = (isset($events[$event_status]) ? $events[$event_status] + 1 : 1);
+          }
+        }
+      }
+    }
+
+    return $events;
+  }
+
+
   public function create_label($params) {
     global $messageStack;
     
@@ -387,9 +446,15 @@ class shipcloud {
         
     $request = $this->do_request(json_encode($request_array), self::SC_URL_PICKUP);
         
-    if (is_array($request)) {
-    	for ($i = 0, $n=count($request['shipments']); $i<$n; $i++) {
-    		xtc_db_query("UPDATE ".TABLE_ORDERS_TRACKING." SET sc_date_pickup = NOW() WHERE sc_id = '".$request['shipments'][$i]['id']."'");
+    $response_error = (!is_array($request) || !isset($request['shipments']) || !is_array($request['shipments']));
+    if ($response_error === false) {
+    	foreach ($request['shipments'] as $shipment) {
+    		// a blank id would hit every tracking entry of other carriers, MySQL ignores trailing spaces
+    		if (is_array($shipment) && isset($shipment['id']) && is_string($shipment['id']) && trim($shipment['id']) != '') {
+    			xtc_db_query("UPDATE ".TABLE_ORDERS_TRACKING." SET sc_date_pickup = NOW() WHERE sc_id = '".xtc_db_input($shipment['id'])."'");
+    		} else {
+    			$response_error = true;
+    		}
     	}
     }
     if ($response_error === true) {
@@ -462,8 +527,8 @@ class shipcloud {
     curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
     curl_setopt($ch, CURLOPT_USERPWD, MODULE_SHIPCLOUD_API);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
-    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
     curl_setopt($ch, CURLOPT_TIMEOUT, 30);
     curl_setopt($ch, CURLOPT_CUSTOMREQUEST, $request);
     if ($data != '') {

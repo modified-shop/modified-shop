@@ -18,6 +18,7 @@
     {if $installment_plan}
       <tr>
         <td colspan="2" style="text-align:left;">
+          <input type="hidden" name="plan_token" value="{$financing_plan_token|escape:'html'}" />
           <div id="horizontalAccordion" class="checkout_accordion">
           {foreach name=inner item=item_data from=$installment_plan}
             <ul class="resp-tabs-list nonjs-fallback">
@@ -64,6 +65,7 @@
                   <td class="label">{$smarty.const.TEXT_CONTRACT}:</td>
                   <td><a target="_blank" href="{$item_data.StandardCreditInformationUrl|escape:'html'}">{$smarty.const.TEXT_DOWNLOAD_CONTRACT}</a></td>
                 </tr>
+                {/if}
               </table>
               </div>
             </div>

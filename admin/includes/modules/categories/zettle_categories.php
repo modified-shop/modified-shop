@@ -138,15 +138,8 @@
     }
 
     function install() {
-      xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value, configuration_group_id, sort_order, set_function, date_added) VALUES ('".$this->name."_STATUS', 'true','6', '1','xtc_cfg_select_option(array(\'true\', \'false\'), ', now())");
-      xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value, configuration_group_id, sort_order, date_added) VALUES ('".$this->name."_SORT_ORDER', '10','6', '2', now())");
-
-      xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value, configuration_group_id, sort_order, set_function, date_added) VALUES ('".$this->name."_BULK', 'false','6', '1','xtc_cfg_select_option(array(\'true\', \'false\'), ', now())");
-      xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value, configuration_group_id, sort_order, date_added) VALUES ('".$this->name."_API_KEY', '','6', '2', now())");
-      xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value, configuration_group_id, sort_order, date_added) VALUES ('".$this->name."_ORGANIZATION', '','6', '2', now())");
-      xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value, configuration_group_id, sort_order, set_function, date_added) VALUES ('".$this->name."_LANGUAGE', '".DEFAULT_LANGUAGE."','6', '1','xtc_cfg_pull_down_language_code(', now())");
-      xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value, configuration_group_id, sort_order, use_function, set_function, date_added) VALUES ('".$this->name."_CUSTOMERS_STATUS', '".DEFAULT_CUSTOMERS_STATUS_ID."','6', '1','xtc_get_customers_status_name', 'xtc_cfg_pull_down_customers_status_list(', now())");
-    
+      require_once(DIR_FS_INC . 'security_module_schema.inc.php');
+      security_update_require_module('zettle', true);
       xtc_db_query("CREATE TABLE IF NOT EXISTS `paypal_zettle_to_products` (
                       `zettle_id` int(11) NOT NULL AUTO_INCREMENT,
                       `products_uuid` varchar(64) NOT NULL,
@@ -159,13 +152,33 @@
                       KEY `idx_products_uuid` (`products_uuid`),
                       KEY `idx_bulk` (`bulk`)
                     )");
-
       xtc_db_query("CREATE TABLE IF NOT EXISTS `paypal_zettle_import` (
                       `zettle_id` int(11) NOT NULL AUTO_INCREMENT,
                       `import_uuid` varchar(64) NOT NULL,
                       PRIMARY KEY (`zettle_id`),
                       KEY `idx_import_uuid` (`import_uuid`)
                     )");
+      security_update_require_module('zettle', false);
+      if (xtc_db_query("CREATE TABLE IF NOT EXISTS `".TABLE_PAYPAL_ZETTLE_EVENTS."` (
+                      `event_hash` char(40) NOT NULL,
+                      `booked` int(1) NOT NULL DEFAULT 0,
+                      `date_added` datetime NOT NULL,
+                      PRIMARY KEY (`event_hash`),
+                      KEY `idx_date_added` (`date_added`)
+                    ) ENGINE=InnoDB") === false) {
+        return false;
+      }
+
+      xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value, configuration_group_id, sort_order, set_function, date_added) VALUES ('".$this->name."_STATUS', 'true','6', '1','xtc_cfg_select_option(array(\'true\', \'false\'), ', now())");
+      xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value, configuration_group_id, sort_order, date_added) VALUES ('".$this->name."_SORT_ORDER', '10','6', '2', now())");
+
+      xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value, configuration_group_id, sort_order, set_function, date_added) VALUES ('".$this->name."_BULK', 'false','6', '1','xtc_cfg_select_option(array(\'true\', \'false\'), ', now())");
+      xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value, configuration_group_id, sort_order, date_added) VALUES ('".$this->name."_API_KEY', '','6', '2', now())");
+      xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value, configuration_group_id, sort_order, date_added) VALUES ('".$this->name."_ORGANIZATION', '','6', '2', now())");
+      xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value, configuration_group_id, sort_order, set_function, date_added) VALUES ('".$this->name."_LANGUAGE', '".DEFAULT_LANGUAGE."','6', '1','xtc_cfg_pull_down_language_code(', now())");
+      xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value, configuration_group_id, sort_order, use_function, set_function, date_added) VALUES ('".$this->name."_CUSTOMERS_STATUS', '".DEFAULT_CUSTOMERS_STATUS_ID."','6', '1','xtc_get_customers_status_name', 'xtc_cfg_pull_down_customers_status_list(', now())");
+    
+
       
       $check_query = xtc_db_query("SHOW COLUMNS FROM `paypal_zettle_to_products` LIKE 'zettle_id'");
       if (xtc_db_num_rows($check_query) < 1) {

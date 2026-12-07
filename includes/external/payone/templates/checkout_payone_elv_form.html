@@ -43,8 +43,10 @@
     <tr style="text-align:left;line-height:18px;">
       <td colspan="2"><input type="checkbox" id="p1_elv_conditions" name="p1_elv_conditions" value="true"/> {$confirm_text}</td>
     </tr>
+    {if isset($sepa_text)}
     <tr style="text-align:left;line-height:18px;">
       <td colspan="2"><input type="checkbox" id="p1_elv_sepa" name="p1_elv_sepa" value="true"/> {$sepa_text}</td>
     </tr>
+    {/if}
   {/if}
 </table>

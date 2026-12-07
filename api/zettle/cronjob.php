@@ -41,8 +41,12 @@
     $language_id = $lng->language['languages_id'];
     
     $PayPalZettle = new PayPalZettle();
-    
-    
+    // every writing request of this run asks first whether the run still holds its lock
+    $PayPalZettle->write_guard = function () {
+      return xtc_batch_running('MODULE_CATEGORIES_ZETTLE_CATEGORIES_CRON_START');
+    };
+
+
     // import
     $products_query = xtc_db_query("SELECT *
                                       FROM ".TABLE_PAYPAL_ZETTLE_TO_PRODUCTS." pz2p
@@ -68,19 +72,31 @@
         
         $data = $PayPalZettle->get_product_scheme($products, true);
         
-        $where = '';
-        if ($products['stock'] != 1) {
-          $where = ",bulk = 0";
+        // Upload only rows reserved by this run and left unchanged since the read.
+        $where = $products['stock'] != 1 ? ', bulk = 0' : '';
+        $reserve = xtc_db_query("UPDATE ".TABLE_PAYPAL_ZETTLE_TO_PRODUCTS."
+                                  SET products_uuid = '".xtc_db_input($data['uuid'])."'".$where."
+                                WHERE zettle_id = '".(int)$products['zettle_id']."'
+                                  AND products_uuid = ''
+                                  AND bulk > 0", 'db_link', $result);
+        if ($reserve === false || !is_array($result) || $result['success'] !== true) {
+          die();
         }
-        xtc_db_query("UPDATE ".TABLE_PAYPAL_ZETTLE_TO_PRODUCTS."
-                         SET products_uuid = '".xtc_db_input($data['uuid'])."'
-                             ".$where ."
-                       WHERE zettle_id = '".(int)$products['zettle_id']."'");
-  
+        if ($result['affected_rows'] != 1) {
+          continue;
+        }
+
         $products_array['products'][] = $data;
       }
       
+      if (!count($products_array['products'])
+          || xtc_batch_running('MODULE_CATEGORIES_ZETTLE_CATEGORIES_CRON_START') !== true) {
+        die();
+      }
       $response = $PayPalZettle->setImport($products_array);
+      if (!is_array($response) || empty($response['uuid']) || !is_string($response['uuid'])) {
+        die();
+      }
       
       $sql_data_array = array(
         'import_uuid' => $response['uuid']

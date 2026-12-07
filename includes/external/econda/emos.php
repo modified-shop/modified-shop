@@ -104,6 +104,30 @@ class EMOS{
 		return $this->preScript.$this->inScript.$this->postScript;
 	}
 
+	function attributeValue($value) {
+		return htmlspecialchars((string)$value, ENT_QUOTES | (defined('ENT_HTML5') ? ENT_HTML5 : 0), 'ISO-8859-1', false);
+	}
+
+	function jsValue($value) {
+		return preg_replace_callback('/[\\\\\'"<>&\r\n]/', function ($match) {
+			return sprintf('\\x%02x', ord($match[0]));
+		}, (string)$value);
+	}
+
+	function urlValue($value, $raw = false) {
+		$value = (string)$value;
+		$charset = function_exists('get_default_charset') ? get_default_charset() : (isset($_SESSION['language_charset']) ? $_SESSION['language_charset'] : 'UTF-8');
+		if (function_exists('encode_utf8')) {
+			$value = encode_utf8($value, $charset, true);
+		} elseif (strtoupper($charset) !== 'UTF-8' && function_exists('iconv')) {
+			$converted = @iconv($charset, 'UTF-8', $value);
+			if (is_string($converted)) {
+				$value = $converted;
+			}
+		}
+		return $raw ? rawurlencode($value) : urlencode($value);
+	}
+
 	/** constructs a emos anchor tag */
 	function getAnchorTag($title="",$rel="",$rev=""){
 		$anchor = "<a name=\"emos_name\" "
@@ -131,6 +155,7 @@ class EMOS{
 	* <a name="emos_name" title="search" rel="$queryString" rev="$numberOfHits"></a>
 	*/
 	function addSearch($queryString,$numberOfHits){
+		$queryString = $this->urlValue($queryString, true);
 		$this->appendPreScript($this->getAnchorTag("search",$queryString,$numberOfHits));
 	}
 
@@ -174,15 +199,15 @@ class EMOS{
 		$out .= "<script type=\"text/javascript\">$this->br"
 		."<!--$this->br"
 		."$this->tab var emosECPageArray = new Array();$this->br"
-		."$this->tab emosECPageArray['event'] = '$event';$this->br"
-		."$this->tab emosECPageArray['id'] = '$item->productID';$this->br"
-		."$this->tab emosECPageArray['name'] = '".urlencode($item->productName)."';$this->br"
-		."$this->tab emosECPageArray['preis'] = '$item->price';$this->br"
-		."$this->tab emosECPageArray['group'] = '".urlencode($item->productGroup)."';$this->br"
-		."$this->tab emosECPageArray['anzahl'] = '$item->quantity';$this->br"
-		."$this->tab emosECPageArray['var1'] = '$item->variant1';$this->br"
-		."$this->tab emosECPageArray['var2'] = '$item->variant2';$this->br"
-		."$this->tab emosECPageArray['var3'] = '$item->variant3';$this->br"
+		."$this->tab emosECPageArray['event'] = '".$this->jsValue($event)."';$this->br"
+		."$this->tab emosECPageArray['id'] = '".$this->jsValue($item->productID)."';$this->br"
+		."$this->tab emosECPageArray['name'] = '".$this->urlValue($item->productName)."';$this->br"
+		."$this->tab emosECPageArray['preis'] = '".$this->jsValue($item->price)."';$this->br"
+		."$this->tab emosECPageArray['group'] = '".$this->urlValue($item->productGroup)."';$this->br"
+		."$this->tab emosECPageArray['anzahl'] = '".$this->jsValue($item->quantity)."';$this->br"
+		."$this->tab emosECPageArray['var1'] = '".$this->jsValue($item->variant1)."';$this->br"
+		."$this->tab emosECPageArray['var2'] = '".$this->jsValue($item->variant2)."';$this->br"
+		."$this->tab emosECPageArray['var3'] = '".$this->jsValue($item->variant3)."';$this->br"
 		."// -->$this->br"
 		."</script>$this->br";
 		return $out;
@@ -298,9 +323,9 @@ function getEmosECEvent($item, $event){
 	$out="";
 	$out .= "emos_ecEvent('$event',"
 	."'$item->productID',"
-	."'".urlencode($item->productName)."',"
+	."'".$this->urlValue($item->productName)."',"
 	."'$item->price',"
-	."'".urlencode($item->productGroup)."',"
+	."'".$this->urlValue($item->productGroup)."',"
 	."'$item->quantity',"
 	."'$item->variant1'"
 	."'$item->variant2'"

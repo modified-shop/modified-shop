@@ -109,6 +109,8 @@
     }
 
     
+    public $write_guard = null;
+
     public function uploadBatch($products_id_array) {
       $products_array = array();
       foreach ($products_id_array as $nr => $products_id) {
@@ -125,6 +127,10 @@
       $response->status = 'success';
       
       if (isset($products_array['products'])) {
+        $products_array = $this->convertToString($products_array);
+        if (is_callable($this->write_guard) && call_user_func($this->write_guard) !== true) {
+          die();
+        }
         try {
           $response = $this->client->post(
             sprintf('products/batch/upload?apiKey=%s&projectId=%s', $this->api_key, $this->project_id),

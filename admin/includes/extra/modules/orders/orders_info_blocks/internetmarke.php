@@ -41,7 +41,7 @@
                   <td class="smallText" align="left"><?php echo $tracking['parcel_id']; ?></td>
                   <td class="smallText" align="center"><?php echo xtc_date_short($tracking['date_added']); ?></td>
                   <td class="smallText" align="center">
-                    <a href="<?php echo xtc_href_link(FILENAME_ORDERS, 'oID='.$oID.'&tID='.$tracking['tracking_id'].'&action=custom&subaction=im_delete'); ?>"><?php echo xtc_image(DIR_WS_ICONS.'cross.gif', ICON_DELETE); ?></a>
+                    <a onclick="return postLink(this, event)" href="<?php echo xtc_href_link(FILENAME_ORDERS, 'oID='.$oID.'&tID='.$tracking['tracking_id'].'&action=custom&subaction=im_delete'); ?>"><?php echo xtc_image(DIR_WS_ICONS.'cross.gif', ICON_DELETE); ?></a>
                     <?php
                     if ($tracking['im_url'] != '') {
                       echo '<a style="margin-left:10px;" href="'.$tracking['im_url'].'">'.xtc_image(DIR_WS_ICONS.'icon_pdf.gif', DOWNLOAD_LABEL).'</a>';

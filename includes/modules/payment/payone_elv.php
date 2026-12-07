@@ -95,7 +95,7 @@ class payone_elv extends PayonePayment {
 						      JOIN ".TABLE_COUNTRIES." c 
 						           ON c.countries_id = ab.entry_country_id
 						     WHERE ab.address_book_id = '".$ab_id."'";
-		$t_result = xtc_db_query($t_query, 'db_link', false);
+		$t_result = xtc_db_query($t_query, 'db_link');
 		$iso2 = false;
 		while ($t_row = xtc_db_fetch_array($t_result)) {
 			$iso2 = $t_row['countries_iso_code_2'];
@@ -109,17 +109,16 @@ class payone_elv extends PayonePayment {
 	  $payment_smarty = new Smarty();
     $payment_smarty->template_dir = DIR_FS_EXTERNAL.'payone/templates/';
     
-    if ($this->pg_config['types']['payolution_debit']['active'] == 'true') {
-      if ($order->billing['company'] != '' || $order->customer['company'] != '') {
-        $required_fields = array(
-          'company_uid' => $_SESSION[$this->code]['invoice_company_uid'],
-          'company_trade_registry_number' => $_SESSION[$this->code]['invoice_company_trade_registry_number'],
-          'company_register_key' => $_SESSION[$this->code]['invoice_company_register_key'],
-        );
-        $payment_smarty->assign('required_fields', $required_fields);                        
-      }
+    if ($this->_isPayolutionDebitAvailable()) {
+	      $required_fields = array(
+	        'customers_dob' => ((isset($_SESSION[$this->code]['customers_dob'])) ? $_SESSION[$this->code]['customers_dob'] : ''),
+	      );
+      $payment_smarty->assign('required_fields', $required_fields);
       $payment_smarty->assign('confirm_text', TEXT_PAYOLUTION_CONFIRM);
-      $payment_smarty->assign('sepa_text', sprintf(TEXT_PAYOLUTION_CONFIRM_SEPA, $this->get_sepa_madate()));
+      $mandate_url = $this->get_sepa_madate();
+      if ($mandate_url !== '') {
+        $payment_smarty->assign('sepa_text', sprintf(TEXT_PAYOLUTION_CONFIRM_SEPA, $mandate_url));
+      }
     }
     $payment_smarty->assign('genre_specific', $this->pg_config['genre_specific']);
     
@@ -153,28 +152,34 @@ class payone_elv extends PayonePayment {
 	}
   
   function get_sepa_madate() {
-    $filename = 'sepa_mandate.pdf';
-    
-    if (!is_file(SQL_CACHEDIR.$filename)
-        || filemtime(SQL_CACHEDIR.$filename) < (time() - 86400)
+    $customer_id = PayonePdf::customerId();
+    if ($customer_id === 0) {
+      return '';
+    }
+
+    $file = SQL_CACHEDIR.'sepa_mandate.pdf';
+    if ((!PayonePdf::isValid($file) || @filemtime($file) < (time() - 86400))
+        && !PayonePdf::download($this->payolution_mandate_url, $file)
+        && PayonePdf::isValid($file)
         )
     {
-      $fp = fopen(SQL_CACHEDIR.$filename, 'w+');
-
-      $ch = curl_init();
-      curl_setopt($ch, CURLOPT_URL, $this->payolution_mandate_url);
-      curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-      curl_setopt($ch, CURLOPT_FILE, $fp);
-      curl_setopt($ch, CURLOPT_TIMEOUT, 5);
-      curl_exec($ch);
-      curl_close($ch);
-      fclose($fp);
+      // Keep the last valid mandate and retry its refresh in a day.
+      @touch($file);
     }
-    
-    return xtc_href_link('cache/'.$filename, '', 'SSL', false);
+
+    if (!PayonePdf::isValid($file)) {
+      unset($_SESSION['payone_elv_sepa_mandate_customer_id']);
+      return '';
+    }
+
+    // Separate from the payment-form data cleared after selection.
+    $_SESSION['payone_elv_sepa_mandate_customer_id'] = $customer_id;
+    return xtc_href_link('ajax.php', 'ext=get_payone_pdf&doc=sepa_mandate', 'SSL');
   }
   
 	function pre_confirmation_check() {
+		global $order;
+
 		parent::pre_confirmation_check();
 
 		$payment_fields = array('p1_elv_country', 'p1_elv_accountnumber', 'p1_elv_bankcode', 'p1_elv_iban', 'p1_elv_bic', 'p1_elv_conditions', 'p1_elv_sepa', 'customers_dob');
@@ -265,14 +270,14 @@ class payone_elv extends PayonePayment {
         xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
       }
     
-      if ($_SESSION[$this->code]['elv_type'] == 'lastschrift') {
-        if ((!isset($_SESSION[$this->code]['conditions']) || $_SESSION[$this->code]['conditions'] == false)) {
-          xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL', true));		
-        }
-        if ((!isset($_SESSION[$this->code]['sepa']) || $_SESSION[$this->code]['sepa'] == false)) {
-          xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL', true));		
-        }
-      }
+    }
+
+		if ($_SESSION[$this->code]['elv_type'] == 'payolution_debit'
+		    && (empty($_SESSION[$this->code]['conditions']) || empty($_SESSION[$this->code]['sepa']) || $this->get_sepa_madate() === '')
+		    )
+		{
+			$_SESSION['payone_error'] = TEXT_PAYOLUTION_ERROR_CONDITIONS;
+			xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL', true));
     }
 	}
 

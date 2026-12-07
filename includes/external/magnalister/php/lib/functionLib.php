@@ -901,35 +901,75 @@ function serialize_fix($serialized) {
 	);
 }
 
-function myUnserialize($serialized) {
-	$data = @unserialize($serialized);
-	if ($data !== false) {
-		return $data;
-	}
-	$serialized = serialize_fix($serialized);
-	return unserialize($serialized);
-}
-
-/**
- * Secure unserialize that blocks object instantiation.
- * Prevents PHP Object Injection attacks (CVE-style RCE via __destruct/__wakeup).
- *
- * @param string $data Serialized string
- * @return mixed Unserialized data (arrays, scalars only) or false on failure/blocked objects
- */
+/** Decode the scalar and array format emitted by serialize(). */
 function magnaSafeUnserialize($data) {
 	if (!is_string($data)) {
 		return false;
 	}
-	// PHP 7.0+: use allowed_classes parameter
-	if (PHP_VERSION_ID >= 70000) {
-		return @unserialize($data, ['allowed_classes' => false]);
-	}
-	// PHP 5.6: Block serialized objects via regex (O:123:"ClassName" or C:123:"ClassName")
-	if (preg_match('/[oOcC]:\d+:"/', $data)) {
+	$offset = 0;
+	if (!magnaSerializedValueValid($data, $offset, strlen($data), 0) || $offset !== strlen($data)) {
 		return false;
 	}
+	if (PHP_VERSION_ID >= 70000) {
+		return @unserialize($data, array('allowed_classes' => false));
+	}
 	return @unserialize($data);
+}
+
+// BOF - validate serialized data before decoding on PHP < 7.0 (no allowed_classes option).
+function magnaSerializedValueValid($data, &$offset, $length, $depth) {
+	if ($depth > 512 || $offset >= $length) {
+		return false;
+	}
+	switch ($data[$offset]) {
+		case 'N':
+		case 'b':
+		case 'i':
+		case 'd':
+		case 'R':
+			if (!preg_match('/\G(?:N|b:[01]|i:-?[0-9]+|d:(?:NAN|INF|-INF|-?[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)|R:[1-9][0-9]*);/', $data, $match, 0, $offset)) {
+				return false;
+			}
+			$offset += strlen($match[0]);
+			return true;
+		case 's':
+			if (!preg_match('/\Gs:([0-9]+):"/', $data, $match, 0, $offset)) {
+				return false;
+			}
+			$offset += strlen($match[0]);
+			$size = (int)$match[1];
+			if ($size > $length - $offset - 2 || substr($data, $offset + $size, 2) !== '";') {
+				return false;
+			}
+			$offset += $size + 2;
+			return true;
+		case 'a':
+			if (!preg_match('/\Ga:([0-9]+):\{/', $data, $match, 0, $offset)) {
+				return false;
+			}
+			$offset += strlen($match[0]);
+			$count = (int)$match[1];
+			for ($i = 0; $i < $count; ++$i) {
+				if ($offset >= $length || ($data[$offset] !== 'i' && $data[$offset] !== 's')
+					|| !magnaSerializedValueValid($data, $offset, $length, $depth + 1)
+					|| !magnaSerializedValueValid($data, $offset, $length, $depth + 1)
+				) {
+					return false;
+				}
+			}
+			return $offset < $length && $data[$offset++] === '}';
+	}
+	return false;
+}
+// EOF - PHP < 7.0 compatible validation.
+
+function myUnserialize($serialized) {
+	$data = magnaSafeUnserialize($serialized);
+	if ($data !== false) {
+		return $data;
+	}
+	$serialized = serialize_fix($serialized);
+	return magnaSafeUnserialize($serialized);
 }
 
 # #2016042910000453: Umlaut broken in json encoding (backslash stripped). Cannot properly be decoded,

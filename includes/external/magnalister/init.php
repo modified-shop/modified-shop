@@ -244,7 +244,8 @@ function mlPrintLastUpdateError() {
 		$magnaUpdateErrorText['german']['suggestions'] = 'Klicken sie <a href="'.FILENAME_MAGNALISTER.'?update=true" title="Update-Vorang erneut starten">hier</a> '.
 														'um den Update-Vorgang erneut zu starten.';
 	
-		$updaterErrors = unserialize(file_get_contents(DIR_MAGNALISTER_FS.'UpdaterError'));
+		require_once(DIR_MAGNALISTER_FS_INCLUDES.'lib/functionLib.php');
+		$updaterErrors = magnaSafeUnserialize(file_get_contents(DIR_MAGNALISTER_FS.'UpdaterError'));
 		updateErrorDiePage($magnaUpdateErrorText, $updaterErrors);
 	}
 }
@@ -526,7 +527,13 @@ if (isset($_GET['module']) && ($_GET['module'] == 'ajax') && isset($_GET['reques
 /* Abwaertskompatibilitaet zu aelteren magnalister Versionen */
 if (!function_exists('fileGetContents')) {
 	function fileGetContents($path, &$warnings = null, $timeout = -1) {
-		return file_get_contents($path);
+		// The bundled callback supplies the normal verified HTTPS download path.
+		// With a legacy or absent callback, keep only local reads here.
+		if (parse_url($path, PHP_URL_SCHEME) !== null) {
+			$warnings = 'Verified HTTPS download requires the bundled callback';
+			return false;
+		}
+		return @file_get_contents($path);
 	}
 }
 

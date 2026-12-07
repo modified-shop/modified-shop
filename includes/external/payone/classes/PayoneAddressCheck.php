@@ -29,6 +29,35 @@ class PayoneAddressCheck {
     $this->content[$key] = $value;
   }
 
+
+  protected function _html($value) {
+    return encode_htmlspecialchars((string)$value, ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0));
+  }
+
+  protected function _html_address($address) {
+    if (is_array($address)) {
+      foreach ($address as $key => $value) {
+        if (is_string($value)) {
+          $address[$key] = $this->_html($value);
+        }
+      }
+    }
+    return $address;
+  }
+
+  protected function _response_value($value) {
+    $value = (string)$value;
+    $charset = get_default_charset();
+    if ($charset === 'UTF-8') {
+      if (!mb_check_encoding($value, 'UTF-8')) {
+        $value = mb_convert_encoding($value, 'UTF-8', 'ISO-8859-1');
+      }
+    } elseif ($charset !== 'ISO-8859-1') {
+      $value = mb_convert_encoding($value, $charset, 'ISO-8859-1');
+    }
+    return $value;
+  }
+
 	protected function _correctAddressBookEntry($ab_id, $data) {
 		$sql_data_array = array('entry_street_address' => $data['street_address'],
                             'entry_postcode' => $data['postcode'],
@@ -118,8 +147,8 @@ class PayoneAddressCheck {
 		if ($config['address_check']['delivery_address'] != 'none') {
 			$sendto_check = false;
 			$ab_sendto = $this->_payone->getAddressBookEntry($_SESSION['sendto']);
-			$this->set_content_data('sendto_address', $ab_sendto);
-			$sendto_checktype = $checktypes[$config['address_check']['billing_address']];
+			$this->set_content_data('sendto_address', $this->_html_address($ab_sendto));
+			$sendto_checktype = $checktypes[$config['address_check']['delivery_address']];
 			if ($sendto_checktype == 'PE' && $ab_sendto['countries_iso_code_2'] != 'DE') {
 				// fall back to basic check if address is not in Germany
 				$sendto_checktype = 'BA';

@@ -187,6 +187,7 @@ class payone_cc extends PayonePayment {
         
     $payment_smarty->assign('payonecss', DIR_WS_EXTERNAL.'payone/css/payone.css');
     $payment_smarty->caching = 0;
+    $payment_smarty->assign('cardholder', encode_htmlspecialchars(trim((isset($_SESSION['customer_first_name']) ? $_SESSION['customer_first_name'] : '').' '.(isset($_SESSION['customer_last_name']) ? $_SESSION['customer_last_name'] : '')), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)));
     $module_form = $payment_smarty->fetch('checkout_payone_cc_form.html');
 		
 		return $module_form;

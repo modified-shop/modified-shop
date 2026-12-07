@@ -237,6 +237,184 @@ class micropayment_helper
         xtc_db_query($query);
     }
 
+    // one holder per order, for notifications and the removal of unpaid orders; own connection:
+    // a second lock frees the session lock before MySQL 5.7.5, and the lock ends with the request
+    static function lockOrder($orderId, $timeout)
+    {
+        if (!is_object(xtc_db_connect(DB_SERVER, DB_SERVER_USERNAME, DB_SERVER_PASSWORD, DB_DATABASE, 'micropayment_lock_link', false))) {
+            return false;
+        }
+
+        // named locks are server wide, the name carries the database
+        $lock_query = xtc_db_query("SELECT GET_LOCK('".xtc_db_input('MODmcp_'.md5(DB_DATABASE.'|micropayment_orders').'_'.(int)$orderId)."', ".(int)$timeout.") AS order_lock", 'micropayment_lock_link');
+        $lock = xtc_db_fetch_array($lock_query);
+        if (!is_array($lock) || $lock['order_lock'] != '1') {
+            self::unlockOrder();
+            return false;
+        }
+
+        return true;
+    }
+
+    static function unlockOrder()
+    {
+        global $micropayment_lock_link;
+        if (isset($micropayment_lock_link)) {
+            xtc_db_close('micropayment_lock_link');
+            $micropayment_lock_link = null;
+        }
+    }
+
+    // New reservations use 2. Existing unconfirmed attempts use 0 and completed events use 1.
+    const EVENT_PENDING = 2;
+
+    static function eventQuery($sql, &$info = null)
+    {
+        $result = xtc_db_query($sql, 'db_link', $info);
+        if ($result === false) {
+            throw new Exception('Micropayment database query failed');
+        }
+        return $result;
+    }
+
+    static function eventRow($sql)
+    {
+        $query = self::eventQuery($sql);
+        $row = xtc_db_fetch_array($query);
+        return is_array($row) ? $row : false;
+    }
+
+    static function eventQuote($value)
+    {
+        return "'".xtc_db_input((string)$value)."'";
+    }
+
+    static function requireEventSchema()
+    {
+        $probe = "SHOW COLUMNS FROM micropayment_log LIKE 'processed'";
+        if (self::eventRow($probe) === false) {
+            // Different order locks can race to add the column. Its presence decides.
+            $info = null;
+            xtc_db_query("ALTER TABLE micropayment_log ADD processed TINYINT(1) NOT NULL DEFAULT 0", 'db_link', $info);
+            if (self::eventRow($probe) === false) {
+                throw new Exception('Micropayment processed column is unavailable');
+            }
+        }
+    }
+
+    static function eventOrder($order_id, $customer_id = null, $age = null)
+    {
+        $where = "o.orders_id = ".(int)$order_id;
+        if ($customer_id !== null) {
+            $where .= " AND o.customers_id = ".(int)$customer_id;
+        }
+        if ($age !== null) {
+            $where .= " AND p.createdon <= DATE_SUB(NOW(), INTERVAL ".(int)$age." DAY)";
+        }
+        return self::eventRow("SELECT o.orders_status, o.payment_class, p.payment_method
+                               FROM ".TABLE_ORDERS." o LEFT JOIN micropayment_orders p ON p.order_id = o.orders_id
+                              WHERE ".$where);
+    }
+
+    static function isPaymentClass($payment_class)
+    {
+        return in_array($payment_class, array('mcp_creditcard', 'mcp_debit', 'mcp_ebank2pay', 'mcp_sofort',
+                                              'mcp_giropay', 'mcp_paypal', 'mcp_paysafecard', 'mcp_prepay'), true);
+    }
+
+    static function pendingEvent($order_id)
+    {
+        return self::eventRow("SELECT id FROM micropayment_log WHERE order_id = ".(int)$order_id."
+                               AND processed = ".self::EVENT_PENDING." ORDER BY id LIMIT 1");
+    }
+
+    static function matchingEvent($order_id, $function, $auth, $amount, $processed)
+    {
+        return self::eventRow("SELECT id FROM micropayment_log WHERE order_id = ".(int)$order_id."
+                               AND `function` = ".self::eventQuote($function)."
+                               AND BINARY auth = ".self::eventQuote($auth)." AND amount = ".(int)$amount."
+                               AND processed = ".(int)$processed." ORDER BY id DESC LIMIT 1");
+    }
+
+    static function reserveEvent($order_id, $function, $auth, $amount)
+    {
+        self::eventQuery("INSERT INTO micropayment_log (order_id, auth, amount, `function`, processed)
+                           VALUES (".(int)$order_id.", ".self::eventQuote($auth).", ".(int)$amount.",
+                                  ".self::eventQuote($function).", ".self::EVENT_PENDING.")", $info);
+        $event_id = (int)$info['insert_id'];
+        if ($info['affected_rows'] != 1 || $event_id < 1
+            || self::eventRow("SELECT id FROM micropayment_log WHERE id = ".$event_id." AND processed = ".self::EVENT_PENDING) === false) {
+            throw new Exception('Micropayment event could not be reserved for order '.(int)$order_id);
+        }
+        return $event_id;
+    }
+
+    static function finishEvent($event_id)
+    {
+        $info = null;
+        $event_id = (int)$event_id;
+        $result = xtc_db_query("UPDATE micropayment_log SET processed = 1 WHERE id = ".$event_id."
+                                AND processed = ".self::EVENT_PENDING, 'db_link', $info);
+        if (($result === false || $info['affected_rows'] != 1)
+            && self::eventRow("SELECT id FROM micropayment_log WHERE id = ".$event_id." AND processed = 1") === false) {
+            throw new Exception('Micropayment event could not be marked as processed');
+        }
+    }
+
+    static function reconciliationError($order_id, $event_id)
+    {
+        return new Exception('Order '.(int)$order_id.', event '.(int)$event_id.' requires reconciliation');
+    }
+
+    static function removableEventState($order_id, $allowed)
+    {
+        self::requireEventSchema();
+        if (self::pendingEvent($order_id) !== false) {
+            return false;
+        }
+        $last = self::eventRow("SELECT `function` FROM micropayment_log WHERE order_id = ".(int)$order_id."
+                                 ORDER BY created DESC, id DESC LIMIT 1");
+        return $last !== false && in_array($last['function'], $allowed, true);
+    }
+
+    static function removePaymentOrder($order_id, $payment_class, $clear_mapping, $event_id = null)
+    {
+        if ($event_id === null) {
+            $event_id = self::reserveEvent($order_id, 'cleanup', '', 0);
+        }
+        try {
+            $order = self::eventOrder($order_id);
+            if ($order === false || $order['payment_class'] !== $payment_class || $order['payment_method'] !== $payment_class) {
+                throw new Exception('Micropayment order assignment changed');
+            }
+            require_once(DIR_FS_INC.'xtc_remove_order.inc.php');
+            if (xtc_remove_order($order_id, STOCK_LIMITED == 'true' ? 'on' : false, true, true) === false
+                || self::eventOrder($order_id) !== false) {
+                throw new Exception('Micropayment order removal failed');
+            }
+
+            // The core removal can return after a failed dependent DELETE on older databases.
+            $order_tables = array(TABLE_ORDERS_PRODUCTS, TABLE_ORDERS_PRODUCTS_ATTRIBUTES, TABLE_ORDERS_STATUS_HISTORY,
+                                  TABLE_ORDERS_TOTAL, TABLE_ORDERS_PRODUCTS_DOWNLOAD, TABLE_ORDERS_BOOKINGS);
+            foreach ($order_tables as $table) {
+                if (self::eventRow("SELECT orders_id FROM ".$table." WHERE orders_id = ".(int)$order_id." LIMIT 1") !== false) {
+                    throw new Exception('Micropayment order removal is incomplete');
+                }
+            }
+            if (self::eventRow("SELECT order_id FROM ".TABLE_COUPON_GV_QUEUE." WHERE order_id = ".(int)$order_id." LIMIT 1") !== false) {
+                throw new Exception('Micropayment order removal is incomplete');
+            }
+
+            if ($clear_mapping) {
+                self::eventQuery("DELETE FROM micropayment_orders WHERE order_id = ".(int)$order_id);
+                self::eventQuery("DELETE FROM micropayment_log WHERE order_id = ".(int)$order_id." AND id <> ".(int)$event_id);
+            }
+            self::finishEvent($event_id);
+        } catch (Exception $error) {
+            throw self::reconciliationError($order_id, $event_id);
+        }
+    }
+
     function getLastEventFromMicropaymentLog($orderId)
     {
         $event = xtc_db_query(sprintf('SELECT `function` FROM `micropayment_log` WHERE `order_id` = "%s" ORDER BY `created` DESC, `id` DESC LIMIT 1',xtc_db_prepare_input($orderId)));
@@ -244,9 +422,9 @@ class micropayment_helper
 
         if(is_array($event) && isset($event['function'])) {
             return $event['function'];
-        } else {
-            return null;
         }
+
+        return null;
     }
 
 }

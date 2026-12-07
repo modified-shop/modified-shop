@@ -64,112 +64,173 @@ class tax_eu
 
   function update() {
     global $messageStack;
-    
-    // include needed classes
-    require_once (DIR_FS_CATALOG.DIR_WS_CLASSES.'modified_api.php');
 
-    modified_api::reset();
-    $tax_rates_array = modified_api::request('modified/tax/');
+    require_once(DIR_FS_INC.'get_tax_eu_rates.inc.php');
 
-    if (count($tax_rates_array) > 0) {
-      $countries_array = array();
-      $countries_query = xtc_db_query("SELECT countries_id,
-                                              countries_iso_code_2
-                                         FROM ".TABLE_COUNTRIES."
-                                     ORDER BY countries_name");
-      while ($countries = xtc_db_fetch_array($countries_query)) {
-        $countries_array[$countries['countries_iso_code_2']] = $countries['countries_id'];
+    if (!$this->update_rates($this->additional_countries, true)) {
+      if (defined('MODULE_TAX_EU_ERROR_API')) {
+        $messageStack->add_session(MODULE_TAX_EU_ERROR_API);
       }
-      
-      $geo_zones_array = array();
-      if (defined('MODULE_TAX_EU_GEO_ZONES')) {
-        $geozones = preg_split("/[:,]/", MODULE_TAX_EU_GEO_ZONES); 
-        for ($i=0, $n=count($geozones); $i<$n; $i+=2) {
-          $geo_zones_array[$geozones[$i]] = $geozones[$i+1];
-        }    
+
+      return false;
+    }
+  }
+
+  function update_rates($additional_countries, $remove_empty_rates) {
+    $api_rates = get_tax_eu_rates($complete);
+    if ($api_rates === false) {
+      return false;
+    }
+
+    $countries = tax_eu_db_ids(TABLE_COUNTRIES, 'countries_id', 'countries_iso_code_2');
+    $classes = tax_eu_db_ids(TABLE_TAX_CLASS, 'tax_class_id');
+    $zone_ids = tax_eu_db_ids(TABLE_GEO_ZONES, 'geo_zone_id');
+    if ($countries === false || $classes === false || $zone_ids === false) {
+      return false;
+    }
+
+    $zones = defined('MODULE_TAX_EU_GEO_ZONES') ? tax_eu_parse_geo_zones(MODULE_TAX_EU_GEO_ZONES) : array();
+    $original_zones = $zones;
+    $eel_class_id = defined('MODULE_TAX_EEL_TAX_CLASS_ID') ? tax_eu_positive_id(MODULE_TAX_EEL_TAX_CLASS_ID) : false;
+    foreach ($api_rates as $country => $rates) {
+      if (!isset($countries[$country])
+          || count(array_diff_key($rates, $classes)) > 0
+          || count(array_diff($rates, array(''))) == 0
+          )
+      {
+        $complete = false;
+        continue;
       }
-  
-      foreach ($tax_rates_array as $tax_rates_country) {
-        foreach ($tax_rates_country as $iso_code_2 => $tax_rates_info) {
-          
-          $action = 'update';
-          if (!isset($geo_zones_array[$iso_code_2])) {
-            $check_query = xtc_db_query("SELECT *
-                                           FROM ".TABLE_GEO_ZONES."
-                                          WHERE geo_zone_name LIKE ('%Steuerzone ".$iso_code_2."%')");
-            if (xtc_db_num_rows($check_query) == 0) {
-              $sql_data_array = array(
-                'geo_zone_name' => sprintf('DE::Steuerzone %s||EN::Tax zone %s', $iso_code_2, $iso_code_2),
-                'geo_zone_description' => sprintf('DE::Steuerzone %s||EN::Tax zone %s', $iso_code_2, $iso_code_2),
-                'date_added' => 'now()'
-              );
-              xtc_db_perform(TABLE_GEO_ZONES, $sql_data_array);
-              $geo_zones_array[$iso_code_2] = xtc_db_insert_id();
-              $action = 'insert';
-            } else {
-              $check = xtc_db_fetch_array($check_query);
-              $geo_zones_array[$iso_code_2] = $check['geo_zone_id'];
-            }
-          }
-          
-          xtc_db_query("UPDATE ".TABLE_ZONES_TO_GEO_ZONES."
-                           SET geo_zone_id = ".$geo_zones_array[$iso_code_2].",
-                               last_modified = now()
-                         WHERE zone_country_id = ".$countries_array[$iso_code_2]);
-          
-          if (isset($this->additional_countries[$iso_code_2])) {
-            foreach ($this->additional_countries[$iso_code_2] as $iso_code_2_additional) {
-              xtc_db_query("UPDATE ".TABLE_ZONES_TO_GEO_ZONES."
-                               SET geo_zone_id = ".$geo_zones_array[$iso_code_2].",
-                                   last_modified = now()
-                             WHERE zone_country_id = ".$countries_array[$iso_code_2_additional]);
-            }
-          }
-                                                  
-          foreach ($tax_rates_info as $tax_class_id => $tax_rate) {
-            $check_query = xtc_db_query("SELECT *
-                                           FROM ".TABLE_TAX_RATES."
-                                          WHERE tax_class_id = ".$tax_class_id."
-                                            AND tax_zone_id = ".$geo_zones_array[$iso_code_2]);
-            if (xtc_db_num_rows($check_query) == 0 && $tax_rate != '') {
-              $sql_data_array = array(
-                'tax_zone_id' => $geo_zones_array[$iso_code_2],
-                'tax_class_id' => $tax_class_id,
-                'tax_priority' => '1',
-                'tax_rate' => $tax_rate,
-                'tax_description' => sprintf('DE::MwSt. %s%%||EN::VAT %s%%', $tax_rate, $tax_rate),
-                'date_added' => 'now()'
-              );
-              xtc_db_perform(TABLE_TAX_RATES, $sql_data_array);
-            } else {
-              $check = xtc_db_fetch_array($check_query);
-              
-              if (isset($check['tax_rates_id'])) {       
-                if ($tax_rate != '') {
-                  xtc_db_query("UPDATE ".TABLE_TAX_RATES."
-                                   SET tax_rate = ".$tax_rate.",
-                                       tax_description = '".xtc_db_input(sprintf('DE::MwSt. %s%%||EN::VAT %s%%', $tax_rate, $tax_rate))."',
-                                       last_modified = now()
-                                 WHERE tax_rates_id = ".$check['tax_rates_id']);
-                } else {
-                  xtc_db_query("DELETE FROM ".TABLE_TAX_RATES." WHERE tax_rates_id = ".$check['tax_rates_id']);
-                }
-              }
-            }
+
+      $name = sprintf('DE::Steuerzone %s||EN::Tax zone %s', $country, $country);
+      $zone_id = isset($zones[$country], $zone_ids[$zones[$country]])
+        ? $zones[$country]
+        : tax_eu_find_zone($name, '%Steuerzone '.$country.'%');
+      if ($zone_id === false) {
+        $complete = false;
+        continue;
+      }
+
+      $country_ids = array($countries[$country]);
+      if (isset($additional_countries[$country])) {
+        foreach ($additional_countries[$country] as $additional_country) {
+          if (isset($countries[$additional_country])) {
+            $country_ids[] = $countries[$additional_country];
           }
         }
       }
-      
-      $configuration = array();
-      foreach ($geo_zones_array as $key => $val) {
-        $configuration[] = $key.':'.$val;
+
+      $sources = array();
+      foreach ($country_ids as $country_id) {
+        $source_zone_id = $this->plan_tax_zone($country_id, $zone_id, $rates, $remove_empty_rates, $eel_class_id);
+        if ($source_zone_id === false) {
+          $complete = false;
+          continue 2;
+        }
+        if ($source_zone_id !== null) {
+          $sources[$country_id] = $source_zone_id;
+        }
       }
-      xtc_db_query("UPDATE ".TABLE_CONFIGURATION." 
-                       SET configuration_value = '".implode(',', $configuration)."'
-                     WHERE configuration_key = 'MODULE_TAX_EU_GEO_ZONES'");    
-    } else {
-      $messageStack->add_session(MODULE_TAX_EU_ERROR_API);
+
+      if ($zone_id === 0) {
+        $zone_id = tax_eu_create_zone($name, $name);
+        if ($zone_id === false) {
+          $complete = false;
+          continue;
+        }
+      }
+
+      foreach ($rates as $class_id => $rate) {
+        if (($rate !== '' || $remove_empty_rates)
+            && !tax_eu_save_rate($zone_id, $class_id, $rate, '1')
+            )
+        {
+          $complete = false;
+          continue 2;
+        }
+      }
+
+      foreach ($sources as $country_id => $source_zone_id) {
+        if (!$this->update_tax_zone($country_id, $zone_id, $source_zone_id)) {
+          $complete = false;
+          continue 2;
+        }
+      }
+
+      $zones[$country] = $zone_id;
     }
+
+    if ($zones !== $original_zones && !tax_eu_save_geo_zones('MODULE_TAX_EU_GEO_ZONES', $zones)) {
+      $complete = false;
+    }
+
+    return $complete;
+  }
+
+  function plan_tax_zone($country_id, $zone_id, $rates, $remove_empty_rates, $eel_class_id) {
+    $country_id = (int)$country_id;
+    $zone_id = (int)$zone_id;
+    $query = xtc_db_query("SELECT z2gz.geo_zone_id, z2gz.zone_id, gz.geo_zone_info, tr.tax_class_id, tr.tax_priority
+                           FROM ".TABLE_ZONES_TO_GEO_ZONES." z2gz
+                           JOIN ".TABLE_GEO_ZONES." gz ON gz.geo_zone_id = z2gz.geo_zone_id
+                      LEFT JOIN ".TABLE_TAX_RATES." tr ON tr.tax_zone_id = z2gz.geo_zone_id
+                          WHERE z2gz.zone_country_id = ".$country_id);
+    if ($query === false) {
+      return false;
+    }
+
+    $goods_zones = array();
+    $eel_zones = array();
+    $complete = true;
+    while ($row = xtc_db_fetch_array($query)) {
+      $assigned_zone_id = (int)$row['geo_zone_id'];
+      if ($assigned_zone_id === $zone_id) {
+        return null;
+      }
+
+      $class_id = (int)$row['tax_class_id'];
+      $has_goods = $class_id > 0;
+      if ($has_goods && ($class_id === $eel_class_id || (int)$row['tax_priority'] === 99)) {
+        $eel_zones[$assigned_zone_id] = true;
+        $has_goods = false;
+      }
+      if ($has_goods || (int)$row['geo_zone_info'] === 1) {
+        $goods_zones[$assigned_zone_id] = true;
+        if ($row['zone_id'] === null || (int)$row['zone_id'] !== 0
+            || ($has_goods && (!isset($rates[$class_id]) || ($rates[$class_id] === '' && !$remove_empty_rates)))
+            )
+        {
+          $complete = false;
+        }
+      }
+    }
+
+    if (!$complete || count($goods_zones) > 1 || count(array_intersect_key($goods_zones, $eel_zones)) > 0) {
+      return false;
+    }
+
+    return count($goods_zones) > 0 ? key($goods_zones) : 0;
+  }
+
+  function update_tax_zone($country_id, $zone_id, $source_zone_id) {
+    $country_id = (int)$country_id;
+    $zone_id = (int)$zone_id;
+    if ($source_zone_id !== 0) {
+      return xtc_db_query("UPDATE ".TABLE_ZONES_TO_GEO_ZONES."
+                               SET geo_zone_id = ".$zone_id.", last_modified = now()
+                             WHERE zone_country_id = ".$country_id."
+                               AND zone_id = 0
+                               AND geo_zone_id = ".(int)$source_zone_id) !== false;
+    }
+
+    $data = array(
+      'zone_country_id' => $country_id,
+      'zone_id' => '0',
+      'geo_zone_id' => $zone_id,
+      'date_added' => 'now()',
+    );
+
+    return xtc_db_perform(TABLE_ZONES_TO_GEO_ZONES, $data) !== false;
   }
 
   function install() {

@@ -12,6 +12,13 @@
 
 
 require('includes/application_top.php');
+require_once(DIR_FS_INC.'admin_write_guard.inc.php');
+admin_write_guard('paypal_module.php');
+  define('SECURITY_UPDATE_MODULE_PAGE', 'paypal_module.php');
+  if (isset($_GET['action']) && $_GET['action'] === 'security_module_review') {
+    require_once(DIR_FS_INC . 'security_module_schema.inc.php');
+    security_update_review_confirm();
+  }
 
 function get_module_info($module) {
   $module_info = array('code' => $module->code,
@@ -119,20 +126,86 @@ if (isset($_GET['action'])) {
       break;
 
     case 'update':
-      if (isset($_POST['config'])) {
-        if (isset($_POST['config']['thirdparty'])) {
+      $allowed_profile = array();
+      $allowed_wall = array();
+      $allowed_description = array();
+      $edited_module = (isset($_GET['module']) && is_string($_GET['module']) && in_array($_GET['module'], $payment_array, true))
+                       ? $_GET['module'] : '';
+      if ($edited_module != '') {
+        $code = strtoupper($edited_module);
+        $profile_fields = array(
+          'paypallink' => array('USE_ACCOUNT', 'SUCCESS'),
+          'paypalpluslink' => array('USE_ACCOUNT', 'SUCCESS'),
+          'paypalcart' => array('SHOW_PRODUCT'),
+          'paypal' => array('SAVE_PAYMENT', 'SHOW_CHECKOUT_BNPL'),
+          'paypalacdc' => array('SAVE_PAYMENT', 'EXTEND_CARDS'),
+          'paypalexpress' => array('SAVE_PAYMENT', 'SHOW_CART_BNPL', 'SHOW_PRODUCT', 'SHOW_PRODUCT_BNPL', 'SHOW_BOX_CART', 'SHOW_BOX_CART_BNPL'),
+          'paypalplus' => array('USE_TABS'),
+        );
+        if (isset($profile_fields[$edited_module])) {
+          foreach ($profile_fields[$edited_module] as $suffix) {
+            $allowed_profile[] = 'MODULE_PAYMENT_'.$code.'_'.$suffix;
+          }
+        }
+        $allowed_languages = xtc_get_languages();
+
+        if ($edited_module == 'paypal') {
+          $allowed_profile = array_merge($allowed_profile, array('PAYPAL_BUTTON_HEIGHT', 'PAYPAL_BUTTON_LAYOUT', 'PAYPAL_BUTTON_PRIMARY_COLOR', 'PAYPAL_BUTTON_SECONDARY_COLOR', 'PAYPAL_BUTTON_SHAPE'));
+        }
+
+        if ($edited_module == 'paypalapplepay') {
+          $allowed_profile = array_merge($allowed_profile, array('PAYPAL_COMPANY_LABEL'));
+        }
+
+        if (in_array($edited_module, $orders_v1_array, true)) {
+          foreach ($allowed_languages as $allowed_language) {
+            $allowed_profile[] = 'PAYPAL_'.$code.'_'.strtoupper($allowed_language['code']).'_PROFILE';
+          }
+        }
+        if ($edited_module == 'paypalplus' && defined('MODULE_PAYMENT_INSTALLED')) {
+          foreach (explode(';', check_installed_modules('MODULE_PAYMENT_INSTALLED', MODULE_PAYMENT_INSTALLED)) as $installed_file) {
+            $installed_name = substr($installed_file, 0, -4);
+            if ($installed_name != ''
+                && !in_array($installed_name, $payment_array, true)
+                && !in_array($installed_name, $payment_disallowed_array, true)
+                )
+            {
+              $allowed_wall[] = $installed_name;
+              foreach ($allowed_languages as $allowed_language) {
+                $allowed_description[] = strtoupper($installed_name.'_'.$allowed_language['code']);
+              }
+            }
+          }
+        }
+      }
+      if ($edited_module != '' && isset($_POST['configuration']) && is_array($_POST['configuration'])) {
+        require_once(DIR_FS_INC . 'security_module_schema.inc.php');
+        $_POST['configuration'] = security_update_check_activation($_POST['configuration'], $edited_module);
+      }
+      if (isset($_POST['config']) && is_array($_POST['config'])) {
+        if (isset($_POST['config']['thirdparty']) && is_array($_POST['config']['thirdparty'])) {
           $thirdparty = array();
+          $thirdparty_fields = 0;
           foreach ($_POST['config']['thirdparty'] as $key => $value) {
+            if (!in_array($key, $allowed_wall, true) || !in_array($value, array('0', '1'), true)) {
+              continue;
+            }
+            $thirdparty_fields++;
             if ($value == '1') {
               $thirdparty[] = $key;
             }
           }
+        }
+        if (isset($thirdparty_fields) && $thirdparty_fields > 0) {
           xtc_db_query("DELETE FROM " . TABLE_CONFIGURATION . " WHERE configuration_key = 'MODULE_PAYMENT_PAYPAL_PLUS_THIRDPARTY_PAYMENT'");
           xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value, last_modified) VALUES ('MODULE_PAYMENT_PAYPAL_PLUS_THIRDPARTY_PAYMENT', '" . xtc_db_input(implode(';', $thirdparty)) . "', NOW())");
         }
-        if (isset($_POST['config']['description'])) {
+        if (isset($_POST['config']['description']) && is_array($_POST['config']['description'])) {
           $sql_data_array = array();
           foreach ($_POST['config']['description'] as $key => $value) {
+            if (!in_array($key, $allowed_description, true) || !is_scalar($value)) {
+              continue;
+            }
             if ($value != '') {
               $sql_data_array[] = array(
                 'config_key' => $key,
@@ -144,9 +217,12 @@ if (isset($_GET['action'])) {
           }
           $paypal->save_config($sql_data_array);
         }
-        if (isset($_POST['config']['profile'])) {
+        if (isset($_POST['config']['profile']) && is_array($_POST['config']['profile'])) {
           $sql_data_array = array();
           foreach ($_POST['config']['profile'] as $key => $value) {
+            if (!in_array($key, $allowed_profile, true) || !is_scalar($value)) {
+              continue;
+            }
             $sql_data_array[] = array(
               'config_key' => $key,
               'config_value' => ((preg_replace('/[^0-9,.]/', '', $value) == $value) ? str_replace(',', '.', $value) : $value),
@@ -155,9 +231,33 @@ if (isset($_GET['action'])) {
           $paypal->save_config($sql_data_array);
         }
       }
-      if (isset($_POST['configuration']) && count($_POST['configuration']) > 0) {
+      if ($edited_module != '' && isset($_POST['configuration']) && is_array($_POST['configuration']) && count($_POST['configuration']) > 0) {
+        include_once(DIR_FS_LANGUAGES.$_SESSION['language'].'/modules/payment/'.$edited_module.'.php');
+        require_once(DIR_FS_CATALOG.'includes/modules/payment/'.$edited_module.'.php');
+        $module = new $edited_module();
+        $module_keys = method_exists($module, 'keys') ? (array)$module->keys() : array();
+        foreach ($module_keys as $position => $module_key) {
+          if (strpos($module_key, '_ZONE') !== false) {
+            unset($module_keys[$position]);
+          }
+        }
+
+        if (in_array($module->code, $fixed_zones_modules_array)
+            && isset($module->allowed_zones) && is_array($module->allowed_zones))
+        {
+          foreach ($module_keys as $position => $module_key) {
+            if (strpos($module_key, '_ALLOWED') !== false) {
+              unset($module_keys[$position]);
+            }
+          }
+        }
+
         foreach ($_POST['configuration'] as $key => $value) {
-          xtc_db_query("UPDATE " . TABLE_CONFIGURATION . " SET configuration_value='" . xtc_db_input($value) . "', last_modified = NOW() WHERE configuration_key='" . $key . "'");
+          if (!in_array($key, $module_keys, true)) {
+            continue;
+          }
+          $value = is_array($value) ? implode(',', $value) : $value;
+          xtc_db_query("UPDATE " . TABLE_CONFIGURATION . " SET configuration_value='" . xtc_db_input($value) . "', last_modified = NOW() WHERE configuration_key='" . xtc_db_input($key) . "'");
         }
       }
       xtc_redirect(xtc_href_link(basename($PHP_SELF)));
@@ -168,7 +268,9 @@ if (isset($_GET['action'])) {
         include_once(DIR_FS_LANGUAGES.$_SESSION['language'].'/modules/payment/'.$_GET['module'].'.php');
         require_once(DIR_FS_CATALOG.'includes/modules/payment/'.$_GET['module'].'.php');
         $module = new $_GET['module']();
-        $module->install();
+        require_once(DIR_FS_INC . 'security_module_schema.inc.php');
+            security_update_check_install(get_class($module));
+            $module->install();
         
         $installed_modules = explode(';', MODULE_PAYMENT_INSTALLED);
         if (!in_array($_GET['module'].'.php', $installed_modules)) {
@@ -287,7 +389,11 @@ require (DIR_WS_INCLUDES.'head.php');
                             echo implode(', ', $module->allowed_zones);
                           } else {
                             if ($value['set_function']) {
-                              eval('echo ' . $value['set_function'] . "'" . $value['value'] . "', '" . $key . "');");
+                              $set_field = xtc_call_set_function($value['set_function'], $value['value'], $key);
+                              if ($set_field === false) {
+                                $set_field = xtc_draw_input_field('configuration[' . $key . ']', $value['value'], "style=\"width: 300px;\"").xtc_get_cfg_function_notice($value['set_function']);
+                              }
+                              echo $set_field;
                             } else {
                               echo xtc_draw_input_field('configuration[' . $key . ']', $value['value'], 'style="width: 300px;"');
                             }

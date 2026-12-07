@@ -49,18 +49,22 @@
       {
           global $messageStack;
           
-          if (isset($_POST) && count($_POST) > 0) {
+          $product_selection = (!isset($_GET['subaction'])
+              || !in_array($_GET['subaction'], array('im_update', 'im_install'), true));
+          if ($product_selection && !empty($_POST)) {
             if (isset($_POST['pageformats'])) {
+              $pageformats = $this->normalizeIntegerArray($_POST['pageformats']);
               xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
-                               SET configuration_value = '".implode(',', $_POST['pageformats'])."'
+                               SET configuration_value = '".xtc_db_input(implode(',', $pageformats))."'
                              WHERE configuration_key = 'MODULE_INTERNETMARKE_PAGEFORMATS'");
             }
             
             xtc_db_query("UPDATE `internetmarke` SET SEL = 0");
-            if (isset($_POST['price'])) {
+            $prices = $this->normalizeIntegerArray(isset($_POST['price']) ? $_POST['price'] : array());
+            if (count($prices) > 0) {
                xtc_db_query("UPDATE `internetmarke`
                                 SET SEL = 1
-                              WHERE PROID IN (".implode(',', $_POST['price']).")");
+                              WHERE PROID IN (".implode(',', $prices).")");
              
             }
           }
@@ -200,6 +204,30 @@
           xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value, configuration_group_id, sort_order, date_added) VALUES ('MODULE_INTERNETMARKE_PLZ', '',  '6', '1', now())");
           xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value, configuration_group_id, sort_order, date_added) VALUES ('MODULE_INTERNETMARKE_CITY', '',  '6', '1', now())");
           $this->install_db();
+      }
+
+      function normalizeIntegerArray($values)
+      {
+          $result = array();
+          if (!is_array($values)) {
+            return $result;
+          }
+
+          foreach ($values as $value) {
+            if (is_int($value)) {
+              $value = (int)$value;
+            } elseif (is_string($value) && ctype_digit($value)) {
+              $value = (int)$value;
+            } else {
+              continue;
+            }
+
+            if ($value > 0) {
+              $result[$value] = $value;
+            }
+          }
+
+          return array_values($result);
       }
 
       function remove()
