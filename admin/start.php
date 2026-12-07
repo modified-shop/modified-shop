@@ -29,6 +29,11 @@ require_once (DIR_FS_CATALOG.DIR_WS_CLASSES.'modified_api.php');
 modified_api::reset();
 $response = modified_api::request('modified/start/'.$_SESSION['language_code']);
 
+$start_content = '';
+if (is_array($response) && isset($response['content'])) {
+  $start_content = filter_external_html($response['content'], 'UTF-8', false, '.admincol_right');
+}
+
 $currencies = new currencies();
 
 $time_last_click = 900;
@@ -162,7 +167,7 @@ require (DIR_WS_INCLUDES.'head.php');
       <td class="boxCenter" style="border:0;background:#fff;">
         <div class="admin_container cf">
  
-          <div class="<?php echo ((is_array($response) && isset($response['content'])) ? 'admincol_left' : 'admincol_full'); ?>">
+          <div class="<?php echo (($start_content != '') ? 'admincol_left' : 'admincol_full'); ?>">
             <div class="csstabs">
 
               <?php
@@ -382,8 +387,12 @@ require (DIR_WS_INCLUDES.'head.php');
                   if (xtc_db_num_rows($news_query) > 0) {
                     $i = 0;
                     while ($news = xtc_db_fetch_array($news_query)) {
+                      $news['news_text'] = (string)$news['news_text'];
                       $pagebreak = strpos($news['news_text'], '<tt class="bbc_tt"></tt>');
-                      $news['news_text'] = str_replace('src="http://', 'src="https://', $news['news_text']);
+                      if ($pagebreak !== false) {
+                        $news['news_text'] = substr($news['news_text'], 0, $pagebreak);
+                      }
+                      $news_link = filter_external_url((string)$news['news_link'], array('http', 'https'), true);
                       ?>
                       <div class="blog_title">
                         <div class="blog_header"><?php echo $news['news_title']; ?></div>
@@ -412,8 +421,9 @@ require (DIR_WS_INCLUDES.'head.php');
           </div>
           
           <?php 
-            if (is_array($response) && isset($response['content'])) {
-              echo '<div class="admincol_right">'.$response['content'].'</div>';
+            if ($start_content != '') {
+              // the delivered style rules only apply inside this box, the inner box keeps the content from widening or leaving it
+              echo '<div class="admincol_right"><div style="width:0;min-width:100%;position:relative;overflow:hidden;">'.$start_content.'</div></div>';
             }
           ?>
                     

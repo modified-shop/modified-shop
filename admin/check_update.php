@@ -175,6 +175,9 @@ require (DIR_WS_INCLUDES.'head.php');
                     </tr>
                     <?php
                     foreach ($modules as $module => $data) {
+                      if (!is_array($data) || !preg_match('/^[A-Za-z0-9_]+$/D', (string)$module)) {
+                        continue;
+                      }
                       if (!isset($data['path']) || is_file(DIR_FS_CATALOG.$data['path'])) {
                         $data['module'] = $module;
                 

@@ -81,7 +81,7 @@ require (DIR_WS_INCLUDES.'head.php');
             if (xtc_db_num_rows($news_query) > 0) {
               $i = 0;
               while ($news = xtc_db_fetch_array($news_query)) {
-                $news['news_text'] = str_replace('src="http://', 'src="https://', $news['news_text']);
+                $news_link = filter_external_url((string)$news['news_link'], array('http', 'https'), true);
                 ?>
                 <div class="blog_title<?php echo (($i == 0) ? ' active' : ''); ?>">
                   <div class="blog_header"><?php echo $news['news_title']; ?></div>

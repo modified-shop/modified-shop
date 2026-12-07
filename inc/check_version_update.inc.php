@@ -76,15 +76,27 @@
       modified_api::reset();
       $modules_data = modified_api::request('modified/version/modules/');
       
+      if (!is_array($modules_data)) {
+        $modules_data = array();
+      }
+
       foreach ($modules_data as $heading => $modules) {
+        $heading = strip_tags((string)$heading);
+        if (!is_array($modules) || $heading == '' || $heading == 'Shop') {
+          continue;
+        }
+
         foreach ($modules as $module => $data) {
-          $data['path'] = str_replace('DIR_ADMIN/', DIR_ADMIN, $data['path']);
-          if (isset($data['path2'])) {
-            $data['path'] = str_replace('DIR_ADMIN/', DIR_ADMIN, $data['path2']);
-            if (isset($data['class2'])) {
-              $data['class'] = $data['class2'];
-            }
+          $data = check_version_update_module($data);
+          if ($data === false
+              || !preg_match('/^[A-Za-z0-9_]+$/D', (string)$module)
+              || in_array((string)$module, array('shop', 'db'), true)
+              )
+          {
+            continue;
           }
+
+          $data['path'] = str_replace('DIR_ADMIN/', DIR_ADMIN, $data['path']);
           $data['lang'] = str_replace('DIR_LANG', $_SESSION['language'], $data['lang']);
           
           $details[$heading][$module] = $data;
@@ -103,7 +115,7 @@
               }
   
               if ($data['regex'] != '') {
-                $details[$heading][$module]['shop'] = preg_replace($data['regex'], '', $details[$heading][$module]['shop']);
+                $details[$heading][$module]['shop'] = (string)@preg_replace($data['regex'], '', $details[$heading][$module]['shop']);
               }
             
               $check_query = xtc_db_query("SELECT *
