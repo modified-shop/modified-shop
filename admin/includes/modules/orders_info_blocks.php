@@ -219,7 +219,7 @@
         }
         echo '            </td>'.PHP_EOL;
         echo '            <td class="dataTableContent" valign="top">';
-        echo ($order->products[$i]['model'] != '') ? $order->products[$i]['model'] : '<br />';
+        echo ($order->products[$i]['model'] != '') ? encode_order_model_number($order->products[$i]['model'], $order->products[$i]['opid']) : '<br />';
         // attribute models
         $attr_model_delimiter = defined('ATTRIBUTE_MODEL_DELIMITER') ? ATTRIBUTE_MODEL_DELIMITER : '<br />';
         if ($attr_count > 0) {
@@ -228,7 +228,7 @@
             if ($model == '') {
               $model = xtc_get_attributes_model($order->products[$i]['id'], $order->products[$i]['attributes'][$j]['value'],$order->products[$i]['attributes'][$j]['option'], $lang);
             }
-            echo (($model != '') ? $attr_model_delimiter . $model : '<br />');
+            echo (($model != '') ? $attr_model_delimiter . encode_model_number($model) : '<br />');
           }
         }
         echo '&nbsp;</td>'.PHP_EOL;

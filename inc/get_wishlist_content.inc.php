@@ -12,6 +12,8 @@
 
   function get_wishlist_content() {
     global $main, $xtPrice, $product, $PHP_SELF;
+
+    require_once(DIR_FS_INC.'encode_model_number.inc.php');
     
     $module_data = array();
     $attributes_exists = false;
