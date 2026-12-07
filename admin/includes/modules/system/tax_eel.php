@@ -143,7 +143,7 @@ class tax_eel {
         continue;
       }
 
-      if (xtc_db_num_rows($query) == 0 && !$configured_zone) {
+      if (xtc_db_num_rows($query) == 0) {
         $data = array(
           'zone_country_id' => $countries[$country],
           'zone_id' => '0',
