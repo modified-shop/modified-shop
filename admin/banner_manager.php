@@ -647,7 +647,7 @@
                           </td>
                           <td class="dataTableContent txta-c"><?php echo $banners['banners_sort']; ?></td>
                           <td class="dataTableContent"><?php echo $banners['banners_title']; ?></td>
-                          <td class="dataTableContent txta-c"><?php echo $banners['banners_group']; ?></td>
+                          <td class="dataTableContent txta-c"><?php echo encode_htmlspecialchars($banners['banners_group']); ?></td>
                           <td class="dataTableContent txta-r"><?php echo $banners_shown . ' / ' . $banners_clicked; ?></td>
                           <td class="dataTableContent txta-c">
                             <?php                                      
