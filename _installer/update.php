@@ -524,7 +524,21 @@
           } else {
             $_GET['file'] = $_SESSION['restore']['restore_file'];
           }
-          
+
+          // Replace the previous database's update state only when the checked restore starts importing.
+          if ($action === 'restoredb' && ($_SESSION['restore']['aufruf'] ?? null) === 0
+              && isset($_SESSION['restore']['file']) && is_file($_SESSION['restore']['file'])
+              && is_readable($_SESSION['restore']['file']) && !is_link($_SESSION['restore']['file'])) {
+            $sql_update = $_SESSION['installer_sql_update'] ?? array();
+            if (isset($sql_update['sql_queue'], $sql_update['sql_hash'])
+                && !is_link($sql_update['sql_queue']) && is_file($sql_update['sql_queue'])
+                && @hash_file('sha256', $sql_update['sql_queue']) === $sql_update['sql_hash']) {
+              @unlink($sql_update['sql_queue']);
+            }
+            unset($_SESSION['installer_sql_update'], $_SESSION['db_update'], $_SESSION['visited']['sql_update'],
+                  $_SESSION['visited']['system_updates'], $_SESSION['visited']['updatenow']);
+          }
+
           include (DIR_FS_CATALOG.DIR_ADMIN.'includes/db_actions.php');
           
           $javascript = '
