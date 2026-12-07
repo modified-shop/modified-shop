@@ -98,19 +98,6 @@ if (isset($_GET['action']) && $_GET['action'] == 'process') {
     $messageStack->add('gv_send', ERROR_ENTRY_AMOUNT_CHECK);
     $_GET['action'] = 'send';
   } else {
-    xtc_db_query("UPDATE ".TABLE_COUPON_GV_CUSTOMER." 
-                     SET amount = '".xtc_db_input($new_amount)."' 
-                   WHERE customer_id = '".(int)$_SESSION['customer_id']."'");
-    
-    $sql_data_array = array(
-      'coupon_type' => 'G',
-      'coupon_code' => $gv_code,
-      'date_created' => 'now()',
-      'coupon_amount' => $xtPrice->xtcRemoveCurr($gv_amount)
-    );
-    xtc_db_perform(TABLE_COUPONS, $sql_data_array);
-    $insert_id = xtc_db_insert_id();
-
     $sql_data_array = array(
       'coupon_id' => $insert_id,
       'customer_id_sent' => $_SESSION['customer_id'],

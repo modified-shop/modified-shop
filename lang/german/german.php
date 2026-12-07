@@ -486,6 +486,7 @@ define('TEXT_COUPON_HELP_CATEGORIES', 'Kategorie Einschr&auml;nkung');
 define('TEXT_COUPON_HELP_PRODUCTS', 'Artikel Einschr&auml;nkung');
 define('TEXT_COUPON_HELP_MANUFACTURERS', 'Hersteller Einschr&auml;nkung');
 define('ERROR_ENTRY_AMOUNT_CHECK', 'Ung&uuml;ltiger Gutscheinbetrag');
+define('ERROR_GV_SEND_BOOKING', 'Der Gutschein konnte nicht gebucht werden. Bitte versuchen Sie es sp&auml;ter erneut.');
 define('ERROR_ENTRY_EMAIL_ADDRESS_CHECK', 'Ung&uuml;ltige E-Mail-Adresse');
 define('TEXT_COUPON_PRODUCTS_RESTRICT', 'Der Coupon ist auf eine Auswahl an Artikeln beschr&auml;nkt.');
 define('TEXT_COUPON_CATEGORIES_RESTRICT', 'Der Coupon ist auf eine Auswahl an Kategorien beschr&auml;nkt.');

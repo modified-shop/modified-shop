@@ -253,6 +253,7 @@
     try {
       $result = mysqli_query(${$link}, $query);
     } catch (Exception $ex) {
+      $query_info = array('success' => false, 'affected_rows' => -1, 'insert_id' => 0);
       xtc_db_error($query, mysqli_errno(${$link}), mysqli_error(${$link}));
       return false;
     }

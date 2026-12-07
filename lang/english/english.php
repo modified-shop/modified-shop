@@ -486,6 +486,7 @@ define('TEXT_COUPON_HELP_CATEGORIES', 'Category Restrictions');
 define('TEXT_COUPON_HELP_PRODUCTS', 'Product Restrictions');
 define('TEXT_COUPON_HELP_MANUFACTURERS', 'Manufacturers Restrictions');
 define('ERROR_ENTRY_AMOUNT_CHECK', 'Invalid amount');
+define('ERROR_GV_SEND_BOOKING', 'The voucher could not be booked. Please try again later.');
 define('ERROR_ENTRY_EMAIL_ADDRESS_CHECK', 'Invalid e-mail address');
 define('TEXT_COUPON_PRODUCTS_RESTRICT', 'Your voucher/coupon is limited to some products.');
 define('TEXT_COUPON_CATEGORIES_RESTRICT', 'Your voucher/coupon is limited to some categories.');
