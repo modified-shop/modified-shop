@@ -204,10 +204,17 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
   }
 } elseif ($checkout_nonce != '') {
   $check_query = xtc_db_query("SELECT orders_id,
+                                      orders_status,
                                       orders_date_finished
                                  FROM ".TABLE_ORDERS."
                                 WHERE customers_id = '".(int)$_SESSION['customer_id']."'
                                   AND orders_ident_key = '".xtc_db_input($checkout_nonce)."'");
+
+  // without an answer the key may have its order already, the payment module must not start on it
+  if ($check_query === false) {
+    session_abort();
+    xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=running', 'SSL'));
+  }
   $check = ((xtc_db_num_rows($check_query) > 0) ? xtc_db_fetch_array($check_query) : false);
 
   // this attempt has its order, and only a completed checkout is reported
@@ -217,6 +224,10 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
     session_abort();
 
     if (!xtc_not_null($check['orders_date_finished'])) {
+      // a stopped attempt keeps its key, a new one starts on the payment page
+      if ($check['orders_status'] == '0') {
+        xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=not_completed', 'SSL'));
+      }
       xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=running', 'SSL'));
     }
 
@@ -392,22 +403,27 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
   // the order is held until the request ends, also while the payment module asks for the money; nothing is booked
   // for an order this request cannot hold
   if (xtc_order_lock($insert_id, CHECKOUT_LOCK_TIMEOUT) !== true) {
-    // so far its row is all there is of it, and only this row may go
-    $delete_info = null;
-    xtc_db_query("DELETE FROM ".TABLE_ORDERS."
-                        WHERE orders_id = '".(int)$insert_id."'
-                          AND customers_id = '".(int)$_SESSION['customer_id']."'
-                          ".(($checkout_nonce != '') ? "AND orders_ident_key = '".xtc_db_input($checkout_nonce)."'" : ''), 'db_link', $delete_info);
-    session_abort();
-
-    // a row that stays carries the key of this attempt and would answer every repeat as running;
-    // the next attempt gets a key of its own, if the session can be saved
-    if (!is_array($delete_info) || $delete_info['success'] !== true || $delete_info['affected_rows'] != 1) {
-      xtc_session_start();
-      $_SESSION['payment_nonce'] = md5(uniqid((string)rand(), true));
+    // so far its row is all there is of it; the row stays as the stopped attempt, its key keeps a repeated
+    // submission from starting the payment module again, and status 0 keeps it out of the customer account
+    $stop_info = null;
+    xtc_db_query("UPDATE ".TABLE_ORDERS."
+                     SET orders_status = '0',
+                         last_modified = now()
+                   WHERE orders_id = '".(int)$insert_id."'
+                     AND customers_id = '".(int)$_SESSION['customer_id']."'
+                     ".(($checkout_nonce != '') ? "AND orders_ident_key = '".xtc_db_input($checkout_nonce)."'" : ''), 'db_link', $stop_info);
+    // the payment module may have started the payment at its provider already, the note tells the shop
+    if (is_array($stop_info) && $stop_info['success'] === true && $stop_info['affected_rows'] == 1) {
+      $sql_data_array = array(
+        'orders_id' => $insert_id,
+        'orders_status_id' => 0,
+        'date_added' => 'now()',
+        'customer_notified' => 0,
+        'comments' => TEXT_CHECKOUT_STOPPED_LOCK,
+      );
+      xtc_db_perform(TABLE_ORDERS_STATUS_HISTORY, $sql_data_array);
     }
-
-    // the payment module may have started the payment at its provider already
+    session_abort();
     xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=not_completed', 'SSL'));
   }
   // it carries the key of the attempt, a repeated attempt finds it without the lock of the attempt, which old servers
