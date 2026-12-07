@@ -2948,7 +2948,8 @@ function SendLog ()
 
 //--------------------------------------------------------------
 
-  // same cleaning as the admin inputfilter, whose class clashes by name with class.inputfilter.php
+  // the filter of the admin inputfilter, whose class clashes by name with class.inputfilter.php;
+  // in its keep variant, so a value without active content is stored as CAO sent it
   function cao_remove_active_content($key, $value) {
     global $LoggingManager;
     static $logged = false;
@@ -2974,13 +2975,19 @@ function SendLog ()
         // like the admin: numbers keep their spelling and do not get longer than sent
         $clean = xtc_remove_active_content_number($value, $removed, true);
         break;
-      case 'products_vpe_name':
-        // CAO looks the unit up by this name, so it must not outgrow its column
-        $clean = xtc_remove_active_content_keep($value, $removed, true);
+      case 'products_description':
+      case 'products_short_description':
+      case 'categories_description':
+        // longer than sent only where the cleaner closes a tag left open
+        $clean = xtc_remove_active_content_keep($value, $removed);
+        // a TEXT column takes 65535 bytes: rather without the tags than cut off at its end
+        if (strlen($clean) > 65535 && strlen($clean) > strlen($value)) {
+          $clean = xtc_remove_active_content_keep($value, $removed, true);
+        }
         break;
       default:
-        // texts come after encode_request(), the cleaning writes references as characters of the stored charset
-        $clean = xtc_remove_active_content($value, $removed);
+        // names, headings and the unit CAO looks up by name: never longer than sent
+        $clean = xtc_remove_active_content_keep($value, $removed, true);
         break;
     }
 
