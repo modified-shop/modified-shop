@@ -62,7 +62,7 @@
 
   $prod_quantity_query = xtc_db_query("SELECT products_quantity 
                                          FROM ".TABLE_PRODUCTS." 
-                                        WHERE products_id = '".$pInfo->products_id."'");
+                                        WHERE products_id = '".(isset($pInfo->products_id) ? (int)$pInfo->products_id : 0)."'");
   $prod_quantity = xtc_db_fetch_array($prod_quantity_query);
 
   $manufacturers_array = array(array('id' => '', 'text' => TEXT_NONE));

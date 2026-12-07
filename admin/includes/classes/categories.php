@@ -565,6 +565,7 @@ class categories {
 
   // deletes given product from categories, removes it completely if no category is left
   function delete_product($product_id, $product_categories) {
+    $product_id = (int)$product_id;
     for ($i = 0, $n = sizeof($product_categories); $i < $n; $i ++) {
       xtc_db_query("DELETE FROM ".TABLE_PRODUCTS_TO_CATEGORIES." WHERE products_id   = '".(int)$product_id."' AND categories_id = '".xtc_db_input($product_categories[$i])."'");
       if (($product_categories[$i]) == 0) {
@@ -588,7 +589,7 @@ class categories {
   function update_product($products_data) {
     global $messageStack;
     
-    $products_id = xtc_db_prepare_input($products_data['products_id']);
+    $products_id = (int)$products_data['products_id'];
 
     $prod_quantity_query = xtc_db_query("SELECT products_quantity 
                                            FROM ".TABLE_PRODUCTS." 
