@@ -188,6 +188,7 @@
       if (count($sql_data_array) > 0) {
         // the form token is no part of the change
         $log_data = $_POST;
+        unset($log_data['admin_write_token']);
         if (isset($_SESSION['CSRFName'])) {
           unset($log_data[$_SESSION['CSRFName']]);
         }
