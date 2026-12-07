@@ -33,7 +33,8 @@
   }
   
 
-  function xtc_db_perform($table, $data, $action = 'insert', $parameters = '', $link = 'db_link') {
+  // $query_info, when passed, as xtc_db_query() fills it
+  function xtc_db_perform($table, $data, $action = 'insert', $parameters = '', $link = 'db_link', &$query_info = null) {
     global ${$link};
     
     if (!is_array($data) || count($data) < 1) {
@@ -68,6 +69,11 @@
       if ($parameters != '') {
         $query .= ' WHERE ' . $parameters;
       }   
+    }
+
+    // xtc_db_query() reads the query info only when it is passed
+    if (func_num_args() > 5) {
+      return xtc_db_query($query, $link, $query_info);
     }
 
     return xtc_db_query($query, $link);
