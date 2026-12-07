@@ -66,6 +66,7 @@ class ot_gv {
       $this->tax_class = MODULE_ORDER_TOTAL_GV_TAX_CLASS;
     }
     
+    $this->deduction = 0;
     $this->credit_class = true;
     $this->checkbox = '<input type="checkbox" onclick="submitFunction()" name="'.'c'.$this->code.'"> '.$this->user_prompt;
     
@@ -80,8 +81,7 @@ class ot_gv {
 
       $od_amount = $this->calculate_credit($order_total);
       if ($this->calculate_tax != "None") {
-        $tod_amount = $this->calculate_tax_deduction($order_total, $od_amount, $this->calculate_tax);
-        $od_amount = $this->calculate_credit($order_total);
+        $this->calculate_tax_deduction($order_total, $od_amount, $this->calculate_tax);
       }
 
       $this->deduction = $od_amount * (-1);
@@ -127,8 +127,7 @@ class ot_gv {
       $od_amount = $this->calculate_credit($order_total);
 
       if ($this->calculate_tax != "None") {
-        $tod_amount = $this->calculate_tax_deduction($order_total, $od_amount, $this->calculate_tax);
-        $od_amount = $this->calculate_credit($order_total) + $tod_amount;
+        $od_amount += $this->calculate_tax_deduction($order_total, $od_amount, $this->calculate_tax);
       }
     }
     
@@ -150,7 +149,6 @@ class ot_gv {
       if ($this->credit_tax == 'true') {
         $gv_order_amount = $gv_order_amount * (100 + $order->products[$i]['tax']) / 100;
       }
-      $gv_order_amount = $gv_order_amount * 100 / 100;
       if (MODULE_ORDER_TOTAL_GV_QUEUE == 'false') {
         // GV_QUEUE is false so release amount to account immediately
         $gv_query = xtc_db_query("select amount from ".TABLE_COUPON_GV_CUSTOMER." where customer_id = '".$_SESSION['customer_id']."'");
@@ -259,8 +257,11 @@ class ot_gv {
     
     switch ($method) {
       case 'Standard':
-        $ratio1 = number_format($od_amount / $amount, 2);
-        $tod_amount = $total_net = 0;
+        if ($amount <= 0) {
+          break;
+        }
+        $ratio1 = $od_amount / $amount;
+        $total_net = 0;
         foreach ($order->info['tax_groups'] as $key => $value) {
           $tax_rate = xtc_get_tax_rate_from_desc($key);
           $total_net += $tax_rate * $order->info['tax_groups'][$key];
