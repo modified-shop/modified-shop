@@ -71,13 +71,20 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID']) && isset($_S
     xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=not_completed', 'SSL'));
   }
   $return_order = (($return_query !== false) ? xtc_db_fetch_array($return_query) : false);
+  // without an answer the order may be completed or still running, its customer is not told otherwise
+  if (!is_array($return_order)) {
+    xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=running', 'SSL'));
+  }
   // the value the order stored for this selection, see order::cart()
   $session_payment = ((isset($_SESSION['payment']) && $_SESSION['payment'] != '') ? $_SESSION['payment'] : 'no_payment');
-  if (!is_array($return_order) || $session_payment !== $return_order['payment_class']) {
+  if ($session_payment !== $return_order['payment_class']) {
     xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=not_completed', 'SSL'));
   }
   $return_payment = $return_order['payment_class'];
 }
+
+// the key of the attempt as the session had it before this post, the requirements create one where it is missing
+$session_nonce = ((isset($_SESSION['payment_nonce'])) ? $_SESSION['payment_nonce'] : '');
 
 require (DIR_WS_INCLUDES.'checkout_requirements.php');
 
@@ -179,6 +186,11 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
     xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=running', 'SSL'));
   }
   $check = ((xtc_db_num_rows($check_query) > 0) ? xtc_db_fetch_array($check_query) : false);
+  // a row without its fields leaves open whether the order is completed
+  if ($check !== false && !is_array($check)) {
+    session_abort();
+    xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=running', 'SSL'));
+  }
 
   if ($checkout_locked !== true
       || ($check !== false && xtc_not_null($check['orders_date_finished']))
@@ -407,13 +419,16 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
   $insert_info = null;
   xtc_db_perform(TABLE_ORDERS, $sql_data_array, 'insert', '', 'db_link', $insert_info);
   $insert_id = ((is_array($insert_info) && isset($insert_info['insert_id'])) ? $insert_info['insert_id'] : xtc_db_insert_id());
-  $_SESSION['tmp_oID'] = $insert_id;
 
   // the order is held until the request ends, also while the payment module asks for the money; nothing is booked
-  // for an order this request cannot hold
+  // for an order this request cannot hold, and the session learns of the order only once it is held
   if (xtc_order_lock($insert_id, CHECKOUT_LOCK_TIMEOUT) !== true) {
     // first, so the session stays as before the post even if the steps below fail
     session_abort();
+    // a key this post created stays, a repeated post finds the stopped attempt by it
+    if ($checkout_nonce != '' && $checkout_nonce !== $session_nonce && session_start()) {
+      $_SESSION['payment_nonce'] = $checkout_nonce;
+    }
 
     // so far its row is all there is of it; the row stays as the stopped attempt, its key keeps a repeated
     // submission from starting the payment module again, and status 0 keeps it out of the customer account
@@ -437,6 +452,8 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
     }
     xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=not_completed', 'SSL'));
   }
+  $_SESSION['tmp_oID'] = $insert_id;
+
   // it carries the key of the attempt, a repeated attempt finds it without the lock of the attempt, which old servers
   // drop here anyway
   if ($checkout_lock != '') {
