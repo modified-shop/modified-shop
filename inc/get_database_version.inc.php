@@ -14,11 +14,10 @@
     static $database_version;
     
     if (!isset($database_version)) {
-      $check_query = xtc_db_query("SELECT version 
+      $check_query = xtDBquery("SELECT version 
                                   FROM ".TABLE_DATABASE_VERSION."
-                              ORDER BY id DESC
-                                 LIMIT 1");
-      $check = xtc_db_fetch_array($check_query);
+                              ORDER BY id DESC");
+      $check = xtc_db_fetch_array($check_query, true);
     
       $database_version = array(
         'plain' => preg_replace('/[^0-9\.]/', '', $check['version']),

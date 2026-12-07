@@ -24,11 +24,6 @@
   require('includes/application_top.php');
   require_once(DIR_FS_INC.'admin_write_guard.inc.php');
   admin_write_guard('module_export.php');
-  define('SECURITY_UPDATE_MODULE_PAGE', 'module_export.php');
-  if (isset($_GET['action']) && $_GET['action'] === 'security_module_review') {
-    require_once(DIR_FS_INC . 'security_module_schema.inc.php');
-    security_update_review_confirm();
-  }
 
   // include needed functions
   require_once(DIR_FS_INC.'update_module_configuration.inc.php');
@@ -215,8 +210,6 @@
           include($module_directory . $class . $file_extension);
           $module = instantiate_class($class);
           if ($action == 'install') {
-            require_once(DIR_FS_INC . 'security_module_schema.inc.php');
-            security_update_check_install(get_class($module));
             $module->install();
           } elseif ($action == 'removeconfirm') {
             $module->remove();

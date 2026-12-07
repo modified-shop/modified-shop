@@ -195,7 +195,7 @@ class micropayment_method extends micropayment_helper
     function install()
     {
         require_once(DIR_FS_INC . 'security_module_schema.inc.php');
-        security_update_require_module('micropayment', true, $this->code);
+        security_update_require_module('micropayment', true);
         xtc_db_query("
             CREATE TABLE IF NOT EXISTS
               `micropayment_log` (
@@ -218,7 +218,7 @@ class micropayment_method extends micropayment_helper
 
               )"
         );
-        security_update_require_module('micropayment', false, $this->code);
+        security_update_require_module('micropayment', false);
 
         if (!$this->check_is_service_installed()) {
           require_once(dirname(__FILE__).'/../../../lang/'.$_SESSION['language'].'/modules/payment/mcp_service.php');

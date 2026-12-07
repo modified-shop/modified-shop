@@ -1,210 +1,56 @@
 <?php
-// Module installation and activation, shared with the security update.
+// Database schema checks for module installation, activation and the shop update.
 function security_update_module_shop_version() { return '3.3.1'; }
-function security_update_module_manifest($version) {
-  if ($version !== security_update_module_shop_version()) throw new Exception('Die Shopversion ist unbekannt.');
+
+function security_update_module_classes() {
   return array(
-    'classes' => array(
-      'klarna_directbanktransfer' => array('klarna', 'includes/modules/payment/klarna_directbanktransfer.php'),
-      'klarna_directdebit' => array('klarna', 'includes/modules/payment/klarna_directdebit.php'),
-      'klarna_paylater' => array('klarna', 'includes/modules/payment/klarna_paylater.php'),
-      'klarna_paynow' => array('klarna', 'includes/modules/payment/klarna_paynow.php'),
-      'klarna_payovertime' => array('klarna', 'includes/modules/payment/klarna_payovertime.php'),
-      'mcp_creditcard' => array('micropayment', 'includes/modules/payment/mcp_creditcard.php'),
-      'mcp_debit' => array('micropayment', 'includes/modules/payment/mcp_debit.php'),
-      'mcp_ebank2pay' => array('micropayment', 'includes/modules/payment/mcp_ebank2pay.php'),
-      'mcp_giropay' => array('micropayment', 'includes/modules/payment/mcp_giropay.php'),
-      'mcp_paypal' => array('micropayment', 'includes/modules/payment/mcp_paypal.php'),
-      'mcp_paysafecard' => array('micropayment', 'includes/modules/payment/mcp_paysafecard.php'),
-      'mcp_prepay' => array('micropayment', 'includes/modules/payment/mcp_prepay.php'),
-      'mcp_service' => array('micropayment', 'includes/external/micropayment/class.micropayment_method.php'),
-      'payone_cc' => array('payone', 'includes/modules/payment/payone_cc.php'),
-      'payone_cod' => array('payone', 'includes/modules/payment/payone_cod.php'),
-      'payone_elv' => array('payone', 'includes/modules/payment/payone_elv.php'),
-      'payone_installment' => array('payone', 'includes/modules/payment/payone_installment.php'),
-      'payone_invoice' => array('payone', 'includes/modules/payment/payone_invoice.php'),
-      'payone_otrans' => array('payone', 'includes/modules/payment/payone_otrans.php'),
-      'payone_paydirekt' => array('payone', 'includes/modules/payment/payone_paydirekt.php'),
-      'payone_prepay' => array('payone', 'includes/modules/payment/payone_prepay.php'),
-      'payone_wlt' => array('payone', 'includes/modules/payment/payone_wlt.php'),
-      'paypal' => array('paypal', 'includes/modules/payment/paypal.php'),
-      'paypalacdc' => array('paypal', 'includes/modules/payment/paypalacdc.php'),
-      'paypalapplepay' => array('paypal', 'includes/modules/payment/paypalapplepay.php'),
-      'paypalbancontact' => array('paypal', 'includes/modules/payment/paypalbancontact.php'),
-      'paypalblik' => array('paypal', 'includes/modules/payment/paypalblik.php'),
-      'paypalcard' => array('paypal', 'includes/modules/payment/paypalcard.php'),
-      'paypalcart' => array('paypal', 'includes/modules/payment/paypalcart.php'),
-      'paypalclassic' => array('paypal', 'includes/modules/payment/paypalclassic.php'),
-      'paypaleps' => array('paypal', 'includes/modules/payment/paypaleps.php'),
-      'paypalexpress' => array('paypal', 'includes/modules/payment/paypalexpress.php'),
-      'paypalgooglepay' => array('paypal', 'includes/modules/payment/paypalgooglepay.php'),
-      'paypalideal' => array('paypal', 'includes/modules/payment/paypalideal.php'),
-      'paypallink' => array('paypal', 'includes/modules/payment/paypallink.php'),
-      'paypalmybank' => array('paypal', 'includes/modules/payment/paypalmybank.php'),
-      'paypalplus' => array('paypal', 'includes/modules/payment/paypalplus.php'),
-      'paypalpluslink' => array('paypal', 'includes/modules/payment/paypalpluslink.php'),
-      'paypalprzelewy' => array('paypal', 'includes/modules/payment/paypalprzelewy.php'),
-      'paypalpui' => array('paypal', 'includes/modules/payment/paypalpui.php'),
-      'paypalsepa' => array('paypal', 'includes/modules/payment/paypalsepa.php'),
-      'paypalsubscription' => array('paypal', 'includes/modules/payment/paypalsubscription.php'),
-      'paypaltrustly' => array('paypal', 'includes/modules/payment/paypaltrustly.php'),
-      'shipcloud' => array('shipcloud', 'admin/includes/modules/system/shipcloud.php'),
-      'zettle_categories' => array('zettle', 'admin/includes/modules/categories/zettle_categories.php'),
-    ),
-    'base' => array(
-      'klarna' => array(
-        'includes/external/klarna/classes/KlarnaPaymentBase.php',
-        'includes/external/klarna/classes/KlarnaPayment.php',
-        'callback/klarna/notification.php',
-      ),
-      'micropayment' => array(
-        'includes/external/micropayment/class.micropayment_method.php',
-        'includes/external/micropayment/class.micropayment_helper.php',
-        'callback/micropayment/notification.php',
-        'callback/micropayment/cleanup.php',
-      ),
-      'payone' => array(
-        'includes/external/payone/classes/PayoneModified.php',
-        'includes/external/payone/classes/PayonePayment.php',
-        'includes/external/payone/install/payone_install.php',
-        'callback/payone/payone_callback.php',
-      ),
-      'paypal' => array(
-        'includes/external/paypal/classes/PayPalPaymentBase.php',
-        'includes/external/paypal/classes/PayPalPayment.php',
-        'includes/external/paypal/classes/PayPalPaymentV2.php',
-      ),
-      'shipcloud' => array(
-        'callback/shipcloud/callback.php',
-      ),
-      'zettle' => array(
-        'includes/external/paypal/classes/PayPalZettle.php',
-        'api/zettle/webhook.php',
-      ),
-    ),
-    'files' => array(
-      'admin/includes/modules/categories/zettle_categories.php' => '1253af0952bfe806aa96e87deb87f71dda1790e8a69713ab2fa898baefa4d250',
-      'admin/includes/modules/system/shipcloud.php' => '5f4955c0ec9afa23c60d53042f234f9fbd97f53736b88d0a6a4b266f66c9a6b4',
-      'api/zettle/webhook.php' => '7a517f1af6051fd79a646c5e6ed005c0866222c61f49860fac1c9b1bffa8495f',
-      'callback/klarna/notification.php' => '8c7f76e3de995de54ccfc2dbb4004fd0ba517d3b21908a491fa53f3c106a537c',
-      'callback/micropayment/cleanup.php' => '96d8e2fa3b042a8d75630e0238bb9aeeaa40e577bfd8196cce4610da232d20e0',
-      'callback/micropayment/notification.php' => '99034be4237452dcefb0d1685c8347e78eab40a5ede0a0966c3f87a076583425',
-      'callback/payone/payone_callback.php' => '6d44ac7d7f6eea204a43594ed1bce18d1a35ba96fee6290d3e8a91973a1e1a3a',
-      'callback/shipcloud/callback.php' => '868ac3552cbf0f08138addae24d78b75e942390d06fcaeb6e66ca2c3511d6b47',
-      'includes/external/klarna/classes/KlarnaPayment.php' => '82ddb9bcb48f619f8bdcb901de01f7ee8c2de33be5bf36a1109fc420c9f8f22d',
-      'includes/external/klarna/classes/KlarnaPaymentBase.php' => '4dce23854012d635c3e09873ab43bb5be4023d351d3afecbe517ed25dc2c8f8b',
-      'includes/external/micropayment/class.micropayment_helper.php' => '16f41bfa95045f5c52cc4c04b4c7b1e0813b8fb036d3dd86272e8557c05987d3',
-      'includes/external/micropayment/class.micropayment_method.php' => 'c76185785179f838fe92e52ec63490166a668ec8b853b1b354be196cd5c4b2d6',
-      'includes/external/payone/classes/PayoneModified.php' => '2c7e2ae2d376d85de49972039224ae6305a279d7b49898917c2e3844dff06fa9',
-      'includes/external/payone/classes/PayonePayment.php' => '45ec4d5309daae1ed7e9b170b3d105f8ec240c1e43c535d8d18c30b97d0857dc',
-      'includes/external/payone/install/payone_install.php' => '9c1f025e6ccf729aed4a8c58397085f326c22da21ec9e2a59136b14a0447be4c',
-      'includes/external/paypal/classes/PayPalPayment.php' => 'a3ebd09f13b7e7df451b41baba3e278e45f4b71a1c5171020af40e3ad981875a',
-      'includes/external/paypal/classes/PayPalPaymentBase.php' => '73136e6808a1ff7be17dc7a906da1db45e1b60b401047670ee8dad437dfd999b',
-      'includes/external/paypal/classes/PayPalPaymentV2.php' => '3c5539fcf7067d470812d3b69991fa1b08092c76abd5fef48e4dc28fd65c072c',
-      'includes/external/paypal/classes/PayPalZettle.php' => '250510997a084a2eaa81a25f4b94ba46e9a425aafe2f313defe42d6e6fd93f14',
-      'includes/modules/payment/klarna_directbanktransfer.php' => '32f02cdcae97bc4c3bfbba19e9fc2c8d6ee3760914d6a05a00d4b544d33adde4',
-      'includes/modules/payment/klarna_directdebit.php' => '92c1dedeb0a6534bb501539e344a1e718618e8b5f4bd6efd9182dfe870742bcc',
-      'includes/modules/payment/klarna_paylater.php' => 'ef9f1a82f5b61db2dae78384a508eb4694291e3440de0b716a01546dd1a7c472',
-      'includes/modules/payment/klarna_paynow.php' => 'af537798e93de4e282b050cd653db20c98554704e8a63db9ec601919ea18cf3e',
-      'includes/modules/payment/klarna_payovertime.php' => '09f87fef9088d6af7a385142321d2451154bc81ca9c45b237860971960298409',
-      'includes/modules/payment/mcp_creditcard.php' => '1b02cf65935460972562cfdbacb8a1c043e885a0df0f6b9ff571524f65239238',
-      'includes/modules/payment/mcp_debit.php' => 'a025479436e33282a62b05c97f077b7b31f531a7b7202eda7fb481fd055cabce',
-      'includes/modules/payment/mcp_ebank2pay.php' => '8cce2886c1a5ec9bac8b40cd06c163d9ef8ecdfdca76f8bfa8bbd67f84e59469',
-      'includes/modules/payment/mcp_giropay.php' => '14612096b365b5b63d43ef6c1e785935a644eb73ed389d366cba6742db703d56',
-      'includes/modules/payment/mcp_paypal.php' => 'b0070202a56f8709609b6fcf7ce1a02fe7cb9cb0ffde6e9afc643d31058d8fa7',
-      'includes/modules/payment/mcp_paysafecard.php' => 'c9c7cda29c7056438edc6322bd5fd2c43c28f3cc42932fd969888db20c0afcf6',
-      'includes/modules/payment/mcp_prepay.php' => '12030bf0b47606b4f16c55e54e0a0bdb3162f50b7b4c1192a1f799cb5f8635d0',
-      'includes/modules/payment/payone_cc.php' => 'be01ddb1ee366c62a0edd1cb6ea0831b4b6ba97b7bfa7ab62485635bd99717c7',
-      'includes/modules/payment/payone_cod.php' => '96af0e7d6196ebe6bd433f1a6ebbe789e500267468ac89a2c900ee7a59832eaa',
-      'includes/modules/payment/payone_elv.php' => 'e0f50bdd7cfe52c13379c3db52cd0fdb0d7c136be70b364955879df9171731a9',
-      'includes/modules/payment/payone_installment.php' => '30660184046a71159f21c762dddcdb38f483e49bfa0a359fee3895833eb19508',
-      'includes/modules/payment/payone_invoice.php' => '05bf5db53da8901fbb5e49857f104d9251ab1ed05a85fdd93bfbe2213bcbf0b0',
-      'includes/modules/payment/payone_otrans.php' => '7150ef04456731e760e8c70cfe86e99c29fd16f2f32b239651b780e9b310ed27',
-      'includes/modules/payment/payone_paydirekt.php' => '43a89c55b2b012ecc35fede72cf73399fe554c9f2b46d5df929580b67b250079',
-      'includes/modules/payment/payone_prepay.php' => 'c0613d52c8e293596956c90b01f1c393d742177fdaeb25e9c2b62c77c95eaffb',
-      'includes/modules/payment/payone_wlt.php' => 'ec43eb95e2508d72dcfb8551fb31ebdcaf9a50baf8cc7348748398dc3a6813c4',
-      'includes/modules/payment/paypal.php' => 'add397e18f471760d8ef8d26fe2b58d8981de548e041c97e96bec557e4c44953',
-      'includes/modules/payment/paypalacdc.php' => 'e1dfb0cb2a0f210f2826121310ae7a7c367bb23389ba0b421ff6b29047910444',
-      'includes/modules/payment/paypalapplepay.php' => '6626cb072fb134d07cdcc68c18e5d824094bbb3a87eb2758a4abe6ac637cd99a',
-      'includes/modules/payment/paypalbancontact.php' => 'f08c3540d4120fdc9de258ae3b7ecaf076bea7e1d2d04eee9db1a2ab259ccff2',
-      'includes/modules/payment/paypalblik.php' => '6c2303b47138722a62748c11dffb19b8c0598a915e80f336f9f493400e88ead7',
-      'includes/modules/payment/paypalcard.php' => 'dd90b28d06f0a34638709cd584d4f0b279c99ab55d1076d542f7e9653961a49f',
-      'includes/modules/payment/paypalcart.php' => 'f59b738c82e9d4dfb90cea9220020d02e3049dbc4a40675a150ded391a8e9741',
-      'includes/modules/payment/paypalclassic.php' => '00ecda7172c201bc4a80ac253df1267dda543d22c28dd379be58848ee99edbbd',
-      'includes/modules/payment/paypaleps.php' => '990567a01c20f37ec693bb211f213ec94771f5ece647d28f60d7ac2d390cb97d',
-      'includes/modules/payment/paypalexpress.php' => 'd17087f4fb8c7f950996340fdf415767d64bf93722eb7f7ed1eb590816e88427',
-      'includes/modules/payment/paypalgooglepay.php' => 'cee43984ee37d3d27a7ecfb44e714d5d08401f2181c9142b5a11350780ef370b',
-      'includes/modules/payment/paypalideal.php' => 'e2384338aef917ef40fea830306028f01c10b2e3dce6cacbea9893bf429b7de9',
-      'includes/modules/payment/paypallink.php' => '3a43cace46857aba20eeecfb5a5e6004c0bb402a82903052f5c494511ade60a6',
-      'includes/modules/payment/paypalmybank.php' => 'fb9551a780bcbd6916ebbc95c356ae1424358bba291ee69b903b01c66fdad158',
-      'includes/modules/payment/paypalplus.php' => '17a74c29d42b10d8413ba9489c3e7da08c6cd9a35ca5764f9716d5384412d60d',
-      'includes/modules/payment/paypalpluslink.php' => 'db024becca73d795cad55bb4434695031769727112fa3205a63101f44a4c0bb1',
-      'includes/modules/payment/paypalprzelewy.php' => 'b046099723e4eff3bc6b77afaae592244aa2a152b796324317d3e113271e4226',
-      'includes/modules/payment/paypalpui.php' => '16a72327722517c4c3bb08db30a0e2adc9a24fec8ae5f05584e6207fc19294cf',
-      'includes/modules/payment/paypalsepa.php' => '7b29bbb4a7981fd301f04b49144fea98f9ddda884b083daebe660b1d2154d2eb',
-      'includes/modules/payment/paypalsubscription.php' => '564d65254e616021aaa605c87e92781922077d0d61a3797e1a3af90e7df6fec1',
-      'includes/modules/payment/paypaltrustly.php' => '71b655405a915685cd1713b744259f8d43a11a395d989e1041c3c86d071d1bcd',
-    ),
+    'klarna_directbanktransfer' => 'klarna',
+    'klarna_directdebit' => 'klarna',
+    'klarna_paylater' => 'klarna',
+    'klarna_paynow' => 'klarna',
+    'klarna_payovertime' => 'klarna',
+    'mcp_creditcard' => 'micropayment',
+    'mcp_debit' => 'micropayment',
+    'mcp_ebank2pay' => 'micropayment',
+    'mcp_giropay' => 'micropayment',
+    'mcp_paypal' => 'micropayment',
+    'mcp_paysafecard' => 'micropayment',
+    'mcp_prepay' => 'micropayment',
+    'mcp_service' => 'micropayment',
+    'payone_cc' => 'payone',
+    'payone_cod' => 'payone',
+    'payone_elv' => 'payone',
+    'payone_installment' => 'payone',
+    'payone_invoice' => 'payone',
+    'payone_otrans' => 'payone',
+    'payone_paydirekt' => 'payone',
+    'payone_prepay' => 'payone',
+    'payone_wlt' => 'payone',
+    'paypal' => 'paypal',
+    'paypalacdc' => 'paypal',
+    'paypalapplepay' => 'paypal',
+    'paypalbancontact' => 'paypal',
+    'paypalblik' => 'paypal',
+    'paypalcard' => 'paypal',
+    'paypalcart' => 'paypal',
+    'paypalclassic' => 'paypal',
+    'paypaleps' => 'paypal',
+    'paypalexpress' => 'paypal',
+    'paypalgooglepay' => 'paypal',
+    'paypalideal' => 'paypal',
+    'paypallink' => 'paypal',
+    'paypalmybank' => 'paypal',
+    'paypalplus' => 'paypal',
+    'paypalpluslink' => 'paypal',
+    'paypalprzelewy' => 'paypal',
+    'paypalpui' => 'paypal',
+    'paypalsepa' => 'paypal',
+    'paypalsubscription' => 'paypal',
+    'paypaltrustly' => 'paypal',
+    'shipcloud' => 'shipcloud',
+    'zettle_categories' => 'zettle',
   );
 }
-function security_update_file_path_ok($relative) {
-  if (!is_string($relative) || $relative === '' || preg_match('/[\x00-\x1f\x7f:|]/', $relative) || strpos($relative, chr(92)) !== false) return false;
-  foreach (explode('/', $relative) as $part) {
-    if ($part === '' || $part === '.' || $part === '..' || $part === '.DS_Store' || $part === '__MACOSX' || strpos($part, '._') === 0) return false;
-  }
-  return true;
-}
-
-function security_update_file_path_stat($root, $relative) {
-  if (!security_update_file_path_ok($relative)) return false;
-  clearstatcache();
-  $parts = explode('/', $relative);
-  $last = count($parts) - 1;
-  $path = $root;
-  foreach ($parts as $index => $part) {
-    $path .= '/' . $part;
-    $status = @lstat($path);
-    if ($status === false) return null;
-    $type = $status['mode'] & 0170000;
-    if ($index !== $last && $type !== 0040000) return false;
-  }
-  if ($type !== 0100000 || $status['nlink'] != 1) return false;
-  return $status;
-}
-
-function security_update_file_same_stat($first, $second) {
-  if (!is_array($first) || !is_array($second)) return false;
-  foreach (array('dev', 'ino', 'mode', 'nlink', 'size', 'mtime', 'ctime') as $field) {
-    if ($first[$field] !== $second[$field]) return false;
-  }
-  return true;
-}
-
-function security_update_file_read($root, $relative, $limit = 8388608) {
-  $before = security_update_file_path_stat($root, $relative);
-  if (!is_array($before)) return $before;
-  if ($before['size'] < 0 || $before['size'] > $limit) return false;
-  $size = $before['size'];
-  $fp = @fopen($root . '/' . $relative, 'rb');
-  if (!$fp) return false;
-  if (!security_update_file_same_stat($before, @fstat($fp))) {
-    fclose($fp);
-    return false;
-  }
-
-  $data = '';
-  while (strlen($data) <= $size) {
-    $chunk = @fread($fp, min(65536, $size + 1 - strlen($data)));
-    if ($chunk === false || $chunk === '') break;
-    $data .= $chunk;
-  }
-  $opened = @fstat($fp);
-  fclose($fp);
-  if (strlen($data) !== $size || !security_update_file_same_stat($before, $opened)
-      || !security_update_file_same_stat($before, security_update_file_path_stat($root, $relative))) return false;
-  return array('body' => $data, 'mtime' => $before['mtime'], 'dev' => $before['dev'], 'ino' => $before['ino']);
-}
-
 function security_update_module_class_key($key) {
   if ($key === 'MODULE_SHIPCLOUD_STATUS') return 'shipcloud';
   if ($key === 'MODULE_CATEGORIES_ZETTLE_CATEGORIES_STATUS') return 'zettle_categories';
@@ -218,60 +64,12 @@ function security_update_module_family($class) {
   }
   return '';
 }
-function security_update_module_read($path) {
-  $root = realpath(DIR_FS_CATALOG);
-  if ($root === false) return false;
-  $base = rtrim($root, '/');
-  if (strpos($path, 'admin/') === 0) {
-    if (defined('DIR_FS_ADMIN')) {
-      $base = rtrim(DIR_FS_ADMIN, '/');
-    } elseif (defined('DIR_ADMIN')) {
-      $base = rtrim(DIR_FS_CATALOG, '/') . '/' . trim(DIR_ADMIN, '/');
-    } else {
-      $base = dirname($_SERVER['SCRIPT_FILENAME']);
-    }
-    $catalog = rtrim(DIR_FS_CATALOG, '/') . '/';
-    $document = defined('DIR_FS_DOCUMENT_ROOT') ? rtrim(DIR_FS_DOCUMENT_ROOT, '/') . '/' : $catalog;
-    // Resolve only the configured shop prefix. Keep the admin and module paths exact.
-    foreach (array_unique(array($catalog, $document)) as $prefix) {
-      if (strpos($base, $prefix) === 0 && realpath($prefix) === $root) {
-        $base = rtrim($root, '/') . substr($base, strlen($prefix) - 1);
-        break;
-      }
-    }
-    $path = substr($path, 6);
-  }
-  $name = $base . '/' . $path;
-  if (strpos($name, $root . '/') === 0) {
-    $relative = substr($name, strlen($root) + 1);
-    $read = security_update_file_read($root, $relative, 2097152);
-  } else {
-    // A configured, relocated admin directory must itself be a real directory.
-    if (realpath($base) !== $base) return false;
-    $relative = $name;
-    if (substr($name, 0, 1) !== '/') return false;
-    $read = security_update_file_read('', substr($name, 1), 2097152);
-  }
-  if (!is_array($read)) return false;
-  return array('path'=>$relative, 'actual'=>hash('sha256', $read['body']),
-               'normalized'=>hash('sha256', str_replace("\r\n", "\n", $read['body'])));
-}
-function security_update_module_paths($info, $family, $classes) {
-  if (!isset($info['base'][$family])) return false;
-  $paths = $info['base'][$family];
-  foreach ($classes as $class) {
-    if (!isset($info['classes'][$class]) || $info['classes'][$class][0] !== $family) return false;
-    $paths[] = $info['classes'][$class][1];
-  }
-  $paths = array_unique($paths);
-  sort($paths, SORT_STRING);
-  return $paths;
-}
-// A disabled payment method still owns its tables. Match every installed class and its shared code.
+
+// A disabled module still owns its tables. Identify registered families from the shop configuration.
 function security_update_module_states($version) {
-  $info = security_update_module_manifest($version);
-  $states = array_fill_keys(array_keys($info['base']), 'absent');
-  $installed = array();
+  if ($version !== security_update_module_shop_version()) throw new Exception('Die Shopversion ist unbekannt.');
+  $families = security_update_module_classes();
+  $states = array_fill_keys(array_unique(array_values($families)), 'absent');
   $status = array();
   $lists = array();
   $rows = security_update_query("SELECT configuration_key, configuration_value FROM " . security_update_mt('configuration') .
@@ -282,21 +80,21 @@ function security_update_module_states($version) {
     $value = $row['configuration_value'];
     $classes = array();
     if (substr($key, -10) === '_INSTALLED') {
-      foreach (explode(';', (string)$value) as $file) {
-        if (substr($file, -4) === '.php') $classes[] = strtolower(substr($file, 0, -4));
+      foreach (explode(';', (string)$value) as $entry) {
+        if (substr($entry, -4) === '.php') $classes[] = strtolower(substr($entry, 0, -4));
       }
       if (isset($lists[$key])) {
         // The module manager cannot choose reliably between two installed-module lists.
         foreach (array_merge($lists[$key], $classes) as $class) {
           $family = security_update_module_family($class);
-          if (isset($states[$family])) $states[$family] = 'unknown';
+          if ($family !== '') $states[$family] = 'unknown';
         }
       }
       $lists[$key] = $classes;
     } else {
       $class = security_update_module_class_key($key);
       $family = security_update_module_family($class);
-      if (!isset($states[$family])) continue;
+      if ($family === '') continue;
       if (isset($status[$class]) || !is_string($value) || !in_array(strtolower($value), array('0','1','true','false'), true)) {
         $states[$family] = 'unknown';
       }
@@ -305,103 +103,23 @@ function security_update_module_states($version) {
     }
     foreach ($classes as $class) {
       $family = security_update_module_family($class);
-      if (!isset($states[$family])) continue;
-      if (isset($info['classes'][$class])) {
-        $installed[$family][$class] = $class;
-      } else {
+      if ($family === '') continue;
+      if (!isset($families[$class])) {
         $states[$family] = 'unknown';
+      } elseif ($states[$family] === 'absent') {
+        $states[$family] = 'installed';
       }
     }
   }
   // The standalone PAYONE configuration page can install the schema before the first payment method.
-  if (!isset($installed['payone']) && security_update_mone("SELECT 1 FROM information_schema.TABLES
+  if ($states['payone'] === 'absent' && security_update_mone("SELECT 1 FROM information_schema.TABLES
       WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=" . security_update_mq(security_update_table('payone_config')))) {
-    $installed['payone'] = array();
-  }
-  foreach ($installed as $family=>$classes) {
-    if ($states[$family] === 'unknown') continue;
-    $states[$family] = 'installed';
-    // The shared Micropayment service has no separate payment class in this version.
-    if ($family === 'micropayment' && count($classes) > 1) unset($classes['mcp_service']);
-    $files = array();
-    foreach ($classes ?: array('') as $class) {
-      $snapshot = security_update_module_snapshot($version, $info, $family, $class, $files);
-      if (!$snapshot) {
-        $states[$family] = 'unknown';
-        break;
-      }
-      if ($snapshot['different']) {
-        try {
-          $approved = security_update_review_row(security_update_review_key($family, $class));
-        } catch (Exception $e) { $approved = ''; }
-        if ($approved !== $snapshot['digest']) {
-          $states[$family] = 'unknown';
-          break;
-        }
-      }
-    }
+    $states['payone'] = 'installed';
   }
   return $states;
 }
-function security_update_module_snapshot($version, $info, $module, $class, &$reads = array()) {
-  $paths = security_update_module_paths($info, $module, $class === '' ? array() : array($class));
-  if ($paths === false) return false;
-  $files = array();
-  $different = array();
-  foreach ($paths as $path) {
-    if (!array_key_exists($path, $reads)) $reads[$path] = security_update_module_read($path);
-    $read = $reads[$path];
-    if (!$read) return false;
-    $files[$path] = array($read['path'], $info['files'][$path], $read['actual']);
-    if ($read['normalized'] !== $info['files'][$path]) $different[] = $files[$path];
-  }
-  $digest = hash('sha256', serialize(array('2026-12-04', $version, $module, $class, $files)));
-  return array('digest'=>$digest, 'different'=>$different);
-}
-function security_update_review_table($create) {
-  $config = security_update_table('configuration');
-  $name = 'security_module_file_reviews';
-  if ($config !== 'configuration') $name .= '_' . substr(hash('sha256', $config), 0, 24);
-  if (security_update_table($name) !== $name) throw new Exception('Die Zuordnung der Nachweistabelle ist nicht eindeutig.');
-  $table = security_update_ident($name);
-  $label = 'modified shop module file reviews 2026-12-04';
-  $row = security_update_mone('SELECT TABLE_TYPE,TABLE_COMMENT FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=' . security_update_mq($name));
-  if (!$row) {
-    if (!$create) return false;
-    security_update_query('CREATE TABLE ' . $table . ' (review_scope VARBINARY(64) NOT NULL PRIMARY KEY, file_digest VARBINARY(64) NOT NULL) COMMENT=' . security_update_mq($label));
-    return security_update_review_table(false);
-  }
-  $plan = security_update_mstart();
-  $schema = security_update_mtable($plan, $name, false);
-  if ($row['TABLE_TYPE'] !== 'BASE TABLE' || $row['TABLE_COMMENT'] !== $label || !$schema || $plan['blockers'] ||
-      count($schema['cols']) !== 2 || !isset($schema['cols']['review_scope'], $schema['cols']['file_digest']) ||
-      !security_update_mmatches($schema['cols']['review_scope'], 'varbinary(64) not null') ||
-      !security_update_mmatches($schema['cols']['file_digest'], 'varbinary(64) not null') ||
-      $schema['keys'] !== array('PRIMARY'=>array(true, array('review_scope')))) {
-    throw new Exception('Die Tabelle für Dateinachweise hat eine unerwartete Struktur.');
-  }
-  return $table;
-}
-function security_update_review_row($key) {
-  $table = security_update_review_table(false);
-  if ($table === false) return '';
-  $rows = security_update_query('SELECT file_digest FROM ' . $table . ' WHERE review_scope=' . security_update_mq($key) . ' LIMIT 2');
-  $row = security_update_row($rows);
-  if (!$row) return '';
-  if (security_update_row($rows) || !is_string($row['file_digest']) || !preg_match('/^[a-f0-9]{64}$/D', $row['file_digest'])) {
-    throw new Exception('Der gespeicherte Dateinachweis ist nicht eindeutig.');
-  }
-  return $row['file_digest'];
-}
-function security_update_review_key($module, $class) {
-  return hash('sha256', serialize(array(realpath(DIR_FS_CATALOG), security_update_table('configuration'), $module, $class)));
-}
-function security_update_review_status($class) {
-  if ($class === '') {
-    // The independent PAYONE setup page has no payment method status.
-    $row = security_update_mone("SELECT COUNT(*) AS n FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='payone_config'");
-    return (string)$row['n'];
-  }
+
+function security_update_module_status($class) {
   $key = $class === 'shipcloud' ? 'MODULE_SHIPCLOUD_STATUS' : ($class === 'zettle_categories' ?
     'MODULE_CATEGORIES_ZETTLE_CATEGORIES_STATUS' : 'MODULE_PAYMENT_' . strtoupper($class) . '_STATUS');
   $rows = security_update_query('SELECT configuration_value FROM ' . security_update_mt('configuration') .
@@ -414,101 +132,7 @@ function security_update_review_status($class) {
   }
   return $value;
 }
-function security_update_review_html($value) {
-  return htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
-}
-function security_update_review_page($title, $conflict) {
-  if (!headers_sent()) {
-    if ($conflict) header('HTTP/1.1 409 Conflict');
-    header('Content-Type: text/html; charset=UTF-8');
-    header('Cache-Control: no-store');
-    header('X-Frame-Options: DENY');
-    header('Referrer-Policy: no-referrer');
-  }
-  echo '<!doctype html><html lang="de"><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . $title . '</title>';
-  echo '<style>body{font:1rem/1.5 system-ui,sans-serif;max-width:48rem;margin:1.5rem auto;padding:0 1rem}li{margin:.75rem 0}code{overflow-wrap:anywhere;word-break:break-all}button{font:inherit;padding:.45em .85em}</style><h1>' . $title . '</h1>';
-}
-function security_update_review_offer($version, $module, $class, $snapshot, $prior) {
-  if (!defined('SECURITY_UPDATE_MODULE_PAGE') || empty($_SESSION['customer_id']) ||
-      !isset($_SESSION['customers_status']['customers_status_id']) || (string)$_SESSION['customers_status']['customers_status_id'] !== '0') {
-    security_update_module_stop($module, 'Der Modulstand weicht von den Originaldateien ab. Prüfe die Dateien und schließe die Installation oder Aktivierung in der Modulverwaltung ab.');
-  }
-  require_once(DIR_FS_INC . 'admin_write_guard.inc.php');
-  $field = admin_write_token_field();
-  if ($field === '') security_update_module_stop($module, 'Der Prüfvorgang konnte nicht gestartet werden.');
-  $page = SECURITY_UPDATE_MODULE_PAGE;
-  $set = isset($_GET['set']) && is_string($_GET['set']) && preg_match('/^[a-z_]{1,32}$/D', $_GET['set']) ? $_GET['set'] : '';
-  $pending = array('page'=>$page, 'owner'=>(string)$_SESSION['customer_id'], 'version'=>$version, 'module'=>$module,
-                   'class'=>$class, 'set'=>$set, 'digest'=>$snapshot['digest'], 'prior'=>$prior, 'status'=>security_update_review_status($class));
-  $id = hash('sha256', serialize($pending));
-  $_SESSION['security_module_review'] = $pending;
-  security_update_review_page('Moduldateien prüfen', true);
-  echo '<p>' . security_update_review_html(strtoupper($module) . ' · Shopversion ' . $version) . '</p>';
-  echo '<p>Vergleiche jede aufgeführte Datei mit der Originaldatei aus dem vollständigen Shop-Paket für Version ' . security_update_review_html($version) . '. Übernimm fehlende Sicherheitsänderungen und starte die Prüfung nach jeder Korrektur neu.</p><ul>';
-  foreach ($snapshot['different'] as $file) {
-    echo '<li><code>' . security_update_review_html($file[0]) . '</code><details><summary>SHA-256 anzeigen</summary><p>Shopdatei: <code>' .
-      $file[2] . '</code></p><p>Vergleichsfassung (Zeilenenden LF): <code>' . $file[1] . '</code></p></details></li>';
-  }
-  echo '</ul><form method="post" action="' . $page . '?action=security_module_review">' . $field;
-  if (defined('CSRF_TOKEN_SYSTEM') && CSRF_TOKEN_SYSTEM == 'true' && isset($_SESSION['CSRFName'], $_SESSION['CSRFToken'])) {
-    echo '<input type="hidden" name="' . security_update_review_html($_SESSION['CSRFName']) . '" value="' . security_update_review_html($_SESSION['CSRFToken']) . '">';
-  }
-  echo '<input type="hidden" name="security_module_request" value="' . $id . '">';
-  echo '<p><label><input type="checkbox" required name="security_module_compared" value="1"> Ich habe jede aufgeführte Datei manuell verglichen und die erforderlichen Sicherheitsänderungen geprüft.</label></p>';
-  echo '<button type="submit">Dateistand bestätigen</button></form></html>';
-  exit;
-}
-function security_update_review_confirm() {
-  require_once(DIR_FS_INC . 'admin_write_guard.inc.php');
-  admin_write_require_token();
-  $allowed = array('admin_write_token', 'security_module_request', 'security_module_compared');
-  if (defined('CSRF_TOKEN_SYSTEM') && CSRF_TOKEN_SYSTEM == 'true') {
-    if (!isset($_SESSION['CSRFName'], $_SESSION['CSRFToken'], $_POST[$_SESSION['CSRFName']]) ||
-        $_POST[$_SESSION['CSRFName']] !== $_SESSION['CSRFToken']) admin_write_reject();
-    $allowed[] = $_SESSION['CSRFName'];
-  }
-  if (array_diff(array_keys($_GET), array('action')) || array_diff(array_keys($_POST), $allowed) || !empty($_FILES) ||
-      !isset($_POST['security_module_compared'], $_POST['security_module_request'], $_SESSION['security_module_review']) ||
-      $_POST['security_module_compared'] !== '1') admin_write_reject();
-  $p = $_SESSION['security_module_review'];
-  if ($p['page'] !== SECURITY_UPDATE_MODULE_PAGE || $p['owner'] !== (string)$_SESSION['customer_id'] ||
-      $p['version'] !== security_update_module_shop_version() || hash('sha256', serialize($p)) !== $_POST['security_module_request']) admin_write_reject();
-  unset($_SESSION['security_module_review']);
-  $module = $p['module'];
-  $ok = false;
-  try {
-    $db = security_update_mone('SELECT DATABASE() AS db_name');
-    $lock = security_update_mq('modified_sec_20261204_' . md5($db['db_name'] . '/' . security_update_table('configuration')));
-    $acquired = security_update_mone('SELECT GET_LOCK(' . $lock . ',0) AS ok');
-    if (!$acquired || $acquired['ok'] != 1) security_update_module_stop($module, 'Eine andere Datenbankaktualisierung ist aktiv. Starte den Vorgang erneut.');
-    $key = security_update_review_key($module, $p['class']);
-    $current = security_update_review_row($key);
-    $snapshot = security_update_module_snapshot($p['version'], security_update_module_manifest($p['version']), $module, $p['class']);
-    if ($snapshot && $snapshot['different'] && $snapshot['digest'] === $p['digest'] &&
-        security_update_review_status($p['class']) === $p['status'] && ($current === $p['prior'] || $current === $p['digest'])) {
-      $table = security_update_review_table(true);
-      if ($table === false) throw new Exception('Die Tabelle für Dateinachweise fehlt.');
-      if ($current === '') {
-        security_update_query('INSERT INTO ' . $table . ' (review_scope,file_digest) VALUES (' . security_update_mq($key) . ',' . security_update_mq($p['digest']) . ')');
-      } elseif ($current !== $p['digest']) {
-        security_update_query('UPDATE ' . $table . ' SET file_digest=' . security_update_mq($p['digest']) .
-                              ' WHERE review_scope=' . security_update_mq($key) . ' AND file_digest=' . security_update_mq($current));
-      }
-      $ok = security_update_review_row($key) === $p['digest'];
-    }
-  } catch (Exception $e) { $ok = false; }
-  if (isset($acquired) && $acquired && $acquired['ok'] == 1) {
-    try { security_update_query('SELECT RELEASE_LOCK(' . $lock . ')'); } catch (Exception $e) { $ok = false; }
-  }
-  if (!$ok) security_update_module_stop($module, 'Der Dateistand, Modulstatus oder gespeicherte Nachweis konnte nicht bestätigt werden. Starte den Vorgang erneut.');
-  security_update_review_page('Dateistand bestätigt', false);
-  echo '<p>Starte die gewünschte Installation, Aktivierung oder Wiederherstellung erneut. Die Modulverwaltung prüft dabei den Dateistand und die Datenbank.</p>';
-  $params = array();
-  if ($p['set'] !== '') $params[] = 'set=' . rawurlencode($p['set']);
-  if ($p['class'] !== '') $params[] = 'module=' . rawurlencode($p['class']);
-  echo '<p><a href="' . security_update_review_html($p['page'] . ($params ? '?' . implode('&', $params) : '')) . '">Zur Modulverwaltung</a></p></html>';
-  exit;
-}
+
 function security_update_query($sql) {
   global $db_link;
   $result = is_object($db_link) && is_a($db_link, 'mysqli')
@@ -543,26 +167,11 @@ function security_update_module_stop($module, $reason) {
   }
   echo '<!doctype html><meta charset="UTF-8"><title>Modul prüfen</title><h1>Modul prüfen</h1><p>';
   echo htmlspecialchars(strtoupper($module) . ': ' . $reason, ENT_QUOTES, 'UTF-8');
-  echo '</p><p>Die Aktivierung wurde angehalten. Prüfe den Modulstand und die Tabellen. Kehre anschließend zur Modulverwaltung zurück.</p>';
+  echo '</p><p>Der Vorgang wurde angehalten. Prüfe die Datenbanktabellen und Einstellungen. Kehre anschließend zur Modulverwaltung zurück.</p>';
   exit;
 }
-function security_update_require_module($module, $installing, $class = '') {
+function security_update_require_module($module, $installing) {
   $version = security_update_module_shop_version();
-  $info = security_update_module_manifest($version);
-  // Nested installation hooks use the actual class already selected by the module manager.
-  if ($class === '' && isset($GLOBALS['security_update_install_class'][$module])) $class = $GLOBALS['security_update_install_class'][$module];
-  if ($class === '' && !defined('SECURITY_UPDATE_MODULE_PAGE') && isset($_GET['module']) && is_string($_GET['module']) &&
-      isset($info['classes'][$_GET['module']]) && $info['classes'][$_GET['module']][0] === $module) $class = $_GET['module'];
-  $snapshot = security_update_module_snapshot($version, $info, $module, $class);
-  if (!$snapshot) security_update_module_stop($module, 'Der Modulstand weicht von den geprüften Shopdateien ab. Eine erwartete Datei fehlt oder lässt sich nicht sicher lesen.');
-  if ($snapshot['different']) {
-    try {
-      $prior = security_update_review_row(security_update_review_key($module, $class));
-      if ($prior !== $snapshot['digest']) security_update_review_offer($version, $module, $class, $snapshot, $prior);
-    } catch (Exception $e) {
-      security_update_module_stop($module, 'Der Modulstand weicht von den geprüften Shopdateien ab. Prüfe den gespeicherten Dateinachweis und den Modulstatus.');
-    }
-  }
   try {
     if ($installing && $module === 'payone') {
       $row = security_update_mone("SELECT COUNT(*) AS n, SUM(TABLE_NAME='payone_config') AS config_present FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LEFT(TABLE_NAME,7)='payone_'");
@@ -583,11 +192,11 @@ function security_update_require_module($module, $installing, $class = '') {
   return true;
 }
 function security_update_check_activation($config, $selected = '') {
-  $info = security_update_module_manifest(security_update_module_shop_version());
+  $families = security_update_module_classes();
   foreach ($config as $key=>$value) {
     $class = security_update_module_class_key($key);
-    if (!isset($info['classes'][$class]) || ($selected !== '' && $selected !== $class)) continue;
-    $module = $info['classes'][$class][0];
+    if (!isset($families[$class]) || ($selected !== '' && $selected !== $class)) continue;
+    $module = $families[$class];
     if (is_array($value)) security_update_module_stop($module, 'Der neue Modulstatus ist nicht eindeutig.');
     if (!is_string($value) || !in_array(strtolower($value), array('1','true'), true)) continue;
     try {
@@ -606,18 +215,9 @@ function security_update_check_activation($config, $selected = '') {
     } catch (Exception $e) {
       security_update_module_stop($module, 'Der gespeicherte Modulstatus konnte nicht gelesen werden.');
     }
-    security_update_require_module($module, false, $class);
+    security_update_require_module($module, false);
   }
   return $config;
-}
-function security_update_check_install($class) {
-  $info = security_update_module_manifest(security_update_module_shop_version());
-  $class = strtolower($class);
-  if (isset($info['classes'][$class])) {
-    $module = $info['classes'][$class][0];
-    $GLOBALS['security_update_install_class'][$module] = $class;
-    security_update_require_module($module, true, $class);
-  }
 }
 function security_update_migration_data($version) {
   switch ($version) {
@@ -675,8 +275,7 @@ function security_update_mone($sql) {
   return security_update_row(security_update_query($sql));
 }
 function security_update_mstart() {
-  return array('tables'=>array(), 'steps'=>array(), 'warnings'=>array(), 'blockers'=>array(),
-               'modules'=>array(), 'manual_modules'=>array(), 'operations'=>array(), 'schema'=>array());
+  return array('tables'=>array(), 'steps'=>array(), 'blockers'=>array(), 'operations'=>array(), 'schema'=>array());
 }
 function security_update_mblock(&$p, $message) {
   if (!in_array($message, $p['blockers'], true)) $p['blockers'][] = $message;
@@ -860,7 +459,7 @@ function security_update_mmodule(&$p, $data, $module, $installing) {
       $schema = security_update_mbase($p, 'micropayment_orders', array('order_id','payment_method','createdon'), false, $installing);
       if ($schema) security_update_mkey($p, 'micropayment_orders', $schema, 'PRIMARY', true, array('order_id'), false);
       if ($installing && (!$logPresent || !$schema)) {
-        $service = security_update_review_status('mcp_service');
+        $service = security_update_module_status('mcp_service');
         $existing = $logPresent ? 'micropayment_log' : 'micropayment_orders';
         if ($service !== 'absent' || (($logPresent || $schema) && security_update_mone('SELECT 1 FROM ' . security_update_mt($existing) . ' LIMIT 1'))) {
           security_update_mblock($p, 'Ein registrierter Micropayment-Dienst oder vorhandene Zahlungsdaten haben keine vollständigen Modultabellen. Bitte die Daten prüfen.');
