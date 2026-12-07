@@ -426,8 +426,10 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
   $insert_id = ((is_array($insert_info) && isset($insert_info['insert_id'])) ? $insert_info['insert_id'] : xtc_db_insert_id());
 
   // the order is held until the request ends, also while the payment module asks for the money; nothing is booked
-  // for an order this request cannot hold, and the session learns of the order only once it is held
-  if (xtc_order_lock($insert_id, CHECKOUT_LOCK_TIMEOUT) !== true) {
+  // for an order this request cannot hold, and the session learns of the order only once it is held. No other
+  // request knows the new number, so the checkout does not wait: the main connection would sit idle meanwhile, and a
+  // short wait_timeout of the server could close it before the bookings
+  if (xtc_order_lock($insert_id, 0) !== true) {
     $customer_id = (int)$_SESSION['customer_id'];
     // first, so the session stays as before the post even if the steps below fail
     session_abort();

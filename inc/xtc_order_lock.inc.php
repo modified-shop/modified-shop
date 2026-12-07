@@ -46,13 +46,11 @@
       if ($orders_id < 1 || $orders_id != $locked_id) {
         return false;
       }
-      // without an answer the lock may still be held, and no other order may be locked
+      // without an answer the lock may be held or gone: the request locks no order any more, also not this one (-1)
       $release_query = xtc_db_query("SELECT RELEASE_LOCK('".xtc_db_input(xtc_order_lock_name($orders_id))."') AS order_unlock", 'order_lock_link');
-      if ($release_query === false) {
-        return false;
-      }
-      $release_lock = xtc_db_fetch_array($release_query);
+      $release_lock = (($release_query !== false) ? xtc_db_fetch_array($release_query) : false);
       if (!is_array($release_lock)) {
+        $locked_id = -1;
         return false;
       }
       $locked_id = 0;
