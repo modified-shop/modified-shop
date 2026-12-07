@@ -51,7 +51,7 @@
   define('MODULE_INTERNETMARKE_CITY_DESC', 'Please enter the city.');
 
   define('MODULE_INTERNETMARKE_PAGEFORMAT_TITLE', '<hr><br><b>Paper format</b><br>');
-  define('MODULE_INTERNETMARKE_PAGEFORMAT_DESC', 'Please select the paper format.<br>');
+  define('MODULE_INTERNETMARKE_PAGEFORMAT_DESC', 'Select at least one paper format and confirm with OK. If you deselect all paper formats, the label form is hidden on orders.<br>');
 
   define('MODULE_INTERNETMARKE_PRICE_TITLE', '<hr><br><b>Mailing format</b><br>');
   define('MODULE_INTERNETMARKE_PRICE_DESC', 'Please select the mailing format.<br>');

@@ -53,7 +53,7 @@
 
             if ($deleted) {
               $messageStack->add_session(TEXT_IM_LABEL_DELETED, 'success');
-            } elseif (defined('TEXT_IM_LABEL_TRACKING_DELETE_ERROR')) {
+            } else {
               $messageStack->add_session(TEXT_IM_LABEL_TRACKING_DELETE_ERROR, 'warning');
             }
           }
