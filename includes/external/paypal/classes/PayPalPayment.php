@@ -269,8 +269,12 @@ class PayPalPayment extends PayPalPaymentBase {
         $redirectUrls->setReturnUrl($this->link_encoding(xtc_href_link(FILENAME_CHECKOUT_PROCESS, xtc_session_name().'='.xtc_session_id(), 'SSL', false)))
                      ->setCancelUrl($this->link_encoding(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code.'&'.xtc_session_name().'='.xtc_session_id(), 'SSL', false)));
       } else {
-        $redirectUrls->setReturnUrl($this->link_encoding(xtc_href_link('callback/paypal/'.$this->code.'.php', 'oID='.$order->info['order_id'].'&key='.md5($order->customer['email_address']).'&'.xtc_session_name().'='.xtc_session_id(), 'SSL', false)))
-                     ->setCancelUrl($this->link_encoding(xtc_href_link('callback/paypal/'.$this->code.'.php', 'payment_error='.$this->code.'&oID='.$order->info['order_id'].'&key='.md5($order->customer['email_address']).'&'.xtc_session_name().'='.xtc_session_id(), 'SSL', false)));
+        $link_token = $this->get_paypal_link_token($order->info['order_id'], $order->customer['email_address']);
+        if ($link_token === '') {
+          xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
+        }
+        $redirectUrls->setReturnUrl($this->link_encoding(xtc_href_link('callback/paypal/'.$this->code.'.php', 'oID='.$order->info['order_id'].'&key='.$link_token.'&'.xtc_session_name().'='.xtc_session_id(), 'SSL', false)))
+                     ->setCancelUrl($this->link_encoding(xtc_href_link('callback/paypal/'.$this->code.'.php', 'payment_error='.$this->code.'&oID='.$order->info['order_id'].'&key='.$link_token.'&'.xtc_session_name().'='.xtc_session_id(), 'SSL', false)));
       }
     }
     
@@ -552,7 +556,7 @@ class PayPalPayment extends PayPalPaymentBase {
               && $customer['info']['email_address'] != ''
               ) 
           {
-            $this->login_customer($customer);
+            $this->create_account($customer, true);
           } elseif (!isset($_SESSION['customer_id'])) {
             // redirect
             unset($_SESSION['paypal']);
@@ -588,20 +592,16 @@ class PayPalPayment extends PayPalPaymentBase {
   function validate_payment_paypal() {
     global $insert_id;
     
-    $error = false;
-    $check_query = xtc_db_query("SELECT * 
-                                   FROM ".TABLE_PAYPAL_PAYMENT."
-                                  WHERE payment_id = '".xtc_db_input($_SESSION['paypal']['paymentId'])."'");
-    if (xtc_db_num_rows($check_query) > 0) {
-      $error = true;
-    }
-    
     if (isset($_GET['paymentId']) 
         && isset($_GET['PayerID']) 
         && $_SESSION['paypal']['paymentId'] == $_GET['paymentId']
-        && $error == false
         ) 
     {
+      $payment_id = isset($_SESSION['paypal']['paymentId']) ? $_SESSION['paypal']['paymentId'] : null;
+      if (!$this->paypal_checkout_available($insert_id, $payment_id)) {
+        $this->stop_paypal_checkout($insert_id, $payment_id);
+      }
+
        // auth
       $apiContext = $this->apiContext();
       
@@ -668,9 +668,7 @@ class PayPalPayment extends PayPalPaymentBase {
       } catch (Exception $ex) {
         $this->LoggingManager->log('DEBUG', 'Execute', array('exception' => $ex));  
 
-        $this->remove_order($insert_id);
-        unset($_SESSION['paypal']);
-        xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
+        $this->stop_paypal_checkout($insert_id, $payment_id);
       }
 
       // capture
@@ -678,15 +676,9 @@ class PayPalPayment extends PayPalPaymentBase {
           || $this->transaction_type == 'authorize'
           ) && $this->get_config('PAYPAL_CAPTURE_MANUELL') == '0')
       {
-        $this->capture_payment($payment);
+        $this->capture_payment($payment, '', '', true, false);
       }
   
-      $sql_data_array = array(
-        'orders_id' => $insert_id,
-        'payment_id' => $_SESSION['paypal']['paymentId'],
-        'payer_id' => $_SESSION['paypal']['PayerID'],
-      );
-      xtc_db_perform(TABLE_PAYPAL_PAYMENT, $sql_data_array);
 
       try {
         // Get the payment Object by passing paymentId
@@ -695,13 +687,12 @@ class PayPalPayment extends PayPalPaymentBase {
       } catch (Exception $ex) {
         $this->LoggingManager->log('DEBUG', 'Payment', array('exception' => $ex));
 
-        $this->remove_order($insert_id);
-        unset($_SESSION['paypal']);
-        xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
+        $this->stop_paypal_checkout($insert_id, $payment_id);
       }
       
-      $this->save_payment_instructions($insert_id);
-      
+      if ($payment->getId() !== $payment_id) {
+        $this->stop_paypal_checkout($insert_id, $payment_id);
+      }
       $status = $this->get_orders_status($payment);
       if ($status['status_id'] < 0) {
         $check_query = xtc_db_query("SELECT orders_status
@@ -710,11 +701,18 @@ class PayPalPayment extends PayPalPaymentBase {
         $check = xtc_db_fetch_array($check_query);
         $status['status_id'] = $check['orders_status'];
       }
-      $this->update_order($status['comment'], $status['status_id'], $insert_id);    
+      $sql_data_array = array(
+        'orders_id' => $insert_id,
+        'payment_id' => $_SESSION['paypal']['paymentId'],
+        'payer_id' => $_SESSION['paypal']['PayerID'],
+        'transaction_id' => $status['transaction_id'],
+      );
+      if (!$this->save_paypal_mapping($sql_data_array)) {
+        $this->stop_paypal_checkout($insert_id, $payment_id);
+      }
+      $this->save_payment_instructions($insert_id);
 
-      xtc_db_query("UPDATE ".TABLE_PAYPAL_PAYMENT." 
-                       SET transaction_id = '".xtc_db_input($status['transaction_id'])."'
-                     WHERE orders_id = '".$insert_id."'");
+      $this->update_order($status['comment'], $status['status_id'], $insert_id);    
 
     } else {
       // redirect
@@ -727,22 +725,9 @@ class PayPalPayment extends PayPalPaymentBase {
   function complete_cart($order_exists = true) {    
     global $insert_id;
 
-    // check
-    $check_query = xtc_db_query("SELECT * 
-                                   FROM ".TABLE_PAYPAL_PAYMENT."
-                                  WHERE payment_id = '".xtc_db_input($_SESSION['paypal']['paymentId'])."'");
-    if (xtc_db_num_rows($check_query) > 0) {
-        $status_id = $this->order_status_tmp;
-        if ($status_id < 0) {
-          $check_query = xtc_db_query("SELECT orders_status
-                                         FROM ".TABLE_ORDERS." 
-                                        WHERE orders_id = '".(int)$insert_id."'");
-          $check = xtc_db_fetch_array($check_query);
-          $status_id = $check['orders_status'];
-        }
-        $this->update_order('duplicate call, cancel', $status_id, $insert_id);    
-
-      return;    
+    $payment_id = isset($_SESSION['paypal']['paymentId']) ? $_SESSION['paypal']['paymentId'] : null;
+    if (!$this->paypal_checkout_available($insert_id, $payment_id)) {
+      $this->stop_paypal_checkout($insert_id, $payment_id);
     }
 
      // auth
@@ -918,10 +903,7 @@ class PayPalPayment extends PayPalPaymentBase {
     } catch (Exception $ex) {
       $this->LoggingManager->log('DEBUG', 'Execute', array('exception' => $ex));
 
-      $this->remove_order($insert_id);
-      unset($_SESSION['paypal']);
-      unset($_SESSION['tmp_oID']);
-      xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'payment_error='.$this->code, 'NONSSL'));
+      $this->stop_paypal_checkout($insert_id, $payment_id);
     }
 
     // capture
@@ -929,15 +911,9 @@ class PayPalPayment extends PayPalPaymentBase {
         || $this->transaction_type == 'authorize'
         ) && $this->get_config('PAYPAL_CAPTURE_MANUELL') == '0')
     {
-      $this->capture_payment($payment);
+      $this->capture_payment($payment, '', '', true, false);
     }
 
-    $sql_data_array = array(
-      'orders_id' => $insert_id,
-      'payment_id' => $_SESSION['paypal']['paymentId'],
-      'payer_id' => $_SESSION['paypal']['PayerID'],
-    );
-    xtc_db_perform(TABLE_PAYPAL_PAYMENT, $sql_data_array);
 
     try {
       // Get the payment Object by passing paymentId
@@ -946,12 +922,12 @@ class PayPalPayment extends PayPalPaymentBase {
     } catch (Exception $ex) {
       $this->LoggingManager->log('DEBUG', 'Payment', array('exception' => $ex));
 
-      $this->remove_order($insert_id);
-      unset($_SESSION['paypal']);
-      unset($_SESSION['tmp_oID']);
-      xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'payment_error='.$this->code, 'NONSSL'));
+      $this->stop_paypal_checkout($insert_id, $payment_id);
     }
 
+    if ($payment->getId() !== $payment_id) {
+      $this->stop_paypal_checkout($insert_id, $payment_id);
+    }
     $status = $this->get_orders_status($payment);
     if ($status['status_id'] < 0) {
       $check_query = xtc_db_query("SELECT orders_status
@@ -960,15 +936,21 @@ class PayPalPayment extends PayPalPaymentBase {
       $check = xtc_db_fetch_array($check_query);
       $status['status_id'] = $check['orders_status'];
     }
-    $this->update_order($status['comment'], $status['status_id'], $insert_id);    
+    $sql_data_array = array(
+      'orders_id' => $insert_id,
+      'payment_id' => $_SESSION['paypal']['paymentId'],
+      'payer_id' => $_SESSION['paypal']['PayerID'],
+      'transaction_id' => $status['transaction_id'],
+    );
+    if (!$this->save_paypal_mapping($sql_data_array)) {
+      $this->stop_paypal_checkout($insert_id, $payment_id);
+    }
 
-    xtc_db_query("UPDATE ".TABLE_PAYPAL_PAYMENT." 
-                     SET transaction_id = '".xtc_db_input($status['transaction_id'])."'
-                   WHERE orders_id = '".$insert_id."'");
+    $this->update_order($status['comment'], $status['status_id'], $insert_id);    
   }
     
   
-  function capture_payment($payment, $order_id = '', $total = '', $final = true) {    
+  function capture_payment($payment, $order_id = '', $total = '', $final = true, $update_order = true) {    
     global $insert_id;
     
     if ($order_id == '') {
@@ -1029,7 +1011,7 @@ class PayPalPayment extends PayPalPaymentBase {
           }
         }
       
-        if ($success === true) {
+        if ($success === true && $update_order) {
           if ($this->order_status_capture < 0) {
             $check_query = xtc_db_query("SELECT orders_status
                                            FROM ".TABLE_ORDERS." 

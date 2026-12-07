@@ -12,7 +12,8 @@
 
   // include needed functions
   require_once(DIR_FS_INC.'get_country_id.inc.php');
-  require_once(DIR_FS_INC.'get_external_content.inc.php');
+  require_once(DIR_FS_INC.'xtc_get_countries.inc.php');
+
   require_once(DIR_FS_INC.'xtc_get_countries.inc.php');
 
   // include needed classes
@@ -21,10 +22,51 @@
   require_once(DIR_FS_EXTERNAL.'paypal/classes/PayPalPaymentV2.php');
 
   
+  function paypal_shipping_decline($issue) {
+    http_response_code(422);
+    return array(
+      'name' => 'UNPROCESSABLE_ENTITY',
+      'details' => array(array('issue' => $issue)),
+    );
+  }
+
+
+  // Read exclude_payment rules in reverse because PayPal already chose a payment module.
+  function paypal_shipping_excluded_modules($payment_code) {
+    $excluded = array();
+
+    if (!defined('MODULE_EXCLUDE_PAYMENT_STATUS')
+        || MODULE_EXCLUDE_PAYMENT_STATUS != 'True'
+        || !defined('MODULE_EXCLUDE_PAYMENT_NUMBER')
+        )
+    {
+      return $excluded;
+    }
+
+    for ($i = 1; $i <= MODULE_EXCLUDE_PAYMENT_NUMBER; $i++) {
+      if (!defined('MODULE_EXCLUDE_PAYMENT_PAYMENT_'.$i) || !defined('MODULE_EXCLUDE_PAYMENT_SHIPPING_'.$i)) {
+        continue;
+      }
+
+      $payment_modules = explode(',', preg_replace("'[\r\n\s]+'", '', constant('MODULE_EXCLUDE_PAYMENT_PAYMENT_'.$i)));
+      if (in_array($payment_code, $payment_modules, true)) {
+        $shipping_modules = explode(',', preg_replace("'[\r\n\s]+'", '', constant('MODULE_EXCLUDE_PAYMENT_SHIPPING_'.$i)));
+        $excluded = array_merge($excluded, array_filter($shipping_modules));
+      }
+    }
+
+    return array_unique($excluded);
+  }
+
+
   function get_shipping_methods() {
-    global $xtPrice;
+    global $order, $xtPrice;
     
-    $request_json = get_external_content('php://input', 3, false);
+    $request_json = file_get_contents('php://input');
+    if ($request_json === false || $request_json === '') {
+      return;
+    }
+
     $request = json_decode($request_json, true);
     
     if (!isset($request['id'])
@@ -33,6 +75,24 @@
         )
     {
       return;
+    }
+
+    $country_id = isset($_SESSION['country']) ? (int)$_SESSION['country'] : 0;
+    if (isset($request['shipping_address'])) {
+      if (!isset($request['shipping_address']['country_code'])
+          || !is_string($request['shipping_address']['country_code'])
+          || !preg_match('/^[a-z]{2}$/iD', $request['shipping_address']['country_code'])
+          )
+      {
+        return paypal_shipping_decline('COUNTRY_ERROR');
+      }
+      $country_id = (int)get_country_id(strtoupper($request['shipping_address']['country_code']));
+      if ($country_id < 1) {
+        return paypal_shipping_decline('COUNTRY_ERROR');
+      }
+    }
+    if ($country_id > 0 && xtc_get_countriesList($country_id) === false) {
+      return paypal_shipping_decline('COUNTRY_ERROR');
     }
 
     if (isset($_SESSION['customer_id'])) {
@@ -44,12 +104,12 @@
     
     $paypal = new PayPalPaymentV2('paypalexpress');
     
-    if (isset($request['shipping_address'])) {
-      $_SESSION['country'] = get_country_id($request['shipping_address']['country_code']);
+    if ($country_id > 0) {
+      $_SESSION['country'] = $country_id;
     }
  
-    if (isset($request['shipping_option'])) {
-      $shipping_option_id = $request['shipping_option']['id'];
+    if (isset($request['shipping_option']['id']) && is_scalar($request['shipping_option']['id'])) {
+      $shipping_option_id = (string)$request['shipping_option']['id'];
     }
 
     $countries_id = STORE_COUNTRY;
@@ -69,11 +129,13 @@
     $order = $paypal->set_order_object();
         
     $quotes = $paypal->get_shipping_data(true);
+    $excluded_shipping = paypal_shipping_excluded_modules($paypal->code);
+    $selected_shipping = false;
 
     $shipping_option = array();
     if (is_array($quotes) && count($quotes) > 0) {
       foreach ($quotes as $quote) {
-        if (!isset($quote['error'])) {
+        if (!isset($quote['error']) && !in_array($quote['id'], $excluded_shipping, true)) {
           foreach ($quote['methods'] as $methods) {
             if ($_SESSION['customers_status']['customers_status_show_price_tax'] == 0 || !isset($quote['tax'])) {
               $quote['tax'] = 0;
@@ -101,6 +163,7 @@
             );
             
             if ($selected === true) {
+              $selected_shipping = true;
               $_SESSION['shipping'] = array (
                 'id' => $quote['id'].'_'.$methods['id'], 
                 'title' => $quote['module'], 
@@ -113,6 +176,14 @@
       }
     }
     
+    if ($paypal->order_requires_shipping($order) && !$selected_shipping) {
+      if (isset($customer_id)) {
+        $_SESSION['customer_id'] = $customer_id;
+      }
+      $_SESSION['shipping'] = false;
+      return paypal_shipping_decline(empty($shipping_option) ? 'ADDRESS_ERROR' : 'METHOD_UNAVAILABLE');
+    }
+
     $total = $order->info['total'];
     if (($_SESSION['customers_status']['customers_status_show_price_tax'] == 0 
          && $_SESSION['customers_status']['customers_status_add_tax_ot'] == 1

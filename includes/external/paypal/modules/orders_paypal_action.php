@@ -81,13 +81,13 @@ if (isset($oID) && $oID != '') {
         case 'addtracking':
           $response = $paypal->addTracking($order->info['order_id'], $_POST['tracking']);
           if (is_array($response) && count($response) > 0) {
-            $_SESSION['pp_error'] = implode('<br/>', $response);
+            $_SESSION['pp_error'] = $response;
           }
           break;
         case 'canceltracking':
           $response = $paypal->cancelTracking($order->info['order_id'], $_POST['tracking_id']);
           if (is_array($response) && count($response) > 0) {
-            $_SESSION['pp_error'] = implode('<br/>', $response);
+            $_SESSION['pp_error'] = $response;
           }
           break;
         case 'delete':
@@ -145,13 +145,13 @@ if (isset($oID) && $oID != '') {
         case 'addtrack':
           $response = $paypal->AddOrderTracking($order->info['order_id'], $_POST['tracking']);
           if (is_array($response) && count($response) > 0) {
-            $_SESSION['pp_error'] = implode('<br/>', $response);
+            $_SESSION['pp_error'] = $response;
           }
           break;
         case 'patchtrack':
           $response = $paypal->PatchOrderTracking($order->info['order_id'], $_POST['tracking_id']);
           if (is_array($response) && count($response) > 0) {
-            $_SESSION['pp_error'] = implode('<br/>', $response);
+            $_SESSION['pp_error'] = $response;
           }
           break;
         case 'delete':

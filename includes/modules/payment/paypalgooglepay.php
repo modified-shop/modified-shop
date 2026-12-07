@@ -151,7 +151,11 @@ class paypalgooglepay extends PayPalPaymentV2 {
 
 
   function before_process() {	  
-    $PayPalOrder = $this->GetOrder($_SESSION['paypal']['OrderID']);
+    $PayPalOrder = isset($_SESSION['paypal']['OrderID']) ? $this->GetOrder($_SESSION['paypal']['OrderID']) : false;
+    if (!is_object($PayPalOrder) || !isset($PayPalOrder->status)) {
+      unset($_SESSION['paypal']);
+      xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
+    }
 
     if ($PayPalOrder->status == 'PAYER_ACTION_REQUIRED') {
       $this->redirectOrder($PayPalOrder->links, 'payer-action');
