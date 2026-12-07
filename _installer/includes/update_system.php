@@ -36,6 +36,11 @@
         throw new Exception($security_step);
       }
     }
+    if (!$security_modules_pending && $security_modules['paypal'] === 'installed') {
+      $security_step = 'PAYPAL_LINK_TOKEN_MIGRATION_TIMESTAMP';
+      $security_message = TEXT_UPDATE_SECURITY_DATA_ERROR;
+      installer_update_paypal_link_timestamp();
+    }
   } catch (Exception $e) {
     unset($_SESSION['visited']['system_updates']);
     $messageStack->add_session('update', sprintf($security_message, $security_step).($security_detail !== '' ? ' '.htmlspecialchars($security_detail, ENT_QUOTES, 'UTF-8') : ''), 'error');

@@ -49,6 +49,61 @@ function installer_widen_security_column($table, $field) {
   security_update_query('ALTER TABLE '.security_update_ident($name).' MODIFY '.security_update_ident($field).' '.$definition);
 }
 
+function installer_update_paypal_link_timestamp() {
+  $paypal_table = security_update_table('paypal_config');
+  if (!security_update_mone('SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '.security_update_mq($paypal_table))) {
+    return;
+  }
+  $paypal_config = security_update_ident($paypal_table);
+  $database = security_update_mone('SELECT DATABASE() AS db_name');
+  $lock = security_update_mq('modified_sec_20261204_' . md5($database['db_name'] . '/' . security_update_table('configuration')));
+  $acquired = security_update_mone('SELECT GET_LOCK(' . $lock . ',0) AS ok');
+  if (!$acquired || $acquired['ok'] != 1) {
+    throw new Exception('PAYPAL_LINK_TOKEN_MIGRATION_TIMESTAMP');
+  }
+
+  try {
+    $module = security_update_mone("SELECT config_value FROM ".$paypal_config." WHERE config_key = 'PAYPAL_VERSION'");
+    if (!$module || $module['config_value'] === '' || !version_compare($module['config_value'], '1.111', '<')) {
+      return;
+    }
+
+    $key = security_update_mq('PAYPAL_LINK_TOKEN_MIGRATION_TIMESTAMP');
+    $clock = security_update_mone('SELECT UNIX_TIMESTAMP() AS current_time_seconds');
+    $now = $cutoff = (int)$clock['current_time_seconds'];
+    $module_marker_exists = false;
+    $queries = array(
+      'paypal' => 'SELECT config_value FROM '.$paypal_config.' WHERE config_key = '.$key,
+      'shop' => 'SELECT configuration_value AS config_value FROM '.security_update_mt('configuration').' WHERE configuration_key = '.$key,
+    );
+    foreach ($queries as $source => $query) {
+      $rows = security_update_query($query);
+      while ($row = security_update_row($rows)) {
+        if ($source === 'paypal') {
+          $module_marker_exists = true;
+        }
+        $value = $row['config_value'];
+        if ($value === '') {
+          continue;
+        }
+        if (!ctype_digit((string)$value) || (int)$value < 1 || (int)$value > $now) {
+          throw new Exception('PAYPAL_LINK_TOKEN_MIGRATION_TIMESTAMP');
+        }
+        $cutoff = min($cutoff, (int)$value);
+      }
+    }
+
+    $timestamp = security_update_mq((string)$cutoff);
+    if ($module_marker_exists) {
+      security_update_query('UPDATE '.$paypal_config.' SET config_value = '.$timestamp.' WHERE config_key = '.$key.' AND config_value <> '.$timestamp);
+    } else {
+      security_update_query('INSERT INTO '.$paypal_config.' (config_key, config_value) VALUES ('.$key.', '.$timestamp.')');
+    }
+  } finally {
+    security_update_query('SELECT RELEASE_LOCK(' . $lock . ')');
+  }
+}
+
 function installer_check_security_files() {
   global $messageStack, $request_type;
   if (!is_file(DIR_FS_INC.'security_module_schema.inc.php') || get_shop_version() !== '3.3.1') {
