@@ -151,22 +151,39 @@
       if ($this->code == 'paypalpui') {
         $pm_source = 'pay_upon_invoice';
         $order_total = $this->calculate_total(2);
+        // the unrounded parts tell a rounding difference from one in the parts themselves
+        $exact_parts = $exact_total = $exact_scale = 0;
+        // a voucher that recalculates the tax also lowers it, which the breakdown cannot show (#3373, #3368)
+        $voucher_tax = false;
         foreach ($order_total as $total) {
+          if ($total['code'] == 'ot_gv'
+              && $total['value'] != 0
+              && defined('MODULE_ORDER_TOTAL_GV_CALC_TAX')
+              && MODULE_ORDER_TOTAL_GV_CALC_TAX == 'Standard'
+              )
+          {
+            $voucher_tax = true;
+          }
           switch ($total['code']) {
             case 'ot_subtotal':
             case 'ot_subtotal_no_tax':
             case 'ot_tax':
               break;
             case 'ot_shipping':
+              $exact_parts += $total['value'];
+              $exact_scale += abs($total['value']);
               $purchase_unit['amount']['breakdown']['shipping'] = array(
                 'value' => sprintf($this->numberFormat, round($total['value'], 2)),
                 'currency_code' => $this->encode_utf8($order->info['currency'])
               );
               break;
             case 'ot_total':
+              $exact_total = $total['value'];
               $purchase_unit['amount']['value'] = sprintf($this->numberFormat, round($total['value'], 2));
               break;
             default:
+              $exact_parts += $total['value'];
+              $exact_scale += abs($total['value']);
               if ($total['value'] > 0) {
                 if (!isset($purchase_unit['amount']['breakdown']['handling'])) {
                   $purchase_unit['amount']['breakdown']['handling'] = array(
@@ -193,6 +210,10 @@
         $sum_net = $sum_tax = array();
         $purchase_unit['items'] = array();    
         foreach ($order->products as $product) {
+          $exact_parts += $product['final_price'];
+          $exact_scale += abs($product['final_price']);
+          // net and tax of each piece are rounded
+          $roundings += 2 * $product['qty'];
           $product['price_net'] = $product['final_price'];
           $product['tax_value'] = 0;
           $product['single_price_net'] = $product['price'];
@@ -253,11 +274,11 @@
         }
 
         $purchase_unit['amount']['breakdown']['item_total'] = array(
-          'value' => sprintf($this->numberFormat, array_sum($sum_net)),
+          'value' => sprintf($this->numberFormat, $item_total / 100),
           'currency_code' => $this->encode_utf8($order->info['currency'])
         );
         $purchase_unit['amount']['breakdown']['tax_total'] = array(
-          'value' => sprintf($this->numberFormat, array_sum($sum_tax)),
+          'value' => sprintf($this->numberFormat, $tax_total / 100),
           'currency_code' => $this->encode_utf8($order->info['currency'])
         );
         
