@@ -107,6 +107,9 @@ class Inputfilter {
                   case 'cPath':
                       $this->params[$key] = $this->validateCPath($value);
                       break;
+                  case 'cpath':
+                      $this->params[$key] = is_string($value) ? $this->validateCPath($value) : '';
+                      break;
                   case 'info':
                   case 'MODsid':
                       $this->params[$key] = $this->validateSessionID($value);
