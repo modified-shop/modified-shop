@@ -317,7 +317,7 @@ define('ERROR_CHECKOUT_SHIPPING_COUNTRY_DISABLED', 'Wir liefern nicht in das Lan
 define('TEXT_CHECKOUT_ALREADY_RUNNING', 'Ihre Bestellung wird bereits bearbeitet. Bitte warten Sie einen Moment und versuchen Sie es dann erneut.');
 define('TEXT_CHECKOUT_ORDER_NOT_FOUND', 'Ihre Bestellung konnte nicht abgeschlossen werden. Falls Sie die Zahlung bereits ausgef&uuml;hrt oder bei einem Zahlungsanbieter best&auml;tigt haben, wenden Sie sich bitte an uns, bevor Sie erneut bestellen. Ihr Warenkorb ist unver&auml;ndert.');
 define('TEXT_CHECKOUT_PAYMENT_UNCONFIRMED', 'Wir konnten Ihre Zahlung nicht best&auml;tigen. Ihre Bestellung bleibt vorgemerkt. Bitte pr&uuml;fen Sie bei Ihrem Zahlungsanbieter, ob der Betrag abgebucht wurde, bevor Sie erneut bezahlen.');
-define('TEXT_CHECKOUT_STOPPED_LOCK', 'Der Checkout wurde abgebrochen, weil die Bestellung nicht gesperrt werden konnte. Zur Bestellung gibt es keine Artikel. Bitte beim Zahlungsdienst pr&uuml;fen, ob eine Zahlung angelegt wurde, und sie gegebenenfalls stornieren.');
+define('TEXT_CHECKOUT_STOPPED_LOCK', 'Der Checkout wurde abgebrochen, weil die Bestellung nicht gesperrt werden konnte. Zur Bestellung gibt es keine Artikel. Bitte beim Zahlungsdienst prüfen, ob eine Zahlung angelegt wurde, und sie gegebenenfalls stornieren.');
 
 //  conditions check
 

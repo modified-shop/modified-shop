@@ -18,6 +18,11 @@
 
     if ($connected === null) {
       $connected = is_object(xtc_db_connect(DB_SERVER, DB_SERVER_USERNAME, DB_SERVER_PASSWORD, DB_DATABASE, 'order_lock_link', false));
+      // the connection waits idle while the request books and mails on its own connection, a short wait_timeout of the
+      // server would close it and drop the locks; it ends with the request anyway
+      if ($connected === true) {
+        xtc_db_query("SET SESSION wait_timeout = GREATEST(@@SESSION.wait_timeout, 28800)", 'order_lock_link');
+      }
     }
 
     return $connected;
@@ -41,8 +46,11 @@
         return false;
       }
       $release_lock = xtc_db_fetch_array($release_query);
+      if (!is_array($release_lock)) {
+        return false;
+      }
       $locked_id = 0;
-      return (is_array($release_lock) && isset($release_lock['order_unlock']) && $release_lock['order_unlock'] == '1');
+      return (isset($release_lock['order_unlock']) && $release_lock['order_unlock'] == '1');
     }
 
     if ($orders_id < 1) {
