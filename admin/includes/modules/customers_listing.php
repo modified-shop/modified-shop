@@ -241,8 +241,8 @@
                   </td>
                   <td class="dataTableContent"><?php echo $account_type; ?></td>
                   <td class="dataTableContent"><?php echo $customers['customers_cid']; ?>&nbsp;</td>
-                  <td class="dataTableContent"><?php echo $customers['customers_lastname']; ?></td>
-                  <td class="dataTableContent"><?php echo $customers['customers_firstname']; ?></td>
+                  <td class="dataTableContent"><?php echo encode_htmlspecialchars($customers['customers_lastname']); ?></td>
+                  <td class="dataTableContent"><?php echo encode_htmlspecialchars($customers['customers_firstname']); ?></td>
                   <td class="dataTableContent"><?php echo $customers['customers_email_address']; ?></td>
                   <td class="dataTableContent"><?php echo xtc_get_country_name($customers['entry_country_id']); ?></td>
                   <?php
@@ -264,7 +264,7 @@
                         $vatid_title = strip_tags(xtc_validate_vatid_status($customers['customers_id']));
                         $vatid_color = ($customers['customers_vat_id_status'] == 1 ? 'green' : 'red');
                         echo '<span title="'.$vatid_title.'" style="color:'.$vatid_color.';cursor:help;">' .
-                             $customers['customers_vat_id'] .
+                             encode_htmlspecialchars($customers['customers_vat_id']) .
                              '</span>';
                       }
                       echo '</td>';
