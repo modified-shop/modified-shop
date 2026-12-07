@@ -72,3 +72,6 @@
 
   define('TEXT_HEADING_TASKS_TAX_EU_MAINTENANCE', 'Update OSS tax rates');
   define('TEXT_INFO_TASKS_TAX_EU_MAINTENANCE', 'Syncs the tax rates with the modified API. Only applies when the system module <i>tax_eu</i> is enabled.');
+
+  define('TEXT_HEADING_TASKS_WHOS_ONLINE_MAINTENANCE', 'Who\'s Online cleanup');
+  define('TEXT_INFO_TASKS_WHOS_ONLINE_MAINTENANCE', 'Removes expired entries from "Who\'s Online". While the task runs, page views in the shop no longer delete entries.');

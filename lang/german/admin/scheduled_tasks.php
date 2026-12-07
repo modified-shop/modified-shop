@@ -72,3 +72,6 @@
 
   define('TEXT_HEADING_TASKS_TAX_EU_MAINTENANCE', 'OSS Steuers&auml;tze aktualisieren');
   define('TEXT_INFO_TASKS_TAX_EU_MAINTENANCE', 'Gleicht die Steuers&auml;tze mit der modified API ab. Greift nur, wenn das System-Modul <i>tax_eu</i> aktiviert ist.');
+
+  define('TEXT_HEADING_TASKS_WHOS_ONLINE_MAINTENANCE', 'Wer ist Online bereinigen');
+  define('TEXT_INFO_TASKS_WHOS_ONLINE_MAINTENANCE', 'Entfernt abgelaufene Eintr&auml;ge aus "Wer ist Online". Solange die Aufgabe l&auml;uft, l&ouml;schen Seitenaufrufe im Shop keine Eintr&auml;ge mehr.');
