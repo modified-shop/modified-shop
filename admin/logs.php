@@ -18,18 +18,15 @@
   if (xtc_not_null($action)) {
     switch ($action) {
       case 'download':
-        if (is_file(DIR_FS_LOG . $_GET['file'])) {
-          foreach ($exts as $value) {
-            if (xtc_CheckExt($_GET['file'], $value)) {
-              if ($fp = fopen(DIR_FS_LOG . $_GET['file'], 'rb')) {
-                $buffer = fread($fp, filesize(DIR_FS_LOG . $_GET['file']));
-                fclose($fp);
-                header('Content-type: application/x-octet-stream');
-                header('Content-disposition: attachment; filename=' . $_GET['file']);
-                echo $buffer;
-                exit;              
-              }
-            }
+        $log_file = logs_file_path(isset($_GET['file']) ? $_GET['file'] : '');
+        if ($log_file !== false) {
+          if ($fp = fopen($log_file, 'rb')) {
+            $buffer = stream_get_contents($fp);
+            fclose($fp);
+            header('Content-type: application/x-octet-stream');
+            header('Content-disposition: attachment; filename=' . preg_replace('/[^a-zA-Z0-9_.-]/', '_', $_GET['file']));
+            echo $buffer;
+            exit;
           }
         }
         $messageStack->add(ERROR_DOWNLOAD_LINK_NOT_ACCEPTABLE, 'error');
@@ -40,8 +37,8 @@
           xtc_redirect(xtc_href_link(FILENAME_LOGS));
         }
 
-        xtc_remove(DIR_FS_LOG . '/' . $_GET['file']);
-        if (!$xtc_remove_error) {
+        // the entry itself and nothing below it, also when it was replaced since the check
+        if (@unlink(DIR_FS_LOG . $_GET['file'])) {
           $messageStack->add_session(SUCCESS_LOG_DELETED, 'success');
           xtc_redirect(xtc_href_link(FILENAME_LOGS));
         }
@@ -137,10 +134,10 @@
                             }
                             if (isset($buInfo) && is_object($buInfo) && ($entry == $buInfo->file)) {
                               echo '<tr class="dataTableRowSelected" onmouseover="this.style.cursor=\'pointer\'">' . "\n";
-                              $onclick_link = 'file=' . $buInfo->file . '&action=download';
+                              $onclick_link = 'file=' . rawurlencode($buInfo->file) . '&action=download';
                             } else {
                               echo '<tr class="dataTableRow" onmouseover="this.className=\'dataTableRowOver\';this.style.cursor=\'pointer\'" onmouseout="this.className=\'dataTableRow\'">' . "\n";
-                              $onclick_link = 'file=' . $entry;
+                              $onclick_link = 'file=' . rawurlencode($entry);
                             }
                             ?>
                               <td class="dataTableContent" onclick="document.location.href='<?php echo xtc_href_link(FILENAME_LOGS, $onclick_link); ?>'"><?php echo '<a href="' . xtc_href_link(FILENAME_LOGS, 'action=download&file=' . $entry) . '">' . xtc_image(DIR_WS_ICONS . 'file_download.gif', ICON_FILE_DOWNLOAD) . '</a>&nbsp;' . $entry; ?></td>
