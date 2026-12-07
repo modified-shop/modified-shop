@@ -18,6 +18,7 @@
    ---------------------------------------------------------------------------------------*/
 
 require_once (DIR_FS_EXTERNAL.'payone/classes/PayonePayment.php');
+require_once (DIR_FS_EXTERNAL.'payone/classes/PayonePdf.php');
 
 class payone_installment extends PayonePayment {
 
