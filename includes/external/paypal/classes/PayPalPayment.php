@@ -550,27 +550,24 @@ class PayPalPayment extends PayPalPaymentBase {
         // get customer
         $customer = $this->get_customer_data($payment);
                 
-        if (count($customer) > 0) {
-          if (!isset($_SESSION['customer_id'])
-              && isset($customer['info']['email_address']) 
-              && $customer['info']['email_address'] != ''
-              ) 
-          {
-            $this->create_account($customer, true);
-          } elseif (!isset($_SESSION['customer_id'])) {
-            // redirect
-            unset($_SESSION['paypal']);
-            xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'payment_error='.$this->code, 'NONSSL'));
-          }
-          
-          // sendto
-          $_SESSION['sendto'] = $this->get_shipping_address($_SESSION['customer_id'], $customer['delivery']);
-          $_SESSION['delivery_zone'] = $customer['delivery']['delivery_country']['iso_code_2'];
+        if (!isset($_SESSION['customer_id'])
+            && isset($customer['info']['email_address'])
+            && $customer['info']['email_address'] != ''
+            )
+        {
+          $this->create_account($customer, true);
+        }
 
-        } elseif (!isset($_SESSION['customer_id'])) {
+        if (!isset($_SESSION['customer_id'])) {
           // redirect
           unset($_SESSION['paypal']);
           xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'payment_error='.$this->code, 'NONSSL'));
+        }
+
+        if (count($customer) > 0) {
+          // sendto
+          $_SESSION['sendto'] = $this->get_shipping_address($_SESSION['customer_id'], $customer['delivery']);
+          $_SESSION['delivery_zone'] = $customer['delivery']['delivery_country']['iso_code_2'];
         }
         
         // payer
