@@ -27,6 +27,7 @@ define('MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_PAYIN','Receipt of payment from 
 define('MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_CHANGE','Payment has been reducted by  %s %s, paid: %s %s, still open is %s %s. Auth %s');
 define('MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_EVENT_CONFLICT','EVENT-WORKFLOW-FAILURE: The logical cycle has been interrupted . %s cannot follow %s. Auth Code: %s');
 define('MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_INFO','ERR: %s - %s');
+define('MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_PAYMENT_CHANGED','Notification %s not applied, it does not match the payment method %s of the order. Amount %s. Auth %s');
 
 
 if (defined('MODULE_PAYMENT_MCP_SERVICE_STATUS') 
