@@ -1698,21 +1698,17 @@ function ProductsUpdate ()
       $vpe_sent = xtc_db_prepare_input($_POST['products_me']);
       $vpe_name = cao_remove_active_content('products_vpe_name', $vpe_sent);
 
+      // a unit saved before the cleaning is still found by the name CAO sends
       $vpe_query = xtc_db_query("select products_vpe_id from " . TABLE_PRODUCTS_VPE .
-                                " where products_vpe_name='" . xtc_db_input($vpe_name) . "' and " .
+                                " where products_vpe_name='" . xtc_db_input($vpe_sent) . "' and " .
                                 "language_id='" . $LangID ."'");
       $vpe_res = xtc_db_fetch_array($vpe_query);
       if (!$vpe_res && $vpe_name !== $vpe_sent)
       {
-        // a unit saved before the cleaning keeps its id and translations and gets the cleaned name
         $vpe_query = xtc_db_query("select products_vpe_id from " . TABLE_PRODUCTS_VPE .
-                                  " where products_vpe_name='" . xtc_db_input($vpe_sent) . "' and " .
+                                  " where products_vpe_name='" . xtc_db_input($vpe_name) . "' and " .
                                   "language_id='" . $LangID ."'");
-        if ($vpe_res = xtc_db_fetch_array($vpe_query))
-        {
-          xtc_db_query("update " . TABLE_PRODUCTS_VPE . " set products_vpe_name='" . xtc_db_input($vpe_name) . "'" .
-                       " where products_vpe_id='" . (int)$vpe_res['products_vpe_id'] . "' and language_id='" . $LangID . "'");
-        }
+        $vpe_res = xtc_db_fetch_array($vpe_query);
       }
       if ($vpe_res)
       {
@@ -2968,13 +2964,26 @@ function SendLog ()
       case 'products_model':
       case 'products_ean':
         // like the admin: numbers keep their spelling and do not get longer than sent
-        return xtc_remove_active_content_number($value, $removed, true);
+        $clean = xtc_remove_active_content_number($value, $removed, true);
+        break;
       case 'products_vpe_name':
         // CAO looks the unit up by this name, so it must not outgrow its column
-        return xtc_remove_active_content_keep($value, $removed, true);
+        $clean = xtc_remove_active_content_keep($value, $removed, true);
+        break;
+      default:
+        // in the charset encode_request() stores the text in, the cleaning writes references as characters
+        $text = encode_request(array($value));
+        $value = $text[0];
+        $clean = xtc_remove_active_content($value, $removed);
+        break;
     }
 
-    return xtc_remove_active_content($value, $removed);
+    // xtc_db_perform() would write these as sql values instead of text
+    if ($clean !== $value && in_array($clean, array('null', 'now()'), true)) {
+      $clean = '';
+    }
+
+    return $clean;
   }
 
 //--------------------------------------------------------------
