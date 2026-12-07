@@ -39,11 +39,9 @@
       } else {
         $tmp_ip = getenv('REMOTE_ADDR');
       }
-      $ip_array = explode(',', $tmp_ip);
-      $ip = trim($ip_array[0]);
     }
-    
-    $ip = preg_replace('/[^a-zA-Z0-9\.:]/', '', $ip);
-    return $ip;
+
+    // An unidentified client must not cause the shared proxy to be blacklisted.
+    return '';
   }
 ?>

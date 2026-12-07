@@ -22,10 +22,12 @@
 
 //TEST: newsletter.php?email=%3C/script%3E%3Cscript%3Ealert%281%29%3C/script%3E
 //############  KONFIGURATION ##############//
-define('XSS_SEND_LOG', false); //default: false
-define('XSS_WRITE_LOG', true); //default: true
-define('XSS_BLACKLIST', true); //default: true
-define('XSS_BLACKLIST_TIME', 3600); // time to block IP in seconds. default: 3600
+defined('XSS_SEND_LOG') OR define('XSS_SEND_LOG', false); //default: false
+defined('XSS_WRITE_LOG') OR define('XSS_WRITE_LOG', true); //default: true
+defined('XSS_BLACKLIST') OR define('XSS_BLACKLIST', true); //default: true
+defined('XSS_BLACKLIST_TIME') OR define('XSS_BLACKLIST_TIME', 3600); // time to block IP in seconds. default: 3600
+// A single request may have been initiated by someone other than the IP owner.
+defined('XSS_AUTO_BLACKLIST') OR define('XSS_AUTO_BLACKLIST', false);
 //############  KONFIGURATION ##############//
 
 
@@ -309,7 +311,6 @@ function xss_write_blacklist($blacklist_arr)
 
 function xss_read_blacklist()
 {
-  $blacklist_arr = array();
   $blacklist_file = XSS_PATH.'log/xss_blacklist.log';
   if (is_file($blacklist_file)) {
     $fp = fopen($blacklist_file, 'r');
@@ -351,9 +352,16 @@ if (defined('XSS_BLACKLIST') && XSS_BLACKLIST) {
   $ip = xtc_get_ip_address();
 
   $blacklist_arr = xss_read_blacklist();
-  if (isset($blacklist_arr[$ip]) || isset($blacklist_arr[ip_clearing($ip, 'xxx')])) {
-    //Redirect
-    header("Location: ".XSS_BASE."error.html");
+  // the blacklist holds normalized addresses, so the client address has to be
+  // normalized as well before either form is looked up
+  $address = xtc_normalize_ip_address($ip);
+  if ($address === '') {
+    $address = $ip;
+  }
+  if (isset($blacklist_arr[$address])
+      || isset($blacklist_arr[xss_mask_ip_address($address)])
+      || isset($blacklist_arr[xss_mask_ip_address($address, 'xxxx')])) {
+    header('Location: '.XSS_BASE.'error.html');
     exit();
   }
 }
