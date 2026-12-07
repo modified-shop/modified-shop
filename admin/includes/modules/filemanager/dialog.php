@@ -335,6 +335,12 @@ $get_params = http_build_query($get_params);
         <![endif]-->
 
         <script src="https://code.jquery.com/jquery-1.12.4.min.js" integrity="sha256-ZosEbRLbNQzLpnKIkEdrPv7lOy9C27hHQ+Xp8a4MxAQ=" crossorigin="anonymous"></script>
+        <script>
+        // every request out of this dialog carries the session token
+        jQuery(document).ajaxSend(function (event, xhr) {
+            xhr.setRequestHeader('X-RFM-Token', <?php echo json_encode($_SESSION['RF']['token']); ?>);
+        });
+        </script>
         <script src="https://code.jquery.com/ui/1.12.1/jquery-ui.min.js" integrity="sha256-VazP97ZCwtekAsvgPBSUwPFKdrwD3unUfSGVYrahUqU=" crossorigin="anonymous"></script>
         <script src="js/plugins.js?v=<?php echo $version; ?>"></script>
         <script src="https://cdnjs.cloudflare.com/ajax/libs/jplayer/2.9.2/jplayer/jquery.jplayer.min.js"></script>
@@ -468,6 +474,7 @@ $get_params = http_build_query($get_params);
                 <div class="tab-pane active" id="baseUpload">
                     <!-- The file upload form used as target for the file upload widget -->
                     <form id="fileupload" action="" method="POST" enctype="multipart/form-data">
+                        <input type="hidden" name="rfm_token" value="<?php echo htmlspecialchars($_SESSION['RF']['token'], ENT_QUOTES, 'UTF-8'); ?>"/>
                         <div class="container2">
                             <div class="fileupload-buttonbar">
                                  <!-- The global progress state -->
