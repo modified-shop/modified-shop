@@ -33,7 +33,8 @@ if (STORE_SESSIONS == 'mysql') {
     redirect_invalid_session();
   }
   if ((SESSION_FORCE_COOKIE_USE != 'True' || defined('SESSION_ID_FROM_REQUEST'))
-      && (!isset($_COOKIE[xtc_session_name()]) || (ENABLE_SSL === true && $http_domain != $https_domain))
+      && (!isset($_COOKIE[xtc_session_name()])
+          || (SESSION_FORCE_COOKIE_USE != 'True' && ENABLE_SSL === true && $http_domain != $https_domain))
       && isset($_GET[xtc_session_name()]) && is_string($_GET[xtc_session_name()]) && $_GET[xtc_session_name()] != '') {
     $check_query = xtc_db_query("SELECT sesskey 
                                    FROM ".TABLE_SESSIONS." 
