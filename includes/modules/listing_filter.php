@@ -162,6 +162,7 @@ if (!$filter_smarty->is_cached(CURRENT_TEMPLATE.'/module/listing_filter.html', $
                                        ".$where."
                                        ".$filter_where."
                                        ".PRODUCTS_CONDITIONS_P."
+                                          ".$category_check."
                               ORDER BY name";
     
     $filterlist_query = xtDBquery($filterlist_sql);
@@ -301,6 +302,7 @@ if (!$filter_smarty->is_cached(CURRENT_TEMPLATE.'/module/listing_filter.html', $
                                        ".$where."
                                        ".$filter_where."
                                        ".PRODUCTS_CONDITIONS_P."
+                                          ".$category_check."
                               ORDER BY pto.sort_order, pto.options_name, ptv.sort_order, ptv.values_name";                           
 
     $filterlist_query = xtDBquery($filterlist_sql);
