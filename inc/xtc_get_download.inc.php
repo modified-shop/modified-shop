@@ -14,43 +14,44 @@
    
    Released under the GNU General Public License 
    ---------------------------------------------------------------------------------------*/
-   
-  // safe download function, file get renamed bevor sending to browser!!
+
+  // include needed functions
+  require_once (DIR_FS_INC.'get_content_file_path.inc.php');
+
+  // send only attachments of visible products and allowed customer groups
   function xtc_get_download($content_id) {
-  
-    $content_query=xtc_db_query("SELECT content_file,
-                                        content_read
-                                   FROM ".TABLE_PRODUCTS_CONTENT."
-                                  WHERE content_id='".(int)$content_id."'");
+    $content_query = xtc_db_query("SELECT c1.content_file
+                                     FROM ".TABLE_PRODUCTS_CONTENT." c1
+                                     JOIN ".TABLE_PRODUCTS." p
+                                          ON p.products_id = c1.products_id
+                                             AND p.products_status = '1'
+                                                 ".PRODUCTS_CONDITIONS_P."
+                                    WHERE c1.content_id = '".(int)$content_id."'
+                                      AND c1.content_file != ''
+                                          ".CONTENT_CONDITIONS_C1);
 
     if (xtc_db_num_rows($content_query) > 0) {
-          
-      $content_data=xtc_db_fetch_array($content_query);
+      $content_data = xtc_db_fetch_array($content_query);
+      $filename = get_content_file_path($content_data['content_file'], 'products', 'file');
 
-      // update file counter	
-      xtc_db_query("UPDATE ".TABLE_PRODUCTS_CONTENT." 
-                       SET content_read='".($content_data['content_read']+1)."'
-                     WHERE content_id='".(int)$content_id."'");
-  
-      // original filename
-      $filename = DIR_FS_CATALOG.'media/products/'.$content_data['content_file'];
-      $backup_filename = DIR_FS_CATALOG.'media/products/backup/'.$content_data['content_file'];
+      if ($filename !== false) {
+        xtc_db_query("UPDATE ".TABLE_PRODUCTS_CONTENT."
+                         SET content_read = content_read + 1
+                       WHERE content_id = '".(int)$content_id."'");
 
-      // create md5 hash id from original file
-      $orign_hash_id = md5_file($filename);
-  
-      clearstatcache();
-  
-      // create new filename with timestamp
-      $timestamp = str_replace('.','',microtime());
-      $timestamp = str_replace(' ','',$timestamp);
-      $new_filename = DIR_FS_CATALOG.'media/products/'.$timestamp.strstr($content_data['content_file'],'.');
-        
-      // rename file
-      @rename($filename, $new_filename);
-  
-      if (file_exists($new_filename)) {
-    
+        // create a browser filename without changing the original file
+        $timestamp = str_replace(array('.', ' '), '', microtime());
+        $extension = '';
+        $suffix = substr((string)strstr($content_data['content_file'], '.'), 1);
+        if (preg_match('/^[A-Za-z0-9]{1,10}(\.[A-Za-z0-9]{1,10}){0,2}$/D', $suffix)) {
+          $extension = '.'.$suffix;
+        } else {
+          $suffix = pathinfo($content_data['content_file'], PATHINFO_EXTENSION);
+          if (preg_match('/^[A-Za-z0-9]{1,10}$/D', $suffix)) {
+            $extension = '.'.$suffix;
+          }
+        }
+
         header("Content-type: application/force-download");
         header("Content-Disposition: attachment; filename=\"".$timestamp.$extension."\"");
         readfile($filename);

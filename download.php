@@ -21,29 +21,76 @@ $gzip_off = true;
 include ('includes/application_top.php');
 
 // include needed functions
-require_once (DIR_FS_INC.'xtc_random_name.inc.php');
-require_once (DIR_FS_INC.'xtc_unlink_temp_dir.inc.php');
 require_once (DIR_FS_INC.'readfile_chunked.inc.php');
 if (!function_exists('xtc_date_long')) {
 	require_once (DIR_FS_INC.'xtc_date_long.inc.php');
 }
+
+require_once (DIR_WS_CLASSES.'modified_captcha.php');
 
 if (isset($_SESSION['customer_id'])) {
   $_SESSION['customer_id_download'] = $_SESSION['customer_id'];
 }
 
 if (isset ($_GET['action']) && ($_GET['action'] == 'process')) {
-	$email_address = xtc_db_prepare_input($_POST['email_address']);
-  $check_email_query = xtc_db_query("SELECT customers_email_address,
-                                            customers_id
-                                       FROM ".TABLE_ORDERS." 
-                                      WHERE orders_id = '".(int)$_GET['order']."'");
-	$check_email = xtc_db_fetch_array($check_email_query);
-	if ($email_address == $check_email['customers_email_address']) {
+  $email_address = isset($_POST['email_address']) && is_string($_POST['email_address'])
+                 ? xtc_db_prepare_input($_POST['email_address']) : '';
+  $check_email = false;
+  if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST'
+      && isset($_GET['order'], $_GET['id'], $_GET['key']) && is_numeric($_GET['order'])
+      && is_numeric($_GET['id']) && is_string($_GET['key']) && strlen($_GET['key']) == 32) {
+    $download_check_link = "orders_products_download_id = '".(int)$_GET['id']."'
+                            AND orders_id = '".(int)$_GET['order']."'
+                            AND download_key = '".xtc_db_input($_GET['key'])."'
+                            AND EXISTS (SELECT 1
+                                          FROM ".TABLE_ORDERS_PRODUCTS." op
+                                         WHERE op.orders_products_id = ".TABLE_ORDERS_PRODUCTS_DOWNLOAD.".orders_products_id
+                                           AND op.orders_id = ".TABLE_ORDERS_PRODUCTS_DOWNLOAD.".orders_id)";
+    $check_email_query = xtc_db_query("SELECT o.customers_email_address, o.customers_id
+                                         FROM ".TABLE_ORDERS." o
+                                         JOIN ".TABLE_ORDERS_PRODUCTS_DOWNLOAD." opd ON opd.orders_id = o.orders_id
+                                         JOIN ".TABLE_ORDERS_PRODUCTS." op
+                                              ON op.orders_products_id = opd.orders_products_id
+                                                 AND op.orders_id = opd.orders_id
+                                        WHERE o.orders_id = '".(int)$_GET['order']."'
+                                          AND opd.orders_products_download_id = '".(int)$_GET['id']."'
+                                          AND opd.download_key = '".xtc_db_input($_GET['key'])."'");
+    $check_email = xtc_db_fetch_array($check_email_query);
+  }
+  $check_locked = false;
+  $check_captcha_error = false;
+  if (is_array($check_email)) {
+    // reserve one attempt per submitted form, with no separate counter read
+    $window_over = "(download_check_time IS NULL OR TIMESTAMPDIFF(SECOND, download_check_time, UTC_TIMESTAMP()) >= 3600)";
+    xtc_db_query("UPDATE ".TABLE_ORDERS_PRODUCTS_DOWNLOAD."
+                     SET download_check_count = LAST_INSERT_ID(IF(".$window_over.", 1, download_check_count + 1)),
+                         download_check_time = UTC_TIMESTAMP()
+                   WHERE ".$download_check_link."
+                     AND (".$window_over." OR download_check_count < 5)", 'db_link', $check_info);
+    if (!is_array($check_info) || $check_info['affected_rows'] != 1) {
+      $check_locked = true;
+    } elseif ((int)$check_info['insert_id'] >= 3) {
+      $input_code = isset($_POST['vvcode']) && is_string($_POST['vvcode']) ? $_POST['vvcode'] : '';
+      $mod_captcha = $_mod_captcha_class::getInstance();
+      $check_captcha_error = ($mod_captcha->validate($input_code) !== true);
+    }
+  }
+  if (is_array($check_email) && !$check_locked && !$check_captcha_error && $email_address !== '' && $email_address === $check_email['customers_email_address']) {
+    xtc_db_query("UPDATE ".TABLE_ORDERS_PRODUCTS_DOWNLOAD."
+                     SET download_check_count = 0,
+                         download_check_time = NULL
+                   WHERE ".$download_check_link);
     $_SESSION['customer_id_download'] = $check_email['customers_id'];
   } else {
-		$messageStack->add_session('download', ENTRY_EMAIL_ADDRESS_CHECK_ERROR, 'error');
-		xtc_redirect(xtc_href_link(FILENAME_DOWNLOAD, xtc_get_all_get_params(array('action')), 'SSL'));
+    if ($check_locked) {
+      defined('TEXT_DOWNLOAD_CHECK_LOCKED') OR define('TEXT_DOWNLOAD_CHECK_LOCKED', 'Too many failed attempts for this download link. Please try again in 60 minutes.');
+      $messageStack->add_session('download', TEXT_DOWNLOAD_CHECK_LOCKED, 'error');
+    } elseif ($check_captcha_error) {
+      $messageStack->add_session('download', TEXT_WRONG_CODE, 'error');
+    } else {
+      $messageStack->add_session('download', ENTRY_EMAIL_ADDRESS_CHECK_ERROR, 'error');
+    }
+    xtc_redirect(xtc_href_link(FILENAME_DOWNLOAD, xtc_get_all_get_params(array('action')), 'SSL'));
   }
 }
 
@@ -57,6 +104,25 @@ if (isset ($_GET['order']) && is_numeric($_GET['order']) && isset ($_GET['id']) 
     $smarty->assign('INPUT_MAIL', xtc_draw_input_field('email_address'));
     $smarty->assign('FORM_END', '</form>');
     $smarty->assign('BUTTON_LOGIN', xtc_image_submit('button_confirm.gif', IMAGE_BUTTON_CONFIRM));
+
+    // the third attempt and subsequent attempts within the same window require a captcha
+    $download_check_link = "orders_products_download_id = '".(int)$_GET['id']."'
+                            AND orders_id = '".(int)$_GET['order']."'
+                            AND download_key = '".xtc_db_input($_GET['key'])."'
+                            AND EXISTS (SELECT 1
+                                          FROM ".TABLE_ORDERS_PRODUCTS." op
+                                         WHERE op.orders_products_id = ".TABLE_ORDERS_PRODUCTS_DOWNLOAD.".orders_products_id
+                                           AND op.orders_id = ".TABLE_ORDERS_PRODUCTS_DOWNLOAD.".orders_id)";
+    $check_captcha_query = xtc_db_query("SELECT download_check_count
+                                           FROM ".TABLE_ORDERS_PRODUCTS_DOWNLOAD."
+                                          WHERE ".$download_check_link."
+                                            AND TIMESTAMPDIFF(SECOND, download_check_time, UTC_TIMESTAMP()) < 3600");
+    $check_captcha = xtc_db_fetch_array($check_captcha_query);
+    if (is_array($check_captcha) && $check_captcha['download_check_count'] >= 2) {
+      $mod_captcha = $_mod_captcha_class::getInstance();
+      $smarty->assign('VVIMG', $mod_captcha->get_image_code());
+      $smarty->assign('INPUT_CODE', $mod_captcha->get_input_code());
+    }
   } else {
     // Check that order_id, download_id and key match
     $check_status_query = xtc_db_query("SELECT o.orders_id,
@@ -66,6 +132,9 @@ if (isset ($_GET['order']) && is_numeric($_GET['order']) && isset ($_GET['id']) 
                                           FROM ".TABLE_ORDERS_PRODUCTS_DOWNLOAD." opd
                                           JOIN ".TABLE_ORDERS." o
                                                ON o.orders_id=opd.orders_id
+                                          JOIN ".TABLE_ORDERS_PRODUCTS." op
+                                               ON op.orders_products_id = opd.orders_products_id
+                                                  AND op.orders_id = opd.orders_id
                                          WHERE opd.orders_id = '".(int)$_GET['order']."' 
                                            AND opd.orders_products_download_id = '".(int)$_GET['id']."'
                                            AND opd.download_key = '".xtc_db_input($_GET['key'])."'");
@@ -78,6 +147,9 @@ if (isset ($_GET['order']) && is_numeric($_GET['order']) && isset ($_GET['id']) 
                                            FROM ".TABLE_ORDERS_PRODUCTS_DOWNLOAD." opd
                                            JOIN ".TABLE_ORDERS." o
                                                 ON o.orders_id = opd.orders_id
+                                           JOIN ".TABLE_ORDERS_PRODUCTS." op
+                                                ON op.orders_products_id = opd.orders_products_id
+                                                   AND op.orders_id = opd.orders_id
                                           WHERE o.orders_id = '".$check_status['orders_id']."'
                                             AND opd.orders_products_download_id = '".$check_status['orders_products_download_id']."'
                                             AND opd.orders_products_filename != ''
@@ -92,37 +164,35 @@ if (isset ($_GET['order']) && is_numeric($_GET['order']) && isset ($_GET['id']) 
             $smarty->assign('dl_not_found', 'true');
             $smarty->assign('dl_prevented', 'true');
           } else {
-            // Now decrement counter
-            xtc_db_query("UPDATE ".TABLE_ORDERS_PRODUCTS_DOWNLOAD." 
-                             SET download_count = download_count-1 
-                           WHERE orders_products_download_id = '".(int) $_GET['id']."'");
-
-            if (DOWNLOAD_BY_REDIRECT == 'true' && function_exists('symlink')) {
-              // This will work only on Unix/Linux hosts
-              xtc_unlink_temp_dir(DIR_FS_DOWNLOAD_PUBLIC);
-              $tempdir = xtc_random_name();
-              umask(0000);
-              mkdir(DIR_FS_DOWNLOAD_PUBLIC.$tempdir, 0777);
-              if (!symlink(DIR_FS_DOWNLOAD.$downloads['orders_products_filename'], DIR_FS_DOWNLOAD_PUBLIC.$tempdir.'/'.$downloads['orders_products_filename'])) {
-                link(DIR_FS_DOWNLOAD.$downloads['orders_products_filename'], DIR_FS_DOWNLOAD_PUBLIC.$tempdir.'/'.$downloads['orders_products_filename']); 
-              }
-              xtc_redirect(DIR_WS_DOWNLOAD_PUBLIC.$tempdir.'/'.$downloads['orders_products_filename']);
-            } else {
-              //Set chunk size for download
-              $chunksize = 1 * (1024 * 1024);
-              // Now send the file with header() magic
-              header("Expires: Mon, 26 Nov 1962 00:00:00 GMT");
-              header("Last-Modified: ".gmdate("D,d M Y H:i:s")." GMT");
-              header("Cache-Control: no-cache, must-revalidate");
-              header("Pragma: no-cache");
-              header("Content-Type: Application/octet-stream");
-              header("Content-Length: ".filesize(DIR_FS_DOWNLOAD.$downloads['orders_products_filename']));
-              header("Content-disposition: attachment; filename=\"".$downloads['orders_products_filename']."\"");
-              // This will work on all systems, but will need considerable resources
-              // We could also loop with fread($fp, 4096) to save memory
-              readfile_chunked(DIR_FS_DOWNLOAD . $downloads['orders_products_filename'], $chunksize);
-              exit();
+            // Reserve one download while the order position and this right still exist.
+            xtc_db_query("UPDATE ".TABLE_ORDERS_PRODUCTS_DOWNLOAD." opd
+                             JOIN ".TABLE_ORDERS_PRODUCTS." op
+                                  ON op.orders_products_id = opd.orders_products_id
+                                     AND opd.orders_id = op.orders_id
+                              SET opd.download_count = opd.download_count - 1
+                            WHERE op.orders_id = '".(int)$_GET['order']."'
+                              AND opd.orders_products_download_id = '".(int)$_GET['id']."'
+                              AND opd.orders_products_filename = '".xtc_db_input($downloads['orders_products_filename'])."'
+                              AND opd.download_count > 0
+                              AND opd.download_key = '".xtc_db_input($_GET['key'])."'", 'db_link', $reserved);
+            if (!is_array($reserved) || !$reserved['success'] || $reserved['affected_rows'] != 1) {
+              die(DOWNLOAD_NOT_ALLOWED);
             }
+
+            //Set chunk size for download
+            $chunksize = 1 * (1024 * 1024);
+            // Now send the file with header() magic
+            header("Expires: Mon, 26 Nov 1962 00:00:00 GMT");
+            header("Last-Modified: ".gmdate("D,d M Y H:i:s")." GMT");
+            header("Cache-Control: private, no-store, no-cache, must-revalidate");
+            header("Pragma: no-cache");
+            header("Content-Type: Application/octet-stream");
+            header("Content-Length: ".filesize(DIR_FS_DOWNLOAD.$downloads['orders_products_filename']));
+            header("Content-disposition: attachment; filename=\"".$downloads['orders_products_filename']."\"");
+            // This will work on all systems, but will need considerable resources
+            // We could also loop with fread($fp, 4096) to save memory
+            readfile_chunked(DIR_FS_DOWNLOAD . $downloads['orders_products_filename'], $chunksize);
+            exit();
           }
         } else {
           $smarty->assign('dl_exceeded', 'true');
@@ -136,7 +206,7 @@ if (isset ($_GET['order']) && is_numeric($_GET['order']) && isset ($_GET['id']) 
                                                 op.products_name, 
                                                 opd.orders_products_download_id, 
                                                 opd.orders_products_filename, 
-                                                opd.download_count,
+                                                opd.download_key, opd.download_count,
                                                 opd.orders_products_id,
                                                 if(opd.download_maxdays = 0, current_date, date(o.date_purchased)) + interval opd.download_maxdays + 1 day - interval 1 second download_expiry 
                                            FROM ".TABLE_ORDERS." o
@@ -144,6 +214,7 @@ if (isset ($_GET['order']) && is_numeric($_GET['order']) && isset ($_GET['id']) 
                                                 on op.orders_id = o.orders_id
                                            JOIN ".TABLE_ORDERS_PRODUCTS_DOWNLOAD." opd 
                                                 on opd.orders_products_id = op.orders_products_id
+                                                   AND opd.orders_id = op.orders_id
                                           WHERE o.orders_id = '".$check_status['orders_id']."'
                                             AND opd.orders_products_filename != ''
                                             AND opd.download_key = '".xtc_db_input($_GET['key'])."'

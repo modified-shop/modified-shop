@@ -182,7 +182,7 @@
                 ?>
                 <td class="dataTableContent txta-c"><?php echo gmdate('H:i:s', $time_online); ?></td>
                 <td class="dataTableContent txta-c"><?php echo $whos_online['customer_id']; ?></td>
-                <td class="dataTableContent txta-c"><?php echo $whos_online['full_name']; ?></td>
+                <td class="dataTableContent txta-c"><?php echo encode_htmlspecialchars($whos_online['full_name']); ?></td>
                 <td class="dataTableContent txta-c"><?php echo '<a href="'.WHOS_ONLINE_IP_WHOIS_SERVICE.$whos_online['ip_address'].'" style="font-weight:bold; text-decoration:underline;" target="_blank">'.$whos_online['ip_address'].'</a>'; ?></td>
                 <td class="dataTableContent txta-c"><?php echo date('H:i:s', $whos_online['time_entry']); ?></td>
                 <td class="dataTableContent txta-c"><?php echo date('H:i:s', $whos_online['time_last_click']); ?></td>
@@ -210,34 +210,48 @@
             foreach(auto_include(DIR_FS_ADMIN.'includes/extra/modules/whos_online/','php') as $file) require ($file);
             
             if (STORE_SESSIONS == 'mysql') {
-              $session_data = $modified_session_handler->read($info['session_id']);
-            } elseif (STORE_SESSIONS == 'files') {
-              if ( (file_exists(xtc_session_save_path() . '/sess_' . $info['session_id'])) && (filesize(xtc_session_save_path() . '/sess_' . $info['session_id']) > 0) ) {
-                $session_data = file(xtc_session_save_path() . '/sess_' . $info['session_id']);
-                $session_data = trim(implode('', $session_data));
+              $session_data = $modified_session_handler->readHashWithoutLock($info['session_id']);
+            } elseif (STORE_SESSIONS == 'files'
+                      && $info['session_id'] != ''
+                      && strpos($info['session_id'], 'BOT|') !== 0
+                      )
+            {
+              // whos_online keeps only the hash, the file is found by hashing the file names, bots have no session
+              $session_save_path = xtc_session_save_path();
+              if (($session_dir = @opendir($session_save_path)) !== false) {
+                while (($session_file = readdir($session_dir)) !== false) {
+                  if (strpos($session_file, 'sess_') === 0
+                      && xtc_session_hash(substr($session_file, 5)) === $info['session_id']
+                      )
+                  {
+                    if (filesize($session_save_path . '/' . $session_file) > 0) {
+                      $session_data = (string)file_get_contents($session_save_path . '/' . $session_file);
+                    }
+                    break;
+                  }
+                }
+                closedir($session_dir);
+              } else {
+                // e.g. mode 1733, files can be read by name but not listed
+                $session_dir_unreadable = true;
               }
             }
             $user_session = unserialize_session_data($session_data);
             
             if (is_array($user_session)) {
-              
-              $xtPrice = new xtcPrice($user_session['currency'], $user_session['customers_status']['customers_status_id']);
-              
-              $products = array();
-              if (is_array($user_session['cart']->contents)) {  
-                $products = $user_session['cart']->get_products();
-              }
+              $xtPrice = new xtcPrice($user_session['currency'], (int)$user_session['customers_status']['customers_status_id']);
+              $products = xtc_read_session_cart_products($user_session['cart']['contents'], true);
               for ($i = 0, $n = sizeof($products); $i < $n; $i++) {
-                $contents[] = array('align' => 'right','text' => $products[$i]['quantity'] . ' x ' . $products[$i]['name']);
+                $contents[] = array('align' => 'right','text' => $products[$i]['quantity'] . ' x ' . encode_htmlspecialchars($products[$i]['name']));
               }
               if (sizeof($products) > 0) {
                 $contents[] = array('text' => xtc_draw_separator('pixel_black.gif', '100%', '1'));
-                $contents[] = array('align' => 'right', 'text'  => '<span style="nobr">'.TEXT_SHOPPING_CART_SUBTOTAL . ' ' . $xtPrice->xtcFormat($user_session['cart']->total, true). '</span>');
+                $contents[] = array('align' => 'right', 'text'  => '<span style="nobr">'.TEXT_SHOPPING_CART_SUBTOTAL . ' ' . $xtPrice->xtcFormat($user_session['cart']['total'], true). '</span>');
               } else {
                 $contents[] = array('text' => TEXT_EMPTY_CART);
               }
             }
-            if ($user_session == 'ENCRYPTED') {
+            if ($user_session === 'ENCRYPTED') {
               $contents[] = array('text' => TEXT_SESSION_IS_ENCRYPTED);
             }
             if (isset($session_dir_unreadable)) {

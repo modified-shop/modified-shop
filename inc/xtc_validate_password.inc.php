@@ -47,7 +47,7 @@
 
       // check for old passwords
       if (preg_match('#^[a-z0-9]{32}$#i', $encrypted)) {
-        if ($encrypted != md5($plain)) {
+        if (!hash_equals((string)$encrypted, md5($plain))) {
           return false;
         } elseif ($customers_id) {
           xtc_password_rehash($plain, $customers_id, $encrypted);

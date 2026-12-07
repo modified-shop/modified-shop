@@ -54,7 +54,7 @@ if (isset ($_POST['action']) && ($_POST['action'] == 'process')) {
   // prepare variables
   foreach ($_POST as $key => $value) {
     if ((!isset(${$key}) || !is_object(${$key})) && in_array($key , $valid_params)) {
-      ${$key} = xtc_db_prepare_input($value);
+      ${$key} = (is_array($value) ? '' : xtc_db_prepare_input($value));
     }
   }
 
@@ -91,14 +91,19 @@ if (isset ($_POST['action']) && ($_POST['action'] == 'process')) {
 			if (SESSION_RECREATE == 'True') {
 				xtc_session_recreate();
 			}
-		  $_SESSION['customer_time'] = time();
-		  
-			xtc_db_query("UPDATE ".TABLE_CUSTOMERS." 
-			                 SET customers_password = '".xtc_encrypt_password($password_new)."', 
-			                     customers_password_time = '".(int)$_SESSION['customer_time']."', 
-			                     customers_last_modified = now() 
-			               WHERE customers_id = '".(int) $_SESSION['customer_id']."'");
-			               
+      $customer_time = xtc_password_time_update($_SESSION['customer_id'], array(
+        'customers_password' => xtc_encrypt_password($password_new),
+        'password_request_key' => '',
+        'password_request_time' => 'null',
+        'customers_last_modified' => 'now()',
+      ), "customers_password_time = '".(int)$_SESSION['customer_time']."'");
+      if ($customer_time === false) {
+        xtc_session_destroy();
+        xtc_redirect(xtc_href_link(FILENAME_LOGIN, 'action=relogin', 'SSL'));
+      }
+      $_SESSION['customer_time'] = $customer_time;
+
+
 			xtc_db_query("UPDATE ".TABLE_CUSTOMERS_INFO." 
 			                 SET customers_info_date_account_last_modified = now() 
 			               WHERE customers_info_id = '".(int) $_SESSION['customer_id']."'");

@@ -53,13 +53,13 @@
     if ($crawler !== 0) {
       $wo_session_id = 'BOT|'.substr(md5($crawler), 4);
     } else {
-      $wo_session_id = xtc_session_id();
+      $wo_session_id = xtc_session_id() != '' ? xtc_session_hash(xtc_session_id()) : '';
       $wo_cart_status = (($_SESSION['cart']->count_contents() > 0) ? 1 : 0);
     }
 
     $wo_ip_address = xtc_db_prepare_input($_SESSION['tracking']['ip']);
-    $wo_last_page_url = xtc_db_prepare_input(end($_SESSION['tracking']['pageview_history']));
-    $wo_referer = xtc_db_prepare_input($_SESSION['tracking']['http_referer']['url']);
+    $wo_last_page_url = xtc_db_prepare_input(strip_session_id_from_url((string)end($_SESSION['tracking']['pageview_history']), array('key')));
+    $wo_referer = xtc_db_prepare_input(strip_session_id_from_url((string)$_SESSION['tracking']['http_referer']['url'], array('key')));
 
     $current_time = time();
     $time_last_click = 900;

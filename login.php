@@ -65,8 +65,8 @@ if (isset($_GET['action'])
     && $_SERVER['REQUEST_METHOD'] == 'POST'
     )
 {
-	$email_address = ((isset($_POST['email_address'])) ? xtc_db_prepare_input($_POST['email_address']) : '');
-	$password = ((isset($_POST['password'])) ? xtc_db_prepare_input($_POST['password']) : '');
+	$email_address = ((isset($_POST['email_address'])) ? (isset($_POST['email_address']) && is_string($_POST['email_address']) ? xtc_db_prepare_input($_POST['email_address']) : '') : '');
+	$password = ((isset($_POST['password'])) ? (isset($_POST['password']) && is_string($_POST['password']) ? xtc_db_prepare_input($_POST['password']) : '') : '');
   $captcha_validation = $mod_captcha->validate((isset($_POST['vvcode'])) ? $_POST['vvcode'] : '');
   
   // brute force
@@ -126,10 +126,12 @@ if (isset($_GET['action'])
       if (isset($_POST['login']) && $_POST['login'] == 'admin') {
         xtc_redirect(xtc_href_link('login_admin.php', '', 'SSL'));
       }
-		} elseif ($captcha_error === false) {		
-			if (SESSION_RECREATE == 'True') {
-				xtc_session_recreate();
+		} elseif ($captcha_error === false && !xtc_session_renew()) {
+			$messageStack->add('login', xtc_session_renew_error());
+			if (isset($_POST['login']) && $_POST['login'] == 'admin') {
+				xtc_redirect(xtc_href_link('login_admin.php', '', 'SSL'));
 			}
+		} elseif ($captcha_error === false) {
       
       // reset Login tries
       unset($_SESSION['customers_login_tries']);
@@ -142,10 +144,12 @@ if (isset($_GET['action'])
 			$_SESSION['customer_time'] = $check_customer['customers_password_time'];
       
       if ($_SESSION['customer_time'] == 0) {
-        $_SESSION['customer_time'] = time();
-        xtc_db_query("UPDATE ".TABLE_CUSTOMERS."
-                         SET customers_password_time = '".(int)$_SESSION['customer_time']."'
-                       WHERE customers_id = '".(int)$_SESSION['customer_id']."' ");
+          require_once (DIR_FS_INC.'xtc_password_time_update.inc.php');
+          $_SESSION['customer_time'] = xtc_password_time_update($_SESSION['customer_id'], array(), 'customers_password_time = 0');
+          if ($_SESSION['customer_time'] === false) {
+            xtc_session_destroy();
+            xtc_redirect(xtc_href_link(FILENAME_LOGIN, 'action=relogin', 'SSL'));
+          }
       }
       
 			xtc_db_query("UPDATE ".TABLE_CUSTOMERS_INFO." 

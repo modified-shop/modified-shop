@@ -61,7 +61,7 @@ if (isset ($_POST['action']) && ($_POST['action'] == 'process')) {
   // prepare variables
   foreach ($_POST as $key => $value) {
     if ((!isset(${$key}) || !is_object(${$key})) && in_array($key , $valid_params)) {
-      ${$key} = xtc_db_prepare_input($value);
+      ${$key} = (is_array($value) ? '' : xtc_db_prepare_input($value));
     }
   }
 
@@ -179,7 +179,32 @@ if (isset ($_POST['action']) && ($_POST['action'] == 'process')) {
 
     foreach(auto_include(DIR_FS_CATALOG.'includes/extra/account/account_edit_customer_data','php') as $file) require ($file);
     
-    xtc_db_perform(TABLE_CUSTOMERS, $sql_data_array, 'update', "customers_id = '".(int)$_SESSION['customer_id']."'");
+    $customer_id = (int)$_SESSION['customer_id'];
+    $old_version = (int)$_SESSION['customer_time'];
+    $version_condition = "customers_password_time = '".$old_version."'";
+    $current_account_query = xtc_db_query("SELECT customers_email_address, customers_password_time, account_type, customers_password
+                                            FROM ".TABLE_CUSTOMERS."
+                                           WHERE customers_id = '".$customer_id."'");
+    $current_account = xtc_db_fetch_array($current_account_query);
+    if (!$current_account || (int)$current_account['customers_password_time'] !== $old_version) {
+      xtc_session_destroy();
+      xtc_redirect(xtc_href_link(FILENAME_LOGIN, 'action=relogin', 'SSL'));
+    }
+    if ($sql_data_array['customers_email_address'] !== $current_account['customers_email_address']) {
+      require_once (DIR_FS_INC.'xtc_account_email_reauth.inc.php');
+      $version_condition .= xtc_account_email_reauth($current_account, $sql_data_array['customers_email_address']);
+      require_once (DIR_FS_INC.'xtc_password_time_update.inc.php');
+      $sql_data_array['password_request_key'] = '';
+      $sql_data_array['password_request_time'] = 'null';
+      $new_version = xtc_password_time_update($customer_id, $sql_data_array, $version_condition);
+      if ($new_version === false) {
+        xtc_session_destroy();
+        xtc_redirect(xtc_href_link(FILENAME_LOGIN, 'action=relogin', 'SSL'));
+      }
+      $_SESSION['customer_time'] = $new_version;
+    } else {
+      xtc_db_perform(TABLE_CUSTOMERS, $sql_data_array, 'update', "customers_id = '".$customer_id."' AND ".$version_condition);
+    }
 
     xtc_db_query("UPDATE ".TABLE_CUSTOMERS_INFO." 
                      SET customers_info_date_account_last_modified = now() 
@@ -254,7 +279,8 @@ if (ACCOUNT_FAX == 'true') {
   $smarty->assign('fax', '0');
 }
 
-$smarty->assign('INPUT_EMAIL', xtc_draw_input_fieldNote(array('name' => 'email_address', 'text' => (xtc_not_null(ENTRY_EMAIL_ADDRESS_TEXT) ? '<span class="inputRequirement">'.ENTRY_EMAIL_ADDRESS_TEXT.'</span>' : '')), '', 'autocomplete="email"'));
+require_once (DIR_FS_INC.'xtc_account_email_reauth.inc.php');
+$smarty->assign('INPUT_EMAIL', xtc_draw_input_fieldNote(array('name' => 'email_address', 'text' => (xtc_not_null(ENTRY_EMAIL_ADDRESS_TEXT) ? '<span class="inputRequirement">'.ENTRY_EMAIL_ADDRESS_TEXT.'</span>' : '')), '', 'autocomplete="email"').xtc_account_email_reauth_field());
 $smarty->assign('INPUT_CONFIRM_EMAIL', xtc_draw_input_fieldNote(array('name' => 'confirm_email_address', 'text' => (xtc_not_null(ENTRY_EMAIL_ADDRESS_TEXT) ? '<span class="inputRequirement">'.ENTRY_EMAIL_ADDRESS_TEXT.'</span>' : '')), '', 'autocomplete="email"'));
 
 $smarty->assign('INPUT_TEL', xtc_draw_input_fieldNote(array('name' => 'telephone', 'text' => ((ACCOUNT_TELEPHONE_OPTIONAL == 'false' && xtc_not_null(ENTRY_TELEPHONE_NUMBER_TEXT)) ? '<span class="inputRequirement">'.ENTRY_TELEPHONE_NUMBER_TEXT.'</span>' : '')), '', 'autocomplete="tel"'));

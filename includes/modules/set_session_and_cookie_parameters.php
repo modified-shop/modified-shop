@@ -21,9 +21,20 @@ if (STORE_SESSIONS == 'files') {
   xtc_session_save_path(SESSION_WRITE_DIRECTORY);
 }
 
+$session_cookie_path = DIR_WS_CATALOG;
+$session_cookie_domain = (xtc_not_null($current_domain) ? '.'.$current_domain : '');
+$session_cookie_secure = (HTTP_SERVER == HTTPS_SERVER && $request_type == 'SSL');
+$session_cookie_httponly = true;
+$session_cookie_samesite = xtc_session_cookie_samesite($session_cookie_secure, 'Lax');
+
 if (STORE_SESSIONS == 'mysql') {
   // check valid session_id
-  if (isset($_GET[xtc_session_name()]) && $_GET[xtc_session_name()] != '') {
+  if (isset($_GET[xtc_session_name()]) && !is_string($_GET[xtc_session_name()])) {
+    redirect_invalid_session();
+  }
+  if ((SESSION_FORCE_COOKIE_USE != 'True' || defined('SESSION_ID_FROM_REQUEST'))
+      && (!isset($_COOKIE[xtc_session_name()]) || (ENABLE_SSL === true && $http_domain != $https_domain))
+      && isset($_GET[xtc_session_name()]) && is_string($_GET[xtc_session_name()]) && $_GET[xtc_session_name()] != '') {
     $check_query = xtc_db_query("SELECT sesskey 
                                    FROM ".TABLE_SESSIONS." 
                                   WHERE sesskey = '".xtc_db_input(xtc_session_hash(preg_replace('/[^0-9a-zA-Z]/', '', $_GET[xtc_session_name()])))."'");
@@ -67,21 +78,45 @@ if (is_array($current_domain_delete)
 set_session_cookie(0, $session_cookie_path, $session_cookie_domain, $session_cookie_secure, $session_cookie_httponly, $session_cookie_samesite);
 
 // set the session ID if it exists
-if (SESSION_FORCE_COOKIE_USE != 'True') {
-  if (isset($_POST[xtc_session_name()])) {
-    xtc_session_id($_POST[xtc_session_name()]);
+$session_id_from_request = false;
+$session_id_from_url = false;
+$session_handover = (SESSION_FORCE_COOKIE_USE != 'True' && ENABLE_SSL === true
+                     && isset($http_domain, $https_domain) && $http_domain != $https_domain);
+if ((SESSION_FORCE_COOKIE_USE != 'True' || defined('SESSION_ID_FROM_REQUEST'))
+    && (!isset($_COOKIE[xtc_session_name()]) || $session_handover)) {
+  $session_request_id = '';
+  if (isset($_POST[xtc_session_name()]) && is_string($_POST[xtc_session_name()])
+      && preg_match('/^[a-z0-9]+$/iD', $_POST[xtc_session_name()])) {
+    $session_request_id = $_POST[xtc_session_name()];
+  } elseif ($request_type == 'SSL' && isset($_GET[xtc_session_name()]) && is_string($_GET[xtc_session_name()])
+            && preg_match('/^[a-z0-9]+$/iD', $_GET[xtc_session_name()])) {
+    $session_request_id = $_GET[xtc_session_name()];
+    $session_id_from_url = true;
   }
-  elseif ($request_type == 'SSL' && isset($_GET[xtc_session_name()])) {
-    if (!isset($_COOKIE[xtc_session_name()]) || $_GET[xtc_session_name()] != $_COOKIE[xtc_session_name()]) {
-      xtc_session_id($_GET[xtc_session_name()]);
+
+  if ($session_request_id !== '' && $session_handover) {
+    if (!isset($_COOKIE[xtc_session_name()]) || $_COOKIE[xtc_session_name()] !== $session_request_id) {
+      xtc_session_id($session_request_id);
+      $session_id_from_request = true;
     }
+  } elseif ($session_request_id !== ''
+            && (SESSION_FORCE_COOKIE_USE != 'True' || !ini_get('session.use_trans_sid')
+                || (ini_set('session.use_trans_sid', '0') !== false && !ini_get('session.use_trans_sid')))
+            && ini_set('session.use_cookies', '0') !== false && !ini_get('session.use_cookies')) {
+    xtc_session_id($session_request_id);
+    $session_id_from_request = true;
   }
 }
 
 // start the session
 $session_started = false;
 $truncate_session_id = false;
-if (CHECK_CLIENT_AGENT == 'true' && xtc_check_agent() == 1) {
+// PayPal's server uses the same HTTPS URL session ID issued by the checkout.
+$paypal_shipping_callback_session = (defined('RUN_MODE_PAYPAL_SHIPPING_CALLBACK')
+                                     && $session_id_from_request && $session_id_from_url
+                                     && !isset($_COOKIE[xtc_session_name()])
+                                     );
+if (CHECK_CLIENT_AGENT == 'true' && xtc_check_agent() == 1 && !$paypal_shipping_callback_session) {
   $truncate_session_id = true;
   $session_started = false;
   // Redirect search engines with session id to the same url without session id to prevent indexing session id urls

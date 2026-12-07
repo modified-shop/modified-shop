@@ -15,7 +15,10 @@
    Released under the GNU General Public License 
    ---------------------------------------------------------------------------------------*/
 
-  function xtc_setcookie($name, $value = '', $expire = 0, $path = '/', $domain = '', $secure = false, $httponly = false, $samesite = 'None') {
+  function xtc_setcookie($name, $value = '', $expire = 0, $path = '/', $domain = '', $secure = false, $httponly = false, $samesite = 'Lax') {
+    if (!$secure && strcasecmp($samesite, 'None') === 0) {
+      $samesite = 'Lax';
+    }
     if (version_compare(PHP_VERSION, '7.3', '>=')) {
       $cookie_options = array (
         'expires' => $expire,
