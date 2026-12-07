@@ -11,6 +11,7 @@
    ---------------------------------------------------------------------------------------*/
 
 define('RUN_MODE_ADMIN',true);
+@ini_set('display_errors', false);
 require('includes/configure.php');
 
 $valid_signs = '/[^\w\-]/';
