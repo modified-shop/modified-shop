@@ -1114,7 +1114,7 @@ class PayPalPaymentBase extends PayPalCommon {
                     send_order int(1) NOT NULL default '0', 
                     PRIMARY KEY (paypal_id), 
                     KEY idx_orders_id (orders_id),
-                    KEY idx_payment_id (payment_id)
+                    UNIQUE KEY idx_payment_id (payment_id)
                   );");
   
     xtc_db_query("CREATE TABLE IF NOT EXISTS ".TABLE_PAYPAL_CONFIG." (
