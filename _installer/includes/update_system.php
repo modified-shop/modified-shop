@@ -18,20 +18,11 @@
   $security_detail = '';
   $security_modules_pending = false;
   try {
-    $security_phase = installer_update_security_phase();
-    if (!in_array($security_phase, array('sql', 'system', 'complete'), true)) {
-      installer_update_sequence_error();
-    }
-    if ($security_phase === 'system') {
-      installer_set_security_phase('sql');
-    }
     installer_widen_security_column('coupon_gv_customer', 'amount');
     $security_step = 'orders_bookings.value';
     installer_widen_security_column('orders_bookings', 'value');
     $security_step = 'customers.password_request_key';
     installer_widen_security_column('customers', 'password_request_key');
-    $security_step = 'PAYPAL_LINK_TOKEN_MIGRATION_TIMESTAMP';
-    installer_update_paypal_link_timestamp();
 
     $security_step = 'configuration';
     $security_modules = security_update_module_states(security_update_module_shop_version());
@@ -557,7 +548,4 @@
   if ($security_modules_pending) {
     unset($_SESSION['visited']['system_updates']);
     xtc_redirect(xtc_href_link(DIR_WS_INSTALLER.'update.php', '', $request_type));
-  }
-  if ($security_phase !== 'complete') {
-    installer_set_security_phase('system');
   }

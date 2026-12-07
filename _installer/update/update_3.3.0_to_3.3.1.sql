@@ -7,11 +7,8 @@
 #  Copyright (c) 2009 - 2013 [www.modified-shop.org]
 #  -----------------------------------------------------------------------------------------
 
-# Invalidate earlier checkpoints before starting or repeating any data changes.
-INSERT INTO `configuration` (configuration_key, configuration_value, configuration_group_id, sort_order, date_added)
-SELECT 'MODIFIED_UPDATE_3_3_1_STAGE', 'running', 0, 0, NOW() FROM DUAL
- WHERE (SELECT version FROM `database_version` ORDER BY id DESC LIMIT 1) = 'MOD_3.3.0'
-ON DUPLICATE KEY UPDATE configuration_value = 'running';
+#GTB - 2026-07-20 - changed database_version
+INSERT INTO `database_version` (`version`, `date_added`) VALUES ('MOD_3.3.1', NOW());
 
 # Record voucher debits and special offers reserved by each order.
 CREATE TABLE IF NOT EXISTS `orders_bookings` (
@@ -43,12 +40,6 @@ UPDATE `configuration` SET configuration_value = '72'
 INSERT INTO `configuration` (configuration_key, configuration_value, configuration_group_id, sort_order, date_added, set_function)
 SELECT 'SMTP_VERIFY_CERTIFICATE', 'true', 12, 8, NOW(), 'xtc_cfg_select_option(array(\'true\', \'false\'),'
   FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `configuration` WHERE configuration_key = 'SMTP_VERIFY_CERTIFICATE');
-
-# Invalidate sessions once when switching to hashed session identifiers.
-DELETE FROM `sessions` WHERE NOT EXISTS (SELECT 1 FROM `configuration` WHERE configuration_key = 'SECURITY_SESSION_KEYS_20261127' AND configuration_value = '1');
-DELETE FROM `whos_online` WHERE NOT EXISTS (SELECT 1 FROM `configuration` WHERE configuration_key = 'SECURITY_SESSION_KEYS_20261127' AND configuration_value = '1');
-INSERT INTO `configuration` (configuration_key, configuration_value, configuration_group_id, sort_order, date_added)
-VALUES ('SECURITY_SESSION_KEYS_20261127', '1', 0, 0, NOW()) ON DUPLICATE KEY UPDATE configuration_value = '1';
 
 #GTB - 2026-08-25 - removed worldpay junior
 DELETE FROM `configuration` WHERE `configuration_key` IN (
@@ -85,12 +76,6 @@ UPDATE `configuration`
  WHERE `configuration_key` = 'MODULE_PAYMENT_INSTALLED'
    AND (FIND_IN_SET('worldpay_junior.php', REPLACE(`configuration_value`, ';', ',')) > 0
      OR FIND_IN_SET('worldpay.php', REPLACE(`configuration_value`, ';', ',')) > 0);
-
-# The system update and the structure check must finish before the shop can use the new DB version.
-INSERT INTO `configuration` (configuration_key, configuration_value, configuration_group_id, sort_order, date_added)
-SELECT 'MODIFIED_UPDATE_3_3_1_STAGE', 'sql', 0, 0, NOW() FROM DUAL
- WHERE (SELECT version FROM `database_version` ORDER BY id DESC LIMIT 1) = 'MOD_3.3.0'
-ON DUPLICATE KEY UPDATE configuration_value = 'sql';
 
 # Keep an empty line at the end of this file for the db_updater to work properly
 

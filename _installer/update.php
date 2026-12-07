@@ -247,9 +247,7 @@
           $smarty->assign('PROCESSING', 'db_update');
           $smarty->clear_assign('BUTTON_SUBMIT');
           $smarty->clear_assign('BUTTON_BACK');
-          if (empty($_SESSION['db_update']['security_331'])) {
-            $_SESSION['visited']['sql_update'] = 'sql_update';
-          }
+          $_SESSION['visited']['sql_update'] = 'sql_update';
         }
         
         $sql_data_array = array();
@@ -323,9 +321,7 @@
 
           $smarty->assign('PROCESSING', 'db_update');
           $smarty->clear_assign('BUTTON_BACK');
-          if (empty($_SESSION['db_update']['security_331'])) {
-            $_SESSION['visited']['updatenow'] = 'updatenow';
-          }
+          $_SESSION['visited']['updatenow'] = 'updatenow';
         }
         break;
         

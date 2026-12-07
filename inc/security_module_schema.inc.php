@@ -99,7 +99,7 @@ function security_update_module_manifest($version) {
       'includes/external/payone/classes/PayonePayment.php' => '45ec4d5309daae1ed7e9b170b3d105f8ec240c1e43c535d8d18c30b97d0857dc',
       'includes/external/payone/install/payone_install.php' => '9c1f025e6ccf729aed4a8c58397085f326c22da21ec9e2a59136b14a0447be4c',
       'includes/external/paypal/classes/PayPalPayment.php' => 'a3ebd09f13b7e7df451b41baba3e278e45f4b71a1c5171020af40e3ad981875a',
-      'includes/external/paypal/classes/PayPalPaymentBase.php' => '6a4f93e38d83fe0a21d95c40b895863391086900db87e681aa3ab485c87f89ab',
+      'includes/external/paypal/classes/PayPalPaymentBase.php' => '73136e6808a1ff7be17dc7a906da1db45e1b60b401047670ee8dad437dfd999b',
       'includes/external/paypal/classes/PayPalPaymentV2.php' => '3c5539fcf7067d470812d3b69991fa1b08092c76abd5fef48e4dc28fd65c072c',
       'includes/external/paypal/classes/PayPalZettle.php' => '250510997a084a2eaa81a25f4b94ba46e9a425aafe2f313defe42d6e6fd93f14',
       'includes/modules/payment/klarna_directbanktransfer.php' => '32f02cdcae97bc4c3bfbba19e9fc2c8d6ee3760914d6a05a00d4b544d33adde4',

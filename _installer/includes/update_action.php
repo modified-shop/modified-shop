@@ -12,7 +12,6 @@
   
   
   include(DIR_FS_INSTALLER.'includes/update_data.php');
-  require_once(DIR_FS_INSTALLER.'includes/update_security.php');
     
   if (isset($_SESSION['db_update'])) {
     $db_update = $_SESSION['db_update'];
@@ -29,22 +28,13 @@
     $db_update['step'] = 1;
     $db_update['start'] = 0;
 
-    installer_check_security_files();
-    $security_phase = installer_update_security_phase();
-    if ($security_phase !== 'complete' && $security_phase !== 'system') {
-      installer_update_sequence_error();
-    }
-    $db_update['security_331'] = ($security_phase === 'system');
-    unset($_SESSION['visited']['updatenow']);
     $_SESSION['db_update'] = $db_update;
     
     // drop table
     foreach ($modified_drop_table_array as $table) {
-      installer_update_structure_query("DROP TABLE IF EXISTS ".$table);
+      xtc_db_query("DROP TABLE IF EXISTS ".$table);
     }
-    if (!$db_update['security_331']) {
-      installer_update_structure_query("TRUNCATE `sessions`");
-    }
+    xtc_db_query("TRUNCATE `sessions`");
     clear_dir(DIR_FS_DOCUMENT_ROOT.'cache/');
     clear_dir(DIR_FS_DOCUMENT_ROOT.'templates_c/');
   }
@@ -63,17 +53,17 @@
         $data['create'] = get_sql_create_data($table);
 
         if ($data['create'] != '') {
-          if (xtc_db_num_rows(installer_update_structure_query("SHOW TABLES LIKE '".$table."'")) != '1') { 
-            installer_update_structure_query(str_replace('_mod_', '', $data['create']));
+          if (xtc_db_num_rows(xtc_db_query("SHOW TABLES LIKE '".$table."'")) != '1') { 
+            xtc_db_query(str_replace('_mod_', '', $data['create']));
           } else {
   
             // create temp table
-            installer_update_structure_query("DROP TABLE IF EXISTS `_mod_".$table."`");
-            installer_update_structure_query($data['create']);
+            xtc_db_query("DROP TABLE IF EXISTS `_mod_".$table."`");
+            xtc_db_query($data['create']);
 
             // drop column
             $table_exists = array();
-            $describe_query = installer_update_structure_query("DESCRIBE `".$table."`");
+            $describe_query = xtc_db_query("DESCRIBE `".$table."`");
             while ($describe = xtc_db_fetch_array($describe_query)) {
               $table_exists[$describe['Field']] = $describe;      
             }
@@ -82,7 +72,7 @@
               if (isset($data['drop']['col']) && is_array($data['drop']['col'])) {
                 foreach ($data['drop']['col'] as $column) {
                   if (isset($table_exists[$column])) {
-                    installer_update_structure_query("ALTER TABLE ".$table." DROP ".$column);
+                    xtc_db_query("ALTER TABLE ".$table." DROP ".$column);
                     installer_log('Table '.$table.' Column '.$column.' DELETED');
                   }
                 }
@@ -91,14 +81,14 @@
     
             // update/add column
             $table_exists = array();
-            $describe_query = installer_update_structure_query("DESCRIBE `".$table."`");
+            $describe_query = xtc_db_query("DESCRIBE `".$table."`");
             while ($describe = xtc_db_fetch_array($describe_query)) {
               $table_exists[$describe['Field']] = $describe;      
             }
               
             $count = 0;
             $table_check = array();
-            $describe_query = installer_update_structure_query("DESCRIBE `_mod_".$table."`");
+            $describe_query = xtc_db_query("DESCRIBE `_mod_".$table."`");
             while ($describe = xtc_db_fetch_array($describe_query)) {
               $table_check[$describe['Field']] = $describe;
       
@@ -120,15 +110,15 @@
                       && !in_array($key, isset($data['preserve_type']) ? $data['preserve_type'] : array(), true)
                       ) {
                     $cnt ++;
-                    installer_update_structure_query("ALTER TABLE `".$table."` MODIFY `".$key."` ".$table_check[$key]['Type'].(($table_check[$key]['Default'] != '') ? " DEFAULT '".$table_check[$key]['Default']."'" : "").((strtolower($table_check[$key]['Null']) == 'no') ? " NOT NULL" : "").(($table_check[$key]['Extra'] != '') ? " ".$table_check[$key]['Extra'] : ""));
+                    xtc_db_query("ALTER TABLE `".$table."` MODIFY `".$key."` ".$table_check[$key]['Type'].(($table_check[$key]['Default'] != '') ? " DEFAULT '".$table_check[$key]['Default']."'" : "").((strtolower($table_check[$key]['Null']) == 'no') ? " NOT NULL" : "").(($table_check[$key]['Extra'] != '') ? " ".$table_check[$key]['Extra'] : ""));
                   }
                 } else {
                   if (isset($data['rename']) && isset($data['rename'][$key])) {
                     $cnt ++;
-                    installer_update_structure_query("ALTER TABLE `".$table."` CHANGE `".$data['rename'][$key]."` ".$key." ".$table_check[$key]['Type'].(($table_check[$key]['Default'] != '') ? " DEFAULT '".$table_check[$key]['Default']."'" : "").((strtolower($table_check[$key]['Null']) == 'no') ? " NOT NULL" : "").(($table_check[$key]['Extra'] != '') ? " ".$table_check[$key]['Extra'] : ""));
+                    xtc_db_query("ALTER TABLE `".$table."` CHANGE `".$data['rename'][$key]."` ".$key." ".$table_check[$key]['Type'].(($table_check[$key]['Default'] != '') ? " DEFAULT '".$table_check[$key]['Default']."'" : "").((strtolower($table_check[$key]['Null']) == 'no') ? " NOT NULL" : "").(($table_check[$key]['Extra'] != '') ? " ".$table_check[$key]['Extra'] : ""));
                   } else {
                     $cnt ++;
-                    installer_update_structure_query("ALTER TABLE `".$table."` ADD `".$key."` ".$table_check[$key]['Type'].(($table_check[$key]['Default'] != '') ? " DEFAULT '".$table_check[$key]['Default']."'" : "").((strtolower($table_check[$key]['Null']) == 'no') ? " NOT NULL" : "").(($table_check[$key]['Extra'] != '') ? " ".(($table_check[$key]['Extra'] == 'auto_increment') ? 'PRIMARY KEY '.$table_check[$key]['Extra'] : $table_check[$key]['Extra']) : "").(($table_check_pos[$key] > 0) ? " AFTER `".$table_check_pos[($table_check_pos[$key] - 1)]."`" : " FIRST"));
+                    xtc_db_query("ALTER TABLE `".$table."` ADD `".$key."` ".$table_check[$key]['Type'].(($table_check[$key]['Default'] != '') ? " DEFAULT '".$table_check[$key]['Default']."'" : "").((strtolower($table_check[$key]['Null']) == 'no') ? " NOT NULL" : "").(($table_check[$key]['Extra'] != '') ? " ".(($table_check[$key]['Extra'] == 'auto_increment') ? 'PRIMARY KEY '.$table_check[$key]['Extra'] : $table_check[$key]['Extra']) : "").(($table_check_pos[$key] > 0) ? " AFTER `".$table_check_pos[($table_check_pos[$key] - 1)]."`" : " FIRST"));
                   }
                 }
               }
@@ -141,7 +131,7 @@
         
             // drop index
             $table_idx_exists = array();
-            $index_query = installer_update_structure_query("SHOW INDEX FROM `".$table."`");
+            $index_query = xtc_db_query("SHOW INDEX FROM `".$table."`");
             while ($index = xtc_db_fetch_array($index_query)) {
               unset($index['Table']);
               unset($index['Cardinality']);
@@ -152,7 +142,7 @@
               if (isset($data['drop']['idx']) && is_array($data['drop']['idx'])) {
                 foreach ($data['drop']['idx'] as $index) {
                   if (isset($table_idx_exists[$index])) {
-                    installer_update_structure_query("ALTER TABLE `".$table."`".((strtoupper($index) == 'PRIMARY') ? " DROP PRIMARY KEY" : " DROP INDEX `".$index."`"));
+                    xtc_db_query("ALTER TABLE `".$table."`".((strtoupper($index) == 'PRIMARY') ? " DROP PRIMARY KEY" : " DROP INDEX `".$index."`"));
                     installer_log('Table '.$table.' Index '.$index.' DELETED');
                   }
                 }
@@ -161,7 +151,7 @@
 
             // add index
             $table_idx_check = array();
-            $index_query = installer_update_structure_query("SHOW INDEX FROM `_mod_".$table."`");
+            $index_query = xtc_db_query("SHOW INDEX FROM `_mod_".$table."`");
             while ($index = xtc_db_fetch_array($index_query)) {
               unset($index['Table']);
               unset($index['Cardinality']);
@@ -169,7 +159,7 @@
             }
 
             $table_idx_exists = array();
-            $index_query = installer_update_structure_query("SHOW INDEX FROM `".$table."`");
+            $index_query = xtc_db_query("SHOW INDEX FROM `".$table."`");
             while ($index = xtc_db_fetch_array($index_query)) {
               unset($index['Table']);
               unset($index['Cardinality']);
@@ -193,7 +183,7 @@
                   }
                   $index_error = false;
                   if ($value[0]['Non_unique'] == '0') {
-                    $check_query = installer_update_structure_query("SELECT ".implode(", ", $index_array)." 
+                    $check_query = xtc_db_query("SELECT ".implode(", ", $index_array)." 
                                                    FROM `".$table."`
                                                GROUP BY ".implode(", ", $index_array)."
                                                  HAVING COUNT(*) > 1");
@@ -203,7 +193,7 @@
                     }
                   }
                   if ($index_error === false) {
-                    installer_update_structure_query("ALTER TABLE `".$table."` ADD ".((strtoupper($value[0]['Key_name']) == 'PRIMARY') ? 'PRIMARY KEY' : (($value[0]['Non_unique'] == '0') ? "UNIQUE" : "KEY")." ".$value[0]['Key_name'])." (".implode(", ", $index_array).")");
+                    xtc_db_query("ALTER TABLE `".$table."` ADD ".((strtoupper($value[0]['Key_name']) == 'PRIMARY') ? 'PRIMARY KEY' : (($value[0]['Non_unique'] == '0') ? "UNIQUE" : "KEY")." ".$value[0]['Key_name'])." (".implode(", ", $index_array).")");
                     installer_log('Table '.$table.' Index '.$value[0]['Key_name'].' UPDATED');
                   }
                 }
@@ -211,7 +201,7 @@
             }
           
             // delete temp table
-            installer_update_structure_query("DROP TABLE IF EXISTS `_mod_".$table."`");
+            xtc_db_query("DROP TABLE IF EXISTS `_mod_".$table."`");
           }
         } else {
           installer_log('Table '.$table.' structure NOT FOUND', E_USER_WARNING);
@@ -219,17 +209,6 @@
       }
     }
     
-    if (!empty($db_update['security_331']) && $db_update['start'] + 1 >= $db_update['num_tables']) {
-      installer_check_security_files();
-      try {
-        installer_finish_security_update();
-        $_SESSION['visited']['updatenow'] = 'updatenow';
-      } catch (Exception $e) {
-        unset($_SESSION['visited']['updatenow']);
-        http_response_code(409);
-        exit(sprintf(TEXT_UPDATE_SECURITY_DATA_ERROR, htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8')).' '.TEXT_UPDATE_SECURITY_SEQUENCE);
-      }
-    }
     $db_update['start'] ++;
     $_SESSION['db_update'] = $db_update;
     
