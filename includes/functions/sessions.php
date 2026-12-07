@@ -193,14 +193,9 @@
       session_write_close();
       
       // set new session
-      $new_session_id = xtc_generate_session_id();
       xtc_session_id($new_session_id);
       xtc_session_start();
       $_SESSION = $session_backup;
-
-      if (STORE_SESSIONS == 'mysql') {
-        xtc_db_query("DELETE FROM " . TABLE_SESSIONS . " WHERE sesskey = '" . xtc_db_input($old_session_id) . "'");
-      }
 
       // update whos_online
       if (!defined('MODULE_WHOS_ONLINE_STATUS') || MODULE_WHOS_ONLINE_STATUS == 'true') {
