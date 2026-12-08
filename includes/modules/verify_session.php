@@ -20,6 +20,12 @@ if (($request_type == 'SSL') && (SESSION_CHECK_SSL_SESSION_ID == 'True') && (ENA
     $_SESSION['SESSION_SSL_ID'] = $ssl_session_id;
   }
   if ($_SESSION['SESSION_SSL_ID'] != $ssl_session_id) {
+    // A rejected PayPal callback must leave the browser's checkout session intact.
+    if (!empty($paypal_shipping_callback_session) && $session_started) {
+      session_abort();
+      http_response_code(403);
+      exit();
+    }
     xtc_session_recreate();
     xtc_session_destroy();
     if (defined('RUN_MODE_ADMIN')) {
@@ -38,6 +44,12 @@ if (SESSION_CHECK_USER_AGENT == 'True') {
   if (!isset ($_SESSION['SESSION_USER_AGENT'])) {
     $_SESSION['SESSION_USER_AGENT'] = $http_user_agent;
   } elseif ($_SESSION['SESSION_USER_AGENT'] != $http_user_agent) {
+    // A rejected PayPal callback must leave the browser's checkout session intact.
+    if (!empty($paypal_shipping_callback_session) && $session_started) {
+      session_abort();
+      http_response_code(403);
+      exit();
+    }
     xtc_session_recreate();
     xtc_session_destroy();
     if (defined('RUN_MODE_ADMIN')) {
@@ -54,6 +66,12 @@ if (SESSION_CHECK_IP_ADDRESS == 'True') {
   if (!isset($_SESSION['SESSION_IP_ADDRESS'])) {
     $_SESSION['SESSION_IP_ADDRESS'] = $ip_address;
   } elseif ($_SESSION['SESSION_IP_ADDRESS'] != $ip_address) {
+    // A rejected PayPal callback must leave the browser's checkout session intact.
+    if (!empty($paypal_shipping_callback_session) && $session_started) {
+      session_abort();
+      http_response_code(403);
+      exit();
+    }
     xtc_session_recreate();
     xtc_session_destroy();
     if (defined('RUN_MODE_ADMIN')) {

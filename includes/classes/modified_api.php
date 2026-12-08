@@ -110,7 +110,11 @@
     /**
      * request
      */
-    public static function request($path, $data = '', $timeout = 5) {
+    public static function request($path, $data = '', $timeout = 5, $clean_response = true) {
+      if (!function_exists('curl_init')) {
+        trigger_error('Could not reach external host: cURL is not available.', E_USER_WARNING);
+        return array();
+      }
       
       self::$_endpoint = rtrim(self::$_endpoint, '/').'/';
       $path = ltrim($path, '/');
@@ -123,8 +127,8 @@
       curl_setopt($ch, CURLOPT_HEADER, false);
       curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
       curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, $timeout);
-      curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
-      curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+      curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
+      curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
       curl_setopt($ch, CURLOPT_USERAGENT, 'modified.eCommerce.Shopsoftware');
             
       curl_setopt($ch, CURLINFO_HEADER_OUT, true);
@@ -153,10 +157,9 @@
 
       $result = curl_exec($ch);
       $httpStatus = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-      curl_close($ch);
 
       if ($httpStatus < 200 || $httpStatus >= 300) {
-        trigger_error('Could not reach external host: '.$path.'. Exit with Status: '.$httpStatus, E_USER_WARNING);
+        trigger_error('Could not reach external host: '.$path.'. Exit with Status: '.$httpStatus.((curl_errno($ch) > 0) ? ' ('.curl_error($ch).')' : ''), E_USER_WARNING);
         $result = array();
       }
       
@@ -165,7 +168,7 @@
         $response = json_decode($result, true);
       }
       
-      return self::clean($response);
+      return $clean_response ? self::clean($response) : $response;
     }
     
   }

@@ -15,7 +15,7 @@
 		setTimeout("$('#suggestions').slideUp();", 100);
 	}
   <?php if (SEARCH_AC_STATUS == 'true' && (!defined('MODULE_SEMKNOX_SYSTEM_STATUS') || MODULE_SEMKNOX_SYSTEM_STATUS == 'false')) { ?>
-  var session_id = '<?php echo xtc_session_id(); ?>';
+  var session_id = '<?php echo (SESSION_FORCE_COOKIE_USE == 'False' && isset($GLOBALS['cookie']) && $GLOBALS['cookie'] === false) ? xtc_session_id() : ''; ?>';
   
   function ac_ajax_call(post_params) {
     $.ajax({

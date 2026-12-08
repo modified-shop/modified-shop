@@ -341,7 +341,7 @@
       $restore['minspeed'] = 1;
       $restore['table_ready'] = 0;
       
-      $restore['admin_write_owner'] = (int)$_SESSION['customer_id'];
+      $restore['admin_write_owner'] = (int)($_SESSION['customer_id'] ?? 0);
       $_SESSION['restore'] = isset($restore) ? $restore : '';
       break;
     
@@ -500,7 +500,7 @@
       }
       $convert['db_engine'] = ((isset($_POST['db_engine']) && in_array($_POST['db_engine'], array('MyISAM', 'InnoDB'), true)) ? $_POST['db_engine'] : '');
       
-      $convert['admin_write_owner'] = (int)$_SESSION['customer_id'];
+      $convert['admin_write_owner'] = (int)($_SESSION['customer_id'] ?? 0);
       $_SESSION['convert'] = isset($convert) ? $convert : '';
       break;
 

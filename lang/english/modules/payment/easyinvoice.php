@@ -41,6 +41,7 @@
     'MODULE_PAYMENT_EASYINVOICE_TEXT_LEGAL' => 'Get pre-contractual information on installment purchase here',
   
     'TEXT_EASYINVOICE_TBAID' => 'Activity identification',
+    'TEXT_EASYINVOICE_CHECKOUT_ON_HOLD' => 'Check the easyCredit authorization and any reserved voucher credit before processing this checkout.',
     'TEXT_EASYINVOICE_RATING_PLAN' => 'Financing from %s in %s installments with easyCredit-Invoice',
     'TEXT_EASYINVOICE_RATING_PLAN_SHORT' => 'Financing from %s per month',
     'TEXT_EASYINVOICE_RATING_PLAN_CALC' => 'more information about installment purchase',

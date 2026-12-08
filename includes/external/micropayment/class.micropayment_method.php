@@ -90,15 +90,24 @@ class micropayment_method extends micropayment_helper
             'description' => $this->info
         );
 
-        if (isset($_GET['orderid']) && is_numeric($_GET['orderid'])) {
-            $check_query = xtc_db_query("SELECT orders_status FROM " . TABLE_ORDERS . " WHERE orders_id = '" . (int)$_GET['orderid'] . "' LIMIT 1");
-            if ($result = xtc_db_fetch_array($check_query)) {
-                if ($result['orders_status'] == MODULE_PAYMENT_MCP_SERVICE_ORDER_STATUS_PENDING_PAYMENT_ID) {
-                    if(isset($_GET['orderid']) && in_array($this->getLastEventFromMicropaymentLog((int) $_GET['orderid']),array('new','error'))) {
-                        require_once(DIR_FS_INC.'xtc_remove_order.inc.php');
-                        xtc_remove_order((int) $_GET['orderid'], ((STOCK_LIMITED == 'true') ? 'on' : false));
+        if (isset($_SESSION['customer_id'], $_GET['orderid']) && (int)$_SESSION['customer_id'] > 0
+            && is_numeric($_GET['orderid']) && (int)$_GET['orderid'] > 0) {
+            $order_id = (int)$_GET['orderid'];
+            if (self::lockOrder($order_id, 0)) {
+                try {
+                    $order = self::eventOrder($order_id, $_SESSION['customer_id']);
+                    if ($order !== false && self::isPaymentClass($this->code)
+                        && $order['payment_class'] === $this->code && $order['payment_method'] === $this->code
+                        && $order['orders_status'] == MODULE_PAYMENT_MCP_SERVICE_ORDER_STATUS_PENDING_PAYMENT_ID) {
+                        if (self::removableEventState($order_id, array('new', 'error'))) {
+                            self::removePaymentOrder($order_id, $order['payment_class'], false);
+                        }
+                        unset($_SESSION['tmp_oID']);
                     }
-                    unset($_SESSION['tmp_oID']);
+                } catch (Exception $error) {
+                    error_log('Micropayment selection: '.$error->getMessage());
+                } finally {
+                    self::unlockOrder();
                 }
             }
         }
@@ -185,6 +194,32 @@ class micropayment_method extends micropayment_helper
 
     function install()
     {
+        require_once(DIR_FS_INC . 'security_module_schema.inc.php');
+        security_update_require_module('micropayment', true);
+        xtc_db_query("
+            CREATE TABLE IF NOT EXISTS
+              `micropayment_log` (
+                  `id`       INT(11)     NOT NULL AUTO_INCREMENT PRIMARY KEY ,
+                  `order_id` INT(11)     NOT NULL ,
+                  `auth`     VARCHAR(64) NOT NULL ,
+                  `amount`   INT(11)     NOT NULL ,
+                  `function` VARCHAR(10) NOT NULL ,
+                  `created`  TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP ,
+                  `processed` TINYINT(1) NOT NULL DEFAULT 0 ,
+                  INDEX (`order_id`)
+              )"
+        );
+        xtc_db_query("
+            CREATE TABLE IF NOT EXISTS
+              `micropayment_orders` (
+                  `order_id`        INT(11)     NOT NULL PRIMARY KEY,
+                  `payment_method`  VARCHAR(20) NOT NULL,
+                  `createdon`         TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP
+
+              )"
+        );
+        security_update_require_module('micropayment', false);
+
         if (!$this->check_is_service_installed()) {
           require_once(dirname(__FILE__).'/../../../lang/'.$_SESSION['language'].'/modules/payment/mcp_service.php');
           
@@ -239,8 +274,8 @@ class micropayment_method extends micropayment_helper
         $this->createConfigParameter('MODULE_PAYMENT_MCP_SERVICE_GFX', '', '6', '0','');
         $this->createConfigParameter('MODULE_PAYMENT_MCP_SERVICE_BGCOLOR', '', '6', '0','');
         $this->createConfigParameter('MODULE_PAYMENT_MCP_SERVICE_BGGFX', '', '6', '0','');
-        $this->createConfigParameter('MODULE_PAYMENT_MCP_SERVICE_SECRET_FIELD', md5(time()), '6', '0','');
-        $this->createConfigParameter('MODULE_PAYMENT_MCP_SERVICE_SECRET_FIELD_VALUE',  md5(time()+rand(10000,99999999)) , '6', '0','');
+        $this->createConfigParameter('MODULE_PAYMENT_MCP_SERVICE_SECRET_FIELD', bin2hex(random_bytes(16)), '6', '0','');
+        $this->createConfigParameter('MODULE_PAYMENT_MCP_SERVICE_SECRET_FIELD_VALUE', bin2hex(random_bytes(32)), '6', '0','');
         $this->createConfigParameter('MODULE_PAYMENT_MCP_SERVICE_STATUS', 'False', '6', '1', 'xtc_cfg_select_option(array(\'True\',\'False\'),');
         $this->createConfigParameter('MODULE_PAYMENT_MCP_SERVICE_EXPIRE_DAYS', '30', '6', '0','');
         $this->createConfigParameter('MODULE_PAYMENT_MCP_SERVICE_ORDER_STATUS_PENDING_PAYMENT_ID', $pendingPaymentId ,  '6', '0', 'xtc_cfg_pull_down_order_statuses(', 'xtc_get_order_status_name');
@@ -250,31 +285,6 @@ class micropayment_method extends micropayment_helper
         $this->createConfigParameter('MODULE_PAYMENT_MCP_SERVICE_ORDER_STATUS_CONFLICT_ID', $conflictId,  '6', '0', 'xtc_cfg_pull_down_order_statuses(', 'xtc_get_order_status_name');
         $this->createConfigParameter('MODULE_PAYMENT_MCP_SERVICE_ORDER_STATUS_PARTPAY_ID', $partPayId,  '6', '0', 'xtc_cfg_pull_down_order_statuses(', 'xtc_get_order_status_name');
         $this->createConfigParameter('MODULE_PAYMENT_MCP_SERVICE_ORDER_STATUS_REFUNDED_ID', $refundedId,  '6', '0', 'xtc_cfg_pull_down_order_statuses(', 'xtc_get_order_status_name');
-
-
-
-        xtc_db_query("
-            CREATE TABLE IF NOT EXISTS
-              `micropayment_log` (
-                  `id`       INT(11)     NOT NULL AUTO_INCREMENT PRIMARY KEY ,
-                  `order_id` INT(11)     NOT NULL ,
-                  `auth`     VARCHAR(64) NOT NULL ,
-                  `amount`   INT(11)     NOT NULL ,
-                  `function` VARCHAR(10) NOT NULL ,
-                  `created`  TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP ,
-                  INDEX (`order_id`)
-              )"
-        );
-        xtc_db_query("
-            CREATE TABLE IF NOT EXISTS
-              `micropayment_orders` (
-                  `order_id`        INT(11)     NOT NULL PRIMARY KEY,
-                  `payment_method`  VARCHAR(20) NOT NULL,
-                  `createdon`         TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP
-
-              )"
-        );
-
     }
 
 

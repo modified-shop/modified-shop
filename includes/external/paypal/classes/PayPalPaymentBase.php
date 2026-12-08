@@ -18,6 +18,8 @@ require_once(DIR_FS_EXTERNAL.'paypal/classes/PayPalCommon.php');
 require_once (DIR_FS_INC.'xtc_count_shipping_modules.inc.php');
 
 
+defined('TABLE_PAYPAL_WEBHOOK_EVENT') or define('TABLE_PAYPAL_WEBHOOK_EVENT', 'paypal_webhook_event');
+
 class PayPalPaymentBase extends PayPalCommon {
 
   var $code;
@@ -261,9 +263,11 @@ class PayPalPaymentBase extends PayPalCommon {
     
     // process the selected shipping method
     if (isset($_POST['action']) && ($_POST['action'] == 'process')) {
-      if ((isset($_POST['shipping'])) && (strpos($_POST['shipping'], '_'))) {
-        list ($module, $method) = explode('_', $_POST['shipping']);
-        global ${$module};
+      if (isset($_POST['shipping']) && !is_string($_POST['shipping'])) {
+        unset($_POST['shipping']);
+      }
+      if (isset($_POST['shipping']) && strpos($_POST['shipping'], '_') !== false) {
+        list ($module, $method) = explode('_', $_POST['shipping'], 2);
       }
 
       $total_weight = $_SESSION['cart']->show_weight();
@@ -284,6 +288,13 @@ class PayPalPaymentBase extends PayPalCommon {
       // load all enabled shipping modules
       require_once (DIR_WS_CLASSES.'shipping.php');
       $shipping_modules = new shipping;
+      if (isset($module) && $_POST['shipping'] != 'free_free') {
+        if (is_array($shipping_modules->modules) && in_array($module.'.php', $shipping_modules->modules, true)) {
+          global ${$module};
+        } else {
+          unset($_POST['shipping']);
+        }
+      }
             
       $redirect_link = xtc_href_link(FILENAME_CHECKOUT_CONFIRMATION, xtc_get_all_get_params(array('conditions_message')), 'SSL');
       require(DIR_WS_INCLUDES.'shipping_action.php');
@@ -587,8 +598,13 @@ class PayPalPaymentBase extends PayPalCommon {
           )
       {
         $error = false;
-        if ($_POST['comments_added'] != '') {
-          $_SESSION['comments'] = xtc_db_prepare_input($_POST['comments']);
+        if (isset($_POST['comments_added'])
+            && is_string($_POST['comments_added'])
+            && $_POST['comments_added'] != ''
+            && (!isset($_POST['comments']) || is_string($_POST['comments']))
+            )
+        {
+          $_SESSION['comments'] = xtc_db_prepare_input((isset($_POST['comments'])) ? $_POST['comments'] : '');
         }
         if (((defined('SIGN_CONDITIONS_ON_CHECKOUT') && SIGN_CONDITIONS_ON_CHECKOUT == 'true')
              || (!defined('SIGN_CONDITIONS_ON_CHECKOUT') && DISPLAY_CONDITIONS_ON_CHECKOUT == 'true')
@@ -885,6 +901,71 @@ class PayPalPaymentBase extends PayPalCommon {
   }
 
 
+  function get_paypal_link_token($orders_id, $email) {
+    if ((int)$orders_id <= 0 || !is_string($email) || $email === '' || !function_exists('hash_hmac')) {
+      return '';
+    }
+
+    // Bind this key to the shop and to the active REST account.
+    $mode = $this->get_config('PAYPAL_MODE');
+    if (!in_array($mode, array('live', 'sandbox'), true)) {
+      return '';
+    }
+    $credential = $this->get_config('PAYPAL_SECRET_'.strtoupper($mode));
+    if (!is_string($credential) || $credential === '') {
+      return '';
+    }
+    $secret = hash_hmac('sha256', 'modified-paypal-link|'.$mode.'|'.DB_DATABASE.'|'.TABLE_ORDERS, $credential);
+
+    return hash_hmac('sha256', (int)$orders_id.'|'.$email, $secret);
+  }
+
+
+  function is_valid_paypal_link_token($key, $orders_id, $email) {
+    if (!is_string($key) || !in_array(strlen($key), array(32, 64), true)) {
+      return false;
+    }
+    $expected = $this->get_paypal_link_token($orders_id, $email);
+    if ($expected === '') {
+      return false;
+    }
+
+    if (strlen($key) === 32) {
+      $migration_timestamp = (int)$this->get_config('PAYPAL_LINK_TOKEN_MIGRATION_TIMESTAMP', false);
+      if ($migration_timestamp <= 0) {
+        return false;
+      }
+
+      // Legacy email links were issued only for orders without a PayPal mapping.
+      $check = xtc_db_query("SELECT o.orders_id
+                               FROM ".TABLE_ORDERS." o
+                              WHERE o.orders_id = '".(int)$orders_id."'
+                                AND UNIX_TIMESTAMP(o.date_purchased) > 0
+                                AND UNIX_TIMESTAMP(o.date_purchased) < ".$migration_timestamp."
+                                AND UNIX_TIMESTAMP() >= ".$migration_timestamp."
+                                AND UNIX_TIMESTAMP() < ".$migration_timestamp." + 2592000
+                                AND NOT EXISTS (SELECT 1
+                                                  FROM ".TABLE_PAYPAL_PAYMENT." p
+                                                 WHERE p.orders_id = o.orders_id)
+                              LIMIT 1");
+      if (!$check || xtc_db_num_rows($check) != 1) {
+        return false;
+      }
+      $expected = md5($email);
+    }
+
+    if (function_exists('hash_equals')) {
+      return hash_equals($expected, $key);
+    }
+    // PHP before 5.6 has no hash_equals().
+    $difference = 0;
+    for ($i = 0, $length = strlen($expected); $i < $length; $i++) {
+      $difference |= ord($expected[$i]) ^ ord($key[$i]);
+    }
+    return $difference === 0;
+  }
+
+
   function create_paypal_link($orders_id = '', $cleanlink = false) {
     global $last_order, $PHP_SELF;
   
@@ -899,7 +980,10 @@ class PayPalPaymentBase extends PayPalCommon {
     if (xtc_db_num_rows($check_query) < 1) {
       require_once (DIR_WS_CLASSES . 'order.php');
       $order = new order($orders_id);
-      $hash = md5($order->customer['email_address']);
+      $hash = $this->get_paypal_link_token($orders_id, $order->customer['email_address']);
+      if ($hash === '') {
+        return '';
+      }
       if (defined('RUN_MODE_ADMIN')) {
         $link = xtc_catalog_href_link('callback/paypal/'.$this->code.'.php', 'oID='.$orders_id.'&key='.$hash, 'SSL');
       } else {
@@ -928,21 +1012,469 @@ class PayPalPaymentBase extends PayPalCommon {
   }
   
   
-  function update_order($comment, $orders_status, $orders_id, $notified = 0) {
-    $order_history_data = array(
-      'orders_id' => (int)$orders_id,
-      'orders_status_id' => (int)$orders_status,
-      'date_added' => 'now()',
-      'customer_notified' => $notified,
-      'comments' => $comment,
-    );
-    xtc_db_perform(TABLE_ORDERS_STATUS_HISTORY, $order_history_data);
-  
-    xtc_db_query("UPDATE ".TABLE_ORDERS."
-                     SET orders_status = '".(int)$orders_status."', 
-                         last_modified = now() 
-                   WHERE orders_id = '".(int)$orders_id."'");   
+  function get_webhook_config_key($mode = '') {
+    if ($mode == '') {
+      $mode = $this->get_config('PAYPAL_MODE');
+    }
+    $client_id = $this->get_config('PAYPAL_CLIENT_ID_'.strtoupper($mode));
+
+    return 'PAYPAL_WEBHOOK_ID_'.strtoupper($mode).'_'.substr(hash('sha256', $client_id), 0, 16);
   }
+
+
+  function save_webhook_id($webhook_id) {
+    $this->save_config(array(array('config_key' => $this->get_webhook_config_key(), 'config_value' => $webhook_id)));
+    $this->delete_config('PAYPAL_WEBHOOK_ID');
+  }
+
+
+  function delete_webhook_id($webhook_id = null) {
+    if ($webhook_id === null) {
+      $this->delete_config($this->get_webhook_config_key());
+      $this->delete_config('PAYPAL_WEBHOOK_ID');
+      return;
+    }
+
+    // A different webhook may have been stored while PayPal processed the deletion.
+    xtc_db_query("DELETE FROM ".TABLE_PAYPAL_CONFIG."
+                         WHERE config_key IN ('".xtc_db_input($this->get_webhook_config_key())."', 'PAYPAL_WEBHOOK_ID')
+                           AND BINARY config_value = '".xtc_db_input($webhook_id)."'");
+  }
+  
+  
+  function verify_webhook_signature($headers, $body) {
+    // a request without the PayPal headers must not lead to any call to PayPal
+    $required_headers = array('PAYPAL-AUTH-ALGO', 'PAYPAL-CERT-URL', 'PAYPAL-TRANSMISSION-ID', 'PAYPAL-TRANSMISSION-SIG', 'PAYPAL-TRANSMISSION-TIME');
+    foreach ($required_headers as $required_header) {
+      if (!isset($headers[$required_header]) || !is_string($headers[$required_header]) || trim($headers[$required_header]) === '') {
+        return false;
+      }
+    }
+
+    $webhook_id = $this->get_config($this->get_webhook_config_key(), false);
+    if ($webhook_id == '') {
+      $webhook_id = $this->lookup_webhook_id();
+    }
+    if ($webhook_id == '') {
+      $this->LoggingManager->log('DEBUG', 'WebhookVerification', array('error' => 'no webhook_id configured'));
+      return false;
+    }
+
+    try {
+      $apiContext = $this->apiContext();
+
+      $signatureVerification = new \PayPal\Api\VerifyWebhookSignature();
+      $signatureVerification->setAuthAlgo($headers['PAYPAL-AUTH-ALGO'])
+                             ->setCertUrl($headers['PAYPAL-CERT-URL'])
+                             ->setTransmissionId($headers['PAYPAL-TRANSMISSION-ID'])
+                             ->setTransmissionSig($headers['PAYPAL-TRANSMISSION-SIG'])
+                             ->setTransmissionTime($headers['PAYPAL-TRANSMISSION-TIME'])
+                             ->setWebhookId($webhook_id)
+                             ->setRequestBody($body);
+
+      $output = $signatureVerification->post($apiContext);
+    } catch (Exception $ex) {
+      $this->LoggingManager->log('DEBUG', 'WebhookVerification', array('exception' => $ex));
+      return false;
+    }
+
+    return ($output->getVerificationStatus() == 'SUCCESS');
+  }
+
+
+  function lookup_webhook_id() {
+    // a failed lookup waits a minute, otherwise every webhook call would ask PayPal again;
+    // PayPal repeats a delivery later than that, so a repeated delivery always gets a new lookup
+    $retry_key = $this->get_webhook_config_key().'_LOOKUP';
+    if ($this->webhook_lookup_waits($retry_key)) {
+      return '';
+    }
+
+    // one lookup at a time per PayPal configuration, a parallel delivery waits for its result;
+    // own connection: before MySQL 5.7.5 a second lock frees the session lock, and the lock ends with the connection
+    $lock_link = is_object(xtc_db_connect(DB_SERVER, DB_SERVER_USERNAME, DB_SERVER_PASSWORD, DB_DATABASE, 'paypal_webhook_lock_link', false));
+    if ($lock_link) {
+      // named locks are server wide, the name carries the database
+      $lock_query = xtc_db_query("SELECT GET_LOCK('".xtc_db_input('MODppw_'.md5(DB_DATABASE.'|'.$retry_key))."', 5) AS locked", 'paypal_webhook_lock_link');
+      $lock = ($lock_query === false) ? false : xtc_db_fetch_array($lock_query);
+      if (is_array($lock) && isset($lock['locked']) && (int)$lock['locked'] === 0) {
+        // the other lookup still runs, its result is used when it is there
+        xtc_db_close('paypal_webhook_lock_link');
+
+        return (string)$this->get_config($this->get_webhook_config_key(), false);
+      }
+      // without named locks on the server the lookup runs without one, like before
+    }
+
+    // the lookup this delivery waited for has saved the id or marked its failure
+    $webhook_id = $this->get_config($this->get_webhook_config_key(), false);
+    if ($webhook_id == '' && !$this->webhook_lookup_waits($retry_key)) {
+      try {
+        $apiContext = $this->apiContext();
+        $WebhookList = \PayPal\Api\Webhook::getAll($apiContext);
+        $webhooks = $WebhookList->getWebhooks();
+        if (!is_array($webhooks)) {
+          $webhooks = array();
+        }
+
+        if (defined('RUN_MODE_ADMIN')) {
+          $webhook_url = xtc_catalog_href_link('callback/paypal/webhook.php', '', 'SSL', false);
+        } else {
+          $webhook_url = xtc_href_link('callback/paypal/webhook.php', '', 'SSL', false);
+        }
+        for ($w=0, $z=count($webhooks); $w<$z; $w++) {
+          if ($webhooks[$w]->getUrl() == $webhook_url) {
+            $webhook_id = $webhooks[$w]->getId();
+            $this->save_webhook_id($webhook_id);
+            $this->delete_config($retry_key);
+            break;
+          }
+        }
+      } catch (Exception $ex) {
+        $this->LoggingManager->log('DEBUG', 'WebhookVerification', array('exception' => $ex));
+      }
+
+      if ($webhook_id == '') {
+        // marked before the lock is given back, so a waiting delivery does not ask PayPal again
+        $this->save_config(array(array('config_key' => $retry_key, 'config_value' => time())));
+      }
+    }
+
+    if ($lock_link) {
+      xtc_db_close('paypal_webhook_lock_link');
+    }
+
+    return (string)$webhook_id;
+  }
+
+
+  function webhook_lookup_waits($retry_key) {
+    $last_attempt = (int)$this->get_config($retry_key, false);
+
+    return ($last_attempt > (time() - 60) && $last_attempt <= time());
+  }
+
+
+
+  function get_paypal_mapping($payment_id) {
+    if (!is_string($payment_id) || !preg_match('/^[A-Za-z0-9_-]{1,64}$/D', $payment_id)) {
+      return false;
+    }
+
+    $result = xtc_db_query("SELECT p.*, o.orders_id AS bound_order_id, o.orders_status, o.payment_class, o.customers_id, o.customers_country_iso_code_2
+                              FROM ".TABLE_PAYPAL_PAYMENT." p
+                              LEFT JOIN ".TABLE_ORDERS." o ON o.orders_id = p.orders_id
+                             WHERE p.payment_id = '".xtc_db_input($payment_id)."'
+                             LIMIT 2", 'db_link', $query_info);
+    if ($result === false || xtc_db_num_rows($result) > 1) {
+      return false;
+    }
+    $mapping = xtc_db_fetch_array($result);
+    if (!$mapping) {
+      return null;
+    }
+
+    return (isset($mapping['bound_order_id']) && $mapping['payment_id'] === $payment_id) ? $mapping : false;
+  }
+
+
+  // Confirm the provider reference belongs to this order even after a duplicate-key result.
+  function save_paypal_mapping($data, &$inserted = null, $existing_only = false) {
+    $inserted = false;
+    $orders_id = (int)$data['orders_id'];
+    $payment_id = $data['payment_id'];
+    if ($orders_id < 1) {
+      return false;
+    }
+
+    $mapping = $this->get_paypal_mapping($payment_id);
+    if ($mapping === false || (is_array($mapping) && (int)$mapping['orders_id'] !== $orders_id)) {
+      return false;
+    }
+
+    $details = array();
+    foreach (array('payer_id', 'transaction_id') as $field) {
+      if (isset($data[$field]) && $data[$field] !== '') {
+        if (!is_string($data[$field]) || strlen($data[$field]) > 64) {
+          return false;
+        }
+        $details[$field] = $data[$field];
+      }
+    }
+
+    if ($mapping === null) {
+      if ($existing_only || !$this->paypal_order_available($orders_id)) {
+        return false;
+      }
+      $columns = array('orders_id', 'payment_id');
+      $values = array((string)$orders_id, "'".xtc_db_input($payment_id)."'");
+      foreach ($details as $field => $value) {
+        $columns[] = $field;
+        $values[] = "'".xtc_db_input($value)."'";
+      }
+      if (isset($data['send_order'])) {
+        $columns[] = 'send_order';
+        $values[] = (string)(int)$data['send_order'];
+      }
+      $result = xtc_db_query("INSERT INTO ".TABLE_PAYPAL_PAYMENT."
+                                  (".implode(', ', $columns).")
+                           VALUES (".implode(', ', $values).")
+                           ON DUPLICATE KEY UPDATE paypal_id = paypal_id", 'db_link', $query_info);
+      if ($result === false) {
+        return false;
+      }
+      $mapping = $this->get_paypal_mapping($payment_id);
+      if (!is_array($mapping) || (int)$mapping['orders_id'] !== $orders_id) {
+        return false;
+      }
+      $inserted = isset($query_info['insert_id'])
+                  && (int)$query_info['insert_id'] > 0
+                  && (int)$query_info['insert_id'] === (int)$mapping['paypal_id'];
+    }
+
+    $updates = array();
+    $conditions = array();
+    foreach ($details as $field => $value) {
+      if ($mapping[$field] === $value) {
+        continue;
+      }
+      if ($mapping[$field] !== '') {
+        return false;
+      }
+      $escaped = xtc_db_input($value);
+      $updates[] = $field." = '".$escaped."'";
+      $conditions[] = "(".$field." = '' OR BINARY ".$field." = '".$escaped."')";
+    }
+    if (count($updates) > 0) {
+      $result = xtc_db_query("UPDATE ".TABLE_PAYPAL_PAYMENT."
+                                SET ".implode(', ', $updates)."
+                              WHERE paypal_id = '".(int)$mapping['paypal_id']."'
+                                AND orders_id = '".$orders_id."'
+                                AND BINARY payment_id = '".xtc_db_input($payment_id)."'
+                                AND ".implode(' AND ', $conditions), 'db_link', $query_info);
+      if ($result === false) {
+        return false;
+      }
+      $mapping = $this->get_paypal_mapping($payment_id);
+      if (!is_array($mapping) || (int)$mapping['orders_id'] !== $orders_id) {
+        return false;
+      }
+    }
+    foreach ($details as $field => $value) {
+      if ($mapping[$field] !== $value) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+
+  function paypal_order_available($orders_id) {
+    if ((int)$orders_id < 1) {
+      return false;
+    }
+
+    $result = xtc_db_query("SELECT o.orders_id
+                              FROM ".TABLE_ORDERS." o
+                             WHERE o.orders_id = '".(int)$orders_id."'
+                               AND NOT EXISTS (
+                                     SELECT 1 FROM ".TABLE_ORDERS_STATUS_HISTORY." h
+                                      WHERE h.orders_id = o.orders_id
+                                        AND h.comments LIKE 'PayPal reconciliation required.%'
+                                   )", 'db_link', $query_info);
+
+    return $result !== false && xtc_db_num_rows($result) === 1;
+  }
+
+
+  function paypal_checkout_available($orders_id, $payment_id) {
+    $recovery = isset($_SESSION['paypal_payment_recovery']) ? $_SESSION['paypal_payment_recovery'] : array();
+    if (isset($recovery['orders_id'], $recovery['payment_id'])
+        && ((int)$recovery['orders_id'] === (int)$orders_id || ($payment_id !== '' && $recovery['payment_id'] === $payment_id))
+        )
+    {
+      return false;
+    }
+
+    return $this->paypal_order_available($orders_id)
+           && ($payment_id === '' || $this->get_paypal_mapping($payment_id) === null);
+  }
+
+
+  // Retain a merchant reference even when the payment table cannot be written.
+  function record_paypal_recovery($orders_id, $payment_id) {
+    $orders_id = (int)$orders_id;
+    $payment_id = is_string($payment_id) && preg_match('/^[A-Za-z0-9_-]{1,64}$/D', $payment_id) ? $payment_id : '';
+    $comment = 'PayPal reconciliation required. Order '.$orders_id.', PayPal reference '.$payment_id;
+    error_log($comment);
+    if ($orders_id > 0) {
+      xtc_db_query("INSERT INTO ".TABLE_ORDERS_STATUS_HISTORY."
+                              (orders_id, orders_status_id, date_added, customer_notified, comments)
+                       SELECT o.orders_id, o.orders_status, NOW(), 0, '".xtc_db_input($comment)."'
+                         FROM ".TABLE_ORDERS." o
+                        WHERE o.orders_id = '".$orders_id."'
+                          AND NOT EXISTS (
+                                SELECT 1 FROM ".TABLE_ORDERS_STATUS_HISTORY." h
+                                 WHERE h.orders_id = o.orders_id
+                                   AND h.comments = '".xtc_db_input($comment)."'
+                              )", 'db_link', $query_info);
+    }
+  }
+
+
+  function stop_paypal_checkout($orders_id, $payment_id) {
+    $_SESSION['paypal_payment_recovery'] = array('orders_id' => (int)$orders_id, 'payment_id' => $payment_id);
+    $_SESSION['paypal_payment_error'] = 'PAYMENT_RECONCILIATION_REQUIRED';
+    $this->record_paypal_recovery($orders_id, $payment_id);
+    xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
+    exit;
+  }
+
+
+  // BOF - PayPal webhook event history and retry
+  // Return the history id, false on a failed write, or -1 if the expected status changed.
+  function update_order($comment, $orders_status, $orders_id, $notified = 0, $together = false, $expected_status = null) {
+    $orders_id = (int)$orders_id;
+    $orders_status = (int)$orders_status;
+    $previous_status = $expected_status;
+    if ($together && $previous_status === null) {
+      $query = @xtc_db_query("SELECT orders_status FROM ".TABLE_ORDERS." WHERE orders_id = '".$orders_id."'", 'db_link', $info);
+      if ($query === false || !($current = xtc_db_fetch_array($query))) {
+        return false;
+      }
+      $previous_status = (int)$current['orders_status'];
+    }
+
+    $saved = @xtc_db_query("UPDATE ".TABLE_ORDERS."
+                             SET orders_status = '".$orders_status."', last_modified = NOW()
+                           WHERE orders_id = '".$orders_id."'".
+                           ($previous_status === null ? '' : " AND orders_status = '".(int)$previous_status."'"), 'db_link', $info);
+    if ($saved !== false) {
+      if ($previous_status !== null && (int)$previous_status !== $orders_status && (int)$info['affected_rows'] === 0) {
+        return -1;
+      }
+      $history_id = $this->add_order_history($comment, $orders_id, $notified, $orders_status);
+      if ($history_id !== false) {
+        return $history_id;
+      }
+      if ($together && (int)$previous_status !== $orders_status) {
+        // On MyISAM there is no transaction. Restore only while the intended status is current.
+        @xtc_db_query("UPDATE ".TABLE_ORDERS."
+                         SET orders_status = '".(int)$previous_status."'
+                       WHERE orders_id = '".$orders_id."' AND orders_status = '".$orders_status."'", 'db_link', $restore_info);
+      }
+    }
+
+    $this->LoggingManager->log('ERROR', 'Order status not saved', array('orders_id' => $orders_id, 'orders_status' => $orders_status));
+    return false;
+  }
+
+
+  // Use the status in the order row, optionally only while the expected status is still current.
+  function add_order_history($comment, $orders_id, $notified = 0, $expected_status = null) {
+    $saved = @xtc_db_query("INSERT INTO ".TABLE_ORDERS_STATUS_HISTORY."
+                         (orders_id, orders_status_id, date_added, customer_notified, comments)
+                   SELECT orders_id, orders_status, NOW(), '".(int)$notified."', '".xtc_db_input((string)$comment)."'
+                     FROM ".TABLE_ORDERS."
+                    WHERE orders_id = '".(int)$orders_id."'".
+                    ($expected_status === null ? '' : " AND orders_status = '".(int)$expected_status."'"), 'db_link', $info);
+
+    if ($saved === false || (int)$info['insert_id'] < 1) {
+      $this->LoggingManager->log('ERROR', 'Order history not saved', array('orders_id' => (int)$orders_id));
+      return false;
+    }
+    return (int)$info['insert_id'];
+  }
+
+
+  function lock_paypal_order($orders_id) {
+    $query = @xtc_db_query("SELECT GET_LOCK('".$this->paypal_order_lock_name($orders_id)."', 10) AS acquired", 'db_link', $info);
+    $lock = ($query !== false ? xtc_db_fetch_array($query) : false);
+    if (!is_array($lock) || (int)$lock['acquired'] !== 1) {
+      return false;
+    }
+    register_shutdown_function(array($this, 'unlock_paypal_order'), $orders_id);
+    return true;
+  }
+
+
+  function unlock_paypal_order($orders_id) {
+    @xtc_db_query("SELECT RELEASE_LOCK('".$this->paypal_order_lock_name($orders_id)."')", 'db_link', $info);
+  }
+
+
+  function paypal_order_lock_name($orders_id) {
+    return 'MODppwh_'.md5(DB_DATABASE.'|'.TABLE_ORDERS).'_'.(int)$orders_id;
+  }
+
+
+  function webhook_event_table() {
+    @xtc_db_query("CREATE TABLE IF NOT EXISTS ".TABLE_PAYPAL_WEBHOOK_EVENT." (
+                   event_id varchar(128) NOT NULL,
+                   orders_id int(11) NOT NULL,
+                   orders_status_history_id int(11) NOT NULL,
+                   date_added datetime NOT NULL,
+                   create_time bigint(20) DEFAULT NULL,
+                   last_entry int(11) NOT NULL DEFAULT 0,
+                   write_after int(11) NOT NULL DEFAULT -1,
+                   orders_status int(11) NOT NULL DEFAULT -1,
+                   notified tinyint(1) NOT NULL DEFAULT 0,
+                   summary text,
+                   PRIMARY KEY (event_id),
+                   KEY idx_date_added (date_added),
+                   KEY idx_orders_id (orders_id)
+                 )", 'db_link', $info);
+
+    if (!$this->ensure_paypal_columns(TABLE_PAYPAL_WEBHOOK_EVENT, array(
+      'create_time' => 'bigint(20) DEFAULT NULL',
+      'last_entry' => 'int(11) NOT NULL DEFAULT 0',
+      'write_after' => 'int(11) NOT NULL DEFAULT -1',
+      'orders_status' => 'int(11) NOT NULL DEFAULT -1',
+      'notified' => 'tinyint(1) NOT NULL DEFAULT 0',
+      'summary' => 'text'
+    ))) {
+      return false;
+    }
+    $index = "SHOW INDEX FROM ".TABLE_PAYPAL_WEBHOOK_EVENT." WHERE Key_name = 'idx_orders_id'";
+    $query = @xtc_db_query($index, 'db_link', $info);
+    if ($query === false) {
+      return false;
+    }
+    if (xtc_db_num_rows($query) > 0
+        || @xtc_db_query("ALTER TABLE ".TABLE_PAYPAL_WEBHOOK_EVENT." ADD KEY idx_orders_id (orders_id)", 'db_link', $info) !== false)
+    {
+      return true;
+    }
+    $query = @xtc_db_query($index, 'db_link', $info);
+    return $query !== false && xtc_db_num_rows($query) > 0;
+  }
+
+
+  function ensure_paypal_columns($table, $columns) {
+    $query = @xtc_db_query("SHOW COLUMNS FROM ".$table, 'db_link', $info);
+    if ($query === false) {
+      return false;
+    }
+    while ($column = xtc_db_fetch_array($query)) {
+      unset($columns[$column['Field']]);
+    }
+    foreach ($columns as $name => $definition) {
+      if (@xtc_db_query("ALTER TABLE ".$table." ADD ".$name." ".$definition, 'db_link', $info) === false) {
+        $check = @xtc_db_query("SHOW COLUMNS FROM ".$table." WHERE Field = '".$name."'", 'db_link', $info);
+        if ($check === false || xtc_db_num_rows($check) < 1) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+
+  function ensure_paypal_send_order() {
+    return $this->ensure_paypal_columns(TABLE_PAYPAL_PAYMENT, array('send_order' => 'int(1) NOT NULL DEFAULT 0'));
+  }
+  // EOF - PayPal webhook event history and retry
 
 
   function remove_order($orders_id) {
@@ -954,15 +1486,30 @@ class PayPalPaymentBase extends PayPalCommon {
       if ($_SESSION['customer_id'] == $check['customers_id']) {
         if ($this->get_config('PAYPAL_REMOVE_ORDER_TMP') == '1') {
           require_once(DIR_FS_INC.'xtc_remove_order.inc.php');
-          xtc_remove_order((int)$orders_id, ((STOCK_LIMITED == 'true') ? 'on' : false));
+          xtc_remove_order((int)$orders_id, ((STOCK_LIMITED == 'true') ? 'on' : false), true, true);
           $this->LoggingManager->log('INFO', 'Remove Order ID: '.$orders_id);
         } else {
           require_once(DIR_FS_INC.'xtc_restock_order.inc.php');
+          require_once(DIR_FS_INC.'xtc_revert_order_bookings.inc.php');
+          if (xtc_revert_order_bookings((int)$orders_id) === false) {
+            return;
+          }
           xtc_restock_order((int)$orders_id, true);
           $this->LoggingManager->log('INFO', 'Restock Order ID: '.$orders_id);
         }
       }
     }
+  }
+
+
+  function order_requires_shipping($order = null) {
+    $content_type = (is_object($order) && isset($order->content_type)) ? $order->content_type : '';
+    if ($content_type == '' && isset($_SESSION['cart']) && is_object($_SESSION['cart'])) {
+      $content_type = $_SESSION['cart']->get_content_type();
+    }
+
+    return (!in_array($content_type, array('virtual', 'virtual_weight'), true)
+            && (!isset($_SESSION['cart']) || !is_object($_SESSION['cart']) || $_SESSION['cart']->count_contents_virtual() != 0));
   }
 
 
@@ -1078,6 +1625,20 @@ class PayPalPaymentBase extends PayPalCommon {
   
   
   function install() {
+    require_once(DIR_FS_INC . 'security_module_schema.inc.php');
+    security_update_require_module('paypal', true);
+    xtc_db_query("CREATE TABLE IF NOT EXISTS ".TABLE_PAYPAL_PAYMENT." ( 
+                    paypal_id int(11) NOT NULL auto_increment, 
+                    orders_id int(11) NOT NULL default '0', 
+                    payment_id varchar(64) NOT NULL default '', 
+                    payer_id varchar(64) NOT NULL default '', 
+                    transaction_id varchar(64) NOT NULL default '', 
+                    send_order int(1) NOT NULL default '0', 
+                    PRIMARY KEY (paypal_id), 
+                    KEY idx_orders_id (orders_id),
+                    UNIQUE KEY idx_payment_id (payment_id)
+                  );");
+    security_update_require_module('paypal', false);
     xtc_db_query("INSERT INTO ".TABLE_CONFIGURATION." (configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES ('MODULE_PAYMENT_".strtoupper($this->code)."_STATUS', 'True', '6', '1', NULL, now(), '', 'xtc_cfg_select_option(array(\'True\', \'False\'),' )");
     xtc_db_query("INSERT INTO ".TABLE_CONFIGURATION." (configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES ('MODULE_PAYMENT_".strtoupper($this->code)."_SORT_ORDER', '0', '6', '2', NULL, now(), '', '')");
     xtc_db_query("INSERT INTO ".TABLE_CONFIGURATION." (configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES ('MODULE_PAYMENT_".strtoupper($this->code)."_ALLOWED', '', '6', '3', NULL, now(), '', '')");
@@ -1105,17 +1666,8 @@ class PayPalPaymentBase extends PayPalCommon {
       }
     }
     
-    xtc_db_query("CREATE TABLE IF NOT EXISTS ".TABLE_PAYPAL_PAYMENT." ( 
-                    paypal_id int(11) NOT NULL auto_increment, 
-                    orders_id int(11) NOT NULL default '0', 
-                    payment_id varchar(64) NOT NULL default '', 
-                    payer_id varchar(64) NOT NULL default '', 
-                    transaction_id varchar(64) NOT NULL default '', 
-                    send_order int(1) NOT NULL default '0', 
-                    PRIMARY KEY (paypal_id), 
-                    KEY idx_orders_id (orders_id),
-                    KEY idx_payment_id (payment_id)
-                  );");
+
+    $this->webhook_event_table();
   
     xtc_db_query("CREATE TABLE IF NOT EXISTS ".TABLE_PAYPAL_CONFIG." (
                     config_id int(11) NOT NULL auto_increment, 
@@ -1412,6 +1964,22 @@ class PayPalPaymentBase extends PayPalCommon {
   
   
   function paypal_update() {
+    $installed_paypal_version = $this->get_config('PAYPAL_VERSION', false);
+    if ($installed_paypal_version != ''
+        && version_compare($installed_paypal_version, '1.111', '<')
+        && $this->get_config('PAYPAL_LINK_TOKEN_MIGRATION_TIMESTAMP', false) == ''
+        )
+    {
+      $migration_query = xtc_db_query("SELECT UNIX_TIMESTAMP() AS migration_timestamp");
+      $migration = xtc_db_fetch_array($migration_query);
+      $this->save_config(array(
+        array(
+          'config_key' => 'PAYPAL_LINK_TOKEN_MIGRATION_TIMESTAMP',
+          'config_value' => (int)$migration['migration_timestamp'],
+        ),
+      ));
+    }
+
     $table_array = array(
       array('column' => 'transaction_id', 'default' => "varchar(64) NOT NULL DEFAULT ''"),
       array('column' => 'send_order', 'default' => "int(1) NOT NULL default '0'"),

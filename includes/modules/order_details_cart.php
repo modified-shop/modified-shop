@@ -52,14 +52,14 @@ for ($i = 0, $n = sizeof($products); $i < $n; $i ++) {
 
   $mark_stock = '';
   if (STOCK_CHECK == 'true') {
-    $mark_stock = xtc_check_stock($products[$i]['id'], $products[$i]['quantity'], $products[$i]['stock']);
+    $mark_stock = xtc_check_stock($products[$i]['id'], $_SESSION['cart']->get_stock_quantity($products[$i]['id']), $products[$i]['stock']);
     if ($mark_stock) {
       $_SESSION['any_out_of_stock'] = 1;
     }
   }
   
   if (empty($mark_stock) && STOCK_CHECK_SPECIALS == 'true' && $xtPrice->xtcCheckSpecial($products[$i]['id'])) {
-    $mark_stock = check_stock_specials($products[$i]['id'], $products[$i]['quantity']);
+    $mark_stock = check_stock_specials($products[$i]['id'], $_SESSION['cart']->get_products_quantity($products[$i]['id']));
     if ($mark_stock) {
       $_SESSION['any_out_of_stock'] = 1;
     }  
@@ -78,7 +78,7 @@ for ($i = 0, $n = sizeof($products); $i < $n; $i ++) {
     'PRODUCTS_QTY' => xtc_draw_input_field('cart_quantity[]', $products[$i]['quantity'], 'size="2"').
                       xtc_draw_hidden_field('products_id[]', $products[$i]['id']).
                       xtc_draw_hidden_field('old_qty[]', $products[$i]['quantity']),
-    'PRODUCTS_MODEL' => $products[$i]['model'],
+    'PRODUCTS_MODEL' => htmlspecialchars((string)$products[$i]['model'], ENT_QUOTES | (defined('ENT_HTML5') ? ENT_HTML5 : 0), 'ISO-8859-1', false),
     'PRODUCTS_SHIPPING_TIME' => $products[$i]['shipping_time'],
     'PRODUCTS_TAX' => number_format($products[$i]['tax'], TAX_DECIMAL_PLACES), 
     'PRODUCTS_IMAGE' => $image, 
@@ -110,7 +110,7 @@ for ($i = 0, $n = sizeof($products); $i < $n; $i ++) {
 
       $attribute_stock_check = '';
       if (ATTRIBUTE_STOCK_CHECK == 'true' && STOCK_CHECK == 'true') {
-        if ($attributes['attributes_stock'] - $products[$i]['quantity'] < 0) {
+        if ($attributes['attributes_stock'] - $_SESSION['cart']->get_attribute_stock_quantity($products[$i]['id'], $option, $value) < 0) {
           $attribute_stock_check  = '<span class="markProductOutOfStock">' . STOCK_MARK_PRODUCT_OUT_OF_STOCK . '</span>';
           $_SESSION['any_out_of_stock'] = 1;
         }
@@ -118,8 +118,8 @@ for ($i = 0, $n = sizeof($products); $i < $n; $i ++) {
 
       $module_content[$i]['ATTRIBUTES'][$subindex] = array(
         'ID' => $attributes['products_attributes_id'],
-        'MODEL' => $attributes['attributes_model'],
-        'EAN' => $attributes['attributes_ean'],
+        'MODEL' => htmlspecialchars((string)$attributes['attributes_model'], ENT_QUOTES | (defined('ENT_HTML5') ? ENT_HTML5 : 0), 'ISO-8859-1', false),
+        'EAN' => htmlspecialchars((string)$attributes['attributes_ean'], ENT_QUOTES | (defined('ENT_HTML5') ? ENT_HTML5 : 0), 'ISO-8859-1', false),
         'NAME' => $attributes['products_options_name'],
         'VALUE_NAME' => $attributes['products_options_values_name'].$attribute_stock_check
       );

@@ -13,6 +13,14 @@
 chdir('../../');
 include('includes/application_top.php');
 
+require_once (DIR_FS_INC.'xtc_checkout_payment_recovery.inc.php');
+
+if (xtc_checkout_payment_recovery_pending()) {
+  $recovery_wait = xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=review', 'SSL');
+  session_abort();
+  xtc_redirect($recovery_wait);
+}
+
 
 // include needed classes
 require_once(DIR_WS_CLASSES.'order.php');
@@ -75,7 +83,7 @@ if (isset($_SESSION['paypal'])
         && $customers_data['info']['email_address'] != ''
         ) 
     {
-      $paypal->login_customer($customers_data);
+      $paypal->create_account($customers_data, true);
     }
   
     if (!isset($_SESSION['customer_id'])

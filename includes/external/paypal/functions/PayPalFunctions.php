@@ -11,12 +11,81 @@
    ---------------------------------------------------------------------------------------*/
 
 
+if (!function_exists('encode_htmlspecialchars') && defined('DIR_FS_INC')
+    && is_file(DIR_FS_INC.'html_encoding.php')) {
+  require_once(DIR_FS_INC.'html_encoding.php');
+}
+
 defined('ENCODE_DEFINED_CHARSETS') or define('ENCODE_DEFINED_CHARSETS','ASCII,UTF-8,ISO-8859-1,ISO-8859-15,cp866,cp1251,cp1252,KOI8-R,GB18030,SJIS,EUC-JP'); 
 defined('ENCODE_DEFAULT_CHARSET') or define('ENCODE_DEFAULT_CHARSET', 'ISO-8859-15');
 
 /*
  * helper functions
  */
+function paypal_create_order_ajax_token($create = true) {
+  if (!function_exists('xtc_session_id') || !function_exists('hash_hmac')) {
+    return '';
+  }
+  $session_id = xtc_session_id();
+  if (!is_string($session_id) || $session_id === '') {
+    return '';
+  }
+
+  if (!isset($_SESSION['paypal_create_order_ajax_key']) || !is_string($_SESSION['paypal_create_order_ajax_key'])
+      || strlen($_SESSION['paypal_create_order_ajax_key']) !== 64) {
+    if (!$create) {
+      return '';
+    }
+    $key = false;
+    try {
+      if (function_exists('random_bytes')) {
+        $key = random_bytes(32);
+      } elseif (function_exists('openssl_random_pseudo_bytes')) {
+        // BOF: PHP before 7.0 has no random_bytes().
+        $strong = false;
+        $key = openssl_random_pseudo_bytes(32, $strong);
+        if (!$strong) {
+          return '';
+        }
+        // EOF: PHP before 7.0 has no random_bytes().
+      }
+    } catch (Exception $e) {
+      return '';
+    }
+    if (!is_string($key) || strlen($key) !== 32) {
+      return '';
+    }
+    $_SESSION['paypal_create_order_ajax_key'] = bin2hex($key);
+  }
+
+  return hash_hmac('sha256', $session_id.'|paypal_ajax|create_paypal_order', $_SESSION['paypal_create_order_ajax_key']);
+}
+
+
+function paypal_valid_create_order_ajax_token() {
+  if (!isset($_SERVER['REQUEST_METHOD'], $_POST['paypal_ajax_token'])
+      || $_SERVER['REQUEST_METHOD'] !== 'POST' || !is_string($_POST['paypal_ajax_token'])
+      || strlen($_POST['paypal_ajax_token']) !== 64) {
+    return false;
+  }
+
+  $expected = paypal_create_order_ajax_token(false);
+  if (strlen($expected) !== 64) {
+    return false;
+  }
+  if (function_exists('hash_equals')) {
+    return hash_equals($expected, $_POST['paypal_ajax_token']);
+  }
+
+  // PHP before 5.6 has no hash_equals().
+  $difference = 0;
+  for ($i = 0; $i < 64; $i++) {
+    $difference |= ord($expected[$i]) ^ ord($_POST['paypal_ajax_token'][$i]);
+  }
+  return $difference === 0;
+}
+
+
 function get_third_party_payments() {
   $selection = array();
   if (defined('MODULE_PAYMENT_PAYPAL_PLUS_THIRDPARTY_PAYMENT')) {

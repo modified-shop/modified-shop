@@ -27,6 +27,9 @@
    Released under the GNU General Public License
    ---------------------------------------------------------------------------------------*/
 
+// A provider return may finish this page under its existing session without setting a cookie.
+define('SESSION_ID_FROM_REQUEST', true);
+
 include ('includes/application_top.php');
 
 if (isset ($_GET['action']) && ($_GET['action'] == 'update')) {
@@ -42,10 +45,15 @@ if (!isset ($_SESSION['customer_id'])) {
   xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART), 'NONSSL');
 }
 
+// a checkout stopped at its voucher debit keeps status 0 and no completion date, it is no result to show
 $orders_query = xtc_db_query("SELECT orders_id
                                 FROM ".TABLE_ORDERS."
                                WHERE customers_id = '".(int)$_SESSION['customer_id']."'
                                  AND unix_timestamp(date_purchased) > (unix_timestamp(now()) - '".(int)SESSION_LIFE_CUSTOMERS."')
+                                 AND NOT (orders_status = '0' AND orders_date_finished IS NULL
+                                          AND NOT EXISTS (SELECT 1
+                                                            FROM ".TABLE_ORDERS_PRODUCTS." op
+                                                           WHERE op.orders_id = ".TABLE_ORDERS.".orders_id))
                             ORDER BY orders_id DESC
                                LIMIT 1");
 
@@ -79,6 +87,11 @@ $smarty->assign('FORM_END', '</form>');
 $popup_params = $main->getPopupParams();
 $smarty->assign('BUTTON_PRINT', xtc_image_button('print.gif', TEXT_PRINT, 'style="cursor:pointer" onclick="javascript:window.open(\''.xtc_href_link(FILENAME_PRINT_ORDER, 'oID='.(int)$last_order, 'SSL').'\', \'popup\', \'toolbar=no,location=no,directories=no,status=no,menubar=no,scrollbars=yes,resizable=yes,copyhistory=no,  '.(defined('TPL_POPUP_PRODUCT_PRINT_SIZE') ? TPL_POPUP_PRODUCT_PRINT_SIZE : POPUP_PRINT_ORDER_SIZE).'\')"'));
 $smarty->assign('BUTTON_PRINT_LAYER', '<a title="'.TEXT_PRINT.'" target="_blank" class="'.$popup_params['link_class'].'" rel="nofollow" href="'.xtc_href_link(FILENAME_PRINT_ORDER, 'oID='.(int)$last_order.$popup_params['link_parameters'], 'SSL'). '"/>'. xtc_image_button('print.gif', TEXT_PRINT) .'</a>');
+
+if (isset($session_id_from_request) && $session_id_from_request && SESSION_FORCE_COOKIE_USE != 'False') {
+  $smarty->assign('BUTTON_PRINT', '');
+  $smarty->assign('BUTTON_PRINT_LAYER', '');
+}
 
 // GV Code
 if (ACTIVATE_GIFT_SYSTEM == 'true' 

@@ -47,7 +47,7 @@
           <span class="sv-i-product-url">'.xtc_href_link(FILENAME_PRODUCT_INFO, xtc_product_link($item['products_id'], $item['products_name'])).'</span>
           <span class="sv-i-product-image-url">'.$product->productImage($item['products_image'], 'info').'</span>
           <span class="sv-i-product-name">'.$item['products_name'].'</span>
-          <span class="sv-i-product-gtin">'.$item['products_ean'].'</span>
+          <span class="sv-i-product-gtin">'.htmlspecialchars((string)$item['products_ean'], ENT_QUOTES | (defined('ENT_HTML5') ? ENT_HTML5 : 0), 'ISO-8859-1', false).'</span>
           <span class="sv-i-product-sku">'.$item['products_id'].'</span>
           <span class="sv-i-product-brand">'.$item['manufacturers_name'].'</span>
         </span>';

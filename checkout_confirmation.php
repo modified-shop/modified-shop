@@ -215,7 +215,22 @@ if ($_SESSION['sendto'] != false) {
 }
 
 //new output array, set in includes/classes/order.php function cart
-$smarty->assign('PRODUCTS_ARRAY', $order->products);
+require_once(DIR_FS_INC.'encode_model_number.inc.php');
+$products_array = $order->products;
+foreach ($products_array as $key => $entry) {
+  if (isset($entry['model'])) {
+    $attribute_models = array();
+    if (isset($entry['attributes']) && is_array($entry['attributes'])) {
+      foreach ($entry['attributes'] as $attribute) {
+        if (isset($attribute['model'])) {
+          $attribute_models[] = $attribute['model'];
+        }
+      }
+    }
+    $products_array[$key]['model'] = encode_model_number($entry['model'], $attribute_models);
+  }
+}
+$smarty->assign('PRODUCTS_ARRAY', $products_array);
 
 $smarty->assign('ORDER_TAX_GROUPS', sizeof($order->info['tax_groups']));
 

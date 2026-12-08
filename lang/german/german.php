@@ -146,6 +146,8 @@ define('ENTRY_TELEPHONE_NUMBER_TEXT', '*');
 define('ENTRY_FAX_NUMBER_TEXT', '');
 define('ENTRY_NEWSLETTER_TEXT', '');
 define('ENTRY_PASSWORD_ERROR', 'Ihr Passwort muss aus mindestens ' . ENTRY_PASSWORD_MIN_LENGTH . ' Zeichen bestehen.');
+define('ENTRY_PASSWORD_ERROR_MAX_LENGTH', 'Ihr Passwort darf aus h&ouml;chstens %s Zeichen bestehen.');
+define('ENTRY_PASSWORD_ERROR_BCRYPT_LENGTH', 'Ihr Passwort &uuml;berschreitet die 72-Byte-Grenze von bcrypt.');
 define('ENTRY_PASSWORD_ERROR_MIN_LOWER', 'Ihr Passwort muss mindestens %s Kleinbuchstaben enthalten.');
 define('ENTRY_PASSWORD_ERROR_MIN_UPPER', 'Ihr Passwort muss mindestens %s Gro&szlig;buchstaben enthalten.');
 define('ENTRY_PASSWORD_ERROR_MIN_NUM', 'Ihr Passwort muss mindestens %s Zahl enthalten.');
@@ -282,9 +284,12 @@ define('SUCCESS_ADDRESS_BOOK_ENTRY_DELETED', 'Der ausgew&auml;hlte Eintrag wurde
 define('SUCCESS_ADDRESS_BOOK_ENTRY_UPDATED', 'Ihr Adressbuch wurde erfolgreich aktualisiert!');
 define('WARNING_PRIMARY_ADDRESS_DELETION', 'Die Standardadresse kann nicht gel&ouml;scht werden. Bitte erst eine andere Standardadresse w&auml;hlen. Danach kann der Eintrag gel&ouml;scht werden.');
 define('ERROR_NONEXISTING_ADDRESS_BOOK_ENTRY', 'Dieser Adressbucheintrag ist nicht vorhanden.');
+define('ERROR_ADDRESS_BOOK_ENTRY_DELETE_FAILED', 'Der Eintrag konnte nicht gel&ouml;scht werden. Bitte versuchen Sie es erneut.');
 define('ERROR_ADDRESS_BOOK_FULL', 'Ihr Adressbuch kann keine weiteren Adressen aufnehmen. Bitte l&ouml;schen Sie eine nicht mehr ben&ouml;tigte Adresse. Danach k&ouml;nnen Sie einen neuen Eintrag speichern.');
 define('ERROR_CHECKOUT_SHIPPING_NO_METHOD', 'Es wurde keine Versandart ausgew&auml;hlt.');
+define('ERROR_CHECKOUT_SHIPPING_COUNTRY_DISABLED', 'Wir liefern nicht in das Land der ausgewählten Lieferadresse. Bitte wähle eine andere Adresse.');
 define('ERROR_CHECKOUT_SHIPPING_NO_MODULE', 'Es ist keine Versandart vorhanden.');
+define('TEXT_CHECKOUT_ALREADY_RUNNING', 'Ihre Bestellung wird bereits bearbeitet. Bitte warten Sie einen Moment und versuchen Sie es dann erneut.');
 
 //  conditions check
 
@@ -445,6 +450,13 @@ define('TEXT_CATEGORIE_NOT_FOUND','Kategorie wurde nicht gefunden');
 define('GV_FAQ', 'Gutschein FAQ');
 define('ERROR_NO_REDEEM_CODE', 'Sie haben leider keinen Code eingegeben.');
 define('ERROR_NO_INVALID_REDEEM_GV', 'Ung&uuml;ltiger Gutscheincode');
+define('ERROR_GV_BALANCE_CHANGED', 'Ihr Guthaben hat sich ge&auml;ndert und deckt den Abzug dieser Bestellung nicht mehr. Bitte pr&uuml;fen Sie Ihre Zahlungsweise.');
+define('ERROR_GV_BOOKING_FAILED', 'Ihr Guthaben konnte gerade nicht verrechnet werden und ist unver&auml;ndert. Bitte versuchen Sie es erneut.');
+define('ERROR_GV_BOOKING_LOST', 'Ihr Guthaben konnte gerade nicht verrechnet werden. Bitte wenden Sie sich an uns, damit wir Ihr Guthaben pr&uuml;fen.');
+define('TEXT_GV_CHECKOUT_STOPPED_BALANCE', 'Der Checkout wurde abgebrochen, weil das Guthaben den Abzug nicht mehr deckte. Es wurde kein Guthaben abgebucht, zur Bestellung gibt es keine Artikel. Bitte eine erteilte Autorisierung beim Zahlungsdienst stornieren.');
+define('TEXT_GV_CHECKOUT_STOPPED_FAILED', 'Der Checkout wurde abgebrochen, weil der Guthabenabzug nicht verbucht werden konnte. Das Guthaben ist unver&auml;ndert, zur Bestellung gibt es keine Artikel. Bitte eine erteilte Autorisierung beim Zahlungsdienst stornieren.');
+define('TEXT_GV_CHECKOUT_STOPPED_LOST', 'Der Checkout wurde abgebrochen, weil der Guthabenabzug weder verbucht noch zur&uuml;ckgebucht werden konnte. Der Abzug dieser Bestellung ist vom Guthaben des Kunden abgebucht und muss ihm wieder gutgeschrieben werden, zur Bestellung gibt es keine Artikel. Bitte eine erteilte Autorisierung beim Zahlungsdienst stornieren.');
+define('TEXT_GV_SETTLEMENT_FAILED', 'Der Guthabenabzug von %s (Standardw&auml;hrung) f&uuml;r diese Bestellung konnte nicht vollst&auml;ndig verbucht werden. Bitte das Guthaben des Kunden pr&uuml;fen.');
 define('TABLE_HEADING_CREDIT', 'Guthaben');
 define('EMAIL_GV_TEXT_SUBJECT', 'Ein Geschenk von %s');
 define('MAIN_MESSAGE', 'Sie haben sich dazu entschieden, einen Gutschein im Wert von %s an %s zu versenden, dessen E-Mail-Adresse %s lautet.<br /><br />Folgender Text erscheint in Ihrer E-Mail:<br /><br />Hallo %s,<br /><br />Ihnen wurde ein Gutschein im Wert von %s durch %s geschickt.');
@@ -485,6 +497,7 @@ define('TEXT_COUPON_HELP_CATEGORIES', 'Kategorie Einschr&auml;nkung');
 define('TEXT_COUPON_HELP_PRODUCTS', 'Artikel Einschr&auml;nkung');
 define('TEXT_COUPON_HELP_MANUFACTURERS', 'Hersteller Einschr&auml;nkung');
 define('ERROR_ENTRY_AMOUNT_CHECK', 'Ung&uuml;ltiger Gutscheinbetrag');
+define('ERROR_GV_SEND_BOOKING', 'Der Gutschein konnte nicht gebucht werden. Bitte versuchen Sie es sp&auml;ter erneut.');
 define('ERROR_ENTRY_EMAIL_ADDRESS_CHECK', 'Ung&uuml;ltige E-Mail-Adresse');
 define('TEXT_COUPON_PRODUCTS_RESTRICT', 'Der Coupon ist auf eine Auswahl an Artikeln beschr&auml;nkt.');
 define('TEXT_COUPON_CATEGORIES_RESTRICT', 'Der Coupon ist auf eine Auswahl an Kategorien beschr&auml;nkt.');
@@ -548,6 +561,7 @@ define('ERROR_SQL_DB_QUERY_REDIRECT','Sie werden in %s Sekunden auf unsere Homep
 define('TEXT_AGB_CHECKOUT','Bitte nehmen Sie unsere AGB und Kundeninformation %s sowie unsere Datenschutzerkl&auml;rung %s zur Kenntnis.');
 define('TEXT_REVOCATION_CHECKOUT', ', unsere Widerrufsbelehrung %s');
 define('DOWNLOAD_NOT_ALLOWED', '<h1>Unzul&auml;ssig</h1>Dieser Server konnte nicht überpr&uuml;fen, ob Sie zum Zugriff auf das angeforderte Dokument berechtigt sind. Entweder haben Sie die falschen Anmeldedaten angegeben (z. B. ein falsches Passwort) oder Ihr Browser erkennt nicht, wie die erforderlichen Anmeldedaten einzugeben sind.');
+define('TEXT_DOWNLOAD_CHECK_LOCKED', 'Zu viele fehlgeschlagene Eingaben f&uuml;r diesen Download-Link. Bitte versuchen Sie es in 60 Minuten erneut.');
 
 define('TEXT_INFO_DETAILS', ' Details');
 define('TEXT_SAVED_BASKET', 'Bitte &uuml;berpr&uuml;fen Sie Ihren Warenkorb. Dieser enth&auml;lt noch Artikel von einem fr&uuml;heren Besuch.');
@@ -694,3 +708,5 @@ define('TEXT_STATE_LABEL', 'Bundesland');
 
 define('TEXT_IMG_VVCODE', 'Sicherheitscode');
 
+
+define('TEXT_SESSION_RENEW_ERROR', 'Die Sitzung konnte nicht erneuert werden. Bitte versuche es erneut.');

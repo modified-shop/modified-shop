@@ -89,6 +89,7 @@ class KlarnaPaymentBase extends KlarnaAutoload {
           || $_SESSION['klarna']['billto'] != $_SESSION['billto']
           || $_SESSION['klarna']['billto_id'] != $this->get_country_id($_SESSION['billto'])
           || ($_SESSION['klarna']['time_created'] + 3600) < time()
+          || (isset($_SESSION['klarna']['currency']) && $_SESSION['klarna']['currency'] !== $_SESSION['currency'])
           )
       {
         unset($_SESSION['klarna']);
@@ -192,10 +193,10 @@ class KlarnaPaymentBase extends KlarnaAutoload {
                   auto_finalize: false
                 }, {
                   billing_address: 
-                    '.json_encode($order_array['billing_address']).'
+                    '.json_encode($order_array['billing_address'], JSON_HEX_TAG | JSON_HEX_AMP).'
                   ,
                   shipping_address:
-                    '.json_encode($order_array['shipping_address']).'
+                    '.json_encode($order_array['shipping_address'], JSON_HEX_TAG | JSON_HEX_AMP).'
                   
                 }, function(result) {
                   if (result.approved !== undefined
@@ -246,27 +247,52 @@ class KlarnaPaymentBase extends KlarnaAutoload {
   function before_process() {
     global $order;
 
-    if (isset($_POST['klarna'])) {
-      $_SESSION['klarna'] = array_merge($_SESSION['klarna'], $_POST['klarna']);  
+    if (isset($_POST['klarna']) && is_array($_POST['klarna'])) {
+      // Only accept form data for the selected Klarna payment category.
+      if (!isset($_SESSION['klarna']) || !is_array($_SESSION['klarna'])) {
+        $_SESSION['klarna'] = array();
+      }
+      if (isset($_POST['klarna'][$this->klarna_code]) && is_array($_POST['klarna'][$this->klarna_code])) {
+        $_SESSION['klarna'][$this->klarna_code] = $_POST['klarna'][$this->klarna_code];
+      }
     }
     
-    if (!array_key_exists($this->klarna_code, $_SESSION['klarna'])
-        || !array_key_exists('authorization_token', $_SESSION['klarna'][$this->klarna_code])
-        )
-    {
+    $authorization_token = ((isset($_SESSION['klarna'][$this->klarna_code]['authorization_token']))
+                            ? $_SESSION['klarna'][$this->klarna_code]['authorization_token'] : null);
+    if (!is_string($authorization_token) || !preg_match('/\A[A-Za-z0-9_-]{8,256}\z/', $authorization_token)
+        || (isset($_SESSION['klarna']['currency']) && $_SESSION['klarna']['currency'] !== $_SESSION['currency'])) {
+      unset($_SESSION['klarna'], $_SESSION['klarna_notify_token']);
       xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
+      return;
     }
-    
+
     try {
-      $orders = new Klarna\Rest\Payments\Orders($this->connector, $_SESSION['klarna'][$this->klarna_code]['authorization_token']);
-      $data = $orders->create($this->getOrderData());
-      
+      $order_data = $this->getOrderData();
+      if (!isset($order_data['merchant_urls']['notification'])) {
+        throw new RuntimeException('Klarna notification token could not be generated');
+      }
+      $orders = new Klarna\Rest\Payments\Orders($this->connector, $authorization_token);
+      $data = $orders->create($order_data);
+      if (!isset($data['order_id']) || !is_string($data['order_id']) || $data['order_id'] === '') {
+        throw new RuntimeException('Klarna did not return an order ID');
+      }
+
+      $fraud_status = ((isset($data['fraud_status']) && is_string($data['fraud_status']))
+                       ? strtoupper($data['fraud_status']) : '');
+      if (!in_array($fraud_status, array('ACCEPTED', 'REJECTED'), true)) {
+        $fraud_status = 'PENDING';
+      }
       $_SESSION['klarna']['order_id'] = $data['order_id'];
-      $_SESSION['klarna']['fraud_status'] = $data['fraud_status'];
+      $_SESSION['klarna']['fraud_status'] = $fraud_status;
+      // Preserve the core status choice for normally accepted orders. The waiting/rejected
+      // state must be visible from the first order write, even if capture cannot be scheduled yet.
+      if ($fraud_status !== 'ACCEPTED' || ($this->capture_enabled() && !$this->fraud_schema_ready())) {
+        $order->info['order_status'] = $this->get_initial_fraud_order_status($fraud_status);
+      }
     } catch (Exception $e) {
       $this->logger->log('klarna', __FUNCTION__.': '.$e->getMessage());
       
-      unset($_SESSION['klarna']);
+      unset($_SESSION['klarna'], $_SESSION['klarna_notify_token']);
       xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
     }
     
@@ -281,48 +307,73 @@ class KlarnaPaymentBase extends KlarnaAutoload {
 
   function after_process() {
     global $insert_id;
-        
-    $check_query = xtc_db_query("SELECT orders_status
-                                   FROM ".TABLE_ORDERS." 
-                                  WHERE orders_id = '".(int)$insert_id."'");
-    $check = xtc_db_fetch_array($check_query);
 
-    if (isset($_SESSION['klarna'])
-        && array_key_exists('order_id', $_SESSION['klarna'])
-        )
-    {
-      $this->updateMerchantReference($_SESSION['klarna']['order_id'], $insert_id, '');
-      
-      $klarna_query = xtc_db_query("SELECT *
-                                      FROM ".TABLE_KLARNA_PAYMENTS."
-                                     WHERE orders_id = '".(int)$insert_id."'");
-      if (xtc_db_num_rows($klarna_query) < 1) {
-        $sql_data_array = array(
-          'orders_id' => $insert_id,
-          'klarna_order_id' => $_SESSION['klarna']['order_id'],
-        );
-        xtc_db_perform(TABLE_KLARNA_PAYMENTS, $sql_data_array);
+    $oID = (int)$insert_id;
+    $order_status = $this->get_orders_status($oID);
+    if (!isset($_SESSION['klarna']['order_id'])) {
+      if ($order_status > 0 && $order_status != $this->order_status) {
+        $this->update_order('', $this->order_status, $oID);
+      }
+      return;
+    }
 
-        $this->update_order('Klarna Order: '.$_SESSION['klarna']['order_id'], $check['orders_status'], $insert_id);
+    $order_id = $_SESSION['klarna']['order_id'];
+    $fraud_status = ((isset($_SESSION['klarna']['fraud_status'])) ? $_SESSION['klarna']['fraud_status'] : 'PENDING');
+    $notify_token = ((isset($_SESSION['klarna_notify_token'])) ? $_SESSION['klarna_notify_token'] : '');
+    $capture = ($fraud_status === 'ACCEPTED' && $this->capture_enabled());
+    unset($_SESSION['klarna'], $_SESSION['klarna_notify_token']);
+
+    if ($order_status < 1 || !$this->fraud_table_exists()) {
+      $this->logger->log('klarna', 'The Klarna payment table or shop order is missing', array('orders_id' => $oID));
+      return;
+    }
+
+    $columns_ready = $this->fraud_schema_ready();
+    $state_query = xtc_db_query("SELECT klarna_order_id".(($columns_ready) ? ", fraud_status" : "")."
+                                   FROM ".TABLE_KLARNA_PAYMENTS."
+                                  WHERE orders_id = '".$oID."'");
+    $state = xtc_db_fetch_array($state_query);
+    $target_status = $this->get_initial_fraud_order_status($fraud_status);
+
+    if (!is_array($state)) {
+      // Finish the local status before making the Klarna row visible to the callback.
+      if ($target_status != $order_status) {
+        $this->change_new_orders_status($oID, $order_status, $target_status, '');
       }
-      
-      if ($this->code == 'klarna_checkout') {
-        $result = $this->acknowledgeOrder($_SESSION['klarna']['order_id']);
-        if ($result != '') {
-          $this->update_order($result, $check['orders_status'], $insert_id);
-        }
+      $state = array('orders_id' => $oID, 'klarna_order_id' => $order_id);
+      if ($columns_ready) {
+        $state['fraud_status'] = (($capture) ? 'CAPTURE_PENDING' : $fraud_status);
+        $state['notify_token'] = $notify_token;
+        $state['payment_method'] = ((isset($this->klarna_code)) ? $this->klarna_code : '');
       }
-      
-      if (constant('MODULE_PAYMENT_'.strtoupper($this->code).'_CAPTURE') == 'True') {
-        $this->captureCompleteOrder($insert_id, $_SESSION['klarna']['order_id']);
+      if (!xtc_db_perform(TABLE_KLARNA_PAYMENTS, $state)) {
+        return;
+      }
+
+      $comment = 'Klarna Order: '.$order_id.', fraud status: '.$fraud_status;
+      if (!$columns_ready) {
+        $comment .= ', payment review required. Apply the Klarna database update.';
+        $this->logger->log('klarna', 'Klarna fraud schema is missing', array('orders_id' => $oID));
+      }
+      $this->insert_status_history($oID, $this->get_orders_status($oID), $comment);
+    }
+
+    if ($state['klarna_order_id'] !== $order_id) {
+      return;
+    }
+    $this->updateMerchantReference($order_id, $oID, '');
+    if ($this->code === 'klarna_checkout') {
+      $result = $this->acknowledgeOrder($order_id);
+      if ($result != '') {
+        $this->insert_status_history($oID, $this->get_orders_status($oID), $result);
       }
     }
-    
-    if ($check['orders_status'] != $this->order_status) {
-      $this->update_order('', $this->order_status, $insert_id);
+
+    // Only an order already accepted at creation reaches auto-capture from checkout.
+    // Previously pending orders are handled by the callback or the admin order page.
+    if ($capture && $columns_ready && $state['fraud_status'] === 'CAPTURE_PENDING') {
+      $this->captureIfDue($oID, $order_id, $target_status, true);
     }
-        
-    unset($_SESSION['klarna']);
   }
 
 
@@ -462,6 +513,92 @@ class KlarnaPaymentBase extends KlarnaAutoload {
   }
 
 
+  public static function fraud_table_exists() {
+    static $exists = null;
+    if ($exists === null) {
+      $query = xtc_db_query("SELECT TABLE_NAME
+                              FROM information_schema.TABLES
+                             WHERE TABLE_SCHEMA = DATABASE()
+                               AND TABLE_NAME = '".xtc_db_input(TABLE_KLARNA_PAYMENTS)."'");
+      $exists = (xtc_db_num_rows($query) === 1);
+    }
+    return $exists;
+  }
+
+
+  public static function fraud_schema_ready() {
+    static $ready = null;
+    if ($ready === null) {
+      $query = xtc_db_query("SELECT COLUMN_NAME
+                              FROM information_schema.COLUMNS
+                             WHERE TABLE_SCHEMA = DATABASE()
+                               AND TABLE_NAME = '".xtc_db_input(TABLE_KLARNA_PAYMENTS)."'
+                               AND COLUMN_NAME IN ('fraud_status', 'notify_token', 'payment_method')");
+      $ready = (xtc_db_num_rows($query) === 3);
+    }
+    return $ready;
+  }
+
+
+  function get_pending_status_id() {
+    if (defined('MODULE_PAYMENT_KLARNA_PENDING_STATUS_ID') && (int)MODULE_PAYMENT_KLARNA_PENDING_STATUS_ID > 0) {
+      return (int)MODULE_PAYMENT_KLARNA_PENDING_STATUS_ID;
+    }
+    return (int)DEFAULT_ORDERS_STATUS_ID;
+  }
+
+
+  function get_rejected_status_id() {
+    return ((defined('MODULE_PAYMENT_KLARNA_REJECTED_STATUS_ID')) ? (int)MODULE_PAYMENT_KLARNA_REJECTED_STATUS_ID : 0);
+  }
+
+
+  function get_initial_fraud_order_status($fraud_status) {
+    if ($fraud_status === 'ACCEPTED' && (!$this->capture_enabled() || $this->fraud_schema_ready())) {
+      return ((isset($this->order_status) && (int)$this->order_status > 0) ? (int)$this->order_status : (int)DEFAULT_ORDERS_STATUS_ID);
+    }
+    if ($fraud_status === 'REJECTED' && $this->get_rejected_status_id() > 0) {
+      return $this->get_rejected_status_id();
+    }
+    return $this->get_pending_status_id();
+  }
+
+
+  public static function fraud_payment_module($code) {
+    return in_array($code, array('klarna_paylater', 'klarna_payovertime', 'klarna_directdebit',
+                                 'klarna_directbanktransfer', 'klarna_paynow'), true);
+  }
+
+
+  function get_fraud_notification_url() {
+    if (!isset($_SESSION['klarna_notify_token'])) {
+      try {
+        // BOF - compatibility with PHP 5.6 in shop version 2.0.6.0
+        if (function_exists('random_bytes')) {
+          $bytes = random_bytes(16);
+        } elseif (function_exists('openssl_random_pseudo_bytes')) {
+          $bytes = openssl_random_pseudo_bytes(16, $strong);
+          if ($strong !== true) {
+            return false;
+          }
+        } else {
+          return false;
+        }
+        // EOF - compatibility with PHP 5.6 in shop version 2.0.6.0
+      } catch (Exception $e) {
+        return false;
+      }
+      if (!is_string($bytes) || strlen($bytes) !== 16) {
+        return false;
+      }
+      $_SESSION['klarna_notify_token'] = bin2hex($bytes);
+    }
+
+    return xtc_href_link('callback/klarna/fraud_notification.php',
+                         'token='.$_SESSION['klarna_notify_token'], 'SSL', false);
+  }
+
+
   function parse_gender($language_code, $gender) {
     $gender_array = array(
       'de' => array(
@@ -493,7 +630,7 @@ class KlarnaPaymentBase extends KlarnaAutoload {
                                     WHERE address_book_id = '".(int)$address_id."'");
     $address = xtc_db_fetch_array($address_query);
     
-    return $address['entry_country_id'];
+    return ((is_array($address)) ? $address['entry_country_id'] : 0);
   }
 
 
@@ -514,6 +651,18 @@ class KlarnaPaymentBase extends KlarnaAutoload {
 
 
   function install() {
+    require_once(DIR_FS_INC . 'security_module_schema.inc.php');
+    security_update_require_module('klarna', true);
+    xtc_db_query("CREATE TABLE IF NOT EXISTS `".TABLE_KLARNA_PAYMENTS."` (
+                    `orders_id` int(11) NOT NULL,
+                    `klarna_order_id` varchar(256) NOT NULL,
+                    `fraud_status` varchar(16) NOT NULL DEFAULT '',
+                    `notify_token` varchar(64) NOT NULL DEFAULT '',
+                    `payment_method` varchar(32) NOT NULL DEFAULT '',
+                    PRIMARY KEY (`orders_id`),
+                    KEY `idx_klarna_order_id` (`klarna_order_id`)
+                  )");
+    security_update_require_module('klarna', false);
     xtc_db_query("INSERT INTO ".TABLE_CONFIGURATION." (configuration_key, configuration_value, configuration_group_id, sort_order, set_function, date_added) VALUES ('MODULE_PAYMENT_".strtoupper($this->code)."_STATUS', 'True', '6', '1', 'xtc_cfg_select_option(array(\'True\', \'False\'), ', now());");
     xtc_db_query("INSERT INTO ".TABLE_CONFIGURATION." (configuration_key, configuration_value, configuration_group_id, sort_order, date_added) VALUES ('MODULE_PAYMENT_".strtoupper($this->code)."_ALLOWED', '',   '6', '0', now())");
     xtc_db_query("INSERT INTO ".TABLE_CONFIGURATION." (configuration_key, configuration_value, configuration_group_id, sort_order, date_added) VALUES ('MODULE_PAYMENT_".strtoupper($this->code)."_SORT_ORDER', '0', '6', '0', now())");
@@ -534,12 +683,15 @@ class KlarnaPaymentBase extends KlarnaAutoload {
       xtc_db_query("INSERT INTO ".TABLE_CONFIGURATION." (configuration_key, configuration_value, configuration_group_id, sort_order, date_added) VALUES ('MODULE_PAYMENT_KLARNA_AJAX_SECRET', '".md5(uniqid())."', '6', '0', now())");    
     }
     
-    xtc_db_query("CREATE TABLE IF NOT EXISTS `".TABLE_KLARNA_PAYMENTS."` (
-                    `orders_id` int(11) NOT NULL,
-                    `klarna_order_id` varchar(256) NOT NULL,
-                    PRIMARY KEY (`orders_id`),
-                    KEY `idx_klarna_order_id` (`klarna_order_id`)
-                  )");
+
+    // New installations also create the two shared fraud status settings.
+    foreach (array('MODULE_PAYMENT_KLARNA_PENDING_STATUS_ID', 'MODULE_PAYMENT_KLARNA_REJECTED_STATUS_ID') as $config_key) {
+      xtc_db_query("INSERT INTO ".TABLE_CONFIGURATION."
+                    (configuration_key, configuration_value, configuration_group_id, sort_order, set_function, use_function, date_added)
+                    SELECT '".$config_key."', '0', 6, 0, 'xtc_cfg_pull_down_order_statuses(', 'xtc_get_order_status_name', NOW()
+                    FROM DUAL
+                     WHERE NOT EXISTS (SELECT 1 FROM ".TABLE_CONFIGURATION." WHERE configuration_key = '".$config_key."')");
+    }
     
     $address_book_query = xtc_db_query("SELECT * 
                                           FROM ".TABLE_ADDRESS_BOOK."
@@ -572,6 +724,8 @@ class KlarnaPaymentBase extends KlarnaAutoload {
       'MODULE_PAYMENT_KLARNA_MERCHANT_ID',
       'MODULE_PAYMENT_KLARNA_SHARED_SECRET',
       'MODULE_PAYMENT_KLARNA_MODE',
+      'MODULE_PAYMENT_KLARNA_PENDING_STATUS_ID',
+      'MODULE_PAYMENT_KLARNA_REJECTED_STATUS_ID',
       'MODULE_PAYMENT_'.strtoupper($this->code).'_ORDER_STATUS_ID', 
       'MODULE_PAYMENT_'.strtoupper($this->code).'_SORT_ORDER', 
       'MODULE_PAYMENT_'.strtoupper($this->code).'_CAPTURE',

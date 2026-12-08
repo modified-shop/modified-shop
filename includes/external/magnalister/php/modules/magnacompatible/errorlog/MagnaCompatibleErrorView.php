@@ -121,7 +121,7 @@ class MagnaCompatibleErrorView {
 			foreach ($this->errorLog as &$item) {
 				$item['errormessage'] = fixHTMLUTF8Entities($item['errormessage']);
 				if ($this->blRecommendationColumn && !empty($item['recommendation'])) $item['recommendation'] = fixHTMLUTF8Entities($item['recommendation']);
-				$item['additionaldata'] = @unserialize($item['additionaldata']);
+				$item['additionaldata'] = magnaSafeUnserialize($item['additionaldata']);
 			}
 		}
 	}
@@ -133,7 +133,7 @@ class MagnaCompatibleErrorView {
 				 WHERE special=\''.MagnaDB::gi()->escape($data['MOrderID']).'\'
 			');
 			if ($o === false) return;
-			$o = @unserialize($o);
+			$o = magnaSafeUnserialize($o);
 			if (!is_array($o)) {
 				$o = array();
 			}

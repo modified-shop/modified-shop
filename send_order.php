@@ -26,9 +26,11 @@ $order_query_check = xtc_db_query("SELECT customers_id
                                     WHERE orders_id='".(int)$insert_id."'");
 $order_check = xtc_db_fetch_array($order_query_check);
 
-if ((isset($_SESSION['customer_id']) 
-     && $_SESSION['customer_id'] == $order_check['customers_id']
-     ) || (isset($send_by_admin) && $send_by_admin == true)
+if ((isset($send_order_customer_id)
+     ? (isset($order_check['customers_id']) && (int)$send_order_customer_id === (int)$order_check['customers_id'])
+     : (isset($_SESSION['customer_id'])
+        && (int)$_SESSION['customer_id'] === (int)$order_check['customers_id']))
+    || (isset($send_by_admin) && $send_by_admin == true)
     )
 {
   $order = new order($insert_id);
@@ -47,8 +49,8 @@ if ((isset($_SESSION['customer_id'])
   $smarty->assign('address_label_payment', xtc_address_format($order->billing['format_id'], $order->billing, 1, '', '<br />'));
   $smarty->assign('csID', $order->customer['csID']);
 
-  $order_total = $order->getTotalData($insert_id);
-  $smarty->assign('order_data', $order->getOrderData($insert_id));
+  $order_total = $order->getTotalData($insert_id, true);
+  $smarty->assign('order_data', $order->getOrderData($insert_id, true));
   $smarty->assign('order_total', $order_total['data']);
 
   // assign language to template for caching
@@ -80,21 +82,21 @@ if ((isset($_SESSION['customer_id'])
   $smarty->assign('PAYMENT_CLASS', $payment_class);
   
   $smarty->assign('DATE', xtc_date_long($order->info['date_purchased']));
-  $smarty->assign('NAME', $order->customer['name']);
+  $smarty->assign('NAME', encode_htmlspecialchars($order->customer['name'], ENT_NOQUOTES));
   $smarty->assign('GENDER', $order->customer['gender']);
-  $smarty->assign('CITY', $order->customer['city']);
-  $smarty->assign('POSTCODE', $order->customer['postcode']);
-  $smarty->assign('STATE', $order->customer['state']);
+  $smarty->assign('CITY', encode_htmlspecialchars($order->customer['city'], ENT_NOQUOTES));
+  $smarty->assign('POSTCODE', encode_htmlspecialchars($order->customer['postcode'], ENT_NOQUOTES));
+  $smarty->assign('STATE', encode_htmlspecialchars($order->customer['state'], ENT_NOQUOTES));
   $smarty->assign('COUNTRY', $order->customer['country']);
-  $smarty->assign('COMPANY', $order->customer['company']);
-  $smarty->assign('STREET', $order->customer['street_address']);
-  $smarty->assign('FIRSTNAME', $order->customer['firstname']);
-  $smarty->assign('LASTNAME', $order->customer['lastname']);
+  $smarty->assign('COMPANY', encode_htmlspecialchars($order->customer['company'], ENT_NOQUOTES));
+  $smarty->assign('STREET', encode_htmlspecialchars($order->customer['street_address'], ENT_NOQUOTES));
+  $smarty->assign('FIRSTNAME', encode_htmlspecialchars($order->customer['firstname'], ENT_NOQUOTES));
+  $smarty->assign('LASTNAME', encode_htmlspecialchars($order->customer['lastname'], ENT_NOQUOTES));
 
-  $smarty->assign('COMMENTS', $order->info['comments']);
-  $smarty->assign('EMAIL', $order->customer['email_address']);
-  $smarty->assign('PHONE',$order->customer['telephone']);
-  $smarty->assign('vatID', $order->customer['vat_id']);
+  $smarty->assign('COMMENTS', encode_htmlspecialchars($order->info['comments'], ENT_NOQUOTES));
+  $smarty->assign('EMAIL', encode_htmlspecialchars($order->customer['email_address'], ENT_NOQUOTES));
+  $smarty->assign('PHONE',encode_htmlspecialchars($order->customer['telephone'], ENT_NOQUOTES));
+  $smarty->assign('vatID', encode_htmlspecialchars($order->customer['vat_id'], ENT_NOQUOTES));
 
   // PAYMENT MODUL TEXTS
   $payment_method_array = array('eustandardtransfer','moneyorder');
@@ -167,7 +169,10 @@ if ((isset($_SESSION['customer_id'])
   foreach(auto_include(DIR_FS_CATALOG.'includes/extra/send_order/mail/','php') as $file) require ($file);
     
   // send mail to admin
-  if (ORDER_EMAIL_SEND_COPY_TO_ADMIN == 'true') {
+  // BOF - PayPal webhook customer-only retry
+  if (ORDER_EMAIL_SEND_COPY_TO_ADMIN == 'true'
+      && empty($paypal_webhook_mail_customer_only)) {
+  // EOF - PayPal webhook customer-only retry
     xtc_php_mail(EMAIL_BILLING_ADDRESS,
                  EMAIL_BILLING_NAME,
                  EMAIL_BILLING_ADDRESS,
@@ -185,8 +190,12 @@ if ((isset($_SESSION['customer_id'])
   }
   
   // send mail to customer
-  if (SEND_EMAILS == 'true' || (isset($send_by_admin) && $send_by_admin == true)) {
-    xtc_php_mail(EMAIL_BILLING_ADDRESS,
+  // BOF - PayPal webhook transport result
+  if (isset($paypal_webhook_mail_customer_only)) {
+    $paypal_webhook_mail_customer_sent = null;
+  }
+  if (isset($paypal_webhook_mail_customer_only) ? SEND_EMAILS == 'true' : (SEND_EMAILS == 'true' || (isset($send_by_admin) && $send_by_admin == true))) {
+    $paypal_webhook_mail_result = xtc_php_mail(EMAIL_BILLING_ADDRESS,
                  EMAIL_BILLING_NAME,
                  $order->customer['email_address'],
                  $order->customer['firstname'].' '.$order->customer['lastname'],
@@ -200,8 +209,16 @@ if ((isset($_SESSION['customer_id'])
                  $txt_mail,
                  2
                  );
+    if (isset($paypal_webhook_mail_customer_only)) {
+      $paypal_webhook_mail_customer_sent = ($paypal_webhook_mail_result === true);
+    }
+    if (isset($micropayment_customer_mail_sent)) {
+      $micropayment_customer_mail_sent = ($paypal_webhook_mail_result === true);
+    }
+    unset($paypal_webhook_mail_result);
+    // EOF - PayPal webhook transport result
                  
-    if (isset($sepa_html_mail)) {
+    if (isset($sepa_html_mail) && empty($paypal_webhook_mail_customer_only)) {
       xtc_php_mail(EMAIL_BILLING_ADDRESS,
                    EMAIL_BILLING_NAME,
                    $banktransfer_owner_email,
@@ -219,9 +236,16 @@ if ((isset($_SESSION['customer_id'])
     }
   }
 
-  if (AFTERBUY_ACTIVATED == 'true') {
+  // BOF - PayPal webhook customer-only retry
+  if (AFTERBUY_ACTIVATED == 'true'
+      && empty($paypal_webhook_mail_customer_only)) {
+  // EOF - PayPal webhook customer-only retry
     require_once (DIR_WS_CLASSES.'afterbuy.php');
     $aBUY = new xtc_afterbuy_functions($insert_id);
+    if (isset($send_order_country_id, $send_order_zone_id)) {
+      $aBUY->customer_country_id = $send_order_country_id;
+      $aBUY->customer_zone_id = $send_order_zone_id;
+    }
     if ($aBUY->order_send())
       $aBUY->process_order();
   }

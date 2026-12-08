@@ -54,8 +54,14 @@ class klarna_directbanktransfer extends KlarnaPayment {
 
 
   function pre_confirmation_check() {    
-    if (isset($_POST['klarna'])) {
-      $_SESSION['klarna'] = array_merge($_SESSION['klarna'], $_POST['klarna']);  
+    if (isset($_POST['klarna']) && is_array($_POST['klarna'])) {
+      // Only accept form data for the selected Klarna payment category.
+      if (!isset($_SESSION['klarna']) || !is_array($_SESSION['klarna'])) {
+        $_SESSION['klarna'] = array();
+      }
+      if (isset($_POST['klarna'][$this->klarna_code]) && is_array($_POST['klarna'][$this->klarna_code])) {
+        $_SESSION['klarna'][$this->klarna_code] = $_POST['klarna'][$this->klarna_code];
+      }
     }
     return false;
   }
