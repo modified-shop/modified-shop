@@ -25,7 +25,7 @@
     // load configuration
     $configuration_query = xtc_db_query('SELECT configuration_key, configuration_value FROM '.TABLE_CONFIGURATION);
     while ($configuration = xtc_db_fetch_array($configuration_query)) {
-      defined($configuration['configuration_key']) OR define($configuration['configuration_key'], stripslashes($configuration['configuration_value']));
+      defined($configuration['configuration_key']) OR define($configuration['configuration_key'], installer_check_installed_modules($configuration['configuration_key'], stripslashes($configuration['configuration_value'])));
     }
   }
   defined('CURRENT_TEMPLATE') OR define('CURRENT_TEMPLATE', DEFAULT_TEMPLATE);
@@ -39,7 +39,7 @@
     if (DB_SERVER_USERNAME == '') {
       sleep(1);
       $reload = ((isset($_GET['reload'])) ? (int)$_GET['reload'] : 0) + 1;
-      xtc_redirect(xtc_href_link(DIR_WS_INSTALLER.'install_step1.php', xtc_get_all_get_params(array('reload')).'reload='.$reload, $request_type));
+      xtc_redirect(xtc_href_link(DIR_WS_INSTALLER.'install_step1.php', xtc_get_all_get_params(array('reload')).'reload='.$reload.'&installer_token='.installer_token(), $request_type));
     }
   }
   
@@ -74,9 +74,9 @@
   }
 
   $sql_file_array = array(
-    DIR_FS_INSTALLER.'includes/sql/modified.sql',
-    DIR_FS_INSTALLER.'includes/sql/customers_status.sql',            
-    DIR_FS_INSTALLER.'includes/sql/banktransfer_blz.sql',
+    'modified.sql',
+    'customers_status.sql',            
+    'banktransfer_blz.sql',
   );
 
   if (!isset($_SESSION['invalid_charset'])) $_SESSION['invalid_charset'] = array();
@@ -225,7 +225,7 @@
       }
     
       if (($error === false || isset($db_install)) && $error_charset === false) {
-        xtc_redirect(xtc_href_link(DIR_WS_INSTALLER.'install_step1.php', 'action=restorenow&sql=0', $request_type));
+        xtc_redirect(xtc_href_link(DIR_WS_INSTALLER.'install_step1.php', 'action=restorenow&sql=0'.'&installer_token='.installer_token(), $request_type));
       }
     } else {
       $messageStack->add('install_step1', ERROR_DATABASE_CONNECTION);
@@ -251,7 +251,27 @@
       if (isset($_POST['action']) && $_POST['action'] == 'restorenow') {
         $action = 'restorenow';
       }
+      if (!isset($_GET['sql']) || !is_string($_GET['sql'])
+          || !preg_match('/^[0-2]$/D', $_GET['sql'])) {
+        die('Direct Access to this location is not allowed.');
+      }
+
+      // The restore handler resolves this bundled name against the installer SQL directory.
       $_GET['file'] = $sql_file_array[(int)$_GET['sql']];
+      $sql_directory = __DIR__ . DIRECTORY_SEPARATOR . 'includes' . DIRECTORY_SEPARATOR . 'sql';
+      $sql_path = $sql_directory . DIRECTORY_SEPARATOR . $_GET['file'];
+      clearstatcache(true);
+      if (realpath(DIR_FS_BACKUP) !== $sql_directory || realpath($sql_path) !== $sql_path
+          || !is_file($sql_path) || !is_readable($sql_path)
+          || (is_file($_GET['file']) && realpath($_GET['file']) !== $sql_path)) {
+        die('Direct Access to this location is not allowed.');
+      }
+
+      unset($_POST['restore_file'], $_POST['restore_dir'], $_POST['restore_tables'], $_POST['restore_type']);
+      if ($action == 'restoredb'
+          && (!isset($_SESSION['restore']['file']) || realpath($_SESSION['restore']['file']) !== $sql_path)) {
+        die('Direct Access to this location is not allowed.');
+      }
       $_GET['convert'] = $_SESSION['language_charset'];
       $_GET['encoding'] = 'ISO-8859-1';
 

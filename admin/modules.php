@@ -19,11 +19,6 @@
   require('includes/application_top.php');
   require_once(DIR_FS_INC.'admin_write_guard.inc.php');
   admin_write_guard('modules.php');
-  define('SECURITY_UPDATE_MODULE_PAGE', 'modules.php');
-  if (isset($_GET['action']) && $_GET['action'] === 'security_module_review') {
-    require_once(DIR_FS_INC . 'security_module_schema.inc.php');
-    security_update_review_confirm();
-  }
 
   // include needed functions
   require_once (DIR_FS_INC.'update_module_configuration.inc.php');

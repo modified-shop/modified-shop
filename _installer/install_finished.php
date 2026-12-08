@@ -23,15 +23,28 @@
   // load configuration
   $configuration_query = xtc_db_query('SELECT configuration_key, configuration_value FROM '.TABLE_CONFIGURATION);
   while ($configuration = xtc_db_fetch_array($configuration_query)) {
-    defined($configuration['configuration_key']) OR define($configuration['configuration_key'], stripslashes($configuration['configuration_value']));
+    defined($configuration['configuration_key']) OR define($configuration['configuration_key'], installer_check_installed_modules($configuration['configuration_key'], stripslashes($configuration['configuration_value'])));
   }
   
   // language
   require_once(DIR_FS_INSTALLER.'lang/'.$_SESSION['language'].'.php');
   
+  $payment_methods_array = array(
+    'paypal',
+    'paypalexpress',
+    'paypalpui',
+    'paypalsepa',
+    'paypalacdc',
+    'paypalcard',
+  );
+
   if (isset($_GET['action']) && $_GET['action'] == 'install') {
-    $payment_method = $_GET['code'];
-    if (is_file(DIR_WS_MODULES.'payment/'.$payment_method.'.php')) {
+    $payment_method = isset($_GET['code']) ? $_GET['code'] : '';
+    if (!is_file(DIR_FS_INC.'security_module_schema.inc.php')) {
+      $messageStack->add_session('install_finished', TEXT_PAYMENT_INSTALL_ADMIN);
+    } elseif (in_array($payment_method, $payment_methods_array, true) && is_file(DIR_WS_MODULES.'payment/'.$payment_method.'.php')) {
+      require_once(DIR_FS_INC.'security_module_schema.inc.php');
+      security_update_check_install($payment_method);
       if (is_file(DIR_WS_LANGUAGES.$_SESSION['language'].'/modules/payment/'.$payment_method.'.php')) {
         include_once(DIR_WS_LANGUAGES.$_SESSION['language'].'/modules/payment/'.$payment_method.'.php');
       }
@@ -60,15 +73,6 @@
          ->registerResource('file', new EvaledFileResource())
          ->setConfigDir(__DIR__.'/lang')
          ->SetCaching(0);
-  
-  $payment_methods_array = array(
-    'paypal',
-    'paypalexpress',
-    'paypalpui',
-    'paypalsepa',
-    'paypalacdc',
-    'paypalcard',
-  );
   
   $directory_array = array(
     'installed' => array(),
