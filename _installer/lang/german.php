@@ -231,7 +231,7 @@
   define('ERROR_DATABASE_ENGINE_NOT_VALID', 'Die angegebene Datenbank Engine ist nicht mit dem Zeichensatz kompatibel!');
   define('ERROR_MODULES_PAYMENT', 'Leider konnten wir diese Zahlart nicht finden...');
   define('ERROR_SQL_UPDATE_NO_FILE', 'Leider konnten wir keine SQL-Update-Datei finden...');
-  define('ERROR_SQL_UPDATE_FAILED', 'Eine SQL-Anweisung ist fehlgeschlagen. Pr&uuml;fen Sie das Datenbank-Fehlerprotokoll.');
+  define('ERROR_SQL_UPDATE_FAILED', 'Eine SQL-Anweisung ist fehlgeschlagen. Pr&uuml;fen Sie die Installer-Protokolldatei log/%s.');
   define('ERROR_FTP_LOGIN_NOT_POSSIBLE', 'FTP-Zugangsdaten fehlerhaft, Host nicht erreichbar');
   define('ERROR_FTP_CHMOD_WAS_NOT_SUCCESSFUL', '&Auml;ndern der Verzeichnisrechte war nicht erfolgreich');
   define('ERROR_FILE_INTEGRITY', 'Es wurden %s Dateien im Vergleich zur orginalen Installation ver&auml;ndert (z.B. durch Modulupdates oder Bugfixes). Sie k&ouml;nnen diese Dateien als Backup herunterladen und das Update fortf&uuml;hren.<br><br><b>ACHTUNG:</b> Beim Update werden ALLE ge&auml;nderten Dateien &uuml;berschrieben!');

@@ -14,8 +14,8 @@
   if ($action == 'processnow') {
     unset($_SESSION['db_update']);
     if (!empty($sql_data_array) && !is_link($sql_queue)) {
-      $queue_content = json_encode(array_map('base64_encode', $sql_data_array), JSON_PRETTY_PRINT);
-      if (@file_put_contents($sql_queue, $queue_content, LOCK_EX) === strlen($queue_content)) {
+      $queue_content = json_encode($sql_data_array, JSON_PRETTY_PRINT);
+      if (is_string($queue_content) && @file_put_contents($sql_queue, $queue_content, LOCK_EX) === strlen($queue_content)) {
         $_SESSION['db_update'] = array(
           'starttime' => time(),
           'num_tables' => count($sql_data_array),
@@ -37,17 +37,31 @@
 
     if ($db_update['start'] < $db_update['num_tables']) {
       $queue_content = is_file($sql_queue) && !is_link($sql_queue) ? @file_get_contents($sql_queue) : false;
-      $queue = ($queue_content === false) ? null : json_decode($queue_content, true);
-      if (!is_array($queue) || !isset($queue[$db_update['start']]) || !is_string($queue[$db_update['start']])
-          || $db_update['sql_hash'] !== hash('sha256', $queue_content)) {
+      if ($queue_content === false || $db_update['sql_hash'] !== hash('sha256', $queue_content)) {
         echo json_encode(array('error' => ERROR_SQL_UPDATE_NO_FILE));
         exit();
       }
 
-      $sql = base64_decode($queue[$db_update['start']], true);
-      if ($sql === false || execute_sql($sql) === false) {
-        echo json_encode(array('error' => ERROR_SQL_UPDATE_FAILED, 'retry' => true));
+      $queue = json_decode($queue_content, true);
+      $entry = $queue[$db_update['start']] ?? null;
+      if (!is_string($entry['source'] ?? null) || !is_string($entry['sql'] ?? null)) {
+        echo json_encode(array('error' => ERROR_SQL_UPDATE_NO_FILE));
         exit();
+      }
+
+      $sql = base64_decode($entry['sql'], true);
+      if ($sql === false) {
+        echo json_encode(array('error' => ERROR_SQL_UPDATE_NO_FILE));
+        exit();
+      }
+
+      if (execute_sql($sql) === false) {
+        $log_filename = installer_log('FAILED SQL ('.$entry['source'].'): '.$sql);
+        // Historical migration files expect the installer to continue after a statement fails.
+        if ($entry['source'] === 'update_3.3.0_to_3.3.1.sql') {
+          echo json_encode(array('error' => sprintf(ERROR_SQL_UPDATE_FAILED, $log_filename), 'retry' => true));
+          exit();
+        }
       }
 
       $db_update['start'] ++;
