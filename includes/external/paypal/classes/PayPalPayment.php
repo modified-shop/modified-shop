@@ -682,7 +682,12 @@ class PayPalPayment extends PayPalPaymentBase {
         
       } catch (Exception $ex) {
         $this->LoggingManager->log('DEBUG', 'Execute', array('exception' => $ex));  
-        $execute_error = $ex;
+        // the SDK checks the answer after the request, e.g. a total that is no number: PayPal answered, its content is unknown
+        if ($ex instanceof InvalidArgumentException) {
+          $execute_unreadable = true;
+        } else {
+          $execute_error = $ex;
+        }
       } catch (Throwable $ex) {
         // an answer the SDK cannot map, e.g. an object as id, ends in an Error of PHP: PayPal answered, its content is unknown
         $this->LoggingManager->log('DEBUG', 'Execute', array('exception' => $ex));
@@ -981,7 +986,12 @@ class PayPalPayment extends PayPalPaymentBase {
 
     } catch (Exception $ex) {
       $this->LoggingManager->log('DEBUG', 'Execute', array('exception' => $ex));
-      $execute_error = $ex;
+      // the SDK checks the answer after the request, e.g. a total that is no number: PayPal answered, its content is unknown
+      if ($ex instanceof InvalidArgumentException) {
+        $execute_unreadable = true;
+      } else {
+        $execute_error = $ex;
+      }
     } catch (Throwable $ex) {
       // an answer the SDK cannot map, e.g. an object as id, ends in an Error of PHP: PayPal answered, its content is unknown
       $this->LoggingManager->log('DEBUG', 'Execute', array('exception' => $ex));
@@ -1019,14 +1029,21 @@ class PayPalPayment extends PayPalPaymentBase {
         $sql_data_array['transaction_id'] = $executed['transaction_id'];
       }
     }
+    $reference_saved = true;
     if (xtc_db_perform(TABLE_PAYPAL_PAYMENT, $sql_data_array) === false) {
       // PayPal confirmed the payment, so the order goes on; the history keeps the reference for the merchant and the payment link
       $this->add_order_history('Payment ID: '.$_SESSION['paypal']['paymentId'].self::MISSING_REFERENCE_NOTE, $insert_id);
+      $reference_saved = false;
     }
 
     $payment = $this->read_payment($apiContext);
     if ($payment === null) {
       $this->keep_unclear_payment($_SESSION['paypal']['paymentId'], ((isset($sql_data_array['transaction_id'])) ? $sql_data_array['transaction_id'] : ''));
+    }
+
+    // without the reference the admin cannot read the payment instructions of an invoice at PayPal, the order keeps them
+    if ($reference_saved === false) {
+      $this->save_payment_instructions($insert_id, $payment);
     }
 
     $status = $this->get_orders_status($payment);
@@ -1336,6 +1353,7 @@ class PayPalPayment extends PayPalPaymentBase {
         );
       }
       // a refund carries its own id and state, the status and the transaction id come from the last entry that is no refund
+      // and has a text id (the SDK keeps the JSON type)
       $resource = null;
       foreach (array_reverse($relatedResources) as $relatedResource) {
         if (!is_object($relatedResource)) {
@@ -1353,13 +1371,14 @@ class PayPalPayment extends PayPalPaymentBase {
         if ($relatedResource->__isset('authorization')) {
           $resource = $relatedResource->getAuthorization($relatedResource);
         }
-        if (is_object($resource)) {
+        if (is_object($resource) && is_string($resource->getId()) && $resource->getId() != '') {
           break;
         }
+        $resource = null;
       }
 
-      // an empty entry carries no transaction either, nor does one whose id is no text (the SDK keeps the JSON type)
-      if (!is_object($resource) || !is_string($resource->getId()) || $resource->getId() == '') {
+      // an empty entry carries no transaction either
+      if (!is_object($resource)) {
         return array(
           'status_id' => $this->order_status_pending,
           'comment' => 'Payment ID: '.$payment->getId().' - no transaction yet',
@@ -1578,14 +1597,16 @@ class PayPalPayment extends PayPalPaymentBase {
         if ($relatedResource->__isset('refund')) {
           $resource = $relatedResource->getRefund($relatedResource);
         }
-        if (!is_object($resource)) {
+        // the read needs a text id, the SDK keeps the JSON type of the field
+        if (!is_object($resource) || !is_string($resource->getId()) || $resource->getId() == '') {
           continue;
         }
 
         try {
           $object = $resource->get($resource->getId(), $apiContext);
           $valid = true;
-        } catch (Exception $ex) {
+        } catch (Throwable $ex) {
+          // an object where the SDK expects text ends in an Error of PHP, not an Exception
           $this->LoggingManager->log('DEBUG', 'Transactions', array('exception' => $ex));
           $valid = false;
         }
