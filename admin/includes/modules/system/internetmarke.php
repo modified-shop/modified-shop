@@ -119,6 +119,7 @@
           case 'im_update':
             $filename = false;
             $downloaded = false;
+            $written_bytes = 0;
 
             modified_api::reset();
             $response = modified_api::request('internetmarke/pplupdate');
@@ -136,7 +137,21 @@
               {
                 // one file per request, removed after the import
                 $filename = tempnam(DIR_FS_CATALOG.'cache', 'ppl_');
+                // tempnam() falls back to the system directory when cache/ is not usable
+                if ($filename !== false
+                    && realpath(dirname($filename)) !== realpath(DIR_FS_CATALOG.'cache')
+                    )
+                {
+                  unlink($filename);
+                  $filename = false;
+                }
                 if ($filename !== false) {
+                  // the file is also removed when the request ends early
+                  register_shutdown_function(function ($file) {
+                    if (is_file($file)) {
+                      unlink($file);
+                    }
+                  }, $filename);
                   $written_bytes = file_put_contents($filename, $ppl_file_content);
                   $downloaded = ($written_bytes === strlen($ppl_file_content));
                 }
@@ -169,7 +184,8 @@
                     'PROPR' => (float)$product_price,
                   );
                 }
-                $read_complete = feof($handle);
+                // feof() is also true after a read error
+                $read_complete = (feof($handle) && ftell($handle) === $written_bytes);
                 fclose($handle);
               }
 
@@ -285,22 +301,32 @@
         return false;
       }
 
-      // redirects may only lead to https
-      $options = array(
-        CURLOPT_TIMEOUT => 3,
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_FOLLOWLOCATION => true,
-        CURLOPT_SSL_VERIFYPEER => true,
-        CURLOPT_SSL_VERIFYHOST => 2,
-      );
+      // redirects may only lead to https, a rejected option must not send the request
+      $protocols_set = false;
       if (defined('CURLOPT_PROTOCOLS_STR')) {
-        $options[CURLOPT_PROTOCOLS_STR] = 'https';
-        $options[CURLOPT_REDIR_PROTOCOLS_STR] = 'https';
-      } else {
-        $options[CURLOPT_PROTOCOLS] = CURLPROTO_HTTPS;
-        $options[CURLOPT_REDIR_PROTOCOLS] = CURLPROTO_HTTPS;
+        $protocols_set = curl_setopt_array($curl, array(
+          CURLOPT_PROTOCOLS_STR => 'https',
+          CURLOPT_REDIR_PROTOCOLS_STR => 'https',
+        ));
       }
-      curl_setopt_array($curl, $options);
+      if ($protocols_set !== true) {
+        $protocols_set = curl_setopt_array($curl, array(
+          CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+          CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
+        ));
+      }
+      if ($protocols_set !== true
+          || curl_setopt_array($curl, array(
+               CURLOPT_TIMEOUT => 3,
+               CURLOPT_RETURNTRANSFER => true,
+               CURLOPT_FOLLOWLOCATION => true,
+               CURLOPT_SSL_VERIFYPEER => true,
+               CURLOPT_SSL_VERIFYHOST => 2,
+             )) !== true
+          )
+      {
+        return false;
+      }
 
       $content = curl_exec($curl);
       $http_code = curl_getinfo($curl, CURLINFO_HTTP_CODE);
