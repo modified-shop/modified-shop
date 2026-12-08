@@ -202,6 +202,21 @@
         continue;
       }
 
+      // the zone may already hold rates of an earlier run for classes this answer does not name,
+      // an assignment that taxes one of them would add up with the new zone as well
+      $lookup_classes = array_map('intval', array_keys($country_data['rates']));
+      $zone_classes_query = xtc_db_query("SELECT DISTINCT tax_class_id
+                                            FROM ".TABLE_TAX_RATES."
+                                           WHERE tax_zone_id = ".(int)$geo_zones_array[$iso_code_2]);
+      if ($zone_classes_query === false) {
+        $success = false;
+        continue;
+      }
+      while ($zone_classes = xtc_db_fetch_array($zone_classes_query)) {
+        $lookup_classes[] = (int)$zone_classes['tax_class_id'];
+      }
+      $lookup_classes_list = implode(', ', array_unique($lookup_classes));
+
       foreach ($country_data['countries'] as $zone_country_id) {
         $check_query = xtc_db_query("SELECT association_id
                                        FROM ".TABLE_ZONES_TO_GEO_ZONES."
@@ -231,7 +246,7 @@
                                             ON gz.geo_zone_id = z2gz.geo_zone_id
                                   LEFT JOIN ".TABLE_TAX_RATES." tr
                                             ON tr.tax_zone_id = z2gz.geo_zone_id
-                                           AND tr.tax_class_id IN (".$classes_list.")
+                                           AND tr.tax_class_id IN (".$lookup_classes_list.")
                                       WHERE z2gz.zone_country_id = ".(int)$zone_country_id."
                                         AND z2gz.geo_zone_id <> ".(int)$geo_zones_array[$iso_code_2]."
                                         AND (tr.tax_rates_id IS NOT NULL
