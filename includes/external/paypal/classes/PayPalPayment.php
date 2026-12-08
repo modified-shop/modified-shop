@@ -665,17 +665,20 @@ class PayPalPayment extends PayPalPaymentBase {
         // customer details    
         $sql_data_array = $this->get_customer_data($payment);
     
-        $sql_data_array['delivery']['delivery_country'] = $sql_data_array['delivery']['delivery_country']['title'];
-        unset($sql_data_array['delivery']['delivery_country_id']);
-        unset($sql_data_array['delivery']['delivery_zone_id']);
-              
+        // a read without a shipping address, e.g. an empty answer, leaves the address of the order
         if (count($sql_data_array) > 0) {
+          $sql_data_array['delivery']['delivery_country'] = $sql_data_array['delivery']['delivery_country']['title'];
+          unset($sql_data_array['delivery']['delivery_country_id']);
+          unset($sql_data_array['delivery']['delivery_zone_id']);
+              
           xtc_db_perform(TABLE_ORDERS, $sql_data_array['delivery'], 'update', "orders_id = '".$insert_id."'");
         }
       }
       
       $execute_error = null;
       $execute_unreadable = false;
+      // the execute call goes to the payment of this checkout, also when the read after the PATCH returned another id or none
+      $payment->setId($_SESSION['paypal']['paymentId']);
       // the SDK refuses a payment without its id before it sends the request, PayPal has not answered then
       $execute_sent = ((is_string($payment->getId())) ? (trim($payment->getId()) != '') : ($payment->getId() !== null));
       try {
@@ -696,8 +699,8 @@ class PayPalPayment extends PayPalPaymentBase {
         $execute_unreadable = true;
       }
 
-      // an answer without the executed payment, e.g. an empty one, leaves the payment as it was read before
-      if ($execute_error !== null || $execute_unreadable === true || $payment->getState() !== 'approved') {
+      // an answer without the executed payment, e.g. an empty one, leaves the payment as it was read before; one for another payment confirms nothing
+      if ($execute_error !== null || $execute_unreadable === true || $payment->getState() !== 'approved' || $payment->getId() !== $_SESSION['paypal']['paymentId']) {
         $payment = $this->check_failed_execute($execute_error, $apiContext);
         if ($payment === null) {
           $this->remove_order($insert_id);
@@ -982,6 +985,8 @@ class PayPalPayment extends PayPalPaymentBase {
 
     $execute_error = null;
     $execute_unreadable = false;
+    // the execute call goes to the payment of this checkout, also when the read after the PATCH returned another id or none
+    $payment->setId($_SESSION['paypal']['paymentId']);
     // the SDK refuses a payment without its id before it sends the request, PayPal has not answered then
     $execute_sent = ((is_string($payment->getId())) ? (trim($payment->getId()) != '') : ($payment->getId() !== null));
     try {
@@ -1002,8 +1007,8 @@ class PayPalPayment extends PayPalPaymentBase {
       $execute_unreadable = true;
     }
 
-    // an answer without the executed payment, e.g. an empty one, leaves the payment as it was read before
-    if ($execute_error !== null || $execute_unreadable === true || $payment->getState() !== 'approved') {
+    // an answer without the executed payment, e.g. an empty one, leaves the payment as it was read before; one for another payment confirms nothing
+    if ($execute_error !== null || $execute_unreadable === true || $payment->getState() !== 'approved' || $payment->getId() !== $_SESSION['paypal']['paymentId']) {
       $payment = $this->check_failed_execute($execute_error, $apiContext);
       if ($payment === null) {
         $this->remove_order($insert_id);
@@ -1368,7 +1373,7 @@ class PayPalPayment extends PayPalPaymentBase {
         if ($relatedResource->__isset('authorization')) {
           $resource = $relatedResource->getAuthorization($relatedResource);
         }
-        if (is_object($resource) && is_string($resource->getId()) && $resource->getId() != '') {
+        if (is_object($resource) && is_string($resource->getId()) && trim($resource->getId()) != '') {
           break;
         }
         $resource = null;
@@ -1497,6 +1502,12 @@ class PayPalPayment extends PayPalPaymentBase {
       try {
         // Get the payment Object by passing paymentId
         $payment = Payment::get($orders['payment_id'], $apiContext);
+
+        // an answer for another payment says nothing about the payment of this order
+        if ($payment->getId() !== $orders['payment_id']) {
+          $this->LoggingManager->log('DEBUG', 'Payment', array('unreadable' => $orders['payment_id']));
+          return $payment_array;
+        }
 
         // customer details
         $payer = $payment->getPayer();
