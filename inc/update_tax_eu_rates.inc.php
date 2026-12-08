@@ -155,9 +155,21 @@
 
       // xtc_get_tax_rate() adds up every existing zone of an address, its country wide rows and those of
       // its region, whatever the class or priority: an address of the zone that another zone already taxes
-      // for a class of the answer or of the zone would pay both rates, so nothing is written for it
+      // for a class the zone taxes after this run would pay both rates, so nothing is written for it.
+      // these are the classes with a rate in the answer and the classes of the zone the answer does not
+      // name; an empty rate removes its class from the zone
       $classes_list = implode(', ', array_map('intval', array_keys($country_data['rates'])));
       $zone_classes = "SELECT tax_class_id FROM ".TABLE_TAX_RATES." WHERE tax_zone_id = ".(int)$geo_zones_array[$iso_code_2];
+      $written_classes = array();
+      foreach ($country_data['rates'] as $tax_class_id => $tax_rate) {
+        if ($tax_rate != '') {
+          $written_classes[] = (int)$tax_class_id;
+        }
+      }
+      $taxed_after = "(tr.tax_class_id IN (".$zone_classes.") AND tr.tax_class_id NOT IN (".$classes_list."))";
+      if (count($written_classes) > 0) {
+        $taxed_after = "(tr.tax_class_id IN (".implode(', ', $written_classes).") OR ".$taxed_after.")";
+      }
       $double_query = xtc_db_query("SELECT z2gz.zone_country_id
                                       FROM ".TABLE_ZONES_TO_GEO_ZONES." z2gz
                                       JOIN ".TABLE_GEO_ZONES." gz
@@ -168,11 +180,22 @@
                                           AND (own.zone_id = 0 OR z2gz.zone_id = 0 OR own.zone_id = z2gz.zone_id)
                                       JOIN ".TABLE_TAX_RATES." tr
                                            ON tr.tax_zone_id = z2gz.geo_zone_id
-                                          AND (tr.tax_class_id IN (".$classes_list.")
-                                               OR tr.tax_class_id IN (".$zone_classes.")
-                                              )
+                                          AND ".$taxed_after."
                                      WHERE z2gz.geo_zone_id <> ".(int)$geo_zones_array[$iso_code_2]);
       if ($double_query === false || xtc_db_num_rows($double_query) > 0) {
+        $success = false;
+        continue;
+      }
+
+      // the zone holds one rate per class: with several rows of a class the update or the removal
+      // reaches only one of them, the others stay in force
+      $several_query = xtc_db_query("SELECT tax_class_id
+                                       FROM ".TABLE_TAX_RATES."
+                                      WHERE tax_zone_id = ".(int)$geo_zones_array[$iso_code_2]."
+                                        AND tax_class_id IN (".$classes_list.")
+                                   GROUP BY tax_class_id
+                                     HAVING COUNT(*) > 1");
+      if ($several_query === false || xtc_db_num_rows($several_query) > 0) {
         $success = false;
         continue;
       }
@@ -289,6 +312,22 @@
                                               OR tax_class_id NOT IN (".$classes_list.")
                                              )");
           if ($lost_query === false || xtc_db_num_rows($lost_query) > 0) {
+            $success = false;
+            continue;
+          }
+
+          // the rows move together: a country wide row and a region row, or two rows of one region,
+          // tax an address twice in the new zone, also when the old zone only marked it without rates
+          $twice_query = xtc_db_query("SELECT mv.association_id
+                                         FROM ".TABLE_ZONES_TO_GEO_ZONES." mv
+                                         JOIN ".TABLE_ZONES_TO_GEO_ZONES." other
+                                              ON other.zone_country_id = mv.zone_country_id
+                                             AND other.geo_zone_id = mv.geo_zone_id
+                                             AND other.association_id <> mv.association_id
+                                             AND (mv.zone_id = 0 OR other.zone_id = 0 OR mv.zone_id = other.zone_id)
+                                        WHERE mv.zone_country_id = ".(int)$zone_country_id."
+                                          AND mv.geo_zone_id = ".$source_zone_id);
+          if ($twice_query === false || xtc_db_num_rows($twice_query) > 0) {
             $success = false;
             continue;
           }
