@@ -445,7 +445,11 @@ class PayPalCommon extends PayPalAuth {
                                             FROM ".TABLE_CUSTOMERS." 
                                                  ".$where);
     if (xtc_db_num_rows($check_customer_query) < 1) {
-      $this->create_account($customer, $force_guest);
+      // a known customer id means the row was just written, creating the account again would add a second one
+      if ($customer_id != '') {
+        return false;
+      }
+      return $this->create_account($customer, $force_guest);
     } else {
       // the login always goes on under a new session id, without one it does not take place
       if ($this->session_renewed !== true && xtc_session_renew() !== true) {
@@ -504,7 +508,8 @@ class PayPalCommon extends PayPalAuth {
         xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, ''), 'NONSSL'); 
       }
     }
-     
+    
+    return true;
   }
   
   
@@ -560,12 +565,17 @@ class PayPalCommon extends PayPalAuth {
       }    
     }
     
-    $customer_created = xtc_db_perform(TABLE_CUSTOMERS, $sql_data_array);
-
-    $customer_id = xtc_db_insert_id();
+    $sql_array = array();
+    foreach ($sql_data_array as $column => $value) {
+      $sql_array[$column] = ((in_array((string)$value, array('now()', 'null'), true)) ? (string)$value : "'".xtc_db_input($value)."'");
+    }
     
-    // without the customer row the login below would create an account again
-    if ($customer_created === false || (int)$customer_id < 1) {
+    // success and id of this INSERT, the query log hooks run after it and may change the connection's insert id
+    xtc_db_query("INSERT INTO ".TABLE_CUSTOMERS." (".implode(', ', array_keys($sql_array)).") VALUES (".implode(', ', $sql_array).")", 'db_link', $customer_query_info);
+    $customer_id = ((is_array($customer_query_info) && $customer_query_info['success'] === true) ? (int)$customer_query_info['insert_id'] : 0);
+    
+    // without the customer row the login below would not find it
+    if ($customer_id < 1) {
       $this->LoggingManager->log('ERROR', 'Account not created');
       return false;
     }
@@ -588,7 +598,10 @@ class PayPalCommon extends PayPalAuth {
     xtc_db_perform(TABLE_CUSTOMERS_INFO, $sql_data_array);
         
     // login
-    $this->login_customer($customer, $customer_id, $force_guest);
+    if ($this->login_customer($customer, $customer_id, $force_guest) === false) {
+      $this->LoggingManager->log('ERROR', 'Account not logged in');
+      return false;
+    }
 
     return true;
   }
