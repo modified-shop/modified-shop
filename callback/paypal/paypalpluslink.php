@@ -78,8 +78,8 @@ if (isset($_GET['oID'])
       $payment_data = $paypal->get_payment_data($_GET['oID']);
       // a payment PayPal cannot be asked about now still blocks a second one
       $payment_started = (count($payment_data) > 0 || $paypal->has_payment_started($_GET['oID']));
-      // only an executed payment is paid, a kept order may hold one PayPal shows as not executed
-      $payment_done = (isset($payment_data['state']) && $payment_data['state'] === 'approved');
+      // only an executed payment is paid, a kept order may hold one PayPal shows as not executed; an answer without its id is not readable
+      $payment_done = (isset($payment_data['state'], $payment_data['id']) && $payment_data['state'] === 'approved' && is_string($payment_data['id']) && $payment_data['id'] != '');
       
       if (!$payment_started) {
         $approval = $paypal->payment_redirect(false, true, true);

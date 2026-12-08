@@ -675,6 +675,7 @@ class PayPalPayment extends PayPalPaymentBase {
       }
       
       $execute_error = null;
+      $execute_unreadable = false;
       try {
         // Execute the payment
         $payment->execute($execution, $apiContext);
@@ -682,10 +683,14 @@ class PayPalPayment extends PayPalPaymentBase {
       } catch (Exception $ex) {
         $this->LoggingManager->log('DEBUG', 'Execute', array('exception' => $ex));  
         $execute_error = $ex;
+      } catch (Throwable $ex) {
+        // an answer the SDK cannot map, e.g. an object as id, ends in an Error of PHP: PayPal answered, its content is unknown
+        $this->LoggingManager->log('DEBUG', 'Execute', array('exception' => $ex));
+        $execute_unreadable = true;
       }
 
       // an answer without the executed payment, e.g. an empty one, leaves the payment as it was read before
-      if ($execute_error !== null || $payment->getState() !== 'approved') {
+      if ($execute_error !== null || $execute_unreadable === true || $payment->getState() !== 'approved') {
         $payment = $this->check_failed_execute($execute_error, $apiContext);
         if ($payment === null) {
           $this->remove_order($insert_id);
@@ -724,7 +729,7 @@ class PayPalPayment extends PayPalPaymentBase {
         $this->keep_unclear_payment($_SESSION['paypal']['paymentId'], ((isset($sql_data_array['transaction_id'])) ? $sql_data_array['transaction_id'] : ''));
       }
       
-      $this->save_payment_instructions($insert_id);
+      $this->save_payment_instructions($insert_id, $payment);
       
       $status = $this->get_orders_status($payment);
       if ($status['status_id'] < 0) {
@@ -969,6 +974,7 @@ class PayPalPayment extends PayPalPaymentBase {
     $execution->setPayerId($_SESSION['paypal']['PayerID']);
 
     $execute_error = null;
+    $execute_unreadable = false;
     try {
       // Execute the payment
       $payment->execute($execution, $apiContext);      
@@ -976,10 +982,14 @@ class PayPalPayment extends PayPalPaymentBase {
     } catch (Exception $ex) {
       $this->LoggingManager->log('DEBUG', 'Execute', array('exception' => $ex));
       $execute_error = $ex;
+    } catch (Throwable $ex) {
+      // an answer the SDK cannot map, e.g. an object as id, ends in an Error of PHP: PayPal answered, its content is unknown
+      $this->LoggingManager->log('DEBUG', 'Execute', array('exception' => $ex));
+      $execute_unreadable = true;
     }
 
     // an answer without the executed payment, e.g. an empty one, leaves the payment as it was read before
-    if ($execute_error !== null || $payment->getState() !== 'approved') {
+    if ($execute_error !== null || $execute_unreadable === true || $payment->getState() !== 'approved') {
       $payment = $this->check_failed_execute($execute_error, $apiContext);
       if ($payment === null) {
         $this->remove_order($insert_id);
@@ -1085,7 +1095,8 @@ class PayPalPayment extends PayPalPaymentBase {
     try {
       $payment = Payment::get($_SESSION['paypal']['paymentId'], $apiContext);
 
-    } catch (Exception $ex) {
+    } catch (Throwable $ex) {
+      // an object where the SDK expects text ends in an Error of PHP, not an Exception
       $this->LoggingManager->log('DEBUG', 'Payment', array('exception' => $ex));
       return null;
     }
@@ -1324,33 +1335,41 @@ class PayPalPayment extends PayPalPaymentBase {
           'transaction_id' => '',
         );
       }
-      $relatedResource = end($relatedResources);
+      // a refund carries its own id and state, the status and the transaction id come from the last entry that is no refund
+      $resource = null;
+      foreach (array_reverse($relatedResources) as $relatedResource) {
+        if (!is_object($relatedResource)) {
+          continue;
+        }
+        if ($relatedResource->__isset('sale')) {
+          $resource = $relatedResource->getSale($relatedResource);
+        }
+        if ($relatedResource->__isset('capture')) {
+          $resource = $relatedResource->getCapture($relatedResource);
+        }
+        if ($relatedResource->__isset('order')) {
+          $resource = $relatedResource->getOrder($relatedResource);
+        }
+        if ($relatedResource->__isset('authorization')) {
+          $resource = $relatedResource->getAuthorization($relatedResource);
+        }
+        if (is_object($resource)) {
+          break;
+        }
+      }
 
-      if ($relatedResource->__isset('sale')) {
-        $resource = $relatedResource->getSale($relatedResource);
+      // an empty entry carries no transaction either, nor does one whose id is no text (the SDK keeps the JSON type)
+      if (!is_object($resource) || !is_string($resource->getId()) || $resource->getId() == '') {
+        return array(
+          'status_id' => $this->order_status_pending,
+          'comment' => 'Payment ID: '.$payment->getId().' - no transaction yet',
+          'transaction_id' => '',
+        );
       }
-      if ($relatedResource->__isset('capture')) {
-        $resource = $relatedResource->getCapture($relatedResource);
-      }
-      if ($relatedResource->__isset('order')) {
-        $resource = $relatedResource->getOrder($relatedResource);
-      }
-      if ($relatedResource->__isset('authorization')) {
-        $resource = $relatedResource->getAuthorization($relatedResource);
-      }
-      if ($relatedResource->__isset('refund')) {
-        $resource = $relatedResource->getRefund($relatedResource);
-      }
-            
-      switch ($resource->getState()) {
-        case 'completed':
-          $status_id = $this->order_status_success;
-          break;
-        default:
-          $status_id = $this->order_status_pending;
-          break;
-      }
-      
+
+      // the SDK keeps the JSON type of the state, only the text completed finishes the transaction
+      $status_id = (($resource->getState() === 'completed') ? $this->order_status_success : $this->order_status_pending);
+
       return array(
         'status_id' => $status_id,
         'comment' => 'Transaction ID: '.$resource->getId(),
@@ -1539,6 +1558,11 @@ class PayPalPayment extends PayPalPaymentBase {
 
         $relatedResource = $relatedResources[$i];
 
+        // an empty entry carries no transaction, the resource of the entry before must not count twice
+        $resource = null;
+        if (!is_object($relatedResource)) {
+          continue;
+        }
         if ($relatedResource->__isset('sale')) {
           $resource = $relatedResource->getSale($relatedResource);
         }
@@ -1554,7 +1578,10 @@ class PayPalPayment extends PayPalPaymentBase {
         if ($relatedResource->__isset('refund')) {
           $resource = $relatedResource->getRefund($relatedResource);
         }
-        
+        if (!is_object($resource)) {
+          continue;
+        }
+
         try {
           $object = $resource->get($resource->getId(), $apiContext);
           $valid = true;
