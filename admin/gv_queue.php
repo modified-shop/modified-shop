@@ -65,22 +65,26 @@
                 
         $gv_amount = $gv['amount'];
         
-        // only the request that switches the flag releases the entry, a second click or administrator finds it released
-        xtc_db_query("UPDATE " . TABLE_COUPON_GV_QUEUE . "
-                         SET release_flag = 'Y'
-                       WHERE unique_id = '" . (int)$gv['unique_id'] . "'
-                         AND release_flag = 'N'", 'db_link', $query_info);
-        if (!is_array($query_info) || $query_info['success'] !== true || $query_info['affected_rows'] != 1) {
+        // the joined update needs the balance row; adding nothing changes no balance
+        require_once(DIR_FS_INC . 'xtc_gv_account_credit.inc.php');
+        $released = false;
+        if (xtc_gv_account_credit($gv['customer_id'], 0) === true) {
+          // one statement releases the entry and credits it, so an interrupted request leaves both unchanged; only the
+          // request that switches the flag releases it, a second click or administrator finds it released
+          xtc_db_query("UPDATE " . TABLE_COUPON_GV_QUEUE . " q
+                          JOIN " . TABLE_COUPON_GV_CUSTOMER . " gv
+                               ON gv.customer_id = q.customer_id
+                           SET q.release_flag = 'Y',
+                               gv.amount = gv.amount + q.amount
+                         WHERE q.unique_id = '" . (int)$gv['unique_id'] . "'
+                           AND q.release_flag = 'N'", 'db_link', $query_info);
+          $released = (is_array($query_info) && $query_info['success'] === true);
+        }
+        if ($released !== true) {
+          $messageStack->add_session(ERROR_GV_QUEUE_RELEASE_FAILED, 'error');
           xtc_redirect(xtc_href_link('gv_queue.php', xtc_get_all_get_params(array('action', 'gid'))));
         }
-
-        require_once(DIR_FS_INC . 'xtc_gv_account_credit.inc.php');
-        if (xtc_gv_account_credit($gv['customer_id'], $gv_amount) !== true) {
-          // nothing credited, the entry goes back into the queue
-          xtc_db_query("UPDATE " . TABLE_COUPON_GV_QUEUE . "
-                           SET release_flag = 'N'
-                         WHERE unique_id = '" . (int)$gv['unique_id'] . "'");
-          $messageStack->add_session(ERROR_GV_QUEUE_RELEASE_FAILED, 'error');
+        if ($query_info['affected_rows'] < 1) {
           xtc_redirect(xtc_href_link('gv_queue.php', xtc_get_all_get_params(array('action', 'gid'))));
         }
 

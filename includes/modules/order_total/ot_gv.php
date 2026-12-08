@@ -156,6 +156,8 @@ class ot_gv {
       if ($this->credit_tax == 'true') {
         $gv_order_amount = $gv_order_amount * (100 + $order->products[$i]['tax']) / 100;
       }
+      // the cart prices are in the currency of the order, the balance and the queue keep the default currency
+      $gv_order_amount = $this->to_default_currency($gv_order_amount);
       if (MODULE_ORDER_TOTAL_GV_QUEUE == 'false') {
         // GV_QUEUE is false so release amount to account immediately
         require_once(DIR_FS_INC.'xtc_gv_account_credit.inc.php');
