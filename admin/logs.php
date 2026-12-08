@@ -111,8 +111,11 @@
                     if ($dir_ok) {
                       $dir = dir(DIR_FS_LOG);
                       $contents_array = array();
-                      while ($file = $dir->read()) {
-                        if (logs_file_path($file) !== false) {
+                      // a file named 0 must not end the listing
+                      while (($file = $dir->read()) !== false) {
+                        // the list offers only what the download can read
+                        $log_path = logs_file_path($file);
+                        if ($log_path !== false && is_readable($log_path)) {
                           foreach ($exts as $value) {
                             if (xtc_CheckExt($file, $value)) {
                               $contents_array[(date('Y-m-d', filemtime(rtrim($dir->path, '/').'/'.$file)))][] = $file;
