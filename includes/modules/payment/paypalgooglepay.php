@@ -151,7 +151,11 @@ class paypalgooglepay extends PayPalPaymentV2 {
 
 
   function before_process() {	  
-    $PayPalOrder = $this->GetOrder($_SESSION['paypal']['OrderID']);
+    $PayPalOrder = isset($_SESSION['paypal']['OrderID']) ? $this->GetOrder($_SESSION['paypal']['OrderID']) : false;
+    if (!is_object($PayPalOrder) || !isset($PayPalOrder->status)) {
+      unset($_SESSION['paypal']);
+      xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
+    }
 
     if ($PayPalOrder->status == 'PAYER_ACTION_REQUIRED') {
       $this->redirectOrder($PayPalOrder->links, 'payer-action');
@@ -162,6 +166,20 @@ class paypalgooglepay extends PayPalPaymentV2 {
     }
   
     if (!in_array($PayPalOrder->status, array('COMPLETED', 'APPROVED'))) {
+      xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
+    }
+
+    $this->check_liability_shift();
+  }
+
+
+  // runs before the order is created and captured, so there is no order to remove
+  function check_liability_shift() {
+    if (!isset($_SESSION['paypal']['OrderID'])
+        || $this->CheckGooglePayOrder($_SESSION['paypal']['OrderID']) !== true
+        )
+    {
+      unset($_SESSION['paypal']);
       xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
     }
   }

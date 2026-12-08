@@ -10,8 +10,11 @@
    Released under the GNU General Public License
    ---------------------------------------------------------------------------------------*/
   
+  require_once (DIR_FS_INC.'xtc_checkout_payment_recovery.inc.php');
+
   if (defined('MODULE_PAYMENT_PAYPAL_SECRET')
       && MODULE_PAYMENT_PAYPAL_SECRET != ''
+      && !xtc_checkout_payment_recovery_pending()
       )
   {
     // include needed classes

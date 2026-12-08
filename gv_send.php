@@ -58,7 +58,7 @@ $valid_params = array(
 // prepare variables
 foreach ($_POST as $key => $value) {
   if ((!isset(${$key}) || !is_object(${$key})) && in_array($key , $valid_params)) {
-    ${$key} = xtc_db_prepare_input($value);
+    ${$key} = (is_array($value) ? '' : xtc_db_prepare_input($value));
   }
 }
 
@@ -73,11 +73,12 @@ if (isset($_GET['action']) && $_GET['action'] == 'send') {
                               FROM ".TABLE_COUPON_GV_CUSTOMER." 
                              WHERE customer_id = '".(int)$_SESSION['customer_id']."'");
   $gv_result = xtc_db_fetch_array($gv_query);
-  $customer_amount = $xtPrice->xtcCalculateCurr($gv_result['amount']);
-  $gv_amount = xtc_input_validation($amount, 'amount');
-  
-  if ((double)$gv_amount <= 0
-      || (double)$gv_amount > (double)$customer_amount
+  $gv_amount = number_format((float)xtc_input_validation($amount, 'amount'), (int)$xtPrice->currencies[$xtPrice->actualCurr]['decimal_places'], '.', '');
+  $gv_debit = number_format((float)$xtPrice->xtcRemoveCurr($gv_amount), 4, '.', '');
+
+  if ((float)$gv_debit <= 0 || (float)$gv_debit > 99999999999.9999
+      || !is_array($gv_result)
+      || (float)$gv_debit > (float)$gv_result['amount']
       )
   {
     $error = true;
@@ -85,32 +86,101 @@ if (isset($_GET['action']) && $_GET['action'] == 'send') {
   }
 }
 
-if (isset($_GET['action']) && $_GET['action'] == 'process') {
-  $gv_code = create_coupon_code(10);
-  $gv_query = xtc_db_query("SELECT amount 
-                              FROM ".TABLE_COUPON_GV_CUSTOMER." 
-                             WHERE customer_id='".(int)$_SESSION['customer_id']."'");
-  $gv_result = xtc_db_fetch_array($gv_query);
-  $gv_amount = xtc_input_validation($amount, 'amount');
-  $new_amount = $xtPrice->xtcCalculateCurr($gv_result['amount']) - (double)$gv_amount;
-  if ($new_amount < 0) {
+
+if (isset($_GET['action']) && $_GET['action'] == 'send' && !$error) {
+  $gv_token_bytes = false;
+  if (!isset($modified_session_handler) || !method_exists($modified_session_handler, 'holds_lock') || $modified_session_handler->holds_lock() !== false) {
+    if (function_exists('random_bytes')) {
+      try {
+        $gv_token_bytes = random_bytes(32);
+      } catch (Exception $e) {
+        // Fail closed when the request cannot generate a secure token.
+      }
+    } elseif (function_exists('openssl_random_pseudo_bytes')) {
+      $gv_token_bytes = openssl_random_pseudo_bytes(32, $gv_token_strong);
+      if (!$gv_token_strong) {
+        $gv_token_bytes = false;
+      }
+    }
+  }
+  if ($gv_token_bytes === false) {
     $error = true;
-    $messageStack->add('gv_send', ERROR_ENTRY_AMOUNT_CHECK);
+    $messageStack->add('gv_send', ENTRY_TOKEN_ERROR);
+  } else {
+    $gv_send_token = bin2hex($gv_token_bytes);
+    if (!isset($_SESSION['gv_send_tokens']) || !is_array($_SESSION['gv_send_tokens'])) {
+      $_SESSION['gv_send_tokens'] = array();
+    }
+    $_SESSION['gv_send_tokens'][$gv_send_token] = (int)$_SESSION['customer_id'];
+    $_SESSION['gv_send_tokens'] = array_slice($_SESSION['gv_send_tokens'], -10, null, true);
+  }
+}
+
+if (isset($_GET['action']) && $_GET['action'] == 'process') {
+  $gv_send_token = (isset($_POST['gv_send_token']) && is_string($_POST['gv_send_token'])) ? $_POST['gv_send_token'] : '';
+  if ((isset($modified_session_handler) && method_exists($modified_session_handler, 'holds_lock') && $modified_session_handler->holds_lock() === false)
+      || !preg_match('/^[a-f0-9]{64}\z/', $gv_send_token)
+      || !isset($_SESSION['gv_send_tokens'][$gv_send_token])
+      || $_SESSION['gv_send_tokens'][$gv_send_token] !== (int)$_SESSION['customer_id']) {
+    $error = true;
+    $messageStack->add('gv_send', ENTRY_TOKEN_ERROR);
     $_GET['action'] = 'send';
   } else {
-    xtc_db_query("UPDATE ".TABLE_COUPON_GV_CUSTOMER." 
-                     SET amount = '".xtc_db_input($new_amount)."' 
-                   WHERE customer_id = '".(int)$_SESSION['customer_id']."'");
-    
-    $sql_data_array = array(
-      'coupon_type' => 'G',
-      'coupon_code' => $gv_code,
-      'date_created' => 'now()',
-      'coupon_amount' => $xtPrice->xtcRemoveCurr($gv_amount)
-    );
-    xtc_db_perform(TABLE_COUPONS, $sql_data_array);
-    $insert_id = xtc_db_insert_id();
-
+    unset($_SESSION['gv_send_tokens'][$gv_send_token]);
+  }
+}
+if (isset($_GET['action']) && $_GET['action'] == 'process') {
+  $gv_code = create_coupon_code(10);
+  $gv_amount = number_format((float)xtc_input_validation($amount, 'amount'), (int)$xtPrice->currencies[$xtPrice->actualCurr]['decimal_places'], '.', '');
+  $gv_debit = number_format((float)$xtPrice->xtcRemoveCurr($gv_amount), 4, '.', '');
+  $gv_debited = false;
+  $gv_debit_failed = false;
+  $gv_booking_error = (defined('ERROR_GV_SEND_BOOKING') ? ERROR_GV_SEND_BOOKING : 'The voucher could not be booked. Please try again later.');
+  if ((float)$gv_debit > 0 && (float)$gv_debit <= 99999999999.9999) {
+    xtc_db_query("UPDATE ".TABLE_COUPON_GV_CUSTOMER."
+                     SET amount = amount - ".$gv_debit."
+                   WHERE customer_id = '".(int)$_SESSION['customer_id']."'
+                     AND amount >= ".$gv_debit, 'db_link', $gv_debit_info);
+    $gv_debit_failed = (!is_array($gv_debit_info) || $gv_debit_info['success'] !== true);
+    $gv_debited = ($gv_debit_failed === false && $gv_debit_info['affected_rows'] == 1);
+  }
+  if ($gv_debited === true) {
+    // The session marker disappears if the database connection is replaced.
+    $gv_attempt = hash('sha256', $gv_code);
+    xtc_db_query("SET @modified_gv_send_attempt = '".$gv_attempt."'", 'db_link', $gv_attempt_info);
+    xtc_db_query("INSERT INTO ".TABLE_COUPONS." (coupon_type, coupon_code, date_created, coupon_amount)
+                  VALUES ('G', '".xtc_db_input($gv_code)."', now(), '".$gv_debit."')", 'db_link', $gv_insert_info);
+    $insert_id = ((is_array($gv_insert_info) && $gv_insert_info['success'] === true) ? (int)$gv_insert_info['insert_id'] : 0);
+    if ($insert_id < 1) {
+      $gv_errno = isset($gv_insert_info['errno']) ? (int)$gv_insert_info['errno'] : 0;
+      $gv_refunded = false;
+      if (is_array($gv_insert_info) && $gv_insert_info['success'] === false
+          && $gv_attempt_info['success'] === true
+          && ($gv_errno < 2000 || $gv_errno >= 3000)) {
+        // Check the original SQL session and the absence of the coupon in the credit statement itself.
+        // On MyISAM even a failed AFTER INSERT trigger can leave the coupon in the table.
+        xtc_db_query("UPDATE ".TABLE_COUPON_GV_CUSTOMER."
+                         SET amount = amount + ".$gv_debit."
+                       WHERE customer_id = '".(int)$_SESSION['customer_id']."'
+                         AND amount <= 99999999999.9999 - ".$gv_debit."
+                         AND @modified_gv_send_attempt = '".$gv_attempt."'
+                         AND NOT EXISTS (SELECT 1 FROM ".TABLE_COUPONS."
+                                           WHERE coupon_code = '".xtc_db_input($gv_code)."')", 'db_link', $gv_refund_info);
+        $gv_refunded = ($gv_refund_info['success'] === true && $gv_refund_info['affected_rows'] == 1);
+      }
+      if ($gv_refunded !== true) {
+        error_log('Voucher send requires reconciliation: customer ' . (int)$_SESSION['customer_id']
+                  . ', amount ' . $gv_debit . ', coupon SHA-256 ' . $gv_attempt . ', insert errno ' . $gv_errno);
+      }
+      $gv_debited = false;
+      $gv_debit_failed = true;
+    }
+  }
+  if ($gv_debited !== true) {
+    $error = true;
+    $messageStack->add('gv_send', ($gv_debit_failed ? $gv_booking_error : ERROR_ENTRY_AMOUNT_CHECK));
+    $_GET['action'] = 'send';
+  } else {
     $sql_data_array = array(
       'coupon_id' => $insert_id,
       'customer_id_sent' => $_SESSION['customer_id'],
@@ -127,12 +197,13 @@ if (isset($_GET['action']) && $_GET['action'] == 'process') {
     $smarty->assign('tpl_path', HTTP_SERVER.DIR_WS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/');    
     $smarty->assign('logo_path', HTTP_SERVER.DIR_WS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/img/');
     $smarty->assign('GIFT_LINK', xtc_href_link(FILENAME_GV_REDEEM, 'gv_no='.$gv_code, 'NONSSL', false));
-    $smarty->assign('AMMOUNT', $xtPrice->xtcFormat($gv_amount, true));
-    $smarty->assign('AMOUNT', $xtPrice->xtcFormat($gv_amount, true));
+    $gv_shown = $xtPrice->xtcFormat($xtPrice->xtcCalculateCurr($gv_debit), true);
+    $smarty->assign('AMMOUNT', $gv_shown);
+    $smarty->assign('AMOUNT', $gv_shown);
     $smarty->assign('GIFT_CODE', $gv_code);
-    $smarty->assign('MESSAGE', $message);
-    $smarty->assign('NAME', $to_name);
-    $smarty->assign('FROM_NAME', $send_name);
+    $smarty->assign('MESSAGE', encode_htmlspecialchars($message, ENT_NOQUOTES));
+    $smarty->assign('NAME', encode_htmlspecialchars($to_name, ENT_NOQUOTES));
+    $smarty->assign('FROM_NAME', encode_htmlspecialchars($send_name, ENT_NOQUOTES));
 
     // dont allow cache
     $smarty->caching = 0;
@@ -176,11 +247,12 @@ elseif (isset($_GET['action']) && $_GET['action'] == 'send' && $error === false)
   $smarty->assign('action', 'send');
   $send_name = $_SESSION['customer_first_name'].' '.$_SESSION['customer_last_name'];
 
-  $smarty->assign('FORM_ACTION', xtc_draw_form('gv_process', xtc_href_link(FILENAME_GV_SEND, 'action=process', 'NONSSL'), 'post'));
-  $smarty->assign('MAIN_MESSAGE', sprintf(MAIN_MESSAGE, $xtPrice->xtcFormat($gv_amount, true), $to_name, $to_email, $to_name, $xtPrice->xtcFormat((double)$gv_amount, true), $send_name));
+  $smarty->assign('FORM_ACTION', xtc_draw_form('gv_process', xtc_href_link(FILENAME_GV_SEND, 'action=process', 'NONSSL'), 'post').xtc_draw_hidden_field('gv_send_token', $gv_send_token));
+  $gv_shown = $xtPrice->xtcFormat($xtPrice->xtcCalculateCurr($gv_debit), true);
+  $smarty->assign('MAIN_MESSAGE', sprintf(MAIN_MESSAGE, $gv_shown, encode_htmlspecialchars($to_name, ENT_COMPAT | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)), encode_htmlspecialchars($to_email, ENT_COMPAT | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)), encode_htmlspecialchars($to_name, ENT_COMPAT | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)), $gv_shown, encode_htmlspecialchars($send_name, ENT_COMPAT | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0))));
   if ($message != '') {
-    $smarty->assign('PERSONAL_MESSAGE', sprintf(PERSONAL_MESSAGE, $send_name));
-    $smarty->assign('POST_MESSAGE', $message);
+    $smarty->assign('PERSONAL_MESSAGE', sprintf(PERSONAL_MESSAGE, encode_htmlspecialchars($send_name, ENT_COMPAT | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0))));
+    $smarty->assign('POST_MESSAGE', encode_htmlspecialchars($message, ENT_COMPAT | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)));
   }
   $smarty->assign('HIDDEN_FIELDS', xtc_draw_hidden_field('send_name', $send_name).xtc_draw_hidden_field('to_name', $to_name).xtc_draw_hidden_field('to_email', $to_email).xtc_draw_hidden_field('amount', $gv_amount).xtc_draw_hidden_field('message', $message));
   $smarty->assign('LINK_BACK', xtc_image_submit('button_back.gif', IMAGE_BUTTON_BACK, 'name=back').'</a>');

@@ -117,7 +117,7 @@ class AmazonHelper extends AttributesMatchingHelper {
 		        return false;
 	        }
 
-	        $dataDB = unserialize(base64_decode($dataFromDB['data']));
+	        $dataDB = magnaSafeUnserialize(base64_decode($dataFromDB['data']));
 
             // fix for prepare because it was set as an attribute (but we have separate column in db)
             if (isset($dataDB['Attributes']) && (count($dataDB['Attributes']) == 1) && isset($dataDB['Attributes']['MerchantShippingGroupName'])) {
@@ -190,7 +190,7 @@ class AmazonHelper extends AttributesMatchingHelper {
         if ($dataFromDB) {
             $result = array();
             foreach ($dataFromDB as $preparedData) {
-                $data = unserialize(base64_decode($preparedData['data']));
+                $data = magnaSafeUnserialize(base64_decode($preparedData['data']));
                 $shopVariationData = null;
 
                 // V3 approach: PRIMARY load from DataId (new format), FALLBACK to data column (old format)

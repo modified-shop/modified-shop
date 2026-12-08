@@ -71,6 +71,11 @@ function xtc_php_mail($from_email_address, $from_email_name,
     $lang_data = xtc_db_fetch_array($lang_query, true);
   }
 
+
+  if (is_array($lang_data)) {
+    $lang_data['language_charset'] = get_language_charset(isset($lang_data['language_charset']) ? $lang_data['language_charset'] : '');
+  }
+
   // includes main class
   if (!is_object($main)) {
     require_once(DIR_FS_CATALOG.'includes/classes/main.php');
@@ -161,7 +166,7 @@ function xtc_php_mail($from_email_address, $from_email_name,
   $mail = new PHPMailer(false);
   $mail->Debugoutput = new LoggingManager(DIR_FS_LOG.'mod_mailer_%s_'.((defined('RUN_MODE_ADMIN')) ? 'admin_' : '').'%s.log', 'mailer', 'debug');
   $mail->UseSendmailOptions = ((defined('USE_SENDMAIL_OPTIONS') && USE_SENDMAIL_OPTIONS != 'true') ? false : true);
-  $mail->CharSet = $lang_data['language_charset'];
+  $mail->CharSet = get_language_charset($lang_data['language_charset']);
   $mail->Priority = $mail_priority;
   $mail->WordWrap = (int)EMAIL_WORD_WRAP;
   
@@ -179,13 +184,18 @@ function xtc_php_mail($from_email_address, $from_email_name,
     $mail->Host = SMTP_MAIN_SERVER.';'.SMTP_BACKUP_SERVER;
     $mail->SMTPAutoTLS = (defined('SMTP_AUTO_TLS') && SMTP_AUTO_TLS == 'true') ? true : false;
     $mail->SMTPDebug = (defined('SMTP_DEBUG')) ? (int)SMTP_DEBUG : 0;
-    $mail->SMTPOptions = array(
-      'ssl' => array(
-        'verify_peer' => false,
-        'verify_peer_name' => false,
-        'allow_self_signed' => true
-      )
-    );
+    if (!defined('SMTP_VERIFY_CERTIFICATE') || SMTP_VERIFY_CERTIFICATE !== 'false') {
+      require_once (DIR_FS_CATALOG.'includes/classes/modified_smtp.php');
+      $mail->setSMTPInstance(new modified_smtp());
+    } else {
+      $mail->SMTPOptions = array(
+        'ssl' => array(
+          'verify_peer' => false,
+          'verify_peer_name' => false,
+          'allow_self_signed' => true
+        )
+      );
+    }
   }
 
   if (EMAIL_TRANSPORT == 'sendmail') {
@@ -219,7 +229,10 @@ function xtc_php_mail($from_email_address, $from_email_name,
   }
 
   //create attachments array for better handling
-  $attachments = attachments_array($path_to_attachments,$path_to_more_attachments);
+  $attachments = array();
+  foreach (attachments_array($path_to_attachments,$path_to_more_attachments) as $attachment) {
+    $attachments[$attachment."\0".basename($attachment)] = array($attachment, basename($attachment));
+  }
   
   $included_files = get_included_files();
   if (is_array($included_files)) {
@@ -235,18 +248,18 @@ function xtc_php_mail($from_email_address, $from_email_name,
     while ($email = xtc_db_fetch_array($email_query, true)) {
       foreach ($included_files as $files) {
         if (strpos($files, $email['email_id'].'.html') !== false) {
-          if (is_file(DIR_FS_CATALOG.'media/content/'.$email['content_file'])) {
-            $attachments[] = DIR_FS_CATALOG.'media/content/'.$email['content_file'];
+          require_once (DIR_FS_INC.'get_content_file_path.inc.php');
+          if (($attachment = get_content_file_path($email['content_file'], 'content', 'file')) !== false) {
+            $attachments[$attachment."\0".$email['content_file']] = array($attachment, $email['content_file']);
           }
         }
       }
     }
   }
-  $attachments = array_unique($attachments); 
 
   // add attachments
-  for( $i = 0, $n = count($attachments); $i < $n; $i++) {
-    $mail->addAttachment($attachments[$i]);
+  foreach ($attachments as $attachment) {
+    $mail->addAttachment($attachment[0], $attachment[1]);
   }
 
   //Content

@@ -23,6 +23,17 @@ if (isset($order) && is_object($order)) {
   {
     require_once(DIR_FS_EXTERNAL.'klarna/classes/KlarnaPayment.php');
     $klarna = new KlarnaPayment($order->info['payment_method']);
+
+    // Reconcile pending reviews and retry a failed capture on the authenticated admin page.
+    if (KlarnaPayment::fraud_payment_module($order->info['payment_method']) && KlarnaPayment::fraud_schema_ready()) {
+      $klarna_order_id = (int)$order->info['order_id'];
+      $klarna->resolveFraudStatus($klarna_order_id);
+      $klarna_order_status = $klarna->get_orders_status($klarna_order_id);
+      if ($klarna_order_status > 0) {
+        $order->info['orders_status'] = $klarna_order_status;
+        $order->info['orders_status_id'] = $klarna_order_status;
+      }
+    }
     ?>
     <tr>
       <td colspan="2" style="width:990px;">
@@ -62,12 +73,20 @@ if (isset($order) && is_object($order)) {
         <?php
           $show_error = 0;
           if (isset($_SESSION['klarna_success']) && $_SESSION['klarna_success'] != '') {
-            echo '<div id="pp_error"><p class="info_message">'.$_SESSION['klarna_success'].'</p></div>';
+            $klarna_success = $_SESSION['klarna_success'];
+            if (!in_array($klarna_success, array(TEXT_KLARNA_TRANSACTION_CANCEL, TEXT_KLARNA_TRANSACTION_CAPTURE, TEXT_KLARNA_TRANSACTION_REFUND), true)) {
+              $klarna_success = mb_encode_numericentity(htmlspecialchars((string)($klarna_success), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0), 'UTF-8'), array(0x80, 0x10FFFF, 0, 0x1FFFFF), 'UTF-8');
+            }
+            echo '<div id="pp_error"><p class="info_message">'.$klarna_success.'</p></div>';
             unset($_SESSION['klarna_success']);
             $show_error = 1;
           } 
           if (isset($_SESSION['klarna_error']) && $_SESSION['klarna_error'] != '') {
-            echo '<div id="pp_error"><p class="error_message">'.$_SESSION['klarna_error'].'</p></div>';
+            $klarna_error = $_SESSION['klarna_error'];
+            if ($klarna_error !== TEXT_KLARNA_TRANSACTION_ERROR_AMOUNT) {
+              $klarna_error = mb_encode_numericentity(htmlspecialchars((string)($klarna_error), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0), 'UTF-8'), array(0x80, 0x10FFFF, 0, 0x1FFFFF), 'UTF-8');
+            }
+            echo '<div id="pp_error"><p class="error_message">'.$klarna_error.'</p></div>';
             unset($_SESSION['klarna_error']);
             $show_error = 1;
           } 

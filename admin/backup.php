@@ -21,6 +21,9 @@
   define('RS_FILENAME', 'backup_restore.php'); 
 
   require('includes/application_top.php');
+  require_once(DIR_FS_INC.'admin_write_guard.inc.php');
+  admin_write_guard('backup.php');
+  require_once(DIR_WS_FUNCTIONS.'backup_files.php');
   
   // include needed functions
   include('includes/functions/db_functions.php');
@@ -55,19 +58,24 @@
   }
   
   function check_schema($entry) {
-    $schema = glob(DIR_FS_BACKUP . $entry . "/schema.{sql,sql.gz,gz,zip}", GLOB_BRACE);
-    if (isset($schema[0])) return basename($schema[0]);
+    foreach (array('schema.sql', 'schema.sql.gz', 'schema.gz', 'schema.zip') as $schema) {
+      $stat = backup_entry_stat($schema, $entry);
+      if ($stat !== false && $stat['is_file']) {
+        return $schema;
+      }
+    }
+    return '';
   }
   
   function calculate_filesize($entry) {
-    if (is_dir(DIR_FS_BACKUP . $entry)) {
-      $total = 0;      
-      foreach (glob(DIR_FS_BACKUP . $entry . "/*.{sql,gz,zip}", GLOB_BRACE) as $files) {      
-        $total += filesize($files);
-      }
-      return number_format($total);
+    $stat = backup_entry_stat($entry);
+    if ($stat === false) {
+      return number_format(0);
     }
-    return number_format(filesize(DIR_FS_BACKUP . $entry));
+    if ($stat['is_dir']) {
+      return number_format(backup_folder_size($entry, array('sql', 'gz', 'zip')));
+    }
+    return number_format($stat['size']);
   }
   
   function createDBTableList($data) {
@@ -87,22 +95,19 @@
         xtc_redirect(xtc_href_link(FILENAME_BACKUP));
         break;
       case 'download':
-        $extension = substr($_GET['file'], -3);
-        if ( ($extension == 'zip') || ($extension == '.gz') || ($extension == 'sql') ) {
-          if ($fp = fopen(DIR_FS_BACKUP . $_GET['file'], 'rb')) {
-            $buffer = fread($fp, filesize(DIR_FS_BACKUP . $_GET['file']));
-            fclose($fp);
-            header('Content-type: application/x-octet-stream');
-            header('Content-disposition: attachment; filename=' . $_GET['file']);
-            echo $buffer;
-            exit;
-          }
-        } else {
-          $messageStack->add(ERROR_DOWNLOAD_LINK_NOT_ACCEPTABLE, 'error');
+        $file = isset($_GET['file']) ? $_GET['file'] : '';
+        if (is_string($file) && preg_match('/\.(?:sql|gz|zip)$/D', $file)
+            && ($fp = backup_open_file($file)) !== false) {
+          header('Content-type: application/x-octet-stream');
+          header('Content-disposition: attachment; filename=' . preg_replace('/[^a-zA-Z0-9_.-]/', '_', $file));
+          fpassthru($fp);
+          fclose($fp);
+          exit;
         }
+        $messageStack->add(ERROR_DOWNLOAD_LINK_NOT_ACCEPTABLE, 'error');
         break;
       case 'deleteconfirm':
-        if (strpos($_GET['file'], '..') !== false) {
+        if (!isset($_GET['file']) || backup_entry_path($_GET['file']) === false) {
           xtc_redirect(xtc_href_link(FILENAME_BACKUP));
         }
 
@@ -172,6 +177,9 @@
                     $contents_files_array = array();
                     $exts = array("sql","sql.zip","sql.gz");
                     while ($file = $dir->read()) {
+                      if (backup_entry_path($file) === false) {
+                        continue;
+                      }
                       if (!is_dir(DIR_FS_BACKUP . $file)) {
                         foreach ($exts as $value) {
                           if (xtc_CheckExt($file, $value)) {
@@ -217,7 +225,7 @@
                           }
                           if (isset($buInfo) && is_object($buInfo) && ($entry == $buInfo->file || $entry == $buInfo->dir)) {
                             echo '              <tr class="dataTableRowSelected" onmouseover="this.style.cursor=\'pointer\'">' . "\n";
-                            $onclick_link = 'file=' . $buInfo->file . '&action=restore';
+                            $onclick_link = 'file=' . rawurlencode($buInfo->file) . '&action=restore';
                           } else {
                             echo '              <tr class="dataTableRow" onmouseover="this.className=\'dataTableRowOver\';this.style.cursor=\'pointer\'" onmouseout="this.className=\'dataTableRow\'">' . "\n";
                             $onclick_link = 'file=' . $entry;
@@ -253,7 +261,7 @@
               if (defined('DB_LAST_RESTORE')) {
               ?>
                 <div class="clear"></div>
-                <div class="smallText pdg2 flt-r"><?php echo TEXT_LAST_RESTORATION . ' ' . DB_LAST_RESTORE . ' <a class="button" onclick="this.blur();" href="' . xtc_href_link(FILENAME_BACKUP, 'action=forget') . '">' . TEXT_FORGET . '</a>'; ?></div>
+                <div class="smallText pdg2 flt-r"><?php echo TEXT_LAST_RESTORATION . ' ' . DB_LAST_RESTORE . ' <a class="button" onclick="this.blur(); return postLink(this, event);" href="' . xtc_href_link(FILENAME_BACKUP, 'action=forget') . '">' . TEXT_FORGET . '</a>'; ?></div>
 
               <?php
               }
@@ -301,6 +309,9 @@
                   $contents[] = array('align' => 'center', 'text' => '<br /><input type="submit" class="button" onclick="this.blur();" value="' . BUTTON_BACKUP . '"/>&nbsp;<a class="button" onclick="this.blur();" href="' . xtc_href_link(FILENAME_BACKUP) . '">' . BUTTON_CANCEL . '</a>');
                   break;
                 case 'restore':
+                  if (!isset($buInfo) || !is_object($buInfo)) {
+                    break;
+                  }
                   $heading[] = array('text' => $info_heading);
                   $contents = array('form' => xtc_draw_form('restore', RS_FILENAME, 'action=restorenow&file=' . (($buInfo->dir != '') ? $buInfo->dir : $buInfo->file)));
                   $contents[] = array('text' => TEXT_INFO_RESTORE);
@@ -342,6 +353,9 @@
                   break;
 
                 case 'delete':
+                  if (!isset($buInfo) || !is_object($buInfo)) {
+                    break;
+                  }
                   $heading[] = array('text' => '<b>' . $buInfo->date . '</b>');
                   $contents = array('form' => xtc_draw_form('delete', FILENAME_BACKUP, 'file=' . (($buInfo->dir != '') ? $buInfo->dir : $buInfo->file) . '&action=deleteconfirm'));
                   $contents[] = array('text' => TEXT_DELETE_INTRO);
@@ -355,7 +369,7 @@
                     if ($buInfo->dir != '') {
                       $contents[] = array('align' => 'center', 'text' => '<a class="button" onclick="this.blur();" href="' . xtc_href_link(FILENAME_BACKUP, 'file=' . $buInfo->dir . '&action=restore') . '">' . BUTTON_RESTORE . '</a> <a class="button" onclick="this.blur();" href="' . xtc_href_link(FILENAME_BACKUP, 'file=' . $buInfo->dir . '&action=delete') . '">' . BUTTON_DELETE . '</a>');
                     } else {
-                      $contents[] = array('align' => 'center', 'text' => '<a class="button" onclick="this.blur();" href="' . xtc_href_link(FILENAME_BACKUP, 'file=' . $buInfo->file . '&action=restore') . '">' . BUTTON_RESTORE . '</a> <a class="button" onclick="this.blur();" href="' . xtc_href_link(FILENAME_BACKUP, 'file=' . $buInfo->file . '&action=delete') . '">' . BUTTON_DELETE . '</a>'. '&nbsp;<a class="button" onclick="this.blur();" href="' . xtc_href_link(FILENAME_BACKUP, 'file=' . $buInfo->file . '&action=download') . '">' . 'Download' . '</a>');
+                      $contents[] = array('align' => 'center', 'text' => '<a class="button" onclick="this.blur();" href="' . xtc_href_link(FILENAME_BACKUP, 'file=' . rawurlencode($buInfo->file) . '&action=restore') . '">' . BUTTON_RESTORE . '</a> <a class="button" onclick="this.blur();" href="' . xtc_href_link(FILENAME_BACKUP, 'file=' . rawurlencode($buInfo->file) . '&action=delete') . '">' . BUTTON_DELETE . '</a>'. '&nbsp;<a class="button" onclick="this.blur();" href="' . xtc_href_link(FILENAME_BACKUP, 'file=' . rawurlencode($buInfo->file) . '&action=download') . '">' . 'Download' . '</a>');
                     }
                     $contents[] = array('text' => '<br />' . TEXT_INFO_DATE . ' ' . $buInfo->date);
                     $contents[] = array('text' => TEXT_INFO_SIZE . ' ' . $buInfo->size);

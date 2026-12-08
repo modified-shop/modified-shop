@@ -17,6 +17,7 @@
    --------------------------------------------------------------*/
 
   require('includes/application_top.php');
+  require_once (DIR_FS_INC.'check_installed_modules.inc.php');
 
   //include special language file
   if (isset($_GET['gID']) && is_file(DIR_FS_LANGUAGES . $_SESSION['language'] . '/admin/configuration_'.(int)$_GET['gID'].'.php')) {
@@ -46,6 +47,9 @@
                                              ORDER BY sort_order, configuration_id");
           while ($configuration = xtc_db_fetch_array($configuration_query)) {
             $configuration['configuration_value'] = stripslashes($configuration['configuration_value']);
+            if (!isset($_POST[$configuration['configuration_key']]) && isset($_POST['cfg_radio'][$configuration['configuration_key']])) {
+              continue;
+            }
             
             if (!isset($_POST[$configuration['configuration_key']])) {
               $_POST[$configuration['configuration_key']] = '';
@@ -71,7 +75,7 @@
             }
             
             if (isset($_POST[$configuration['configuration_key']]) 
-                && $_POST[$configuration['configuration_key']] != $configuration['configuration_value']
+                && (isset($_POST['cfg_radio'][$configuration['configuration_key']]) ? (string)$_POST[$configuration['configuration_key']] !== (string)$configuration['configuration_value'] : $_POST[$configuration['configuration_key']] != $configuration['configuration_value'])
                 )
             {
               //value_limits min
@@ -148,8 +152,8 @@
         break;
 
       case 'dellog':
-        clear_dir(DIR_FS_CATALOG.'log/', false, array('xss_blacklist.log'));
-        $messageStack->add_session(DELETE_LOGS_SUCCESSFUL, 'success');
+        require_once(DIR_WS_FUNCTIONS.'log_files.php');
+        logs_delete_all();
         xtc_redirect(xtc_href_link(FILENAME_CONFIGURATION, 'gID=' . (int)$_GET['gID']));
         break;
     }
@@ -248,24 +252,24 @@
                     if ($_GET['gID'] == 6) {
                       switch ($configuration['configuration_key']) {
                         case 'MODULE_PAYMENT_INSTALLED':
-                          if ($configuration['configuration_value'] != '') {
-                            $payment_installed = explode(';', $configuration['configuration_value']);
+                          if (check_installed_modules($configuration['configuration_key'], $configuration['configuration_value']) != '') {
+                            $payment_installed = explode(';', check_installed_modules($configuration['configuration_key'], $configuration['configuration_value']));
                             for ($i = 0, $n = sizeof($payment_installed); $i < $n; $i++) {
                               include(DIR_FS_LANGUAGES . $_SESSION['language'] . '/modules/payment/' . $payment_installed[$i]); 
                             }
                           }
                           break;
                         case 'MODULE_SHIPPING_INSTALLED':
-                          if ($configuration['configuration_value'] != '') {
-                            $shipping_installed = explode(';', $configuration['configuration_value']);
+                          if (check_installed_modules($configuration['configuration_key'], $configuration['configuration_value']) != '') {
+                            $shipping_installed = explode(';', check_installed_modules($configuration['configuration_key'], $configuration['configuration_value']));
                             for ($i = 0, $n = sizeof($shipping_installed); $i < $n; $i++) {
                               include(DIR_FS_LANGUAGES . $_SESSION['language'] . '/modules/shipping/' . $shipping_installed[$i]); 
                             }
                           }
                           break;
                         case 'MODULE_ORDER_TOTAL_INSTALLED':
-                          if ($configuration['configuration_value'] != '') {
-                            $ot_installed = explode(';', $configuration['configuration_value']);
+                          if (check_installed_modules($configuration['configuration_key'], $configuration['configuration_value']) != '') {
+                            $ot_installed = explode(';', check_installed_modules($configuration['configuration_key'], $configuration['configuration_value']));
                             for ($i = 0, $n = sizeof($ot_installed); $i < $n; $i++) {
                               include(DIR_FS_LANGUAGES . $_SESSION['language'] . '/modules/order_total/' . $ot_installed[$i]); 
                             }
@@ -275,30 +279,16 @@
                     }
                     
                     if (xtc_not_null($configuration['use_function'])) {
-                      $use_function = $configuration['use_function'];
-                      if (preg_match('/->/', $use_function)) { 
-                        $class_method = explode('->', $use_function);
-                        if (!is_object(${$class_method[0]})) {
-                          include(DIR_WS_CLASSES . $class_method[0] . '.php');
-                          ${$class_method[0]} = new $class_method[0]();
-                        }
-                        $cfgValue = xtc_call_function($class_method[1], $configuration['configuration_value'], ${$class_method[0]});
-                      } else {
-                        $cfgValue = xtc_call_function($use_function, $configuration['configuration_value']);
-                      }
+                      $cfgValue = xtc_call_use_function($configuration['use_function'], $configuration['configuration_value']);
                     } else {
                       $cfgValue = encode_htmlspecialchars($configuration['configuration_value']);
                     }
                     
                     if ($_GET['gID'] != '6') {
                       if ($configuration['set_function']) {
-                        if (strpos($configuration['set_function'], '(') !== false) {
-                          eval('$value_field = ' . $configuration['set_function'] . ' "' . encode_htmlspecialchars($configuration['configuration_value'], ENT_QUOTES) . '");');
-                        } else {
-                          $parameters = explode(';', $configuration['set_function']);
-                          $function = trim($parameters[0]);
-                          $parameters[0] = $configuration['configuration_value'];
-                          $value_field = xtc_call_function($function, $parameters);
+                        $value_field = xtc_call_set_function($configuration['set_function'], $configuration['configuration_value']);
+                        if ($value_field === false) {
+                          $value_field = xtc_draw_input_field($configuration['configuration_key'], $configuration['configuration_value'], 'style="width:100%;"').xtc_get_cfg_function_notice($configuration['set_function']);
                         }
                       } else {
                         $value_field = xtc_draw_input_field($configuration['configuration_key'], $configuration['configuration_value'], 'style="width:100%;"');

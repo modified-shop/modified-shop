@@ -32,19 +32,25 @@
           if (count($tracking_array) > 0) {
             foreach($tracking_array as $tracking) {
               if ($tracking['external'] == '1'
-                  && $tracking['im_orders_id'] != ''
+                  && (int)($tracking['im_orders_id'] ?? 0) > 0
                   )
               {
                 ?>
                 <tr>
-                  <td class="smallText" align="center"><?php echo $tracking['carrier_name']; ?></td>
-                  <td class="smallText" align="left"><?php echo $tracking['parcel_id']; ?></td>
+                  <td class="smallText" align="center"><?php echo encode_htmlspecialchars($tracking['carrier_name']); ?></td>
+                  <td class="smallText" align="left"><?php echo encode_htmlspecialchars($tracking['parcel_id']); ?></td>
                   <td class="smallText" align="center"><?php echo xtc_date_short($tracking['date_added']); ?></td>
                   <td class="smallText" align="center">
-                    <a href="<?php echo xtc_href_link(FILENAME_ORDERS, 'oID='.$oID.'&tID='.$tracking['tracking_id'].'&action=custom&subaction=im_delete'); ?>"><?php echo xtc_image(DIR_WS_ICONS.'cross.gif', ICON_DELETE); ?></a>
+                    <a onclick="return postLink(this, event)" href="<?php echo xtc_href_link(FILENAME_ORDERS, 'oID='.(int)$oID.'&tID='.(int)$tracking['tracking_id'].'&action=custom&subaction=im_delete'); ?>"><?php echo xtc_image(DIR_WS_ICONS.'cross.gif', ICON_DELETE); ?></a>
                     <?php
-                    if ($tracking['im_url'] != '') {
-                      echo '<a style="margin-left:10px;" href="'.$tracking['im_url'].'">'.xtc_image(DIR_WS_ICONS.'icon_pdf.gif', DOWNLOAD_LABEL).'</a>';
+                    $label_url = isset($tracking['im_url']) && is_scalar($tracking['im_url']) ? trim((string)$tracking['im_url']) : '';
+                    $label_url_scheme = parse_url($label_url, PHP_URL_SCHEME);
+                    if (filter_var($label_url, FILTER_VALIDATE_URL) !== false
+                        && is_string($label_url_scheme)
+                        && in_array(strtolower($label_url_scheme), array('http', 'https'), true)
+                        )
+                    {
+                      echo '<a style="margin-left:10px;" href="'.encode_htmlspecialchars($label_url, ENT_QUOTES).'">'.xtc_image(DIR_WS_ICONS.'icon_pdf.gif', DOWNLOAD_LABEL).'</a>';
                     }
                     ?>
                   </td>
@@ -56,19 +62,10 @@
         ?>
         <tr>
           <?php            
-            $PageFormats = $internetmarke->getPageFormats(MODULE_INTERNETMARKE_PAGEFORMATS);
-            $id = key($PageFormats);
-        
-            $row_array = array();
-            for($i = 1, $n = $PageFormats[$id]['labelY']; $i <= $n; $i ++) {
-              $row_array[] = array('id' => $i, 'text' => $i);
+            $PageFormats = $internetmarke->getConfiguredPageFormats();
+            foreach ($PageFormats as $format_id => $format) {
+              $PageFormats[$format_id]['text'] = encode_htmlspecialchars($format['text']);
             }
-        
-            $column_array = array();
-            for($i = 1, $n = $PageFormats[$id]['labelX']; $i <= $n; $i ++) {
-              $column_array[] = array('id' => $i, 'text' => constant('TEXT_IM_COLUMN_'.$i));
-            }
-      
             $price_array = array();
             $price_query = xtc_db_query("SELECT *
                                            FROM `internetmarke`
@@ -77,11 +74,26 @@
               while ($price = xtc_db_fetch_array($price_query)) {
                 $price_array[] = array(
                   'id' => $price['PROID'],
-                  'text' => $price['PRODNAME'],
+                  'text' => encode_htmlspecialchars($price['PRODNAME']),
                 );
               }
             }
-            if (count($price_array) > 0) {
+            if (count($PageFormats) === 0) {
+              echo '<td colspan="4" class="txta-c warning_message">'.TEXT_IM_LABEL_FORMAT_INVALID.'</td>';
+            } elseif (count($price_array) === 0) {
+              echo '<td colspan="4" class="txta-c warning_message">'.TEXT_INTERNETMARKE_PORTO.'</td>';
+            } else {
+              $id = key($PageFormats);
+
+              $row_array = array();
+              for($i = 1, $n = $PageFormats[$id]['labelY']; $i <= $n; $i ++) {
+                $row_array[] = array('id' => $i, 'text' => $i);
+              }
+
+              $column_array = array();
+              for($i = 1, $n = $PageFormats[$id]['labelX']; $i <= $n; $i ++) {
+                $column_array[] = array('id' => $i, 'text' => constant('TEXT_IM_COLUMN_'.$i));
+              }
             ?>
               <td class="smallText" align="center" style="padding:0;" colspan="3">
                 <table cellpadding="5">
@@ -98,8 +110,6 @@
                 <input class="button" type="submit" value="<?php echo TEXT_IM_LABEL; ?>">
               </td>
             <?php
-            } else {
-              echo '<td colspan="4" class="txta-c warning_message">'.TEXT_INTERNETMARKE_PORTO.'</td>';
             }
             ?>
         </tr>
@@ -116,6 +126,9 @@
 
       function get_im_service() {
         var im_format = $('#im_format').val();
+        if (!im_format) {
+          return;
+        }
         var lang = "<?php echo $_SESSION['language_code']; ?>";
 
         $.get('../ajax.php', {ext: 'get_im_service', format: im_format, language: lang, speed: 1}, function(data) {

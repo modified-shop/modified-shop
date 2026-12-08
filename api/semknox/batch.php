@@ -16,6 +16,10 @@
       && MODULE_SEMKNOX_SYSTEM_STATUS == 'true'
       )
   {
+    require_once(DIR_FS_INC.'xtc_batch_start.inc.php');
+    if (xtc_batch_start('MODULE_SEMKNOX_SYSTEM_BATCH_START', 900) !== true) {
+      die();
+    }
     // set time limit
     require_once (DIR_FS_INC.'xtc_set_time_limit.inc.php');
     xtc_set_time_limit(0);
@@ -47,6 +51,9 @@
           )
       {
         $semknox_array[$language['id']] = new Semknox($language['id'], 30);
+        $semknox_array[$language['id']]->write_guard = function () {
+          return xtc_batch_running('MODULE_SEMKNOX_SYSTEM_BATCH_START');
+        };
       }
     }    
     
@@ -65,15 +72,24 @@
         $products_array = array_chunk($products_id_array, 1000);
         
         foreach ($semknox_array as $semknox) {                  
+          if (xtc_batch_running('MODULE_SEMKNOX_SYSTEM_BATCH_START') !== true) {
+            die();
+          }
           $response = $semknox->initBatch();
           if ($response->status == 'success') {
             foreach ($products_array as $key => $products) {       
+              if (xtc_batch_running('MODULE_SEMKNOX_SYSTEM_BATCH_START') !== true) {
+                die();
+              }
               $response = $semknox->uploadBatch($products);
               if ($response->status != 'success') {  
                 break 2;
               }
             }
             if ($response->status == 'success') {  
+              if (xtc_batch_running('MODULE_SEMKNOX_SYSTEM_BATCH_START') !== true) {
+                die();
+              }
               $semknox->startBatch();
             }
           }

@@ -86,4 +86,7 @@ define('TEXT_DELETE_REVIEWS_ELEMENTS', 'Delete reviews');
 define('TEXT_INFO_DATE','Date');
 define('TEXT_INFO_IP','IP');
 define('TEXT_INFO_REFID','RefID');
+
+define('ERROR_CUSTOMERS_ACCOUNT_UPDATE', 'The customer account could not be saved. Reload the customer record and try again.');
+define('WARNING_CUSTOMERS_OWN_SESSION_VERSION', 'The change was saved, but the new session version could not be confirmed. You may have to sign in again.');
 ?>

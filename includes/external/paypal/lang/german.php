@@ -170,6 +170,7 @@ $lang_array = array(
   'TEXT_PAYPALINSTALLMENT_INFO_LINK' => 'Informationen zu m&ouml;glichen Raten',
 
   'TEXT_PAYPAL_INSTRUMENT_DECLINED_ERROR' => 'Das gew&auml;hlte Zahlungsmittel wurde entweder von PayPal oder von der Bank abgelehnt, oder es kann f&uuml;r diese Zahlung nicht verwendet werden.',
+  'TEXT_PAYPAL_PAYMENT_UNCONFIRMED_ERROR' => 'Wir konnten Ihre PayPal-Zahlung nicht best&auml;tigen. Ihre Bestellung bleibt vorgemerkt. Bitte pr&uuml;fen Sie Ihr PayPal-Konto, bevor Sie erneut bezahlen.',
   'IMAGE_ICON_STATUS_YELLOW' => 'vor&uuml;bergehend nicht verf&uuml;gbar',
 );
 
@@ -178,4 +179,5 @@ $lang_array = array(
 foreach ($lang_array as $key => $val) {
   defined($key) or define($key, $val);
 }
+  define('TEXT_PAYPAL_PAYMENT_RECONCILIATION_REQUIRED_ERROR', 'Ihre Bestellung und Ihre PayPal-Referenz bleiben zur Pr&uuml;fung erhalten. Bitte kontaktieren Sie den Shop, bevor Sie erneut bezahlen.');
 ?>

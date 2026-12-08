@@ -12,6 +12,8 @@ require_once($method_class_file);
 
 define('MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_INVALID_REQUEST','INVALID_REQUEST');
 define('MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_INVALID_PARAMETER','INVALID_REQUEST %s');
+define('MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_LOCKED','ORDER_LOCKED');
+define('MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_DATABASE_ERROR','DATABASE_ERROR');
 define('MODULE_PAYMENT_MCP_NOTIFICATION_STATUS_OK_URL','STATUS=%s' . PHP_EOL . 'FORWARD=%s' . PHP_EOL .' URL=%s' . PHP_EOL . 'TARGET=_top');
 define('MODULE_PAYMENT_MCP_NOTIFICATION_STATUS_OK','STATUS=%s');
 define('MODULE_PAYMENT_MCP_NOTIFICATION_STATUS_ERROR','STATUS=%s' . PHP_EOL . 'MESSAGE=%s');
@@ -27,11 +29,12 @@ define('MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_PAYIN','Receipt of payment from 
 define('MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_CHANGE','Payment has been reducted by  %s %s, paid: %s %s, still open is %s %s. Auth %s');
 define('MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_EVENT_CONFLICT','EVENT-WORKFLOW-FAILURE: The logical cycle has been interrupted . %s cannot follow %s. Auth Code: %s');
 define('MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_INFO','ERR: %s - %s');
+define('MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_PAYMENT_CHANGED','Notification %s not applied, it does not match the payment method %s of the order. Amount %s. Auth %s');
 
 
 if (defined('MODULE_PAYMENT_MCP_SERVICE_STATUS') 
     && isset($_REQUEST['function']) 
-    && $_REQUEST['function'] == 'test'
+    && $_REQUEST['function'] === 'test'
     )
 {
     require_once(DIR_FS_INC.'get_database_version.inc.php');
@@ -57,10 +60,10 @@ if (defined('MODULE_PAYMENT_MCP_SERVICE_STATUS')
     echo '<pre>';
     echo 'MICROPAYMENT GATEWAY TEST FUNCTION' . PHP_EOL;
     echo 'VERSION-SHOP: ' . $version . ' ; MOD: 2.3.0' . PHP_EOL;
-    echo 'ACCOUNT-ID: ' . substr($accId,0,1).str_repeat('x',strlen($accId)-2).substr($accId,strlen($accId)-1) . PHP_EOL;
-    echo 'ACCESSKEY: ' . substr($accKey,0,1).str_repeat('x',strlen($accKey)-2).substr($accKey,strlen($accKey)-1) . PHP_EOL;
-    echo 'SECRET_FIELD: ' . substr($secretField,0,1).str_repeat('x',strlen($secretField)-2).substr($secretField,strlen($secretField)-1) . PHP_EOL;
-    echo 'SECRET_VALUE: ' . substr($secretValue,0,1).str_repeat('x',strlen($secretValue)-2).substr($secretValue,strlen($secretValue)-1) . PHP_EOL;
+    echo 'ACCOUNT-ID: ' . ((strlen($accId) > 2) ? substr($accId, 0, 1).str_repeat('x', strlen($accId) - 2).substr($accId, -1) : str_repeat('x', strlen($accId))) . PHP_EOL;
+    echo 'ACCESSKEY: ' . ((strlen($accKey) > 2) ? substr($accKey, 0, 1).str_repeat('x', strlen($accKey) - 2).substr($accKey, -1) : str_repeat('x', strlen($accKey))) . PHP_EOL;
+    echo 'SECRET_FIELD: ' . ($secretField !== '' ? '***configured***' : '***not configured***') . PHP_EOL;
+    echo 'SECRET_VALUE: ' . ($secretValue !== '' ? '***configured***' : '***not configured***') . PHP_EOL;
     echo 'LAST_REFRESH: ' . $lastRefresh . ' ; INTERVAL: ' . $interval . 's' . PHP_EOL;
     echo '</pre>';
     exit();
@@ -114,19 +117,18 @@ class micropayment_callback
         if(!$this->verifyRequest()) {
             $this->exitWithError(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_INVALID_REQUEST);
         }
-        $this->processFunction();
+        try {
+            $this->processFunction();
+        } catch (Exception $error) {
+            error_log('Micropayment callback: '.$error->getMessage());
+            $this->exitWithError(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_DATABASE_ERROR);
+        }
         $this->sendStatus();
-
-        // Sending new order Emails
-/*        if($this->getParam('function',self::REGEX_SIMPLE_TEXT) == self::FUNCTION_BILLING) {
-            $order = $this->fetchOrder();
-            $order = $order['order'];
-
-        }*/
     }
 
     function sendStatus()
     {
+        micropayment_helper::unlockOrder();
         if($this->returnStatus == self::STATUS_OK) {
             if($this->returnUrl) {
                 $result = sprintf(
@@ -161,8 +163,8 @@ class micropayment_callback
      */
     function getParam($key,$allowed)
     {
-        if(isset($_REQUEST[$key])) {
-            if(is_array($allowed) && in_array($_REQUEST[$key],$allowed)) {
+        if(isset($_REQUEST[$key]) && is_string($_REQUEST[$key])) {
+            if(is_array($allowed) && in_array($_REQUEST[$key],$allowed,true)) {
                 return $_REQUEST[$key];
             } elseif(!is_array($allowed) && preg_match($allowed,$_REQUEST[$key])) {
                 return $_REQUEST[$key];
@@ -206,454 +208,299 @@ class micropayment_callback
         exit();
     }
 
-    function fetchOrder()
-    {
-        $order_query  = xtc_db_query(
-            sprintf(
-                'SELECT * FROM %s WHERE `orders_id` = "%s"',
-                TABLE_ORDERS,
-                xtc_db_prepare_input(
-                    $this->getParam('orderid',
-                        self::REGEX_INTEGER
-                    )
-                )
-            )
-        );
-
-        $order = xtc_db_fetch_array($order_query);
-
-        $total_query = xtc_db_query(
-            sprintf(
-                'SELECT `value` FROM %s WHERE `orders_id` = "%s"',
-                TABLE_ORDERS_TOTAL,
-                xtc_db_prepare_input(
-                    $this->getParam('orderid',
-                        self::REGEX_INTEGER
-                    )
-                )
-            )
-        );
-        $total = xtc_db_fetch_array($total_query);
-        $total = $total['value'];
-        return array(
-            'order' => $order,
-            'total' => $total
-        );
-    }
-
     function verifyRequest()
     {
+        if (!defined('MODULE_PAYMENT_MCP_SERVICE_SECRET_FIELD') || !defined('MODULE_PAYMENT_MCP_SERVICE_SECRET_FIELD_VALUE')) {
+            $this->exitWithError(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_INVALID_REQUEST);
+        }
+
         $ok          = true;
         $data        = $_REQUEST;
         $secretField = MODULE_PAYMENT_MCP_SERVICE_SECRET_FIELD;
         $secretValue = MODULE_PAYMENT_MCP_SERVICE_SECRET_FIELD_VALUE;
 
-        if(!isset($data[$secretField])) {
+        if($secretField === '' || $secretValue === '' || !isset($data[$secretField]) || !is_string($data[$secretField])) {
             $this->exitWithError(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_INVALID_REQUEST);
         }
-        if($data[$secretField] !== $secretValue) {
+        if(!hash_equals((string)$secretValue, $data[$secretField])) {
             $this->exitWithError(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_INVALID_REQUEST);
         }
 
         foreach($data as $key=>$value) {
             switch($key) {
                 case 'auth':
-                    if(!preg_match(self::REGEX_SIMPLE_TEXT,$value)) {
+                    if(!is_string($value) || !preg_match(self::REGEX_SIMPLE_TEXT,$value)) {
                         $this->exitWithError(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_INVALID_REQUEST);
                     }
                 break;
                 case 'orderid':
-                    if(!preg_match(self::REGEX_INTEGER,$value)) {
+                    if(!is_string($value) || !preg_match(self::REGEX_INTEGER,$value)) {
                         $this->exitWithError(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_INVALID_REQUEST);
                     }
                 break;
                 case 'amount':
-                    if(!preg_match(self::REGEX_INTEGER,$value)) {
+                    if(!is_string($value) || !preg_match(self::REGEX_INTEGER,$value)) {
                         $this->exitWithError(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_INVALID_REQUEST);
                     }
                 break;
                 case 'function':
-                    if(!in_array($value,$this->allowedFunctions)) {
+                    if(!is_string($value) || !in_array($value,$this->allowedFunctions,true)) {
                         $this->exitWithError(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_INVALID_REQUEST);
                     }
                 break;
             }
-        }
-        $order_query  = xtc_db_query(
-            sprintf(
-                'SELECT * FROM %s WHERE `orders_id` = "%s"',
-                TABLE_ORDERS,
-                xtc_db_prepare_input(
-                    $this->getParam(
-                        'orderid',
-                        self::REGEX_INTEGER
-                    )
-                )
-            )
-        );
-
-        if($ok && (xtc_db_num_rows($order_query) != 1)) {
-            $this->exitWithError(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_INVALID_REQUEST);
         }
         return $ok;
     }
 
     function processFunction()
     {
-
-
-        $aOrder    = $this->fetchOrder();
-        $order     = $aOrder['order'];
-        $lastEvent = $this->getLastEventFromMicropaymentLog();
-        $function  = $this->getParam('function',$this->allowedFunctions);
-
-        $this->addToMicropaymentLog();
-
-        if(!$this->checkEventState($lastEvent,$function)) {
-            $this->setOrderInConflict($lastEvent);
+        $function = $this->getParam('function', $this->allowedFunctions);
+        $order_id = (int)$this->getParam('orderid', self::REGEX_INTEGER);
+        $auth = $this->getParam('auth', self::REGEX_SIMPLE_TEXT);
+        $amount = $this->getParam('amount', self::REGEX_INTEGER);
+        if ($order_id < 1 || $order_id > 2147483647 || (float)$amount > 2147483647 || strlen($auth) > 64) {
+            $this->exitWithError(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_INVALID_REQUEST);
+        }
+        $amount = (int)$amount;
+        if (!micropayment_helper::lockOrder($order_id, 10)) {
+            $this->exitWithError(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_LOCKED);
         }
 
-        switch($function) {
+        $order = micropayment_helper::eventOrder($order_id);
+        micropayment_helper::requireEventSchema();
+        $pending = micropayment_helper::pendingEvent($order_id);
+        if ($pending !== false) {
+            throw micropayment_helper::reconciliationError($order_id, $pending['id']);
+        }
+        if ($order === false) {
+            if ($function === self::FUNCTION_EXPIRE
+                && micropayment_helper::matchingEvent($order_id, $function, $auth, $amount, 1) !== false) {
+                $this->returnStatus = self::STATUS_OK;
+                return;
+            }
+            $this->exitWithError(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_INVALID_REQUEST);
+        }
+        if (!micropayment_helper::isPaymentClass($order['payment_method'])) {
+            $this->exitWithError(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_INVALID_REQUEST);
+        }
+
+        if ($order['payment_class'] !== $order['payment_method']) {
+            $this->recordPaymentChanged($order_id, $order, $function, $auth, $amount);
+            $this->returnStatus = self::STATUS_OK;
+            return;
+        }
+
+        $forward = in_array($function, array(self::FUNCTION_BILLING, self::FUNCTION_INIT), true);
+        $once = $forward || in_array($function, array(self::FUNCTION_REFUND, self::FUNCTION_STORNO, self::FUNCTION_EXPIRE), true);
+        if ($once) {
+            if (micropayment_helper::matchingEvent($order_id, $function, $auth, $amount, 1) !== false) {
+                $this->eventResponse($forward);
+                return;
+            }
+            // An older attempt does not establish whether history, stock or mail was changed.
+            $legacy_attempt = micropayment_helper::matchingEvent($order_id, $function, $auth, $amount, 0);
+            if ($legacy_attempt !== false) {
+                throw micropayment_helper::reconciliationError($order_id, $legacy_attempt['id']);
+            }
+        }
+
+        list($status, $comment) = $this->eventDetails($function, $auth, $amount);
+        $event_id = micropayment_helper::reserveEvent($order_id, $function, $auth, $amount);
+        $where = $this->paymentWhere($order_id, $order);
+        try {
+            $this->writeEventHistory($where, $status, $comment);
+            if ($function === self::FUNCTION_EXPIRE) {
+                micropayment_helper::removePaymentOrder($order_id, $order['payment_class'], true, $event_id);
+            } else {
+                micropayment_helper::eventQuery("UPDATE ".TABLE_ORDERS." o JOIN micropayment_orders p ON p.order_id = o.orders_id
+                                                    SET o.orders_status = ".(int)$status.", o.last_modified = NOW() WHERE ".$where, $info);
+                if ($info['affected_rows'] != 1
+                    && micropayment_helper::eventRow("SELECT o.orders_id FROM ".TABLE_ORDERS." o
+                                                       JOIN micropayment_orders p ON p.order_id = o.orders_id
+                                                      WHERE ".$where." AND o.orders_status = ".(int)$status) === false) {
+                    throw new Exception('Micropayment status could not be saved');
+                }
+                micropayment_helper::finishEvent($event_id);
+            }
+        } catch (Exception $error) {
+            throw micropayment_helper::reconciliationError($order_id, $event_id);
+        }
+
+        // The confirmation and Afterbuy run once the payment and its marker are durable.
+        if ($function === self::FUNCTION_BILLING) {
+            try {
+                $this->sendNewOrderEmail();
+            } catch (Exception $error) {
+                error_log('Micropayment confirmation could not be sent for order '.$order_id);
+            }
+        }
+        $this->eventResponse($forward);
+    }
+
+    function paymentWhere($order_id, $order)
+    {
+        return "o.orders_id = ".(int)$order_id."
+                AND BINARY o.payment_class = ".micropayment_helper::eventQuote($order['payment_class'])."
+                AND BINARY p.payment_method = ".micropayment_helper::eventQuote($order['payment_method']);
+    }
+
+    function writeEventHistory($where, $status, $comment)
+    {
+        micropayment_helper::eventQuery(
+            "INSERT INTO ".TABLE_ORDERS_STATUS_HISTORY." (orders_id, orders_status_id, date_added, customer_notified, comments)
+                  SELECT o.orders_id, ".(int)$status.", NOW(), 0, ".micropayment_helper::eventQuote($comment)."
+                    FROM ".TABLE_ORDERS." o JOIN micropayment_orders p ON p.order_id = o.orders_id WHERE ".$where, $info
+        );
+        if ($info['affected_rows'] != 1) {
+            throw new Exception('Micropayment order history could not be written');
+        }
+    }
+
+    function recordPaymentChanged($order_id, $order, $function, $auth, $amount)
+    {
+        $currency = '';
+        if (isset($_REQUEST['currency']) && is_string($_REQUEST['currency']) && preg_match(self::REGEX_SIMPLE_TEXT, $_REQUEST['currency'])) {
+            $currency = $_REQUEST['currency'];
+        }
+        $comment = sprintf(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_PAYMENT_CHANGED,
+            $function, $order['payment_class'], trim(($amount / 100).' '.$currency), $auth);
+        if (micropayment_helper::eventRow("SELECT orders_status_history_id FROM ".TABLE_ORDERS_STATUS_HISTORY."
+                                           WHERE orders_id = ".(int)$order_id." AND BINARY comments = ".micropayment_helper::eventQuote($comment)."
+                                           LIMIT 1") === false) {
+            $this->writeEventHistory($this->paymentWhere($order_id, $order)." AND o.orders_status = ".(int)$order['orders_status'],
+                                     $order['orders_status'], $comment);
+        }
+    }
+
+    function eventResponse($forward)
+    {
+        $this->returnStatus = self::STATUS_OK;
+        if ($forward) {
+            $this->returnUrl = xtc_href_link(FILENAME_CHECKOUT_PROCESS, '', 'SSL', true);
+        }
+    }
+
+    function eventDetails($function, $auth, $amount)
+    {
+        $amount = $amount / 100;
+        $currency = '';
+        if (in_array($function, array(self::FUNCTION_BILLING, self::FUNCTION_REFUND, self::FUNCTION_BACKPAY,
+                                      self::FUNCTION_PAYIN, self::FUNCTION_CHANGE), true)) {
+            $currency = $this->getParam('currency', self::REGEX_SIMPLE_TEXT);
+        }
+
+        switch ($function) {
             case self::FUNCTION_BILLING:
-                try {
-                    $this->sendNewOrderEmail();
-                } catch(Exception $e) {
-                    
-                }
-                $customer_notification = 0;
-                $order_status          = MODULE_PAYMENT_MCP_SERVICE_ORDER_STATUS_PROCESSING_ID;
-                $comment = sprintf(
-                    MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_BILLING,
-                    $this->getParam('amount',self::REGEX_INTEGER)/100,
-                    $this->getParam('currency',self::REGEX_SIMPLE_TEXT),
-                    $this->getParam('auth',self::REGEX_SIMPLE_TEXT)
-                );
-                $sql_data_array = array(
-                    'orders_id'         => $this->getParam('orderid',self::REGEX_INTEGER),
-                    'orders_status_id'  => $order_status,
-                    'date_added'        => 'now()' ,
-                    'customer_notified' => $customer_notification ,
-                    'comments'          => $comment
-                );
-                xtc_db_perform(TABLE_ORDERS_STATUS_HISTORY, $sql_data_array);
-                $this->setOrderStatus($this->getParam('orderid',self::REGEX_INTEGER),$order_status);
-
-                $this->returnStatus = self::STATUS_OK;
-                $this->returnUrl    = xtc_href_link(FILENAME_CHECKOUT_PROCESS, '', 'SSL',true);
-            break;
+                return array(MODULE_PAYMENT_MCP_SERVICE_ORDER_STATUS_PROCESSING_ID,
+                             sprintf(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_BILLING, $amount, $currency, $auth));
             case self::FUNCTION_INIT:
-                $order_status = MODULE_PAYMENT_MCP_SERVICE_ORDER_STATUS_PENDING_PAYMENT_ID;
-                $comment      = sprintf(
-                    MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_INIT,
-                    $this->getParam('expire',self::REGEX_SIMPLE_TEXT),
-                    $this->getParam('auth',self::REGEX_SIMPLE_TEXT)
-                );
-                $sql_data_array = array(
-                    'orders_id'         => $this->getParam('orderid',self::REGEX_INTEGER),
-                    'orders_status_id'  => $order_status,
-                    'date_added'        => 'now()' ,
-                    'customer_notified' => 0,
-                    'comments'          => $comment
-                );
-                xtc_db_perform(TABLE_ORDERS_STATUS_HISTORY, $sql_data_array);
-                $this->setOrderStatus($this->getParam('orderid',self::REGEX_INTEGER),$order_status);
-
-                $this->returnStatus = self::STATUS_OK;
-                $this->returnUrl    = xtc_href_link(FILENAME_CHECKOUT_PROCESS, '', 'SSL',true);
-            break;
+                return array(MODULE_PAYMENT_MCP_SERVICE_ORDER_STATUS_PENDING_PAYMENT_ID,
+                             sprintf(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_INIT, $this->getParam('expire', self::REGEX_SIMPLE_TEXT)));
             case self::FUNCTION_STORNO:
-                $order_status          = MODULE_PAYMENT_MCP_SERVICE_ORDER_STATUS_CANCELLED_ID;
-                $comment = sprintf(
-                    MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_STORNO,
-                    $this->getParam('auth',self::REGEX_SIMPLE_TEXT)
-                );
-                $sql_data_array = array(
-                    'orders_id'         => $this->getParam('orderid',self::REGEX_INTEGER),
-                    'orders_status_id'  => $order_status,
-                    'date_added'        => 'now()' ,
-                    'customer_notified' => 0,
-                    'comments'          => $comment
-                );
-                xtc_db_perform(TABLE_ORDERS_STATUS_HISTORY, $sql_data_array);
-                $this->setOrderStatus($this->getParam('orderid',self::REGEX_INTEGER),$order_status);
-                $this->returnStatus = self::STATUS_OK;
-            break;
+                return array(MODULE_PAYMENT_MCP_SERVICE_ORDER_STATUS_CANCELLED_ID,
+                             sprintf(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_STORNO, $auth));
             case self::FUNCTION_REFUND:
-                $order_status          = MODULE_PAYMENT_MCP_SERVICE_ORDER_STATUS_REFUNDED_ID;
-                $comment = sprintf(
-                    MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_REFUND,
-                    ($this->getParam('amount',self::REGEX_INTEGER)/100),
-                    $this->getParam('currency',self::REGEX_SIMPLE_TEXT),
-                    $this->getParam('auth',self::REGEX_SIMPLE_TEXT)
-                );
-                $sql_data_array = array(
-                    'orders_id'         => $this->getParam('orderid',self::REGEX_INTEGER),
-                    'date_added'        => 'now()' ,
-                    'orders_status_id'  => $order_status,
-                    'customer_notified' => 0,
-                    'comments'          => $comment
-                );
-                xtc_db_perform(TABLE_ORDERS_STATUS_HISTORY, $sql_data_array);
-                $this->setOrderStatus($this->getParam('orderid',self::REGEX_INTEGER),$order_status);
-                $this->returnStatus = self::STATUS_OK;
-            break;
+                $status = defined('MODULE_PAYMENT_MCP_SERVICE_ORDER_STATUS_REFUNDED_ID')
+                    ? MODULE_PAYMENT_MCP_SERVICE_ORDER_STATUS_REFUNDED_ID : MODULE_PAYMENT_MCP_SERVICE_ORDER_STATUS_PAYMENT_REVIEW_ID;
+                return array($status, sprintf(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_REFUND, $amount, $currency, $auth));
             case self::FUNCTION_EXPIRE:
-                $order_status = MODULE_PAYMENT_MCP_SERVICE_ORDER_STATUS_CANCELLED_ID;
-                $order_id     = $this->getParam('orderid',self::REGEX_INTEGER);
-                $comment      = sprintf(
-                    MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_EXPIRE,
-                    $this->getParam('auth',self::REGEX_SIMPLE_TEXT)
-                );
-
-                $sql_data_array = array(
-                    'orders_id'         => $order_id,
-                    'orders_status_id'  => $order_status,
-                    'date_added'        => 'now()' ,
-                    'customer_notified' => 0,
-                    'comments'          => $comment
-                );
-                xtc_db_perform(TABLE_ORDERS_STATUS_HISTORY, $sql_data_array);
-
-                $model = new micropayment_method();
-                $model->mcp_remove_order($order_id,true);
-                xtc_db_query(sprintf('DELETE FROM micropayment_orders WHERE order_id = "%s"',$order_id));
-                xtc_db_query(sprintf('DELETE FROM micropayment_log WHERE order_id = "%s"',$order_id));
-                $this->returnStatus = self::STATUS_OK;
-            break;
+                return array(MODULE_PAYMENT_MCP_SERVICE_ORDER_STATUS_CANCELLED_ID, MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_EXPIRE);
             case self::FUNCTION_BACKPAY:
-                $order_status          = MODULE_PAYMENT_MCP_SERVICE_ORDER_STATUS_PAYMENT_REVIEW_ID;
-                $comment = sprintf(
-                    MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_BACKPAY,
-                    ($this->getParam('amount',self::REGEX_INTEGER)/100),
-                    $this->getParam('currency',self::REGEX_SIMPLE_TEXT),
-                    $this->getParam('auth',self::REGEX_SIMPLE_TEXT)
-                );
-                $sql_data_array = array(
-                    'orders_id'         => $this->getParam('orderid',self::REGEX_INTEGER),
-                    'orders_status_id'  => $order_status,
-                    'date_added'        => 'now()' ,
-                    'customer_notified' => 0,
-                    'comments'          => $comment
-                );
-                xtc_db_perform(TABLE_ORDERS_STATUS_HISTORY, $sql_data_array);
-                $this->setOrderStatus($this->getParam('orderid',self::REGEX_INTEGER),$order_status);
-                $this->returnStatus = self::STATUS_OK;
-            break;
+                return array(MODULE_PAYMENT_MCP_SERVICE_ORDER_STATUS_PAYMENT_REVIEW_ID,
+                             sprintf(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_BACKPAY, $amount, $currency, $auth));
             case self::FUNCTION_PAYIN:
-                $order_status = MODULE_PAYMENT_MCP_SERVICE_ORDER_STATUS_PARTPAY_ID;
-                $comment = sprintf(
-                    MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_PAYIN,
-                    ($this->getParam('amount',self::REGEX_INTEGER)/100),
-                    $this->getParam('currency',self::REGEX_SIMPLE_TEXT),
-                    $this->getParam('auth',self::REGEX_SIMPLE_TEXT)
-                );
-
-                $sql_data_array = array(
-                    'orders_id'         => $this->getParam('orderid',self::REGEX_INTEGER),
-                    'orders_status_id'  => $order_status,
-                    'date_added'        => 'now()',
-                    'customer_notified' => 0,
-                    'comments'          => $comment
-                );
-                xtc_db_perform(TABLE_ORDERS_STATUS_HISTORY, $sql_data_array);
-                $this->setOrderStatus($this->getParam('orderid',self::REGEX_INTEGER),$order_status);
-                $this->returnStatus = self::STATUS_OK;
-            break;
+                return array(MODULE_PAYMENT_MCP_SERVICE_ORDER_STATUS_PARTPAY_ID,
+                             sprintf(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_PAYIN, $amount, $currency, $auth));
             case self::FUNCTION_CHANGE:
-                $order_status = MODULE_PAYMENT_MCP_SERVICE_ORDER_STATUS_PAYMENT_REVIEW_ID;
-                $comment = sprintf(
-                    MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_CHANGE,
-                    ($this->getParam('amount',self::REGEX_INTEGER)/100),$this->getParam('currency',self::REGEX_SIMPLE_TEXT),
-                    ($this->getParam('paidamount',self::REGEX_INTEGER)/100),$this->getParam('currency',self::REGEX_SIMPLE_TEXT),
-                    ($this->getParam('openamount',self::REGEX_INTEGER)/100),$this->getParam('currency',self::REGEX_SIMPLE_TEXT),
-                    $this->getParam('auth',self::REGEX_SIMPLE_TEXT)
-                );
-
-                $sql_data_array = array(
-                    'orders_id'         => $this->getParam('orderid',self::REGEX_INTEGER),
-                    'orders_status_id'  => $order_status,
-                    'date_added'        => 'now()' ,
-                    'customer_notified' => 0,
-                    'comments'          => $comment
-                );
-                xtc_db_perform(TABLE_ORDERS_STATUS_HISTORY, $sql_data_array);
-                $this->setOrderStatus($this->getParam('orderid',self::REGEX_INTEGER),$order_status);
-                $this->returnStatus = self::STATUS_OK;
-            break;
+                $paid = $this->getParam('paidamount', self::REGEX_INTEGER) / 100;
+                $open = $this->getParam('openamount', self::REGEX_INTEGER) / 100;
+                return array(MODULE_PAYMENT_MCP_SERVICE_ORDER_STATUS_PAYMENT_REVIEW_ID,
+                             sprintf(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_CHANGE, $amount, $currency, $paid, $currency, $open, $currency, $auth));
             case self::FUNCTION_ERROR:
-                $order_status = MODULE_PAYMENT_MCP_SERVICE_ORDER_STATUS_PAYMENT_REVIEW_ID;
-                $comment = sprintf(
-                    MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_INFO,
-                    $this->getParam('errorcode',self::REGEX_SIMPLE_TEXT),
-                    $this->getParam('errormessage',self::REGEX_SIMPLE_TEXT)
-                );
-
-                $sql_data_array = array(
-                    'orders_id'         => $this->getParam('orderid',self::REGEX_INTEGER),
-                    'orders_status_id'  => $order_status,
-                    'date_added'        => 'now()' ,
-                    'customer_notified' => 0,
-                    'comments'          => $comment
-                );
-                xtc_db_perform(TABLE_ORDERS_STATUS_HISTORY, $sql_data_array);
-                $this->setOrderStatus($this->getParam('orderid',self::REGEX_INTEGER),$order_status);
-                $this->returnStatus = self::STATUS_OK;
-                break;
-            default:
-                $this->returnStatus = self::STATUS_ERROR;
-            break;
+                $error_code = $this->getParam('errorcode', self::REGEX_SIMPLE_TEXT);
+                $message = $this->getParam('errormessage', self::REGEX_SIMPLE_TEXT);
+                return array(MODULE_PAYMENT_MCP_SERVICE_ORDER_STATUS_PAYMENT_REVIEW_ID,
+                             sprintf(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_INFO, $error_code, $message));
         }
-        return true;
-    }
-
-    function addToMicropaymentLog()
-    {
-        xtc_db_query(
-            sprintf(
-                'INSERT INTO micropayment_log (`order_id`,`auth`,`amount`,`function`) VALUES ("%s","%s","%s","%s")',
-                xtc_db_prepare_input($this->getParam('orderid',self::REGEX_INTEGER)),
-                xtc_db_prepare_input($this->getParam('auth',self::REGEX_SIMPLE_TEXT)),
-                xtc_db_prepare_input($this->getParam('amount',self::REGEX_INTEGER)),
-                xtc_db_prepare_input($this->getParam('function',$this->allowedFunctions))
-            )
-        );
-    }
-
-    function getLastEventFromMicropaymentLog()
-    {
-        $orderid = $this->getParam('orderid',self::REGEX_INTEGER);
-        $event = xtc_db_query(sprintf('SELECT `function` FROM `micropayment_log` WHERE `order_id` = "%s" ORDER BY `created` DESC LIMIT 1',xtc_db_prepare_input($orderid)));
-        $event = xtc_db_fetch_array($event);
-        if(count($event)>0) {
-            return $event['function'];
-        } else {
-            return null;
-        }
-    }
-
-    function checkEventState($actualEvent,$newEvent)
-    {
-        return true;
-        switch($actualEvent) {
-            case 'new':
-                if(!in_array($newEvent,array('init','billing','error'))) {
-                    return false;
-                }
-            break;
-            case self::FUNCTION_INIT:
-                if(!in_array($newEvent,array('payin','expire','change','error'))) {
-                    return false;
-                }
-            break;
-            case self::FUNCTION_PAYIN:
-                if(!in_array($newEvent,array('payin','billing','expire','change','error'))) {
-                    return false;
-                }
-            break;
-            case self::FUNCTION_BILLING:
-                if(!in_array($newEvent,array('refund','storno','error'))) {
-                    return false;
-                }
-            break;
-            case self::FUNCTION_REFUND:
-                if(!in_array($newEvent,array('storno','error'))) {
-                    return false;
-                }
-            break;
-            case self::FUNCTION_STORNO:
-                if(!in_array($newEvent,array('backpay','error'))) {
-                    return false;
-                }
-            break;
-            case self::FUNCTION_BACKPAY:
-                if(!in_array($newEvent,array('backpay','error'))) {
-                    return false;
-                }
-            break;
-            case self::FUNCTION_EXPIRE:
-                if(!in_array($newEvent,array('refund','error'))) {
-                    return false;
-                }
-            break;
-            case self::FUNCTION_CHANGE:
-                if(!in_array($newEvent,array('payin','expire','change','error'))) {
-                    return false;
-                }
-            break;
-            case self::FUNCTION_ERROR:
-                return true;
-            break;
-
-        }
-        return true;
-    }
-
-    function setOrderInConflict($old)
-    {
-        $order_id              = $this->getParam('orderid',self::REGEX_INTEGER);
-        $order_status          = MODULE_PAYMENT_MCP_SERVICE_ORDER_STATUS_CONFLICT_ID;
-        $comment               = sprintf(
-            MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_EVENT_CONFLICT,
-            $this->getParam('function',self::REGEX_SIMPLE_TEXT),
-            $old,
-            $this->getParam('auth',self::REGEX_SIMPLE_TEXT)
-        );
-
-
-        $sql_data_array = array(
-            'orders_id'         => $order_id,
-            'orders_status_id'  => $order_status,
-            'date_added'        => 'now()' ,
-            'customer_notified' => 0,
-            'comments'          => $comment
-        );
-        xtc_db_perform(TABLE_ORDERS_STATUS_HISTORY, $sql_data_array);
-        $this->setOrderStatus($order_id,$order_status);
-        echo sprintf(
-            MODULE_PAYMENT_MCP_NOTIFICATION_STATUS_ERROR_WORKFLOW,
-            $old,
-            $this->getParam('function',self::REGEX_SIMPLE_TEXT)
-        );
-        exit();
-    }
-
-    function setOrderStatus($orderId,$status)
-    {
-        xtc_db_query(
-            sprintf(
-                'UPDATE ' . TABLE_ORDERS . '
-                SET `orders_status` = "%s",
-                `last_modified` = NOW() WHERE `orders_id` = "%s"',
-                xtc_db_prepare_input($status),
-                xtc_db_prepare_input($orderId)
-            )
-        );
     }
 
     function sendNewOrderEmail()
     {
-
-        //must be set for send_order.php (also $insert_id)
-        global $smarty, $order, $insert_id, $send_by_admin, $redirect_to_admin, $messageStack;
-        
-        $send_by_admin = true;
-        $redirect_to_admin = false;
-        
-        defined('COMMENT_SEND_ORDER_BY_ADMIN') OR define('COMMENT_SEND_ORDER_BY_ADMIN', 'new order email send by notification from micropayment');
-        defined('SUCCESS_ORDER_SEND') OR define('SUCCESS_ORDER_SEND', 'Order confirmation sent successfully');
-
-        $insert_id = $this->getParam('orderid',self::REGEX_INTEGER);
-
-        if (!is_object($order)) { //$order doesnt exist if called by notification!
-            require_once(DIR_FS_CATALOG.'includes/classes/order.php');
-            $order = new order($this->getParam('orderid',self::REGEX_INTEGER));
+        $orders_id = (int)$this->getParam('orderid', self::REGEX_INTEGER);
+        $orders_query = xtc_db_query("SELECT customers_id, customers_status, currency,
+                                            customers_country_iso_code_2, delivery_state
+                                       FROM ".TABLE_ORDERS."
+                                      WHERE orders_id = '".$orders_id."'");
+        if (xtc_db_num_rows($orders_query) < 1) {
+            return;
         }
+        $orders = xtc_db_fetch_array($orders_query);
 
-        if (!is_object($smarty)) { //$smarty doesnt exist if called by notification!
+        require_once(DIR_FS_CATALOG.'includes/classes/order.php');
+        require_once(DIR_FS_CATALOG.'includes/classes/xtcPrice.php');
+        global $order, $main, $xtPrice, $insert_id, $messageStack;
+
+        // The mail, order and Afterbuy classes read the order context from globals.
+        $mail_context = array($order, $main, $xtPrice, $insert_id);
+        $insert_id = $orders_id;
+        $send_order_customer_id = (int)$orders['customers_id'];
+        $micropayment_customer_mail_sent = false;
+        $mail_error = null;
+        try {
+            $order = null;
+            $main = null;
+            $xtPrice = new xtcPrice($orders['currency'], $orders['customers_status']);
             $smarty = new Smarty();
+
+            // Afterbuy needs the order's tax region independently of the visitor session.
+            if (AFTERBUY_ACTIVATED == 'true') {
+                $country_query = xtc_db_query("SELECT countries_id
+                                                FROM ".TABLE_COUNTRIES."
+                                               WHERE countries_iso_code_2 = '".xtc_db_input($orders['customers_country_iso_code_2'])."'");
+                $country = xtc_db_fetch_array($country_query);
+                $send_order_country_id = $country ? (int)$country['countries_id'] : 0;
+                $send_order_zone_id = -1;
+                if ($send_order_country_id > 0) {
+                    $zone_query = xtc_db_query("SELECT zone_id
+                                                 FROM ".TABLE_ZONES."
+                                                WHERE zone_name = '".xtc_db_input($orders['delivery_state'])."'
+                                                  AND zone_country_id = '".$send_order_country_id."'");
+                    $zone = xtc_db_fetch_array($zone_query);
+                    if ($zone) {
+                        $send_order_zone_id = (int)$zone['zone_id'];
+                    }
+                }
+            }
+
+            include (DIR_FS_CATALOG.'send_order.php');
+        } catch (Throwable $mail_error) {
+            // Restore the caller's globals before propagating the mail error.
+        }
+        list($order, $main, $xtPrice, $insert_id) = $mail_context;
+        if ($mail_error !== null) {
+            throw $mail_error;
         }
 
-        include (DIR_FS_CATALOG.'send_order.php');
+        // The merchant copy and Afterbuy can run even when customer mail is disabled.
+        if ($micropayment_customer_mail_sent !== true) {
+            return;
+        }
+
+        $orders_query = xtc_db_query("SELECT orders_status
+                                       FROM ".TABLE_ORDERS."
+                                      WHERE orders_id = '".$orders_id."'");
+        if (xtc_db_num_rows($orders_query) < 1) {
+            return;
+        }
+        $orders = xtc_db_fetch_array($orders_query);
+        xtc_db_perform(TABLE_ORDERS_STATUS_HISTORY, array(
+            'orders_id' => $orders_id,
+            'orders_status_id' => (int)$orders['orders_status'],
+            'date_added' => 'now()',
+            'customer_notified' => 1,
+            'comments' => 'new order email send by notification from micropayment',
+        ));
     }
 }
 

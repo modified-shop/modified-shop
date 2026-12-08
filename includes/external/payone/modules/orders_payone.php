@@ -18,6 +18,8 @@
    ---------------------------------------------------------------------------------------*/
 
 defined( '_VALID_XTC' ) or die( 'Direct Access to this location is not allowed.' );
+require_once(DIR_FS_INC.'clean_html_output.inc.php');
+require_once(DIR_FS_INC.'encode_order_model_number.inc.php');
 
 function payone_get_order_details() {
   global $order;
@@ -46,7 +48,7 @@ function payone_get_order_details() {
         }
         echo '  </td>'.PHP_EOL;
         echo '  <td class="dataTableContent" valign="top">';
-        echo ($order->products[$i]['model'] != '') ? $order->products[$i]['model'] : '<br />';
+        echo ($order->products[$i]['model'] != '') ? encode_order_model_number($order->products[$i]['model'], $order->products[$i]['opid']) : '<br />';
         // attribute models
         if (isset($order->products[$i]['attributes']) && sizeof($order->products[$i]['attributes']) > 0) {
           for ($j = 0, $k = sizeof($order->products[$i]['attributes']); $j < $k; $j ++) {
@@ -54,7 +56,7 @@ function payone_get_order_details() {
             if ($model == '') {
               $model = xtc_get_attributes_model($order->products[$i]['id'], $order->products[$i]['attributes'][$j]['value'],$order->products[$i]['attributes'][$j]['option'], $lang);
             }          
-            echo !empty($model) ? $model.'<br />' : '<br />';
+            echo !empty($model) ? encode_model_number($model).'<br />' : '<br />';
           }
         }
         echo '&nbsp;</td>'.PHP_EOL;
@@ -70,7 +72,7 @@ function payone_get_order_details() {
         if (in_array($order->totals[$i]['class'], array('ot_shipping','ot_payment','ot_coupon', 'ot_discount', 'ot_gv', 'ot_ps_fee', 'ot_loworderfee', 'ot_cod_fee', 'ot_shippingfee'))) {
           echo '<tr>'.PHP_EOL;       
           echo '  <td>&nbsp;</td>' .PHP_EOL;            
-          echo '  <td align="left" class="dataTableContent" colspan="2">'.$order->totals[$i]['title'].'</td>'.PHP_EOL;
+          echo '  <td align="left" class="dataTableContent" colspan="2">'.clean_stored_order_total_title($order->totals[$i]['title'], $order->totals[$i]['class']).'</td>'.PHP_EOL;
           echo '  <td align="right" class="dataTableContent">'.$order->totals[$i]['text'].'</td>'.PHP_EOL;
           echo '  <td class="dataTableContent" align="right" valign="top">'.xtc_draw_checkbox_field('totals['.$i.'][class]', $order->totals[$i]['class']).'</td>'.PHP_EOL;
           echo '</tr>'.PHP_EOL;

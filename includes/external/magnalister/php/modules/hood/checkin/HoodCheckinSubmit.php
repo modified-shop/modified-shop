@@ -84,7 +84,7 @@ class HoodCheckinSubmit extends MagnaCompatibleCheckinSubmit {
 			     LIMIT '.$offset.','.$limit.'
 			');
 			while ($row = MagnaDB::gi()->fetchNext($verifySelectionResult)) {
-				$this->selection[$row['pID']] = unserialize($row['data']);
+				$this->selection[$row['pID']] = magnaSafeUnserialize($row['data']);
 			}
 			if (!empty($this->selection)) {
 				return;
