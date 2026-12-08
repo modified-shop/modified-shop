@@ -19,11 +19,6 @@
    ---------------------------------------------------------------------------------------*/
 
 require_once 'includes/application_top.php';
-  define('SECURITY_UPDATE_MODULE_PAGE', 'payone_config.php');
-  if (isset($_GET['action']) && $_GET['action'] === 'security_module_review') {
-    require_once(DIR_FS_INC . 'security_module_schema.inc.php');
-    security_update_review_confirm();
-  }
 
 // include language
 require_once (DIR_FS_EXTERNAL.'payone/lang/'.$_SESSION['language'].'.php');

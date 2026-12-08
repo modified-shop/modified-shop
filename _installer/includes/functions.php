@@ -674,7 +674,14 @@
     if (xtc_db_num_rows($check_query) < 1) {
       xtc_db_query("ALTER TABLE `".TABLE_DATABASE_VERSION."` ADD `id` INT(11) NOT NULL AUTO_INCREMENT PRIMARY KEY FIRST");
     }
-    return get_database_version();
+
+    // The version can change during an update, even when the shop uses a shared SQL cache.
+    $version_query = xtc_db_query("SELECT version FROM ".TABLE_DATABASE_VERSION." ORDER BY id DESC LIMIT 1");
+    $version = xtc_db_fetch_array($version_query);
+    return array(
+      'plain' => preg_replace('/[^0-9\.]/', '', $version['version']),
+      'full' => $version['version'],
+    );
   }
 
 

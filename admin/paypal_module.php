@@ -14,11 +14,6 @@
 require('includes/application_top.php');
 require_once(DIR_FS_INC.'admin_write_guard.inc.php');
 admin_write_guard('paypal_module.php');
-  define('SECURITY_UPDATE_MODULE_PAGE', 'paypal_module.php');
-  if (isset($_GET['action']) && $_GET['action'] === 'security_module_review') {
-    require_once(DIR_FS_INC . 'security_module_schema.inc.php');
-    security_update_review_confirm();
-  }
 
 function get_module_info($module) {
   $module_info = array('code' => $module->code,
@@ -269,8 +264,8 @@ if (isset($_GET['action'])) {
         require_once(DIR_FS_CATALOG.'includes/modules/payment/'.$_GET['module'].'.php');
         $module = new $_GET['module']();
         require_once(DIR_FS_INC . 'security_module_schema.inc.php');
-            security_update_check_install(get_class($module));
-            $module->install();
+        security_update_check_install(get_class($module));
+        $module->install();
         
         $installed_modules = explode(';', MODULE_PAYMENT_INSTALLED);
         if (!in_array($_GET['module'].'.php', $installed_modules)) {

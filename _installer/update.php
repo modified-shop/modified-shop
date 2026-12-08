@@ -35,6 +35,7 @@
 
   // language
   require_once(DIR_FS_INSTALLER.'lang/'.$_SESSION['language'].'.php');
+  require_once(DIR_FS_INSTALLER.'includes/update_sql.php');
  
   if (!isset($_SESSION['visited'])) $_SESSION['visited'] = array();
   
@@ -135,7 +136,6 @@
   if (isset($_GET['action'])) {
     switch ($_GET['action']) {
       case 'system_updates':
-        $_SESSION['visited']['system_updates'] = 'system_updates';
         include(DIR_FS_INSTALLER.'includes/update_system.php');
         $messageStack->add_session('update', TEXT_UPDATE_SYSTEM_SUCCESS, 'success');
         xtc_redirect(xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), '', $request_type));
@@ -189,10 +189,19 @@
       case 'sql_update':
       case 'sql_update_confirm':
       case 'sql_update_process':
+        if ($_GET['action'] === 'sql_update_process') {
+          echo json_encode(installer_process_sql_plan($_GET['sql_plan'] ?? null));
+          exit();
+        }
+
+        $sql_pending = ($_SESSION['visited']['sql_update'] ?? '') === 'pending';
+        $sql_plan = $_SESSION['installer_sql_update']['sql_plan'] ?? null;
         $sql_files_array = array();
-        if ($_GET['action'] !== 'sql_update_process') {
+        if (!$sql_pending) {
           $dbversion = get_database_version_installer();
           $sql_files_array = get_update_sql_files($dbversion['plain']);
+        } elseif ($sql_plan === null) {
+          $messageStack->add('update', ERROR_SQL_UPDATE_QUEUE_READ, 'error');
         }
 
         // form
@@ -201,30 +210,25 @@
         $smarty->assign('BUTTON_BACK', '<a href="'.xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), '', $request_type).'">'.BUTTON_BACK.'</a>');
         $smarty->assign('FORM_END', '</form>');
 
-        if ((isset($_POST['action']) && $_POST['action'] == 'processnow') 
-            || (isset($_GET['action']) && $_GET['action'] == 'sql_update_process')
-            )
-        {
-          $action = (isset($_GET['action']) ? $_GET['action'] : '');
-          if (isset($_POST['action']) && $_POST['action'] == 'processnow') {
-            $action = 'processnow';
+        if (!$sql_pending && ($_POST['action'] ?? '') === 'processnow') {
+          if (empty($sql_files_array) || !isset($_POST['sql_files']) || $_POST['sql_files'] !== $sql_files_array) {
+            $messageStack->add_session('update', ERROR_SQL_UPDATE_NO_FILE, 'error');
+            xtc_redirect(xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), 'action=sql_update&installer_token='.installer_token(), $request_type));
           }
-
-          if ($action == 'processnow') {
-            if (empty($sql_files_array) || !isset($_POST['sql_files']) || $_POST['sql_files'] !== $sql_files_array) {
-              $messageStack->add_session('update', ERROR_SQL_UPDATE_NO_FILE, 'error');
-              xtc_redirect(xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), 'action=sql_update&installer_token='.installer_token(), $request_type));
-            }
-            $sql_data_array = installer_load_update_sql($sql_files_array);
+          $sql_error = installer_prepare_sql_plan(installer_load_update_sql($sql_files_array));
+          $sql_pending = $sql_error === null;
+          $sql_plan = $sql_pending ? $_SESSION['installer_sql_update']['sql_plan'] : null;
+          if (!$sql_pending) {
+            $messageStack->add('update', $sql_error, 'error');
           }
+        }
 
-          include(DIR_FS_INSTALLER.'includes/update_sql.php');
-          
+        if ($sql_pending && $sql_plan !== null) {
           $javascript = '
           <script type="text/javascript">
             var debug = true;
             var button_back = \'<a href="'.xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), '', $request_type).'">'.BUTTON_BACK.'</a>\';
-            var ajax_url = \''.xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), 'action=sql_update_process', $request_type).'\';
+            var ajax_url = \''.xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), 'action=sql_update_process&sql_plan='.$sql_plan, $request_type).'\';
             var maxReloads = '.UPDATE_MAX_RELOADS.';
           </script>
           ';
@@ -239,7 +243,6 @@
           $smarty->assign('PROCESSING', 'db_update');
           $smarty->clear_assign('BUTTON_SUBMIT');
           $smarty->clear_assign('BUTTON_BACK');
-          $_SESSION['visited']['sql_update'] = 'sql_update';
         }
         
         $sql_data_array = array();
@@ -524,7 +527,15 @@
           } else {
             $_GET['file'] = $_SESSION['restore']['restore_file'];
           }
-          
+
+          // Replace the previous database's update state only when the checked restore starts importing.
+          if ($action === 'restoredb' && ($_SESSION['restore']['aufruf'] ?? null) === 0
+              && isset($_SESSION['restore']['file']) && is_file($_SESSION['restore']['file'])
+              && is_readable($_SESSION['restore']['file']) && !is_link($_SESSION['restore']['file'])) {
+            installer_discard_sql_plan();
+            unset($_SESSION['db_update']);
+          }
+
           include (DIR_FS_CATALOG.DIR_ADMIN.'includes/db_actions.php');
           
           $javascript = '
@@ -659,10 +670,6 @@
         }
         break;
     }
-  } else {
-    if (is_file(DIR_FS_INSTALLER.'update/complete.sql')) {
-      unlink(DIR_FS_INSTALLER.'update/complete.sql');
-    }
   }
 
   $javascriptcheck = '
@@ -682,6 +689,9 @@
   
   if ($messageStack->size('update') > 0) {
     $smarty->assign('error_message', $messageStack->output('update'));
+  }
+  if ($messageStack->size('update', 'warning') > 0) {
+    $smarty->assign('warning_message', $messageStack->output('update', 'warning'));
   }
   if ($messageStack->size('update', 'success') > 0) {
     $smarty->assign('success_message', $messageStack->output('update', 'success'));
