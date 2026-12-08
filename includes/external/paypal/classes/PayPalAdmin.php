@@ -470,7 +470,7 @@ class PayPalAdmin extends PayPalPayment {
     if ($valid === true) {
       try {
         $WebhookList->delete($apiContext);
-        $this->delete_webhook_id();
+        $this->delete_webhook_id($WebhookList->getId());
       } catch (Exception $ex) {
         $this->LoggingManager->log('DEBUG', 'Webhook', array('exception' => $ex));
       }
