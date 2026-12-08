@@ -93,7 +93,7 @@ if (isset($order) && is_object($order)) {
               </dl>
               <dl class="pp_transaction">
                 <dt><?php echo TEXT_PAYPAL_TRANSACTION_ACCOUNT_OWNER; ?></dt>
-                <dd><?php echo $paypal_api_text($paypal->decode_utf8($admin_info_data['address']['name'])); ?></dd>
+                <dd><?php echo $paypal_api_text((isset($admin_info_data['address']['name'])) ? $paypal->decode_utf8($admin_info_data['address']['name']) : ''); ?></dd>
               </dl>
               <dl class="pp_transaction">
                 <dt><?php echo TEXT_PAYPAL_TRANSACTION_EMAIL; ?></dt>

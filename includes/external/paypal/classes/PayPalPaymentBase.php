@@ -1252,9 +1252,9 @@ class PayPalPaymentBase extends PayPalCommon {
                                    FROM ".TABLE_PAYPAL_PAYMENT."
                                   WHERE orders_id = '".(int)$orders_id."'");
   
-    // the REST V1 class also knows a payment that is only noted in the order history
+    // the REST V1 class also knows a payment that is only noted in the order history; a failed read keeps the link
     if (xtc_db_num_rows($check_query) < 1
-        && (!method_exists($this, 'has_payment_started') || $this->has_payment_started($orders_id) === false)
+        && (!method_exists($this, 'has_payment_started') || $this->has_payment_started($orders_id, false) === false)
         )
     {
       require_once (DIR_WS_CLASSES . 'order.php');

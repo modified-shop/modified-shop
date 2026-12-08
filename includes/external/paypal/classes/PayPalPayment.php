@@ -721,7 +721,7 @@ class PayPalPayment extends PayPalPaymentBase {
 
       $payment = $this->read_payment($apiContext);
       if ($payment === null) {
-        $this->keep_unclear_payment($_SESSION['paypal']['paymentId']);
+        $this->keep_unclear_payment($_SESSION['paypal']['paymentId'], ((isset($sql_data_array['transaction_id'])) ? $sql_data_array['transaction_id'] : ''));
       }
       
       $this->save_payment_instructions($insert_id);
@@ -736,9 +736,12 @@ class PayPalPayment extends PayPalPaymentBase {
       }
       $this->update_order($status['comment'], $status['status_id'], $insert_id);    
 
-      xtc_db_query("UPDATE ".TABLE_PAYPAL_PAYMENT." 
-                       SET transaction_id = '".xtc_db_input($status['transaction_id'])."'
-                     WHERE orders_id = '".$insert_id."'");
+      // a payment without its transaction keeps the one the execute returned
+      if ($status['transaction_id'] != '') {
+        xtc_db_query("UPDATE ".TABLE_PAYPAL_PAYMENT." 
+                         SET transaction_id = '".xtc_db_input($status['transaction_id'])."'
+                       WHERE orders_id = '".$insert_id."'");
+      }
 
     } else {
       // redirect
@@ -802,7 +805,7 @@ class PayPalPayment extends PayPalPaymentBase {
       $this->LoggingManager->log('DEBUG', 'Payment', array('exception' => $ex));
       
       $this->remove_order($insert_id);
-      unset($_SESSION['paypal']);
+      $this->unset_session_payment();
       unset($_SESSION['tmp_oID']);
       xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'payment_error='.$this->code, 'NONSSL'));
     }
@@ -941,12 +944,12 @@ class PayPalPayment extends PayPalPaymentBase {
       $this->LoggingManager->log('DEBUG', 'Patch', array('exception' => $ex));
 
       if ($order_exists === false) {
-        unset($_SESSION['paypal']);
+        $this->unset_session_payment();
         xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
       }
 
       $this->remove_order($insert_id);
-      unset($_SESSION['paypal']);
+      $this->unset_session_payment();
       unset($_SESSION['tmp_oID']);
       xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'payment_error='.$this->code, 'NONSSL'));
     }
@@ -972,7 +975,7 @@ class PayPalPayment extends PayPalPaymentBase {
       $payment = $this->check_failed_execute($execute_error, $apiContext);
       if ($payment === null) {
         $this->remove_order($insert_id);
-        unset($_SESSION['paypal']);
+        $this->unset_session_payment();
         $this->unset_tmp_order($insert_id);
         xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'payment_error='.$this->code, 'NONSSL'));
       }
@@ -1005,7 +1008,7 @@ class PayPalPayment extends PayPalPaymentBase {
 
     $payment = $this->read_payment($apiContext);
     if ($payment === null) {
-      $this->keep_unclear_payment($_SESSION['paypal']['paymentId']);
+      $this->keep_unclear_payment($_SESSION['paypal']['paymentId'], ((isset($sql_data_array['transaction_id'])) ? $sql_data_array['transaction_id'] : ''));
     }
 
     $status = $this->get_orders_status($payment);
@@ -1018,9 +1021,12 @@ class PayPalPayment extends PayPalPaymentBase {
     }
     $this->update_order($status['comment'], $status['status_id'], $insert_id);    
 
-    xtc_db_query("UPDATE ".TABLE_PAYPAL_PAYMENT." 
-                     SET transaction_id = '".xtc_db_input($status['transaction_id'])."'
-                   WHERE orders_id = '".$insert_id."'");
+    // a payment without its transaction keeps the one the execute returned
+    if ($status['transaction_id'] != '') {
+      xtc_db_query("UPDATE ".TABLE_PAYPAL_PAYMENT." 
+                       SET transaction_id = '".xtc_db_input($status['transaction_id'])."'
+                     WHERE orders_id = '".$insert_id."'");
+    }
   }
     
   
@@ -1035,12 +1041,8 @@ class PayPalPayment extends PayPalPaymentBase {
         )
     {
       $error = json_decode((string)$exception->getData(), true);
-      $refused = (is_array($error)
-                  && isset($error['name'])
-                  && is_string($error['name'])
-                  && $error['name'] != ''
-                  && $error['name'] !== 'PAYMENT_ALREADY_DONE'
-                  );
+      $error_name = ((is_array($error) && isset($error['name']) && is_string($error['name'])) ? trim($error['name']) : '');
+      $refused = ($error_name != '' && $error_name !== 'PAYMENT_ALREADY_DONE');
     }
 
     $payment = $this->read_payment($apiContext);
@@ -1097,27 +1099,58 @@ class PayPalPayment extends PayPalPaymentBase {
 
 
   // a payment link starts no second payment for an order with a payment: its reference, or the note written
-  // when the reference could not be saved; a failed read blocks as well, PayPal cannot be asked about the payment then
-  function has_payment_started($orders_id) {
+  // when the reference could not be saved; a failed read returns $unreadable, the link page blocks then,
+  // the link in mail and account stays, its page checks again
+  function has_payment_started($orders_id, $unreadable = true) {
     $check_query = xtc_db_query("SELECT paypal_id
                                    FROM ".TABLE_PAYPAL_PAYMENT."
                                   WHERE orders_id = '".(int)$orders_id."'");
-    if ($check_query === false || xtc_db_num_rows($check_query) > 0) {
+    if ($check_query === false) {
+      return $unreadable;
+    }
+    if (xtc_db_num_rows($check_query) > 0) {
       return true;
     }
 
-    $check_query = xtc_db_query("SELECT orders_status_history_id
-                                   FROM ".TABLE_ORDERS_STATUS_HISTORY."
-                                  WHERE orders_id = '".(int)$orders_id."'
-                                    AND (comments LIKE '%".xtc_db_input(self::UNCLEAR_PAYMENT_NOTE)."'
-                                         OR comments LIKE '%".xtc_db_input(self::MISSING_REFERENCE_NOTE)."')");
+    // the order comment of the customer goes to the same history, a note with its text is not one of the module
+    $check_query = xtc_db_query("SELECT osh.comments AS note,
+                                        o.comments AS order_comment
+                                   FROM ".TABLE_ORDERS_STATUS_HISTORY." osh
+                                   JOIN ".TABLE_ORDERS." o
+                                        ON o.orders_id = osh.orders_id
+                                  WHERE osh.orders_id = '".(int)$orders_id."'
+                                    AND (osh.comments LIKE '%".xtc_db_input(self::UNCLEAR_PAYMENT_NOTE)."'
+                                         OR osh.comments LIKE '%".xtc_db_input(self::MISSING_REFERENCE_NOTE)."')");
+    if ($check_query === false) {
+      return $unreadable;
+    }
+    while ($check = xtc_db_fetch_array($check_query)) {
+      if ((string)$check['note'] !== (string)$check['order_comment']) {
+        return true;
+      }
+    }
 
-    return ($check_query === false || xtc_db_num_rows($check_query) > 0);
+    return false;
+  }
+
+
+  // a payment link pays an order of an earlier checkout, the session may hold the PayPal data of another checkout
+  function unset_session_payment() {
+    if (!in_array($this->code, array('paypallink', 'paypalpluslink'))) {
+      unset($_SESSION['paypal']);
+      return;
+    }
+
+    unset($_SESSION['paypal']['paymentId']);
+    unset($_SESSION['paypal']['PayerID']);
+    if (empty($_SESSION['paypal'])) {
+      unset($_SESSION['paypal']);
+    }
   }
 
 
   // the money may have moved, so the order and its PayPal reference stay for the merchant
-  function keep_unclear_payment($payment_id) {
+  function keep_unclear_payment($payment_id, $transaction_id = '') {
     global $insert_id, $order_total_modules;
 
     $this->LoggingManager->log('WARNING', 'Payment not confirmed, order kept', array(
@@ -1126,19 +1159,19 @@ class PayPalPayment extends PayPalPaymentBase {
     ));
 
     if (isset($insert_id) && (int)$insert_id > 0) {
-      $check_query = xtc_db_query("SELECT paypal_id
-                                     FROM ".TABLE_PAYPAL_PAYMENT."
-                                    WHERE payment_id = '".xtc_db_input($payment_id)."'");
-      // payment_id is unique, so a failed read only costs a refused INSERT when the row exists
-      if ($check_query === false || xtc_db_num_rows($check_query) < 1) {
-        $sql_data_array = array(
-          'orders_id' => (int)$insert_id,
-          'payment_id' => $payment_id,
-          'payer_id' => ((isset($_SESSION['paypal']['PayerID'])) ? $_SESSION['paypal']['PayerID'] : ''),
-        );
-        if (xtc_db_perform(TABLE_PAYPAL_PAYMENT, $sql_data_array) === false) {
-          $this->LoggingManager->log('ERROR', 'Payment link not saved', array('payment_id' => $payment_id, 'orders_id' => (int)$insert_id));
-        }
+      // one statement: older installs may lack the unique key on payment_id, a second row would block it
+      $payer_id = ((isset($_SESSION['paypal']['PayerID'])) ? $_SESSION['paypal']['PayerID'] : '');
+      $link_query = xtc_db_query("INSERT INTO ".TABLE_PAYPAL_PAYMENT." (orders_id, payment_id, payer_id, transaction_id)
+                                       SELECT '".(int)$insert_id."',
+                                              '".xtc_db_input($payment_id)."',
+                                              '".xtc_db_input($payer_id)."',
+                                              '".xtc_db_input($transaction_id)."'
+                                         FROM DUAL
+                                        WHERE NOT EXISTS (SELECT 1
+                                                            FROM ".TABLE_PAYPAL_PAYMENT."
+                                                           WHERE payment_id = '".xtc_db_input($payment_id)."')");
+      if ($link_query === false) {
+        $this->LoggingManager->log('ERROR', 'Payment link not saved', array('payment_id' => $payment_id, 'orders_id' => (int)$insert_id));
       }
 
       // the comment keeps the reference even when the link could not be saved; a failed status update writes no entry, then it follows alone
@@ -1174,15 +1207,8 @@ class PayPalPayment extends PayPalPaymentBase {
       if (is_object($order_total_modules)) {
         $order_total_modules->clear_posts();
       }
-      unset($_SESSION['paypal']);
-    } else {
-      // the session may hold the PayPal data of another checkout, only the payment of the link goes
-      unset($_SESSION['paypal']['paymentId']);
-      unset($_SESSION['paypal']['PayerID']);
-      if (empty($_SESSION['paypal'])) {
-        unset($_SESSION['paypal']);
-      }
     }
+    $this->unset_session_payment();
     $this->unset_tmp_order($insert_id);
 
     // the notice goes in the link, so the shopping cart shows it also when the return came without the session cookie
@@ -1433,7 +1459,7 @@ class PayPalPayment extends PayPalPaymentBase {
         $payment_array = array(
           'id' => $payment->getId(),
           'payment_method' => ((is_object($payer)) ? $payer->getPaymentMethod() : ''),
-          'email_address' => ((is_object($payerinfo)) ? $payerinfo->getEmail() : ''),
+          'email_address' => ((isset($payerinfo) && is_object($payerinfo)) ? $payerinfo->getEmail() : ''),
           'account_status' => ((is_object($payer)) ? $payer->getStatus() : ''),
           'intent' => $payment->getIntent(),
           'state' => $payment->getState(),
@@ -1466,7 +1492,7 @@ class PayPalPayment extends PayPalPaymentBase {
       'account_status' => ((is_object($payer)) ? $payer->getStatus() : ''),
       'intent' => $payment->getIntent(),
       'state' => $payment->getState(),
-      'address' => $customer_data['plain'],
+      'address' => ((isset($customer_data['plain'])) ? $customer_data['plain'] : array()),
       'total' => 0,
       'transactions' => array(),
     );
@@ -1614,6 +1640,8 @@ class PayPalPayment extends PayPalPaymentBase {
   function get_customer_data($payment) {
     
     $sql_data_array = array();
+    $customer = null;
+    $address = null;
     
     try {
       // customer details
