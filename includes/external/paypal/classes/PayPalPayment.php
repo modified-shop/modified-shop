@@ -101,6 +101,9 @@ class PayPalPayment extends PayPalPaymentBase {
   var $amount;
   var $intent;
   var $transaction_type;
+
+  // the end of the history comment of a kept order, a payment link looks for it
+  const UNCLEAR_PAYMENT_NOTE = ' - payment not confirmed, please check this order in PayPal';
   
   function __construct($class) {  
     $this->loglevel = ((PayPalPaymentBase::check_install() === true) ? $this->get_config('PAYPAL_LOG_LEVEL') : 'INFO'); 
@@ -702,13 +705,8 @@ class PayPalPayment extends PayPalPaymentBase {
         $this->keep_unclear_payment($_SESSION['paypal']['paymentId']);
       }
 
-      try {
-        // Get the payment Object by passing paymentId
-        $payment = Payment::get($_SESSION['paypal']['paymentId'], $apiContext);
-  
-      } catch (Exception $ex) {
-        $this->LoggingManager->log('DEBUG', 'Payment', array('exception' => $ex));
-
+      $payment = $this->read_payment($apiContext);
+      if ($payment === null) {
         $this->keep_unclear_payment($_SESSION['paypal']['paymentId']);
       }
       
@@ -934,7 +932,7 @@ class PayPalPayment extends PayPalPaymentBase {
       if ($payment === null) {
         $this->remove_order($insert_id);
         unset($_SESSION['paypal']);
-        unset($_SESSION['tmp_oID']);
+        $this->unset_tmp_order($insert_id);
         xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'payment_error='.$this->code, 'NONSSL'));
       }
     }
@@ -956,13 +954,8 @@ class PayPalPayment extends PayPalPaymentBase {
       $this->keep_unclear_payment($_SESSION['paypal']['paymentId']);
     }
 
-    try {
-      // Get the payment Object by passing paymentId
-      $payment = Payment::get($_SESSION['paypal']['paymentId'], $apiContext);
-
-    } catch (Exception $ex) {
-      $this->LoggingManager->log('DEBUG', 'Payment', array('exception' => $ex));
-
+    $payment = $this->read_payment($apiContext);
+    if ($payment === null) {
       $this->keep_unclear_payment($_SESSION['paypal']['paymentId']);
     }
 
@@ -984,18 +977,21 @@ class PayPalPayment extends PayPalPaymentBase {
   
   // PayPal decides after a failed execute: the executed payment, or null when PayPal did not execute it
   function check_failed_execute($exception, $apiContext) {
-    // a 4xx answer proves that PayPal refused the request, a timeout or a 5xx answer does not
-    $refused = ($exception instanceof \PayPal\Exception\PayPalConnectionException
-                && $exception->getCode() >= 400
-                && $exception->getCode() < 500
-                );
+    // a 4xx answer proves that PayPal refused the request, a timeout or a 5xx answer does not;
+    // PAYMENT_ALREADY_DONE answers the repeat of a request PayPal has processed, only the payment itself can disprove that
+    $refused = false;
+    if ($exception instanceof \PayPal\Exception\PayPalConnectionException
+        && $exception->getCode() >= 400
+        && $exception->getCode() < 500
+        )
+    {
+      $error = json_decode((string)$exception->getData(), true);
+      $refused = (!is_array($error) || !isset($error['name']) || $error['name'] !== 'PAYMENT_ALREADY_DONE');
+    }
 
-    try {
-      $payment = Payment::get($_SESSION['paypal']['paymentId'], $apiContext);
+    $payment = $this->read_payment($apiContext);
 
-    } catch (Exception $ex) {
-      $this->LoggingManager->log('DEBUG', 'Payment', array('exception' => $ex));
-
+    if ($payment === null) {
       if ($refused === false) {
         $this->keep_unclear_payment($_SESSION['paypal']['paymentId']);
       }
@@ -1003,6 +999,52 @@ class PayPalPayment extends PayPalPaymentBase {
     }
 
     return (($payment->getState() == 'approved') ? $payment : null);
+  }
+
+
+  // the payment at PayPal, or null when it cannot be read; the SDK returns an empty payment for an answer without JSON
+  function read_payment($apiContext) {
+    try {
+      $payment = Payment::get($_SESSION['paypal']['paymentId'], $apiContext);
+
+    } catch (Exception $ex) {
+      $this->LoggingManager->log('DEBUG', 'Payment', array('exception' => $ex));
+      return null;
+    }
+
+    if ($payment->getId() == '' || $payment->getState() == '') {
+      $this->LoggingManager->log('DEBUG', 'Payment', array('unreadable' => $_SESSION['paypal']['paymentId']));
+      return null;
+    }
+
+    return $payment;
+  }
+
+
+  // the checkout of the session owns its order only, a payment link pays the order of an earlier checkout
+  function unset_tmp_order($orders_id) {
+    if (isset($_SESSION['tmp_oID']) && (int)$_SESSION['tmp_oID'] === (int)$orders_id) {
+      unset($_SESSION['tmp_oID']);
+    }
+  }
+
+
+  // a payment link starts no second payment for an order with a payment: its reference, or the note of a kept order
+  // when the reference could not be saved; a failed read blocks as well, PayPal cannot be asked about the payment then
+  function has_payment_started($orders_id) {
+    $check_query = xtc_db_query("SELECT paypal_id
+                                   FROM ".TABLE_PAYPAL_PAYMENT."
+                                  WHERE orders_id = '".(int)$orders_id."'");
+    if ($check_query === false || xtc_db_num_rows($check_query) > 0) {
+      return true;
+    }
+
+    $check_query = xtc_db_query("SELECT orders_status_history_id
+                                   FROM ".TABLE_ORDERS_STATUS_HISTORY."
+                                  WHERE orders_id = '".(int)$orders_id."'
+                                    AND comments LIKE '%".xtc_db_input(self::UNCLEAR_PAYMENT_NOTE)."'");
+
+    return ($check_query === false || xtc_db_num_rows($check_query) > 0);
   }
 
 
@@ -1030,8 +1072,11 @@ class PayPalPayment extends PayPalPaymentBase {
         }
       }
 
-      // the comment keeps the reference even when the link could not be saved
-      $this->update_order('Payment ID: '.$payment_id.' - payment not confirmed, please check this order in PayPal', $this->order_status_pending, $insert_id);
+      // the comment keeps the reference even when the link could not be saved; a failed status update writes no entry, then it follows alone
+      $comment = 'Payment ID: '.$payment_id.self::UNCLEAR_PAYMENT_NOTE;
+      if ($this->update_order($comment, $this->order_status_pending, $insert_id) === false) {
+        $this->add_order_history($comment, $insert_id);
+      }
     }
 
     // a payment link pays an order of an earlier checkout, the cart of this session does not belong to it
@@ -1062,7 +1107,7 @@ class PayPalPayment extends PayPalPaymentBase {
       }
     }
     unset($_SESSION['paypal']);
-    unset($_SESSION['tmp_oID']);
+    $this->unset_tmp_order($insert_id);
 
     // the notice goes in the link, so the shopping cart shows it also when the return came without the session cookie
     xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=payment_unconfirmed', 'SSL'));
@@ -1154,8 +1199,16 @@ class PayPalPayment extends PayPalPaymentBase {
     try {
       // get transaction
       $transactions = $payment->getTransactions();
-      $transaction = $transactions[0];
-      $relatedResources = $transaction->getRelatedResources();
+      $relatedResources = ((is_array($transactions) && isset($transactions[0]) && is_object($transactions[0])) ? $transactions[0]->getRelatedResources() : null);
+
+      // the SDK returns null for a payment without its sale yet, the webhook follows
+      if (!is_array($relatedResources) || count($relatedResources) < 1) {
+        return array(
+          'status_id' => $this->order_status_pending,
+          'comment' => 'Payment ID: '.$payment->getId().' - no transaction yet',
+          'transaction_id' => '',
+        );
+      }
       $relatedResource = end($relatedResources);
 
       if ($relatedResource->__isset('sale')) {
@@ -1357,10 +1410,13 @@ class PayPalPayment extends PayPalPaymentBase {
         
     // transaction
     $transactions = $payment->getTransactions();
+    $transactions = ((is_array($transactions)) ? $transactions : array());
 
     for ($t=0, $z=count($transactions); $t<$z; $t++) {
       $transaction = $transactions[$t];
       $relatedResources = $transaction->getRelatedResources();
+      // the SDK returns null for a payment without finance transactions
+      $relatedResources = ((is_array($relatedResources)) ? $relatedResources : array());
       
       $x = 0;
       for ($i=0, $n=count($relatedResources); $i<$n; $i++) {

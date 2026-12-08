@@ -75,8 +75,10 @@ if (isset($_GET['oID'])
       require (DIR_WS_INCLUDES.'header.php');
 
       $payment_data = $paypal->get_payment_data($_GET['oID']);
+      // a payment PayPal cannot be asked about now still blocks a second one
+      $payment_started = (count($payment_data) > 0 || $paypal->has_payment_started($_GET['oID']));
       
-      if (count($payment_data) < 1) {
+      if (!$payment_started) {
         $approval = $paypal->payment_redirect(false, true, true);
 
         $javascript = '<script type="text/javascript">
@@ -102,7 +104,7 @@ if (isset($_GET['oID'])
 
         $smarty->assign('BUTTON_CONTINUE', '<a href="#" onclick="ppp.doCheckout(); return false;">'.xtc_image_button('button_continue.gif', IMAGE_BUTTON_CONTINUE).'</a>');
       } else {
-        $smarty->assign('error_message',  TEXT_PAYPAL_ERROR_ALREADY_PAID);
+        $smarty->assign('error_message',  ((count($payment_data) > 0) ? TEXT_PAYPAL_ERROR_ALREADY_PAID : TEXT_PAYPAL_PAYMENT_UNCONFIRMED_ERROR));
       }
       
       $cancel_link = xtc_href_link(FILENAME_LOGOFF, '', 'SSL');
