@@ -40,17 +40,12 @@ WHERE c.`countries_iso_code_2` IN ('SS', 'CD', 'BQ')
   AND z.`association_id` IS NULL
 ORDER BY c.`countries_id`;
 
-#Tomcraft - 2026-07-27 - restore scheduled task defaults without replacing its primary key
+#GTB - 2026-12-08 - add the task when it is missing, keep the merchant's status and schedule
 INSERT INTO `scheduled_tasks`
   (`time_next`, `time_offset`, `time_regularity`, `time_unit`, `status`, `edit`, `tasks`)
 VALUES
   (0, 0, 1, 'd', 0, 1, 'customers_ip_maintenance')
 ON DUPLICATE KEY UPDATE
-  `time_next` = VALUES(`time_next`),
-  `time_offset` = VALUES(`time_offset`),
-  `time_regularity` = VALUES(`time_regularity`),
-  `time_unit` = VALUES(`time_unit`),
-  `status` = VALUES(`status`),
   `edit` = VALUES(`edit`);
 
 #Tomcraft - 2026-07-27 - ensure countries and missing non-EU tax-zone assignments from previous updates
