@@ -44,6 +44,7 @@ class PayonePayment {
   var $service;
   var $request;
   var $response;
+  var $request_sent;
 	
 	function __construct() {
 		global $order, $PHP_SELF;
@@ -57,9 +58,13 @@ class PayonePayment {
 
 		$this->payone = new PayoneModified();
 		if ($this->check() > 0) {
+			if ($this->payone->prepareTransactionStatusSupport(true) !== true) {
+				$this->payone->log("PAYONE transaction status support is not available for module $this->code");
+				$this->enabled = false;
+			}
 			$this->config = $this->payone->getConfig();
-      $this->tmpStatus = ((isset($this->config['orders_status'])) ? $this->config['orders_status']['tmp'] : -1);
-  		$this->order_status = ((isset($this->config['orders_status'])) ? $this->config['orders_status']['paid'] : -1);
+      $this->tmpStatus = (int) ((isset($this->config['orders_status'])) ? $this->config['orders_status']['tmp'] : -1);
+  		$this->order_status = (int) ((isset($this->config['orders_status'])) ? $this->config['orders_status']['paid'] : -1);
 
       if (strpos(basename($PHP_SELF), 'checkout') !== false) {
         $this->pg_config = $this->config[$this->_getActiveGenreIdentifier()];
@@ -322,12 +327,32 @@ class PayonePayment {
 	}
 
 	function pre_confirmation_check() {
+		// an unanswered request that could not be stored blocks a new attempt until it is stored
+		if (isset($_SESSION['payone_unanswered']['orders_id'])) {
+			if ($this->payone->saveUnansweredTransaction($_SESSION['payone_unanswered']['orders_id'], $_SESSION['payone_unanswered']['credential'])) {
+				unset($_SESSION['payone_unanswered']);
+			} elseif ((time() - (int)$_SESSION['payone_unanswered']['time']) < PayoneModified::UNANSWERED_CHECKOUT_MINUTES * 60) {
+				$_SESSION['payone_error'] = PAYONE_NO_ANSWER;
+				xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
+			} else {
+				$this->payone->log("gave up storing the unanswered request of order ".(int)$_SESSION['payone_unanswered']['orders_id']);
+				unset($_SESSION['payone_unanswered']);
+			}
+		}
+
     // delete tmp order
     if (isset($_SESSION['tmp_payone_oID']) && is_numeric($_SESSION['tmp_payone_oID'])) {
       $this->_remove_order($_SESSION['tmp_payone_oID']);
     }
 	  unset($_SESSION['tmp_payone_oID']);
 	  unset($_SESSION['tmp_oID']);
+
+		// a new attempt could charge twice while PAYONE has not settled an unanswered one
+		$unanswered = $this->payone->getUnansweredCheckout($_SESSION['customer_id']);
+		if ($unanswered !== false) {
+			$_SESSION['payone_error'] = (($unanswered['accepted'] === true) ? sprintf(PAYONE_NO_ANSWER_ACCEPTED, $unanswered['orders_id']) : PAYONE_NO_ANSWER);
+			xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
+		}
 
 		if ($this->config['address_check']['active'] == 'true' && !$this->_addressesAreValidated()) {
 			$_SESSION['payone_error'] = 'address_changed';
@@ -362,6 +387,46 @@ class PayonePayment {
 	
 	function payment_action() {
 	}
+
+	function getCheckoutSuccessUrl($orders_id) {
+		try {
+			$return_token = bin2hex(random_bytes(32));
+		} catch (Exception $e) {
+			$this->payone->log("could not create checkout return token for orders_id ".(int)$orders_id);
+			return false;
+		}
+
+		if (!isset($_SESSION['payone_checkout_return_tokens'])
+		    || !is_array($_SESSION['payone_checkout_return_tokens'])
+		    )
+		{
+			$_SESSION['payone_checkout_return_tokens'] = array();
+		}
+		$_SESSION['payone_checkout_return_tokens'][(int)$orders_id] = hash('sha256', $return_token);
+
+		return ((ENABLE_SSL == true) ? HTTPS_SERVER : HTTP_SERVER)
+		       .DIR_WS_CATALOG
+		       .FILENAME_CHECKOUT_PROCESS
+		       .'?'.xtc_session_name().'='.xtc_session_id()
+		       .'&payone_return_token='.rawurlencode($return_token);
+	}
+
+	protected function consumeCheckoutReturnToken($orders_id) {
+		if (!isset($_GET['payone_return_token'])
+		    || !is_scalar($_GET['payone_return_token'])
+		    || !isset($_SESSION['payone_checkout_return_tokens'][(int)$orders_id])
+		    )
+		{
+			return false;
+		}
+
+		$expected_hash = (string)$_SESSION['payone_checkout_return_tokens'][(int)$orders_id];
+		$valid = hash_equals($expected_hash, hash('sha256', (string)$_GET['payone_return_token']));
+		if ($valid) {
+			unset($_SESSION['payone_checkout_return_tokens'][(int)$orders_id]);
+		}
+		return $valid;
+	}
   
 	function _getInvoicingTransaction($orders_id) {
 		global $order;
@@ -387,26 +452,22 @@ class PayonePayment {
 			$_SESSION['payone_error'] = 'address_changed';
 			xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error=payone', 'SSL'));
 		}
-		$returning_ok = !empty($_GET['status']) && !empty($_GET['txid']) && !empty($_GET['userid']);
-		$returning_error = !empty($_GET['status']) && !empty($_GET['errorcode']);
-		if ($tmporder_exists && $returning_ok) {
-			$this->payone->saveTransaction($_SESSION['tmp_oID'], $_GET['status'], $_GET['txid'], $_GET['userid']);
-			if (strtoupper($_GET['status']) == 'REDIRECT' && !empty($_GET['redirecturl'])) {
-				$this->payone->log("redirecting to ".$_GET['redirecturl']);
-				xtc_redirect($_GET['redirecturl']);
+		if ($tmporder_exists && !$this->payone->isTransactionApprovedForCheckout($_SESSION['tmp_oID'])) {
+			if ($this->payone->hasPendingTransactionForCheckout($_SESSION['tmp_oID'])
+			    || !$this->consumeCheckoutReturnToken($_SESSION['tmp_oID'])
+			    )
+			{
+				$this->payone->log("checkout return for orders_id ".$_SESSION['tmp_oID']." without approved PAYONE transaction");
+				$_SESSION['payone_error'] = PAYMENT_ERROR;
+				xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error=payone', 'SSL'));
 			}
-		}
-		if ($tmporder_exists && $returning_error) {
-			$this->payone->log($_GET['status']." for orders_id ".$_SESSION['tmp_oID'].": ".$_GET['errorcode']." - ".$_GET['errormessage']." - ".$_GET['customermessage']);
-			$_SESSION['payone_error_message'] = strip_tags($_GET['customermessage']);
-			unset($_SESSION['tmp_oID']);
-			xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error=payone', 'SSL'));
 		}
 		return false;
 	}
 
 	function after_process() {
 	  unset($_SESSION['tmp_payone_oID']);
+		unset($_SESSION['payone_checkout_return_tokens']);
 	}
 
 	function get_error() {
@@ -415,7 +476,7 @@ class PayonePayment {
 			unset($_SESSION['payone_error']);
 			return $error;
 		}
-		if (isset($_GET['payment_error']) && $_GET['payment_error'] = 'payone_error' && isset($_GET['customermessage']) && $_GET['customermessage'] != '') {
+		if (isset($_GET['payment_error']) && $_GET['payment_error'] === 'payone_error' && isset($_GET['customermessage']) && $_GET['customermessage'] != '') {
 		  $error = array('error' => strip_tags(decode_utf8($_GET['customermessage'])));
 		  return $error;
 		}
@@ -436,6 +497,7 @@ class PayonePayment {
 	}
 
 	function install() {
+		$this->payone->installConfig();
 		$config = $this->_configuration();
 		$sort_order = 0;
 		foreach($config as $key => $sql_data_array) {
@@ -492,13 +554,25 @@ class PayonePayment {
 		return $config;
 	}
 
-  function _remove_order($order_id) {  
-    $check_query = xtc_db_query("SELECT * FROM ".TABLE_ORDERS." WHERE orders_id = '".(int)$order_id."'");
+	function _remove_order($order_id) {
+		if (isset($_SESSION['payone_checkout_return_tokens'][(int)$order_id])) {
+			unset($_SESSION['payone_checkout_return_tokens'][(int)$order_id]);
+			if (empty($_SESSION['payone_checkout_return_tokens'])) {
+				unset($_SESSION['payone_checkout_return_tokens']);
+			}
+		}
+		// PAYONE may have accepted an unanswered request, only the merchant drops that order;
+		// a failed check keeps the order as well
+		if ($this->payone->hasUnansweredTransaction($order_id) !== false) {
+			$this->payone->log("kept order ".(int)$order_id." of an unanswered request");
+			return;
+		}
+		$check_query = xtc_db_query("SELECT * FROM ".TABLE_ORDERS." WHERE orders_id = '".(int)$order_id."'");
     if (xtc_db_num_rows($check_query) > 0) {
       $check = xtc_db_fetch_array($check_query);
       if ($_SESSION['customer_id'] == $check['customers_id']) {
         require_once(DIR_FS_INC.'xtc_remove_order.inc.php');
-        xtc_remove_order((int)$order_id, ((STOCK_LIMITED == 'true') ? 'on' : false));
+        xtc_remove_order((int)$order_id, ((STOCK_LIMITED == 'true') ? 'on' : false), true, true);
       }
     }
   }
@@ -629,27 +703,60 @@ class PayonePayment {
   }
   
 	function _build_service_authentification($type) {
+		$this->request_sent = false;
+		try {
+			$this->_send_service_authentification($type);
+		} catch (Exception $e) {
+			$this->response = null;
+			// validation and request mapping throw these before the request leaves the shop
+			if ($e instanceof Payone_Api_Exception_Request_InvalidMid
+			    || $e instanceof Payone_Api_Exception_Request_InvalidPortalid
+			    || $e instanceof Payone_Api_Exception_Request_InvalidKey
+			    || $e instanceof Payone_Api_Exception_Request_InvalidMode
+			    || $e instanceof Payone_Api_Exception_MappingNotFound
+			    || $e instanceof Payone_Api_Exception_InvalidUrl
+			    || $e instanceof Payone_Api_Exception_InvalidParameters
+			    )
+			{
+				$this->request_sent = false;
+			}
+			// any other exception may follow a request PAYONE got, so a missing answer is no failure
+			$this->payone->log("$type request ".(($this->request_sent === true) ? 'without answer' : 'not sent').": ".get_class($e));
+		}
+	}
+
+	function _send_service_authentification($type) {
 		if ($this->params['request'] == 'authorization') {
 			$this->service = $this->builder->buildServicePaymentAuthorize();
 			$this->params['request'] = 'authorization';
 			$this->request = new Payone_Api_Request_Authorization($this->params);
-			$this->payone->log("$type authorize request:\n".print_r($this->request, true));
+			$this->payone->log("$type authorize request");
+			$this->request_sent = true;
 			$this->response = $this->service->authorize($this->request);
-			$this->payone->log("$type authorize response:\n".print_r($this->response, true));
+			$this->payone->log("$type authorize response ".$this->response->getStatus());
 		}
 		else { // pre-auth
 			$this->service = $this->builder->buildServicePaymentPreauthorize();
 			$this->params['request'] = 'preauthorization';
 			$this->request = new Payone_Api_Request_Preauthorization($this->params);
-			$this->payone->log("$type preauthorize request:\n".print_r($this->request, true));
+			$this->payone->log("$type preauthorize request");
+			$this->request_sent = true;
 			$this->response = $this->service->preauthorize($this->request);
-			$this->payone->log("$type preauthorize response:\n".print_r($this->response, true));
+			$this->payone->log("$type preauthorize response ".$this->response->getStatus());
 		}	
 	}
 	
 	function _parse_response_payone_api($redirect=true) {
 	  global $insert_id;
 	  
+		// a request that never left the shop failed for sure, its order goes like a declined one
+		if ($this->response === null && $this->request_sent === false) {
+			$this->payone->log("authorization for order ".(int)$insert_id." not sent");
+			$_SESSION['payone_error'] = PAYMENT_ERROR;
+			$this->_remove_order($insert_id);
+			xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
+		}
+
 		if ($this->response instanceof Payone_Api_Response_Preauthorization_Approved || $this->response instanceof Payone_Api_Response_Authorization_Approved) {
 			$sql_data_array = array(
 				'bankaccountholder' => $this->response->getClearingBankaccountholder(),
@@ -667,18 +774,18 @@ class PayonePayment {
 
 		if ($this->response instanceof Payone_Api_Response_Preauthorization_Approved) {
 			$this->payone->log("preauthorization approved");
-			$this->payone->saveTransaction($insert_id, $this->response->getStatus(), $this->response->getTxid(), $this->response->getUserid());
+			$this->payone->saveTransaction($insert_id, $this->response->getStatus(), $this->response->getTxid(), $this->response->getUserid(), $this->global_config);
 			$this->_updateOrdersStatus($insert_id, $this->response->getTxid(), strtolower((string)$this->response->getStatus()), COMMENT_PREAUTH_APPROVED);
 		}
 		elseif ($this->response instanceof Payone_Api_Response_Authorization_Approved) {
 			$this->payone->log("authorization approved");
-			$this->payone->saveTransaction($insert_id, $this->response->getStatus(), $this->response->getTxid(), $this->response->getUserid());
+			$this->payone->saveTransaction($insert_id, $this->response->getStatus(), $this->response->getTxid(), $this->response->getUserid(), $this->global_config);
 			$this->_updateOrdersStatus($insert_id, $this->response->getTxid(), strtolower((string)$this->response->getStatus()), COMMENT_AUTH_APPROVED);
 		}
 		elseif ($this->response instanceof Payone_Api_Response_Authorization_Redirect) {
 			$this->payone->log("authorization for order ".$insert_id." initiated, txid = ".$this->response->getTxid());
 			if ($this->response->getStatus() == 'REDIRECT') {
-				$this->payone->saveTransaction($insert_id, $this->response->getStatus(), $this->response->getTxid(), $this->response->getUserid());
+				$this->payone->saveTransaction($insert_id, $this->response->getStatus(), $this->response->getTxid(), $this->response->getUserid(), $this->global_config);
 				$this->payone->log("redirecting to payment service");
 				$this->_updateOrdersStatus($insert_id, $this->response->getTxid(), strtolower((string)$this->response->getStatus()), COMMENT_REDIRECTION_INITIATED);
 				$redirect_url = $this->response->getRedirecturl();
@@ -692,15 +799,55 @@ class PayonePayment {
 			$this->_updateOrdersStatus($insert_id, '', strtolower((string)$this->response->getStatus()), COMMENT_ERROR);
 			$_SESSION['payone_error'] = $this->response->getCustomermessage();
 			$this->_remove_order($insert_id);
-			if ($_SESSION[$this->code]['installment_type'] == 'klarna') {
+			if ($this->code === 'payone_installment'
+			    && isset($_SESSION[$this->code]['installment_type'])
+			    && $_SESSION[$this->code]['installment_type'] === 'klarna'
+			    )
+			{
 			  xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_CONFIRMATION, 'conditions=true&payment_error='.$this->code));
 			} else {
 			  xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code));
 			}
 		}
 		else {
-			die('unhandled response type');
+			$this->_keep_order_without_answer($insert_id);
 		}
   }	
+
+	// the order waits for the TxStatus, which names the txid PAYONE gave the request
+	function _keep_order_without_answer($orders_id) {
+		$this->payone->log("no answer for order ".(int)$orders_id.", waiting for its TxStatus");
+
+		$orders_query = xtc_db_query("SELECT orders_status
+		                                FROM ".TABLE_ORDERS."
+		                               WHERE orders_id = '".(int)$orders_id."'");
+		if ($orders_query !== false && xtc_db_num_rows($orders_query) > 0) {
+			$orders = xtc_db_fetch_array($orders_query);
+			$sql_data_array = array(
+				'orders_id' => (int)$orders_id,
+				'orders_status_id' => (int)$orders['orders_status'],
+				'date_added' => 'now()',
+				'customer_notified' => '0',
+				'comments' => COMMENT_NO_ANSWER,
+				'comments_sent' => '0',
+			);
+			xtc_db_perform(TABLE_ORDERS_STATUS_HISTORY, $sql_data_array);
+		}
+		$credential_identity = $this->payone->getCredentialIdentity($this->global_config);
+		if (!$this->payone->saveUnansweredTransaction($orders_id, $credential_identity)) {
+			// the session keeps the order until its row is written, the next PAYONE step tries again
+			$this->payone->log("could not store the unanswered request of order ".(int)$orders_id.", kept in the session");
+			$_SESSION['payone_unanswered'] = array(
+				'orders_id' => (int)$orders_id,
+				'credential' => $credential_identity,
+				'time' => time(),
+			);
+		}
+
+		unset($_SESSION['tmp_payone_oID']);
+		unset($_SESSION['tmp_oID']);
+		$_SESSION['payone_error'] = PAYONE_NO_ANSWER;
+		xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
+	}
 	
 }

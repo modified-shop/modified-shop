@@ -16,6 +16,9 @@
    --------------------------------------------------------------*/
 
   require('includes/application_top.php');
+  require_once(DIR_FS_INC.'admin_write_guard.inc.php');
+  admin_write_guard('csv_backend.php');
+  require_once (DIR_FS_INC.'check_installed_modules.inc.php');
   require(DIR_WS_CLASSES . 'import.php');
   require_once(DIR_FS_INC . 'xtc_format_filesize.inc.php');
 
@@ -40,14 +43,27 @@
 
     case 'export':
       $handler = new xtcExport('export.csv');
-      $import=$handler->exportProdFile();
-    break;
+      $stream = fopen('php://output', 'wb');
+      if ($stream === false) {
+        header('HTTP/1.1 500 Internal Server Error');
+        exit;
+      }
+      header('Content-Type: text/csv');
+      header('Content-Disposition: attachment; filename="export.csv"');
+      header('Cache-Control: private, no-store');
+      header('X-Content-Type-Options: nosniff');
+      $handler->exportProdFile($stream);
+      fclose($stream);
+      exit;
 
     case 'save':
       $configuration_query = xtc_db_query("select configuration_key,configuration_id, configuration_value, use_function,set_function from " . TABLE_CONFIGURATION . " where configuration_group_id = '20' order by sort_order");
 
       while ($configuration = xtc_db_fetch_array($configuration_query)) {
-        xtc_db_query("UPDATE ".TABLE_CONFIGURATION." SET configuration_value='".$_POST[$configuration['configuration_key']]."' where configuration_key='".$configuration['configuration_key']."'");
+        if (!isset($_POST[$configuration['configuration_key']]) || !is_string($_POST[$configuration['configuration_key']])) {
+          continue;
+        }
+        xtc_db_query("UPDATE ".TABLE_CONFIGURATION." SET configuration_value='".xtc_db_input($_POST[$configuration['configuration_key']])."' where configuration_key='".xtc_db_input($configuration['configuration_key'])."'");
       }
       xtc_redirect(xtc_href_link(FILENAME_CSV_BACKEND));
       break;
@@ -97,8 +113,8 @@ require (DIR_WS_INCLUDES.'head.php');
               if (isset($_GET['gID']) && $_GET['gID'] == 6) {
                 switch ($configuration['configuration_key']) {
                   case 'MODULE_PAYMENT_INSTALLED':
-                    if ($configuration['configuration_value'] != '') {
-                      $payment_installed = explode(';', $configuration['configuration_value']);
+                    if (check_installed_modules($configuration['configuration_key'], $configuration['configuration_value']) != '') {
+                      $payment_installed = explode(';', check_installed_modules($configuration['configuration_key'], $configuration['configuration_value']));
                       for ($i = 0, $n = sizeof($payment_installed); $i < $n; $i++) {
                         include(DIR_FS_CATALOG_LANGUAGES . $language . '/modules/payment/' . $payment_installed[$i]);
                       }
@@ -106,8 +122,8 @@ require (DIR_WS_INCLUDES.'head.php');
                     break;
 
                   case 'MODULE_SHIPPING_INSTALLED':
-                    if ($configuration['configuration_value'] != '') {
-                      $shipping_installed = explode(';', $configuration['configuration_value']);
+                    if (check_installed_modules($configuration['configuration_key'], $configuration['configuration_value']) != '') {
+                      $shipping_installed = explode(';', check_installed_modules($configuration['configuration_key'], $configuration['configuration_value']));
                       for ($i = 0, $n = sizeof($shipping_installed); $i < $n; $i++) {
                         include(DIR_FS_CATALOG_LANGUAGES . $language . '/modules/shipping/' . $shipping_installed[$i]);
                       }
@@ -115,8 +131,8 @@ require (DIR_WS_INCLUDES.'head.php');
                     break;
 
                   case 'MODULE_ORDER_TOTAL_INSTALLED':
-                    if ($configuration['configuration_value'] != '') {
-                      $ot_installed = explode(';', $configuration['configuration_value']);
+                    if (check_installed_modules($configuration['configuration_key'], $configuration['configuration_value']) != '') {
+                      $ot_installed = explode(';', check_installed_modules($configuration['configuration_key'], $configuration['configuration_value']));
                       for ($i = 0, $n = sizeof($ot_installed); $i < $n; $i++) {
                         include(DIR_FS_CATALOG_LANGUAGES . $language . '/modules/order_total/' . $ot_installed[$i]);
                       }
@@ -125,19 +141,9 @@ require (DIR_WS_INCLUDES.'head.php');
                 }
               }
               if (xtc_not_null($configuration['use_function'])) {
-                $use_function = $configuration['use_function'];
-                if (preg_match('/->/', $use_function)) { // Hetfield - 2009-08-19 - replaced deprecated function ereg with preg_match to be ready for PHP >= 5.3
-                  $class_method = explode('->', $use_function);
-                  if (!is_object(${$class_method[0]})) {
-                    include(DIR_WS_CLASSES . $class_method[0] . '.php');
-                    ${$class_method[0]} = new $class_method[0]();
-                  }
-                  $cfgValue = xtc_call_function($class_method[1], $configuration['configuration_value'], ${$class_method[0]});
-                } else {
-                  $cfgValue = xtc_call_function($use_function, $configuration['configuration_value']);
-                }
+                $cfgValue = xtc_call_use_function($configuration['use_function'], $configuration['configuration_value']);
               } else {
-                $cfgValue = $configuration['configuration_value'];
+                $cfgValue = encode_htmlspecialchars($configuration['configuration_value']);
               }
 
               if ((!isset($_GET['cID']) || $_GET['cID'] == $configuration['configuration_id']) && !isset($cInfo) && substr($action, 0, 3) != 'new') {
@@ -149,7 +155,10 @@ require (DIR_WS_INCLUDES.'head.php');
               }
               
               if ($configuration['set_function']) {
-                eval('$value_field = ' . $configuration['set_function'] . '"' . encode_htmlspecialchars($configuration['configuration_value']) . '");');
+                $value_field = xtc_call_set_function($configuration['set_function'], $configuration['configuration_value']);
+                if ($value_field === false) {
+                  $value_field = xtc_draw_input_field($configuration['configuration_key'], $configuration['configuration_value'], 'size=40').xtc_get_cfg_function_notice($configuration['set_function']);
+                }
               } else {
                 $value_field = xtc_draw_input_field($configuration['configuration_key'], $configuration['configuration_value'],'size=40');
               }

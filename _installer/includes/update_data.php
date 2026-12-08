@@ -90,6 +90,7 @@
       ),
     ),
     'coupon_gv_customer' => array(
+      'preserve_type' => array('amount'),
       'drop' => array(
         'idx' => array(
           'customer_id',
@@ -121,6 +122,7 @@
     ),
     'currencies' => array(),
     'customers' => array(
+      'preserve_type' => array('password_request_key'),
       'drop' => array(
         'col' => array(
           'customers_login_tries',
@@ -192,6 +194,9 @@
           'orders_id',
         ),
       ),
+    ),
+    'orders_bookings' => array(
+      'preserve_type' => array('value'),
     ),
     'orders_products' => array(
       'drop' => array(

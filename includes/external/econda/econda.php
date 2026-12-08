@@ -168,6 +168,7 @@ switch ($current_page) {
 	case FILENAME_CHECKOUT_SUCCESS:
 		$emos->addOrderProcess("6_Erfolg");
 		// billing daten
+		// a checkout stopped at its voucher debit is no order to report
 		$last_orders_query = xtc_db_query("select orders_id, customers_city, customers_postcode, customers_country from "
 					. TABLE_ORDERS . " where customers_id = '" . (int)$_SESSION['customer_id']
 					. "' order by date_purchased desc limit 1");

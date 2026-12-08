@@ -90,7 +90,7 @@ class eBayCheckinSubmit extends CheckinSubmit {
 			');
 			$this->selection = array();
 			while ($row = MagnaDB::gi()->fetchNext($verifySelectionResult)) {
-				$this->selection[$row['pID']] = unserialize($row['data']);
+				$this->selection[$row['pID']] = magnaSafeUnserialize($row['data']);
 			}
 			if (!empty($this->selection)) {
 				return;

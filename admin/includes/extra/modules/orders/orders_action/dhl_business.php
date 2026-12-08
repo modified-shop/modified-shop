@@ -67,12 +67,18 @@
       xtc_redirect(xtc_href_link(FILENAME_ORDERS, xtc_get_all_get_params(array('action', 'subaction')).'action=edit'));
     }
 
+    $dhl_tracking = false;
     if (isset($_GET['subaction']) && $_GET['subaction'] == 'deletetracking') {
       $tracking_id = (int)$_GET['tID'];
       $tracking_links_query = xtc_db_query("SELECT * 
                                               FROM ".TABLE_ORDERS_TRACKING."
-                                             WHERE tracking_id = '".(int)$tracking_id."'");
-      $tracking_links = xtc_db_fetch_array($tracking_links_query);
+                                             WHERE tracking_id = '".(int)$tracking_id."'
+                                               AND orders_id = '".(int)$oID."'
+                                               AND external = '2'");
+      $tracking_links = ($tracking_links_query === false) ? false : xtc_db_fetch_array($tracking_links_query);
+      $dhl_tracking = is_array($tracking_links);
+    }
+    if ($dhl_tracking === true) {
   
       require_once(DIR_FS_EXTERNAL.'dhl/DHLBusinessShipment.php');
       $dhl = new DHLBusinessShipment(array());
@@ -129,7 +135,7 @@
           }
         }
       }
-      xtc_db_query("DELETE FROM ".TABLE_ORDERS_TRACKING." WHERE tracking_id = '".(int)$tracking_id."'");
+      xtc_db_query("DELETE FROM ".TABLE_ORDERS_TRACKING." WHERE tracking_id = '".(int)$tracking_id."' AND orders_id = '".(int)$oID."' AND external = '2'");
     
       xtc_redirect(xtc_href_link(FILENAME_ORDERS, xtc_get_all_get_params(array('action', 'tID', 'subaction')).'action=edit'));
     }

@@ -28,6 +28,7 @@
   define('BUTTON_SYSTEM_UPDATES', '<i class="fas fa-arrow-alt-circle-right"></i>');
   define('BUTTON_DB_UPDATE', '<i class="fas fa-arrow-alt-circle-right"></i>');
   define('BUTTON_SQL_UPDATE', '<i class="fas fa-list"></i>');
+  define('BUTTON_SQL_UPDATE_RETRY', 'Retry SQL statement');
   define('BUTTON_SQL_MANUELL', '<i class="fas fa-code"></i>');
   define('BUTTON_DB_BACKUP', '<i class="fas fa-database"></i>');
   define('BUTTON_DB_RESTORE', '<i class="fas fa-database"></i>');
@@ -66,6 +67,12 @@
   define('TEXT_UPDATE_CONFIG', 'Update configuration');
   define('TEXT_UPDATE_SYSTEM', 'System updates');
   define('TEXT_UPDATE_SYSTEM_SUCCESS', 'System updates executed successful');
+  define('TEXT_UPDATE_MODULE_SCHEMA_ERROR', 'The database update for %s failed. Check the module tables and run the system update again.');
+  define('TEXT_UPDATE_MODULE_SCHEMA_UNKNOWN', 'The installer skipped the schema update for %s because its registration is ambiguous. Check the module status and the installed module list. After correcting the registration, run the system update again.');
+  define('TEXT_UPDATE_REOPEN_SHOP', 'If the automatic update took an online shop offline, check that the update completed successfully before bringing the shop back online in the admin area.');
+  define('TEXT_UPDATE_SECURITY_SEQUENCE', 'Complete the SQL update, then run the system update and the database structure update. If the SQL update stopped, resume it in the same installer session. If the saved progress is unavailable and the failure occurred in update_3.3.0_to_3.3.1.sql after all earlier SQL files completed, sign in to the installer in a private browser window. Check the installer log and use Manual SQL input to run the remaining statements from that file, starting with the failed statement. Otherwise restore the backup through Database restore in the installer and restart the SQL update. If you restore outside the installer, start a new installer session before restarting the update. '.TEXT_UPDATE_REOPEN_SHOP);
+  define('TEXT_UPDATE_SECURITY_DATA_ERROR', 'The system update stopped. Check the existing data for %s and run this step again.');
+  define('TEXT_PAYMENT_INSTALL_ADMIN', 'Complete the shop update. Then check and install the payment module in the module administration.');
   define('TEXT_CHECK_UPDATE', 'Check Update');
   define('TEXT_DO_UPDATE', 'Update process');
   define('TEXT_DELETE_FILES', 'Delete obsolete files');
@@ -94,11 +101,13 @@
   define('TEXT_DB_CONVERT_DESC', 'You can convert your database here.<div class="errormessage">The content is not converted. Only the collation and character set of the tables are changed.</div>');
   define('TEXT_INFO_DO_CONVERT', 'The database is being converted!');
   define('TEXT_INFO_DO_CONVERT_OK', 'The database was converted successfully!');
+  define('TEXT_INFO_DO_CONVERT_STOPPED', 'The conversion was stopped: UTF-8 MB4 needs the InnoDB engine. Please go back and start the conversion again.');
 
   define('TEXT_DB_RESTORE', 'Database restore');
   define('TEXT_DB_RESTORE_DESC', 'You can restore your database from an existing backup here.');
   define('TEXT_INFO_DO_RESTORE', 'The database is being restored!');
   define('TEXT_INFO_DO_RESTORE_OK', 'The database was restored successfully!');
+  define('TEXT_DB_RESTORE_FILE_ERROR', 'The selected backup cannot be read. Nothing was restored.');
   
   define('TEXT_UPDATER_ORDER', 'Update steps');
   define('TEXT_DB_BACKUP_OPTIONS', 'Database options');
@@ -127,6 +136,7 @@
   define('TEXT_INFO_DO_BACKUP', 'The database is being backed up!');
   define('TEXT_INFO_WAIT', 'Please wait!');
   define('TEXT_INFO_FINISH', 'FINISH!');
+  define('TEXT_INFO_CONVERT', 'Tables converted: ');
   define('TEXT_INFO_UPDATE', 'Datasets updated: ');
   define('TEXT_INFO_RESTORE', 'Tables restored: ');
   define('TEXT_INFO_BACKUP', 'Tables backed up: ');
@@ -223,10 +233,17 @@
   define('ERROR_DATABASE_ENGINE_NOT_VALID', 'The specified database engine is not compatible with the character set!');
   define('ERROR_MODULES_PAYMENT', 'Unfortunately we could not find this type of payment...');
   define('ERROR_SQL_UPDATE_NO_FILE', 'Unfortunately we could not find any SQL update file...');
+  define('ERROR_SQL_UPDATE_FAILED', 'An SQL statement failed. Check the installer log at log/%s. '.TEXT_UPDATE_REOPEN_SHOP);
+  define('ERROR_SQL_UPDATE_QUEUE_WRITE', 'The SQL update queue could not be written. Check the permissions and available disk space in the installer update directory, then try again.');
+  define('ERROR_SQL_UPDATE_QUEUE_READ', 'The saved SQL update queue is missing or unreadable. Return to the installer overview for recovery. '.TEXT_UPDATE_SECURITY_SEQUENCE);
+  define('ERROR_SQL_UPDATE_DATABASE_VERSION', 'The installer could not read the database version. Check the database connection and error log, then try again.');
+  define('ERROR_SQL_UPDATE_DATABASE_CHANGED', 'The database version record changed outside this SQL update. The saved progress was discarded. If you restored a backup, start a new installer session and restart the SQL update. Otherwise use Database restore in the installer before restarting. '.TEXT_UPDATE_REOPEN_SHOP);
+  define('ERROR_SQL_UPDATE_DATABASE_UNKNOWN', 'The installer could not verify the database version after running an SQL statement. The SQL update stopped. '.TEXT_UPDATE_SECURITY_SEQUENCE);
   define('ERROR_FTP_LOGIN_NOT_POSSIBLE', 'FTP access data incorrect, host not available');
   define('ERROR_FTP_CHMOD_WAS_NOT_SUCCESSFUL', 'Changing the directory permissions was unsuccessful');
   define('ERROR_FILE_INTEGRITY', '%s Files have been changed compared to the original installation (e.g. module updates or bugfixes). You can download these files as a backup and continue the update.<br><br><b>ATTENTION:</b> During the update ALL changed files will be overwritten!');
   define('ERROR_CREATE_TMP_DIR', 'Could not create tmp directory');
+  define('ERROR_CREATE_UPDATE_STAGE', 'Could not create the temporary update directory "%s" in the shop directory. If it is left over from an earlier run, remove it only after confirming that no update is running.');
   define('ERROR_INVALID_UPDATE_DOWNLOAD', 'Update package could not be downloaded');
   define('ERROR_WRITE_CONFIGURE', 'The configure.php file could not be written.');
 
@@ -242,6 +259,8 @@
   define('ENTRY_POST_CODE_ERROR', 'Your postcode must consist of at least ' . ENTRY_POSTCODE_MIN_LENGTH . ' characters.');
   define('ENTRY_CITY_ERROR', 'City must consist of at least ' . ENTRY_CITY_MIN_LENGTH . ' characters.');
   define('ENTRY_PASSWORD_ERROR', 'Your password must consist of at least ' . ENTRY_PASSWORD_MIN_LENGTH . ' characters.');
+  define('ENTRY_PASSWORD_ERROR_MAX_LENGTH', 'Your password must not exceed %s characters.');
+  define('ENTRY_PASSWORD_ERROR_BCRYPT_LENGTH', 'Your password exceeds the 72-byte limit of bcrypt.');
   define('ENTRY_PASSWORD_ERROR_MIN_LOWER', 'Password must contain at least %s lowercase characters');
   define('ENTRY_PASSWORD_ERROR_MIN_UPPER', 'Password must contain at least %s uppercase characters');
   define('ENTRY_PASSWORD_ERROR_MIN_NUM', 'Password must contain at least %s numbers');

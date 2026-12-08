@@ -163,7 +163,7 @@ class HoodErrorView {
 		);
 		if (!empty($this->errorLog)) {
 			foreach ($this->errorLog as &$item) {
-				$additionalArray        = @unserialize($item['additionaldata']);
+				$additionalArray        = magnaSafeUnserialize($item['additionaldata']);
 				$item['additionaldata'] = $additionalArray['ErrorData'];
 			}
 		}
@@ -195,7 +195,7 @@ class HoodErrorView {
 			');
 			if ($o === false)
 				return;
-			$o = @unserialize($o);
+			$o = magnaSafeUnserialize($o);
 			if (!is_array($o)) {
 				$o = array();
 			}

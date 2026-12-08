@@ -10,6 +10,8 @@
    Released under the GNU General Public License
    ---------------------------------------------------------------------------------------*/
 
+  defined('_VALID_XTC') or die('Direct Access to this location is not allowed.');
+
 
   // DB Backup / Restore
   define('MAX_RELOADS', 100000000);
@@ -264,7 +266,7 @@
 
       $vers = xtc_db_get_client_info();
       if (substr($vers,0,1) > 4) {
-        xtc_db_query("SET SESSION sql_mode=''");
+        backup_restore_query("SET SESSION sql_mode=''", $restore, false, true);
       }
       
       if (isset($_POST['restore_file'])) {
@@ -277,10 +279,14 @@
       }
 
       if (isset($_POST['restore_type']) && $_POST['restore_type'] == 'all') {
-        $dir = dir(DIR_FS_BACKUP.$restore['restore_dir']);
+        // only the files of the backup folder itself, none that a link leads to elsewhere
+        $restore_folder = rtrim($restore['restore_dir'], '/');
+        $dir = (($restore_folder == '' || backup_entry_path($restore_folder) !== false) ? dir(DIR_FS_BACKUP.$restore['restore_dir']) : false);
         $restore['restore_tables'] = array();
-        while ($file = $dir->read()) {
-          if (is_file(DIR_FS_BACKUP.$restore['restore_dir'].$file)
+        while ($dir !== false && $file = $dir->read()) {
+          $entry_stat = backup_entry_stat($file, $restore_folder);
+          if ($entry_stat !== false
+              && $entry_stat['is_file']
               && strpos($file, 'schema.sql') === false
               )
           {
@@ -294,14 +300,12 @@
         $_GET['file'] = array_shift($restore['restore_tables']);
       }
 
-      $_GET['file'] = isset($_GET['file']) ? basename($_GET['file']) : '';
-      $_GET['file'] = preg_replace('/[^0-9a-zA-Z._-]/','',$_GET['file']);
+      $_GET['file'] = isset($_GET['file']) && is_string($_GET['file']) ? $_GET['file'] : '';
 
-      if (is_file($_GET['file'])) {
-        $restore['file'] =  $_GET['file'];
-      } else {
-        $restore['file'] = DIR_FS_BACKUP . $restore['restore_dir'] . $_GET['file'];
-      }
+      // the checked file of the backup folder, never a file of the same name elsewhere or of a shortened name
+      $restore_folder = rtrim($restore['restore_dir'], '/');
+      $restore_stat = backup_entry_stat($_GET['file'], $restore_folder);
+      $restore['file'] = (($restore_stat !== false && $restore_stat['is_file']) ? backup_entry_path($_GET['file'], $restore_folder) : '');
 
       $extension = substr($restore['file'], -3);
       if ($extension == '.gz') {
@@ -309,7 +313,7 @@
       } else {
         $protdatei = $restore['file'] . '.log';
       }
-      if (RESTORE_TEST && is_file($protdatei) ) {
+      if (RESTORE_TEST && $restore['file'] != '' && is_file($protdatei) ) {
         unlink ($protdatei);
       }
       $extension = substr($_GET['file'], -3);
@@ -337,6 +341,7 @@
       $restore['minspeed'] = 1;
       $restore['table_ready'] = 0;
       
+      $restore['admin_write_owner'] = (int)($_SESSION['customer_id'] ?? 0);
       $_SESSION['restore'] = isset($restore) ? $restore : '';
       break;
     
@@ -355,7 +360,7 @@
             
       // Disable Keys of actual table to speed up restoring
       if (isset($restore['tables_to_restore']) && is_array($restore['tables_to_restore']) && sizeof($restore['tables_to_restore']) == 0 && ($restore['actual_table'] > '' && $restore['actual_table'] != 'unbekannt')) {
-        xtc_db_query('/*!40000 ALTER TABLE `'.$restore['actual_table'].'` DISABLE KEYS */;');
+        backup_restore_query('/*!40000 ALTER TABLE `'.$restore['actual_table'].'` DISABLE KEYS */;', $restore, false, true);
       }
     
       $actual_table = '';
@@ -375,14 +380,7 @@
               xtc_db_set_charset('utf8');
               $sql_command = encode_utf8($sql_command, $encoding, true); 
             }
-            $res = xtc_db_query($sql_command);
-
-            if ($res === false) {
-              $meldung = ((defined('DB_MYSQL_TYPE') && DB_MYSQL_TYPE=='mysqli') ? xtc_db_error($query, mysqli_errno(${$link}), mysqli_error(${$link})) : xtc_db_error($query, mysql_errno(${$link}), mysql_error(${$link})));
-              if ($meldung != '') {
-                die($sql_command.' -> '.$meldung);
-              }
-            }
+            backup_restore_query($sql_command, $restore);
           } else {
             protokoll($sql_command);
           }
@@ -491,22 +489,32 @@
       $convert['offset'] = 0;
       $convert['table_ready'] = 0;
 
-      $convert['db_charset'] = $_POST['db_charset'];
+      $convert['db_charset'] = ((isset($_POST['db_charset']) && in_array($_POST['db_charset'], array('latin1', 'utf8', 'utf8mb4'), true)) ? $_POST['db_charset'] : '');
 
-      $collation = 'latin1_german1_ci';
+      $convert['db_collation'] = 'latin1_german1_ci';
       if ($convert['db_charset'] == 'utf8') {
         $convert['db_collation'] = 'utf8_german2_ci';
       }
       if ($convert['db_charset'] == 'utf8mb4') {
         $convert['db_collation'] = 'utf8mb4_german2_ci';
       }
-      $convert['db_engine'] = $_POST['db_engine'];
+      $convert['db_engine'] = ((isset($_POST['db_engine']) && in_array($_POST['db_engine'], array('MyISAM', 'InnoDB'), true)) ? $_POST['db_engine'] : '');
       
+      $convert['admin_write_owner'] = (int)($_SESSION['customer_id'] ?? 0);
       $_SESSION['convert'] = isset($convert) ? $convert : '';
       break;
 
     case 'convertdb':
       if ($convert['num_tables'] > 0) {
+        if (!isset($convert['db_charset'], $convert['db_engine'])
+            || !in_array($convert['db_charset'], array('latin1', 'utf8', 'utf8mb4'), true)
+            || !in_array($convert['db_engine'], array('MyISAM', 'InnoDB'), true)
+            || ($convert['db_charset'] == 'utf8mb4' && $convert['db_engine'] != 'InnoDB'))
+        {
+          unset($_SESSION['convert']);
+          echo json_encode(array('error' => (defined('TEXT_INFO_DO_CONVERT_STOPPED') ? TEXT_INFO_DO_CONVERT_STOPPED : 'Choose a supported character set and database engine. UTF-8 MB4 needs InnoDB.')));
+          exit();
+        }
         $info_text = TEXT_INFO_DO_CONVERT;
         xtc_set_time_limit(0);
         $nr = $convert['nr'];

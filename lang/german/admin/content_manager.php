@@ -107,3 +107,6 @@
   defined('TEXT_CHARACTERS') OR define('TEXT_CHARACTERS','Zeichen');
   define('TEXT_KEEP_FILENAME', 'Dateiname beibehalten:');
   define('TEXT_CONTENT_HELP', 'Um einen neuen Anhang zu erstellen, verwenden Sie die Suche');
+
+define('ERROR_CONTENT_FILE', 'Fehler: Die Datei %s kann hier nicht zugeordnet werden. Die bisherige Zuordnung bleibt erhalten.');
+define('WARNING_CONTENT_FILE', 'Hinweis: Der Shop verwendet die zugeordnete Datei %s nicht. Die Zuordnung bleibt erhalten.');

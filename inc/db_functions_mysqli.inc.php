@@ -97,7 +97,7 @@
   }
 
 
-  function xtc_db_connect($server=DB_SERVER, $username=DB_SERVER_USERNAME, $password=DB_SERVER_PASSWORD, $database=DB_DATABASE, $link='db_link') {
+  function xtc_db_connect($server=DB_SERVER, $username=DB_SERVER_USERNAME, $password=DB_SERVER_PASSWORD, $database=DB_DATABASE, $link='db_link', $persistent=null) {
     global ${$link};
 
     if (!function_exists('mysqli_connect')) {
@@ -109,7 +109,7 @@
     
     try {
       $socket = explode(':', $server);
-      if (USE_PCONNECT == 'true') {
+      if (($persistent === null) ? (USE_PCONNECT == 'true') : ($persistent === true)) {
         ${$link} = mysqli_connect('p:'.$socket[0], $username, $password, NULL, ((isset($socket[1]) && $socket[1] != '') ? $socket[1] : NULL), ((isset($socket[2]) && $socket[2] != '') ? $socket[2] : NULL));
       } else {
         ${$link} = mysqli_connect($socket[0], $username, $password, NULL, ((isset($socket[1]) && $socket[1] != '') ? $socket[1] : NULL), ((isset($socket[2]) && $socket[2] != '') ? $socket[2] : NULL));
@@ -175,8 +175,9 @@
     // Send an email to the shop owner if a sql error occurs
     if (defined('EMAIL_SQL_ERRORS') && EMAIL_SQL_ERRORS == 'true') {
       require_once (DIR_FS_INC.'xtc_php_mail.inc.php');
+      require_once (DIR_FS_INC.'html_encoding.php');
       $subject = 'DATA BASE ERROR AT - ' . STORE_NAME;
-      $message = '<b style="color:#ff0000;">' . $errno . ' - ' . $error . '<br><br>' . $query . '<br><br>Request URL: ' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'].'<br><br><small style="color:#ff0000">[XT SQL Error]</small></b>';
+      $message = '<b style="color:#ff0000;">' . $errno . ' - ' . encode_htmlspecialchars(xtc_db_mask_error($error), ENT_NOQUOTES) . '<br><br>' . encode_htmlspecialchars(xtc_db_mask_values($query), ENT_NOQUOTES) . '<br><br>Request URL: ' . encode_htmlspecialchars(xtc_db_diagnostic_mail_url(), ENT_NOQUOTES).'<br><br><small style="color:#ff0000">[XT SQL Error]</small></b>';
       xtc_php_mail(STORE_OWNER_EMAIL_ADDRESS, 
                    STORE_OWNER, 
                    STORE_OWNER_EMAIL_ADDRESS, 
@@ -191,7 +192,7 @@
                    $message);
     }
     
-    trigger_error($errno.' - '.$error.'<br/><br/>'.$query, E_USER_WARNING);
+    trigger_error($errno.' - '.xtc_db_mask_error($error).'<br/><br/>'.xtc_db_mask_values($query), E_USER_WARNING);
   }
 
 
@@ -234,7 +235,7 @@
   }
 
 
-  function xtc_db_query($query, $link='db_link') {
+  function xtc_db_query($query, $link='db_link', &$query_info = null) {
     global ${$link};
 
     if (defined('STORE_DB_TRANSACTIONS') && STORE_DB_TRANSACTIONS == 'true') {    
@@ -253,8 +254,16 @@
     try {
       $result = mysqli_query(${$link}, $query);
     } catch (Exception $ex) {
+      $query_info = array('success' => false, 'affected_rows' => -1, 'insert_id' => 0);
       xtc_db_error($query, mysqli_errno(${$link}), mysqli_error(${$link}));
       return false;
+    }
+    $xtc_query_info = null;
+    if (func_num_args() > 2) {
+      $xtc_query_info = ($result === false) ? array('success' => false, 'affected_rows' => -1, 'insert_id' => 0) : array(
+        'success' => true, 'affected_rows' => mysqli_affected_rows(${$link}),
+        'insert_id' => mysqli_insert_id(${$link})
+      );
     }
     
     if (defined('STORE_DB_TRANSACTIONS') && STORE_DB_TRANSACTIONS == 'true') {
@@ -271,6 +280,10 @@
       
       require_once(DIR_FS_INC.'auto_include.inc.php');
       foreach(auto_include(DIR_FS_CATALOG.'includes/extra/db_query/','php') as $file) require ($file);
+    }
+
+    if ($xtc_query_info !== null) {
+      $query_info = $xtc_query_info;
     }
 
     return $result;

@@ -51,3 +51,13 @@ $value_limits['META_DESCRIPTION_LENGTH'] = array('min' => 0);
 $value_limits['META_KEYWORDS_NUMBER'] = array('min' => 0);
 
 $value_limits['ENTRY_STATE_MIN_LENGTH'] = array('min' => 0, 'max' => 0);
+
+require_once (DIR_FS_INC.'xtc_password_limits.inc.php');
+$value_limits['ENTRY_PASSWORD_MIN_LENGTH'] = array(
+  'min' => 1,
+  'max' => (xtc_password_maximum() > 0 ? xtc_password_maximum() : 4096),
+);
+$value_limits['ENTRY_PASSWORD_MAX_LENGTH'] = array(
+  'min' => 0,
+  'max' => (xtc_password_uses_raw_bcrypt() ? 72 : 4096),
+);

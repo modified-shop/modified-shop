@@ -35,7 +35,9 @@
       type: ajax_type,
       timeout: 300000, //Set a timeout (in milliseconds) for the request. 
       dataType: 'json',
-      data : dataStr,
+      data: dataStr + '&admin_write_token=' + <?php echo json_encode(admin_action_token()); ?><?php if (defined('CSRF_TOKEN_SYSTEM') && CSRF_TOKEN_SYSTEM == 'true' && isset($_SESSION['CSRFName'], $_SESSION['CSRFToken'])) {
+        echo ' + ' . json_encode('&'.rawurlencode($_SESSION['CSRFName']).'='.rawurlencode($_SESSION['CSRFToken']));
+      } ?>,
       error: function(xhr, status, error) {
         alert(xhr.responseText);
       },

@@ -84,26 +84,26 @@ if (isset($order) && is_object($order)) {
               </dl>
               <dl class="pp_transaction">
                 <dt><?php echo TEXT_PAYPAL_TRANSACTION_METHOD; ?></dt>
-                <dd><?php echo $admin_info_data['payment_method']; ?></dd>
+                <dd><?php echo encode_htmlspecialchars((string)($admin_info_data['payment_method']), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)); ?></dd>
               </dl>
               <dl class="pp_transaction">
                 <dt><?php echo TEXT_PAYPAL_TRANSACTION_ACCOUNT_OWNER; ?></dt>
-                <dd><?php echo $paypal->decode_utf8($admin_info_data['address']['name']); ?></dd>
+                <dd><?php echo encode_htmlspecialchars((string)($paypal->decode_utf8($admin_info_data['address']['name'])), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)); ?></dd>
               </dl>
               <dl class="pp_transaction">
                 <dt><?php echo TEXT_PAYPAL_TRANSACTION_EMAIL; ?></dt>
-                <dd><?php echo $admin_info_data['email_address']; ?></dd>
+                <dd><?php echo encode_htmlspecialchars((string)($admin_info_data['email_address']), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)); ?></dd>
               </dl>
               <?php if ($admin_info_data['account_status'] != '') { ?>
               <dl class="pp_transaction">
                 <dt><?php echo TEXT_PAYPAL_TRANSACTION_ACCOUNT_STATE; ?></dt>
-                <dd><?php echo $admin_info_data['account_status']; ?></dd>
+                <dd><?php echo encode_htmlspecialchars((string)($admin_info_data['account_status']), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)); ?></dd>
               </dl>
               <?php } ?>
               <?php if ($admin_info_data['intent'] != '') { ?>
               <dl class="pp_transaction">
                 <dt><?php echo TEXT_PAYPAL_TRANSACTION_INTENT; ?></dt>
-                <dd><?php echo $admin_info_data['intent']; ?></dd>
+                <dd><?php echo encode_htmlspecialchars((string)($admin_info_data['intent']), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)); ?></dd>
               </dl>
               <?php } ?>
               <?php if ($admin_info_data['total'] > 0) { ?>
@@ -114,11 +114,11 @@ if (isset($order) && is_object($order)) {
               <?php } ?>
               <dl class="pp_transaction">
                 <dt><?php echo TEXT_PAYPAL_TRANSACTION_STATE; ?></dt>
-                <dd><?php echo $admin_info_data['state']; ?></dd>
+                <dd><?php echo encode_htmlspecialchars((string)($admin_info_data['state']), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)); ?></dd>
               </dl>
               <dl class="pp_transaction">
                 <dt><?php echo TEXT_PAYPAL_TRANSACTION_STATE; ?></dt>
-                <dd><?php echo $admin_info_data['state']; ?></dd>
+                <dd><?php echo encode_htmlspecialchars((string)($admin_info_data['state']), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)); ?></dd>
               </dl>
               <dl class="pp_transaction">
                 <dt><?php echo TEXT_PAYPAL_TRANSACTION_ACTION; ?></dt>
@@ -150,15 +150,15 @@ if (isset($order) && is_object($order)) {
                 </dl>
                 <dl class="pp_transaction">
                   <dt><?php echo TEXT_PAYPAL_BILLING_CYCLES_COMPLETED; ?></dt>
-                  <dd><?php echo $admin_info_data['billing']['cycle_executions']['cycles_completed']; ?></dd>
+                  <dd><?php echo encode_htmlspecialchars((string)($admin_info_data['billing']['cycle_executions']['cycles_completed']), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)); ?></dd>
                 </dl>
                 <dl class="pp_transaction">
                   <dt><?php echo TEXT_PAYPAL_BILLING_CYCLES_REMAINING; ?></dt>
-                  <dd><?php echo $admin_info_data['billing']['cycle_executions']['cycles_remaining']; ?></dd>
+                  <dd><?php echo encode_htmlspecialchars((string)($admin_info_data['billing']['cycle_executions']['cycles_remaining']), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)); ?></dd>
                 </dl>
                 <dl class="pp_transaction">
                   <dt><?php echo TEXT_PAYPAL_BILLING_CYCLES_TOTAL; ?></dt>
-                  <dd><?php echo $admin_info_data['billing']['cycle_executions']['total_cycles']; ?></dd>
+                  <dd><?php echo encode_htmlspecialchars((string)($admin_info_data['billing']['cycle_executions']['total_cycles']), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)); ?></dd>
                 </dl>
                 <dl class="pp_transaction">
                   <dt><?php echo TEXT_PAYPAL_BILLING_TIME_NEXT; ?></dt>
@@ -170,7 +170,7 @@ if (isset($order) && is_object($order)) {
                 </dl>
                 <dl class="pp_transaction">
                   <dt><?php echo TEXT_PAYPAL_BILLING_FAILED; ?></dt>
-                  <dd><?php echo $admin_info_data['billing']['failed_payments_count']; ?></dd>
+                  <dd><?php echo encode_htmlspecialchars((string)($admin_info_data['billing']['failed_payments_count']), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)); ?></dd>
                 </dl>
               </div>
               <div style="clear:both;"></div>
@@ -201,7 +201,7 @@ if (isset($order) && is_object($order)) {
                   ?>
                   <div class="pp_txstatus">
                     <div class="pp_txstatus_received pp_received_icon">
-                      <?php echo xtc_datetime_short($admin_info_data['transactions'][$t]['relatedResource'][$i]['date']) . ' ' . $admin_info_data['transactions'][$t]['relatedResource'][$i]['type']; ?>
+                      <?php echo xtc_datetime_short($admin_info_data['transactions'][$t]['relatedResource'][$i]['date']) . ' ' . encode_htmlspecialchars((string)$admin_info_data['transactions'][$t]['relatedResource'][$i]['type'], ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)); ?>
                     </div>
                     <div class="pp_txstatus_data">
                       <?php
@@ -209,7 +209,7 @@ if (isset($order) && is_object($order)) {
                       ?>
                         <dl class="pp_txstatus_data_list">
                           <dt><?php echo TEXT_PAYPAL_TRANSACTIONS_PAYMENT; ?></dt>
-                          <dd><?php echo $admin_info_data['transactions'][$t]['relatedResource'][$i]['payment']; ?></dd>
+                          <dd><?php echo encode_htmlspecialchars((string)($admin_info_data['transactions'][$t]['relatedResource'][$i]['payment']), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)); ?></dd>
                         </dl>
                       <?php
                       }
@@ -217,14 +217,14 @@ if (isset($order) && is_object($order)) {
                       ?>
                         <dl class="pp_txstatus_data_list">
                           <dt><?php echo TEXT_PAYPAL_TRANSACTIONS_REASON; ?></dt>
-                          <dd><?php echo $admin_info_data['transactions'][$t]['relatedResource'][$i]['reason']; ?></dd>
+                          <dd><?php echo encode_htmlspecialchars((string)($admin_info_data['transactions'][$t]['relatedResource'][$i]['reason']), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)); ?></dd>
                         </dl>
                       <?php
                       }
                       ?>
                       <dl class="pp_txstatus_data_list">
                         <dt><?php echo TEXT_PAYPAL_TRANSACTIONS_STATE; ?></dt>
-                        <dd><?php echo $admin_info_data['transactions'][$t]['relatedResource'][$i]['state']; ?></dd>
+                        <dd><?php echo encode_htmlspecialchars((string)($admin_info_data['transactions'][$t]['relatedResource'][$i]['state']), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)); ?></dd>
                       </dl>
                       <dl class="pp_txstatus_data_list">
                         <dt><?php echo TEXT_PAYPAL_TRANSACTIONS_TOTAL; ?></dt>
@@ -242,7 +242,7 @@ if (isset($order) && is_object($order)) {
                       ?>
                       <dl class="pp_txstatus_data_list">
                         <dt><?php echo TEXT_PAYPAL_TRANSACTIONS_ID; ?></dt>
-                        <dd><?php echo $admin_info_data['transactions'][$t]['relatedResource'][$i]['id']; ?></dd>
+                        <dd><?php echo encode_htmlspecialchars((string)($admin_info_data['transactions'][$t]['relatedResource'][$i]['id']), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)); ?></dd>
                       </dl>
                     </div>
                   </div>
@@ -354,16 +354,16 @@ if (isset($order) && is_object($order)) {
               <?php if (isset($admin_info_data->payer)) { ?>
               <dl class="pp_transaction">
                 <dt><?php echo TEXT_PAYPAL_TRANSACTION_ACCOUNT_OWNER; ?></dt>
-                <dd><?php echo $paypal->decode_utf8($admin_info_data->payer->name->given_name).' '.$paypal->decode_utf8($admin_info_data->payer->name->surname); ?></dd>
+                <dd><?php echo encode_htmlspecialchars((string)($paypal->decode_utf8($admin_info_data->payer->name->given_name).' '.$paypal->decode_utf8($admin_info_data->payer->name->surname)), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)); ?></dd>
               </dl>
               <dl class="pp_transaction">
                 <dt><?php echo TEXT_PAYPAL_TRANSACTION_EMAIL; ?></dt>
-                <dd><?php echo $admin_info_data->payer->email_address; ?></dd>
+                <dd><?php echo encode_htmlspecialchars((string)($admin_info_data->payer->email_address), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)); ?></dd>
               </dl>
               <?php } ?>
               <dl class="pp_transaction">
                 <dt><?php echo TEXT_PAYPAL_TRANSACTION_INTENT; ?></dt>
-                <dd><?php echo $admin_info_data->intent; ?></dd>
+                <dd><?php echo encode_htmlspecialchars((string)($admin_info_data->intent), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)); ?></dd>
               </dl>
               <dl class="pp_transaction">
                 <dt><?php echo TEXT_PAYPAL_TRANSACTIONS_TOTAL; ?></dt>
@@ -371,11 +371,11 @@ if (isset($order) && is_object($order)) {
               </dl>
               <dl class="pp_transaction">
                 <dt><?php echo TEXT_PAYPAL_TRANSACTION_STATE; ?></dt>
-                <dd><?php echo $admin_info_data->status; ?></dd>
+                <dd><?php echo encode_htmlspecialchars((string)($admin_info_data->status), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)); ?></dd>
               </dl>
               <dl class="pp_transaction">
                 <dt><?php echo TEXT_PAYPAL_TRANSACTION_ID; ?></dt>
-                <dd><?php echo $admin_info_data->id; ?></dd>
+                <dd><?php echo encode_htmlspecialchars((string)($admin_info_data->id), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)); ?></dd>
               </dl>
               <dl class="pp_transaction">
                 <dt><?php echo TEXT_PAYPAL_TRANSACTION_ACTION; ?></dt>
@@ -428,7 +428,7 @@ if (isset($order) && is_object($order)) {
                     ?>
                     <div class="pp_txstatus">
                       <div class="pp_txstatus_received pp_received_icon">
-                        <?php echo xtc_datetime_short($payment[$p]->create_time) . ' ' . $type; ?>
+                        <?php echo xtc_datetime_short($payment[$p]->create_time) . ' ' . encode_htmlspecialchars((string)$type, ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)); ?>
                       </div>
                       <div class="pp_txstatus_data">
                         <?php
@@ -436,14 +436,14 @@ if (isset($order) && is_object($order)) {
                         ?>
                           <dl class="pp_txstatus_data_list">
                             <dt><?php echo TEXT_PAYPAL_TRANSACTIONS_REASON; ?></dt>
-                            <dd><?php echo $payment[$p]->status_details->reason; ?></dd>
+                            <dd><?php echo encode_htmlspecialchars((string)($payment[$p]->status_details->reason), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)); ?></dd>
                           </dl>
                         <?php
                         }
                         ?>
                         <dl class="pp_txstatus_data_list">
                           <dt><?php echo TEXT_PAYPAL_TRANSACTIONS_STATE; ?></dt>
-                          <dd><?php echo $payment[$p]->status; ?></dd>
+                          <dd><?php echo encode_htmlspecialchars((string)($payment[$p]->status), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)); ?></dd>
                         </dl>
                         <dl class="pp_txstatus_data_list">
                           <dt><?php echo TEXT_PAYPAL_TRANSACTIONS_TOTAL; ?></dt>
@@ -469,7 +469,7 @@ if (isset($order) && is_object($order)) {
                         ?>
                         <dl class="pp_txstatus_data_list">
                           <dt><?php echo TEXT_PAYPAL_TRANSACTIONS_ID; ?></dt>
-                          <dd><?php echo $payment[$p]->id; ?></dd>
+                          <dd><?php echo encode_htmlspecialchars((string)($payment[$p]->id), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)); ?></dd>
                         </dl>
                       </div>
                     </div>
@@ -578,7 +578,7 @@ if (isset($order) && is_object($order)) {
               </dl>
               <dl class="pp_transaction">
                 <dt><?php echo TEXT_PAYPAL_INSTRUCTIONS_REFERENCE; ?></dt>
-                <dd><?php echo $instructions['reference']; ?></dd>
+                <dd><?php echo encode_htmlspecialchars((string)($instructions['reference']), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)); ?></dd>
               </dl>
               <dl class="pp_transaction">
                 <dt><?php echo TEXT_PAYPAL_INSTRUCTIONS_PAYDATE; ?></dt>
@@ -586,19 +586,19 @@ if (isset($order) && is_object($order)) {
               </dl>
               <dl class="pp_transaction">
                 <dt><?php echo TEXT_PAYPAL_INSTRUCTIONS_ACCOUNT; ?></dt>
-                <dd><?php echo $instructions['name']; ?></dd>
+                <dd><?php echo encode_htmlspecialchars((string)($instructions['name']), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)); ?></dd>
               </dl>
               <dl class="pp_transaction">
                 <dt><?php echo TEXT_PAYPAL_INSTRUCTIONS_HOLDER; ?></dt>
-                <dd><?php echo $instructions['holder']; ?></dd>
+                <dd><?php echo encode_htmlspecialchars((string)($instructions['holder']), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)); ?></dd>
               </dl>
               <dl class="pp_transaction">
                 <dt><?php echo TEXT_PAYPAL_INSTRUCTIONS_IBAN; ?></dt>
-                <dd><?php echo $instructions['iban']; ?></dd>
+                <dd><?php echo encode_htmlspecialchars((string)($instructions['iban']), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)); ?></dd>
               </dl>
               <dl class="pp_transaction">
                 <dt><?php echo TEXT_PAYPAL_INSTRUCTIONS_BIC; ?></dt>
-                <dd><?php echo $instructions['bic']; ?></dd>
+                <dd><?php echo encode_htmlspecialchars((string)($instructions['bic']), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)); ?></dd>
               </dl>
             </div>
             <?php
@@ -662,22 +662,22 @@ if (isset($order) && is_object($order)) {
                     ?>
                     <div class="pp_txstatus">
                       <div class="pp_txstatus_received pp_received_icon">
-                        <?php echo xtc_datetime_short($tracker['date_added']) . ' ' . $tracker['tracking_number']; ?>
+                        <?php echo xtc_datetime_short($tracker['date_added']) . ' ' . encode_htmlspecialchars((string)$tracker['tracking_number'], ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)); ?>
                       </div>
                       <div class="pp_txstatus_data">
                         <?php if (isset($tracker['status'])) { ?>
                         <dl class="pp_txstatus_data_list">
                           <dt><?php echo TEXT_PAYPAL_TRACKING_STATE; ?></dt>
-                          <dd><?php echo $tracker['status']; ?></dd>
+                          <dd><?php echo encode_htmlspecialchars((string)($tracker['status']), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)); ?></dd>
                         </dl>
                         <?php } ?>
                         <dl class="pp_txstatus_data_list">
                           <dt><?php echo TEXT_PAYPAL_TRACKING_CARRIER; ?></dt>
-                          <dd><?php echo $tracker['carrier']; ?></dd>
+                          <dd><?php echo encode_htmlspecialchars((string)($tracker['carrier']), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)); ?></dd>
                         </dl>
                         <dl class="pp_txstatus_data_list">
                           <dt><?php echo TEXT_PAYPAL_TRACKING_ID; ?></dt>
-                          <dd><?php echo (($tracker['trackers_id'] != '') ? $tracker['trackers_id'] : $tracker['transaction_id']); ?></dd>
+                          <dd><?php echo encode_htmlspecialchars((string)((($tracker['trackers_id'] != '') ? $tracker['trackers_id'] : $tracker['transaction_id'])), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)); ?></dd>
                         </dl>
                         <dl class="pp_txstatus_data_list">
                           <dt><?php echo TEXT_PAYPAL_TRACKING_ACTION; ?></dt>
@@ -705,7 +705,7 @@ if (isset($order) && is_object($order)) {
                  foreach ($tracking_array as $tracking) {
                     echo '<div class="tracking_row">';
                     echo '<label for="track_'.$tracking['tracking_id'].'" style="width:100%">';
-                    echo xtc_datetime_short($tracking['date_added']) . ' ' . $tracking['parcel_id'] . xtc_draw_radio_field('tracking', $tracking['tracking_id'], ($i == 0) , 'style="float:right;" id="track_'.$tracking['tracking_id'].'"');
+                    echo xtc_datetime_short($tracking['date_added']) . ' ' . encode_htmlspecialchars((string)($tracking['parcel_id']), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)) . xtc_draw_radio_field('tracking', $tracking['tracking_id'], ($i == 0) , 'style="float:right;" id="track_'.$tracking['tracking_id'].'"');
                     echo '</label>';     
                     echo '</div>';               
             

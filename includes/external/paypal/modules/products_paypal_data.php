@@ -93,7 +93,7 @@ if (isset($_GET['pID']) && $_GET['pID'] != '') {
                 ?>
                 <div class="pp_txstatus">
                   <div class="pp_txstatus_received pp_received_icon">
-                    <?php echo $plan->getName().xtc_draw_hidden_field('paypal_plan_id', $plan->getId(), 'data-id="pp-'.$cnt.'"'); ?>
+                    <?php echo htmlspecialchars((string)($plan->getName()), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0), 'UTF-8').xtc_draw_hidden_field('paypal_plan_id', $plan->getId(), 'data-id="pp-'.$cnt.'"'); ?>
                   </div>
                   <div class="pp_txstatus_data">
                     <table class="tableInput border0">
@@ -103,7 +103,7 @@ if (isset($_GET['pID']) && $_GET['pID'] != '') {
                       </tr>
                       <tr>
                         <td><span class="main"><?php echo TEXT_PAYPAL_PLAN_NAME; ?></span></td>
-                        <td><span class="main"><?php echo $detail->getName(); ?></span></td>
+                        <td><span class="main"><?php echo htmlspecialchars((string)($detail->getName()), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0), 'UTF-8'); ?></span></td>
                       </tr>
                       <tr>
                         <td><span class="main"><?php echo TEXT_PAYPAL_PLAN_INTERVAL; ?></span></td>

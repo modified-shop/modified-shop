@@ -324,7 +324,7 @@ class ReactHelper {
         if (empty($data) && !empty($row['data'])) {
             // OLD FORMAT: data column contains base64 + serialized full prepare data
             // We need to extract ShopVariation from it
-            $oldData = @unserialize(@base64_decode($row['data']));
+            $oldData = magnaSafeUnserialize(@base64_decode($row['data']));
             if (is_array($oldData) && isset($oldData['ShopVariation'])) {
                 // ShopVariation is already JSON encoded
                 $data = $oldData['ShopVariation'];
@@ -525,7 +525,7 @@ class ReactHelper {
 
         $existingCategoryData = null;
         if (!empty($existingRow) && !empty($existingRow['category'])) {
-            $existingCategoryData = @unserialize(@base64_decode($existingRow['category']));
+            $existingCategoryData = magnaSafeUnserialize(@base64_decode($existingRow['category']));
         }
 
         $c = array(
@@ -579,7 +579,7 @@ class ReactHelper {
 
             $dataArray = array();
             if (!empty($existingDataRow['data'])) {
-                $dataArray = @unserialize(@base64_decode($existingDataRow['data']));
+                $dataArray = magnaSafeUnserialize(@base64_decode($existingDataRow['data']));
                 if (!is_array($dataArray)) {
                     $dataArray = array();
                 }
@@ -933,7 +933,7 @@ class ReactHelper {
         // Decode existing category data (base64 + serialized)
         $categoryData = array();
         if (!empty($existing['category'])) {
-            $categoryData = @unserialize(base64_decode($existing['category']));
+            $categoryData = magnaSafeUnserialize(base64_decode($existing['category']));
             if (!is_array($categoryData)) {
                 $categoryData = array();
             }
@@ -942,7 +942,7 @@ class ReactHelper {
         // Decode existing data column (base64 + serialized)
         $dataColumn = array();
         if (!empty($existing['data'])) {
-            $dataColumn = @unserialize(base64_decode($existing['data']));
+            $dataColumn = magnaSafeUnserialize(base64_decode($existing['data']));
             if (!is_array($dataColumn)) {
                 $dataColumn = array();
             }

@@ -23,6 +23,7 @@ use PayPal\Api\InputFields;
 
 
 class PayPalCommon extends PayPalAuth {
+  var $session_renewed = false;
 
   var $details;
   var $amount;
@@ -117,32 +118,23 @@ class PayPalCommon extends PayPalAuth {
 
   function get_config($config_key, $cache = true) {
     static $config_array;
-    
+
     if (!is_array($config_array)) {
       $config_array = array();
     }
-    
+
+    // no sql cache: a saved value applies at once and the secret stays out of the cache directory
     if (!isset($config_array[$config_key]) || $cache === false) {
       $config_array[$config_key] = '';
-      if ($cache === false) {
-        $config_query = xtc_db_query("SELECT config_value 
-                                        FROM ".TABLE_PAYPAL_CONFIG." 
-                                       WHERE config_key = '".xtc_db_input($config_key)."'");
-        if (xtc_db_num_rows($config_query) > 0) {
-          $config = xtc_db_fetch_array($config_query);
-          $config_array[$config_key] = $config['config_value'];
-        }
-      } else {
-        $config_query = xtDBquery("SELECT config_value 
-                                     FROM ".TABLE_PAYPAL_CONFIG." 
-                                    WHERE config_key = '".xtc_db_input($config_key)."'");
-        if (xtc_db_num_rows($config_query, true) > 0) {
-          $config = xtc_db_fetch_array($config_query, true);
-          $config_array[$config_key] = $config['config_value'];
-        }
+      $config_query = xtc_db_query("SELECT config_value
+                                      FROM ".TABLE_PAYPAL_CONFIG."
+                                     WHERE config_key = '".xtc_db_input($config_key)."'");
+      if (xtc_db_num_rows($config_query) > 0) {
+        $config = xtc_db_fetch_array($config_query);
+        $config_array[$config_key] = $config['config_value'];
       }
     }
-    
+
     return $config_array[$config_key];
   }
 
@@ -435,7 +427,7 @@ class PayPalCommon extends PayPalAuth {
   }
 
 
-  function login_customer($customer, $customer_id = '') {
+  function login_customer($customer, $customer_id = '', $force_guest = false) {
     global $econda, $messageStack;
     
     // include needed function
@@ -452,10 +444,13 @@ class PayPalCommon extends PayPalAuth {
                                             FROM ".TABLE_CUSTOMERS." 
                                                  ".$where);
     if (xtc_db_num_rows($check_customer_query) < 1) {
+      if ($force_guest) {
+        return false;
+      }
       $this->create_account($customer);
     } else {
-      if (SESSION_RECREATE == 'True') {
-        xtc_session_recreate();
+      if ($this->session_renewed !== true && !xtc_session_renew()) {
+        $this->sessionRenewalError();
       }
       $check_customer = xtc_db_fetch_array($check_customer_query);
  
@@ -464,10 +459,12 @@ class PayPalCommon extends PayPalAuth {
       if (isset($check_customer['customers_password_time'])) {
         $_SESSION['customer_time'] = $check_customer['customers_password_time'];
         if ($_SESSION['customer_time'] == 0) {
-          $_SESSION['customer_time'] = time();
-          xtc_db_query("UPDATE ".TABLE_CUSTOMERS."
-                           SET customers_password_time = '".(int)$_SESSION['customer_time']."'
-                         WHERE customers_id = '".(int)$_SESSION['customer_id']."' ");
+          require_once (DIR_FS_INC.'xtc_password_time_update.inc.php');
+          $_SESSION['customer_time'] = xtc_password_time_update($_SESSION['customer_id'], array(), 'customers_password_time = 0');
+          if ($_SESSION['customer_time'] === false) {
+            xtc_session_destroy();
+            xtc_redirect(xtc_href_link(FILENAME_LOGIN, 'action=relogin', 'SSL'));
+          }
         }
       }
       
@@ -514,7 +511,23 @@ class PayPalCommon extends PayPalAuth {
   }
   
   
-  function create_account($customer) {
+  function sessionRenewalError() {
+    global $messageStack;
+    if (isset($messageStack) && is_object($messageStack)) {
+      $messageStack->add_session('info_message_3', xtc_session_renew_error());
+    }
+    xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, '', 'NONSSL'));
+    exit;
+  }
+
+  function create_account($customer, $force_guest = false) {
+    // Account creation calls login_customer() again in this same request.
+    if ($this->session_renewed !== true) {
+      if (!xtc_session_renew()) {
+        $this->sessionRenewalError();
+      }
+      $this->session_renewed = true;
+    }
         
     // include needed function
     require_once (DIR_FS_INC.'xtc_encrypt_password.inc.php');
@@ -537,7 +550,7 @@ class PayPalCommon extends PayPalAuth {
       'account_type' => '1',
     );
 
-    if (ACCOUNT_OPTIONS == 'account') {
+    if (!$force_guest && ACCOUNT_OPTIONS == 'account') {
       $sql_data_array['account_type'] = '0';
       $sql_data_array['customers_cid'] = generate_customers_cid(true);
       $sql_data_array['customers_status'] = DEFAULT_CUSTOMERS_STATUS_ID;
@@ -556,9 +569,12 @@ class PayPalCommon extends PayPalAuth {
       }    
     }
     
-    xtc_db_perform(TABLE_CUSTOMERS, $sql_data_array);
+    $customer_created = xtc_db_perform(TABLE_CUSTOMERS, $sql_data_array);
 
     $customer_id = xtc_db_insert_id();
+    if ($force_guest && ($customer_created === false || (int)$customer_id < 1)) {
+      return false;
+    }
     
     $data = $customer['customers'];
     $data['gender'] = $customer['info']['gender'];
@@ -578,7 +594,7 @@ class PayPalCommon extends PayPalAuth {
     xtc_db_perform(TABLE_CUSTOMERS_INFO, $sql_data_array);
         
     // login
-    $this->login_customer($customer, $customer_id);
+    $this->login_customer($customer, $customer_id, $force_guest);
   }
 
 

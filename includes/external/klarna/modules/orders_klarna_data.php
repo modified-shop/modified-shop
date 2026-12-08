@@ -41,19 +41,19 @@ if (isset($order) && is_object($order)) {
               <div class="pp_boxheading"><?php echo TEXT_KLARNA_TRANSACTION; ?></div>
               <dl class="pp_transaction">
                 <dt><?php echo TEXT_KLARNA_TRANSACTION_METHOD; ?></dt>
-                <dd><?php echo $admin_info_array['initial_payment_method']['description']; ?></dd>
+                <dd><?php echo htmlspecialchars((string)($admin_info_array['initial_payment_method']['description']), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0), 'UTF-8'); ?></dd>
               </dl>
               <dl class="pp_transaction">
                 <dt><?php echo TEXT_KLARNA_TRANSACTION_REFERENCE; ?></dt>
-                <dd><?php echo $admin_info_array['klarna_reference']; ?></dd>
+                <dd><?php echo htmlspecialchars((string)($admin_info_array['klarna_reference']), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0), 'UTF-8'); ?></dd>
               </dl>
               <dl class="pp_transaction">
                 <dt><?php echo TEXT_KLARNA_TRANSACTION_STATUS; ?></dt>
-                <dd><?php echo $admin_info_array['status']; ?></dd>
+                <dd><?php echo htmlspecialchars((string)($admin_info_array['status']), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0), 'UTF-8'); ?></dd>
               </dl>
               <dl class="pp_transaction">
                 <dt><?php echo TEXT_KLARNA_TRANSACTION_FRAUD_STATUS; ?></dt>
-                <dd><?php echo $admin_info_array['fraud_status']; ?></dd>
+                <dd><?php echo htmlspecialchars((string)($admin_info_array['fraud_status']), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0), 'UTF-8'); ?></dd>
               </dl>
               <dl class="pp_transaction">
                 <dt><?php echo TEXT_KLARNA_TRANSACTIONS_TOTAL; ?></dt>
@@ -110,7 +110,7 @@ if (isset($order) && is_object($order)) {
                   <div class="pp_txstatus_data">
                     <dl class="pp_txstatus_data_list">
                       <dt><?php echo TEXT_KLARNA_TRANSACTION_ID; ?></dt>
-                      <dd><?php echo $transaction['id']; ?></dd>
+                      <dd><?php echo htmlspecialchars((string)($transaction['id']), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0), 'UTF-8'); ?></dd>
                     </dl>
                     <dl class="pp_txstatus_data_list">
                       <dt><?php echo TEXT_KLARNA_TRANSACTION_TOTAL; ?></dt>
@@ -118,7 +118,7 @@ if (isset($order) && is_object($order)) {
                     </dl>
                     <dl class="pp_txstatus_data_list">
                       <dt><?php echo TEXT_KLARNA_TRANSACTION_REFERENCE; ?></dt>
-                      <dd><?php echo $transaction['reference']; ?></dd>
+                      <dd><?php echo htmlspecialchars((string)($transaction['reference']), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0), 'UTF-8'); ?></dd>
                     </dl>
                   </div>
                 </div>
