@@ -427,7 +427,7 @@ class PayPalCommon extends PayPalAuth {
   }
 
 
-  function login_customer($customer, $customer_id = '') {
+  function login_customer($customer, $customer_id = '', $force_guest = false) {
     global $messageStack;
     
     // include needed function
@@ -445,7 +445,7 @@ class PayPalCommon extends PayPalAuth {
                                             FROM ".TABLE_CUSTOMERS." 
                                                  ".$where);
     if (xtc_db_num_rows($check_customer_query) < 1) {
-      $this->create_account($customer);
+      $this->create_account($customer, $force_guest);
     } else {
       // the login always goes on under a new session id, without one it does not take place
       if ($this->session_renewed !== true && xtc_session_renew() !== true) {
@@ -560,9 +560,15 @@ class PayPalCommon extends PayPalAuth {
       }    
     }
     
-    xtc_db_perform(TABLE_CUSTOMERS, $sql_data_array);
+    $customer_created = xtc_db_perform(TABLE_CUSTOMERS, $sql_data_array);
 
     $customer_id = xtc_db_insert_id();
+    
+    // without the customer row the login below would create an account again
+    if ($customer_created === false || (int)$customer_id < 1) {
+      $this->LoggingManager->log('ERROR', 'Account not created');
+      return false;
+    }
     
     $data = $customer['customers'];
     $data['gender'] = $customer['info']['gender'];
@@ -582,7 +588,9 @@ class PayPalCommon extends PayPalAuth {
     xtc_db_perform(TABLE_CUSTOMERS_INFO, $sql_data_array);
         
     // login
-    $this->login_customer($customer, $customer_id);
+    $this->login_customer($customer, $customer_id, $force_guest);
+
+    return true;
   }
 
 
