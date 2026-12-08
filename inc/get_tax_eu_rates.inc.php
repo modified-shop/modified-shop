@@ -29,6 +29,7 @@
 
     // the endpoint is not authenticated, so nothing is passed on unchecked
     $tax_rates_array = array();
+    $countries_seen = array();
 
     foreach ($response as $tax_rates_country) {
       if (!is_array($tax_rates_country)) {
@@ -39,8 +40,21 @@
       foreach ($tax_rates_country as $iso_code_2 => $tax_rates_info) {
         if (!is_string($iso_code_2)
             || preg_match('/^[A-Z]{2}$/D', $iso_code_2) !== 1
-            || isset($tax_rates_array[$iso_code_2])
-            || !is_array($tax_rates_info)
+            )
+        {
+          $complete = false;
+          continue;
+        }
+
+        // a repeated country is ambiguous, both entries go, whether the first one was usable or not
+        if (isset($countries_seen[$iso_code_2])) {
+          unset($tax_rates_array[$iso_code_2]);
+          $complete = false;
+          continue;
+        }
+        $countries_seen[$iso_code_2] = true;
+
+        if (!is_array($tax_rates_info)
             || count($tax_rates_info) == 0
             )
         {

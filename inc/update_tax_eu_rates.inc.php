@@ -252,6 +252,16 @@
         if (xtc_db_num_rows($check_query) == 1) {
           $check = xtc_db_fetch_array($check_query);
 
+          // a rate of the old zone for a class the answer does not cover would be gone after the move
+          $lost_query = xtc_db_query("SELECT tax_rates_id
+                                        FROM ".TABLE_TAX_RATES."
+                                       WHERE tax_zone_id = ".(int)$check['geo_zone_id']."
+                                         AND tax_class_id NOT IN (".$classes_list.")");
+          if ($lost_query === false || xtc_db_num_rows($lost_query) > 0) {
+            $success = false;
+            continue;
+          }
+
           if (xtc_db_query("UPDATE ".TABLE_ZONES_TO_GEO_ZONES."
                                SET geo_zone_id = ".(int)$geo_zones_array[$iso_code_2].",
                                    last_modified = now()
