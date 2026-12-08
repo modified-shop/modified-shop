@@ -2405,7 +2405,9 @@ function OrderUpdate ()
     // Per Post übergebene Variablen
     $oID = cao_post_id('order_id');
     $status = cao_post_id('status');
-    if ($oID <= 0 || $status === false || $status < 0)
+    // cao_post_id() trims NUL bytes, and the status columns are signed INT, a larger value would be clamped
+    if ($oID <= 0 || $status === false || $status < 0 || $status > 2147483647
+        || strpos($_POST['order_id'], "\0") !== false || strpos($_POST['status'], "\0") !== false)
     {
       print_xml_status (99, $_POST['action'], 'PARAMETER ERROR', '', '', '');
       return;
