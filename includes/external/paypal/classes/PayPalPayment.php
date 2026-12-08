@@ -646,14 +646,9 @@ class PayPalPayment extends PayPalPaymentBase {
         // Get the payment Object by passing paymentId
         $payment = Payment::get($_SESSION['paypal']['paymentId'], $apiContext);       
 
-      } catch (Exception $ex) {
+      } catch (Throwable $ex) {
+        // an object where the SDK expects text ends in an Error of PHP, not an Exception
         $this->LoggingManager->log('DEBUG', 'Payment', array('exception' => $ex));
-      }
-
-      // a read for another payment or without id is used neither for the address nor for the execute call, which goes to this payment
-      if ($payment->getId() !== $_SESSION['paypal']['paymentId']) {
-        $payment = new Payment();
-        $payment->setId($_SESSION['paypal']['paymentId']);
       }
     
       // payer
@@ -667,7 +662,8 @@ class PayPalPayment extends PayPalPaymentBase {
       $profile_data = $this->get_payment_profile_data();
       $address_override = $profile_data['address_override'];
 
-      if ($address_override == true) {
+      // a read for another payment or without id gives no address
+      if ($address_override == true && $payment->getId() === $_SESSION['paypal']['paymentId']) {
         // customer details    
         $sql_data_array = $this->get_customer_data($payment);
     
@@ -687,6 +683,9 @@ class PayPalPayment extends PayPalPaymentBase {
       
       $execute_error = null;
       $execute_unreadable = false;
+      // only the answer of the execute call confirms it: the call starts from an empty payment with the id of this checkout
+      $payment = new Payment();
+      $payment->setId($_SESSION['paypal']['paymentId']);
       // the SDK refuses a payment without its id before it sends the request, PayPal has not answered then
       $execute_sent = ((is_string($payment->getId())) ? (trim($payment->getId()) != '') : ($payment->getId() !== null));
       try {
@@ -985,7 +984,12 @@ class PayPalPayment extends PayPalPaymentBase {
       xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'payment_error='.$this->code, 'NONSSL'));
     }
     
-    $payment = Payment::get($_SESSION['paypal']['paymentId'], $apiContext);
+    try {
+      $payment = Payment::get($_SESSION['paypal']['paymentId'], $apiContext);
+    } catch (Throwable $ex) {
+      // the execute call needs only the payment id, a failed read does not stop the checkout
+      $this->LoggingManager->log('DEBUG', 'Payment', array('exception' => $ex));
+    }
 
     // PaymentExecution
     $execution = new PaymentExecution();
@@ -993,11 +997,9 @@ class PayPalPayment extends PayPalPaymentBase {
 
     $execute_error = null;
     $execute_unreadable = false;
-    // a read for another payment or without id is not used, the execute call goes to this payment
-    if ($payment->getId() !== $_SESSION['paypal']['paymentId']) {
-      $payment = new Payment();
-      $payment->setId($_SESSION['paypal']['paymentId']);
-    }
+    // only the answer of the execute call confirms it: the call starts from an empty payment with the id of this checkout
+    $payment = new Payment();
+    $payment->setId($_SESSION['paypal']['paymentId']);
     // the SDK refuses a payment without its id before it sends the request, PayPal has not answered then
     $execute_sent = ((is_string($payment->getId())) ? (trim($payment->getId()) != '') : ($payment->getId() !== null));
     try {
@@ -1144,9 +1146,9 @@ class PayPalPayment extends PayPalPaymentBase {
   }
 
 
-  // PayPal gives a transaction id in letters, digits, hyphens and underscores, any other value is no id the shop can use
+  // PayPal gives a transaction id of letters, digits, hyphens and underscores, up to the 64 characters of the column; any other value is no id the shop can use
   function is_transaction_id($id) {
-    return (is_string($id) && preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]*$/D', $id) === 1);
+    return (is_string($id) && preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/D', $id) === 1);
   }
 
 
