@@ -60,14 +60,15 @@ if ($klarna_token === '' || $check['notify_token'] === '' || !hash_equals($check
 
 // the order was moved to another payment method in the admin, it keeps its status and data
 if (!in_array($check['payment_method'], klarna_payment_modules(), true)) {
-  xtc_db_perform(TABLE_ORDERS_STATUS_HISTORY, array(
+  $noted = xtc_db_perform(TABLE_ORDERS_STATUS_HISTORY, array(
     'orders_id' => (int)$check['orders_id'],
     'orders_status_id' => (int)$check['orders_status'],
     'date_added' => 'now()',
     'customer_notified' => 0,
     'comments' => 'Klarna notification '.preg_replace('/[^A-Za-z0-9_]/', '', $klarna_event_type).' not applied, the order has the payment method '.$check['payment_method'],
   ));
-  http_response_code(200);
+  // without the history entry Klarna has to send the notification again
+  http_response_code(($noted === false) ? 503 : 200);
   exit;
 }
 
