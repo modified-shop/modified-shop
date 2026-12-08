@@ -2968,40 +2968,58 @@ function SendLog ()
       return $value;
     }
 
+    // a description goes to a TEXT column of 65535 bytes and may grow where the cleaner closes a tag left open,
+    // names, headings, numbers and the unit CAO looks up by name never get more characters than sent
+    $bytes = in_array($key, array('products_description', 'products_short_description', 'categories_description'));
+    $limit = (($bytes) ? 0 : true);
     $removed = false;
-    switch ($key) {
-      case 'products_model':
-      case 'products_ean':
-        // like the admin: numbers keep their spelling and do not get longer than sent
-        $clean = xtc_remove_active_content_number($value, $removed, true);
-        break;
-      case 'products_description':
-      case 'products_short_description':
-      case 'categories_description':
-        // longer than sent only where the cleaner closes a tag left open
-        $clean = xtc_remove_active_content_keep($value, $removed);
-        // a TEXT column takes 65535 bytes: rather without the tags than cut off at its end
-        if (strlen($clean) > 65535 && strlen($clean) > strlen($value)) {
-          $clean = xtc_remove_active_content_keep($value, $removed, true);
-        }
-        break;
-      default:
-        // names, headings and the unit CAO looks up by name: never longer than sent
-        $clean = xtc_remove_active_content_keep($value, $removed, true);
-        break;
+    if (!is_string($value)) {
+      // no text, e.g. an array: cleaned piece by piece as before
+      return xtc_remove_active_content_keep($value, $removed);
     }
+    do {
+      if ($key == 'products_model' || $key == 'products_ean') {
+        // like the admin: numbers keep their spelling
+        $clean = xtc_remove_active_content_number($value, $removed, $limit);
+      } else {
+        $clean = xtc_remove_active_content_keep($value, $removed, $limit);
+      }
+      $clean = cao_remove_active_content_references($value, $clean);
+      $over = (($bytes) ? strlen($clean) - max(65535, strlen($value)) : xtc_remove_active_content_length($clean) - xtc_remove_active_content_length($value));
+      // the filter counts characters: fewer of them until it fits, rather without the tags than cut off at the end
+      $limit = (($limit === 0) ? true : (($limit === true) ? xtc_remove_active_content_length($value) : $limit) - $over);
+    } while ($over > 0 && $limit > 0);
 
     // trimmed after the cleaning as in the admin, CAO looks a unit up by its trimmed name
     if (is_string($clean)) {
       $clean = trim($clean);
     }
 
-    // xtc_db_perform() would write these as sql values instead of text
-    if ($clean !== $value && in_array($clean, array('null', 'now()'), true)) {
-      $clean = '';
+    // xtc_db_perform() writes null and now() as sql, the export leaves out a name or description that is Array:
+    // a text that only the cleaning turned into one of them keeps a space behind it
+    if ($clean !== $value && in_array($clean, array('null', 'now()', 'Array'), true)) {
+      $clean .= ' ';
     }
 
     return $clean;
+  }
+
+
+  // a character outside the basic plane that the cleaner wrote for a reference, e.g. in a title, as a reference again:
+  // a utf8mb3 table cannot store it, the export and a later update read it in the wrong charset
+  function cao_remove_active_content_references($value, $clean) {
+    if (!is_string($clean) || $clean === $value || xtc_remove_active_content_charset($clean) != 'UTF-8') {
+      return $clean;
+    }
+    $references = preg_replace_callback('/[\xF0-\xF4][\x80-\xBF]{3}/', function ($match) use ($value) {
+      if (strpos($value, $match[0]) !== false) {
+        // sent as the character itself
+        return $match[0];
+      }
+      return '&#'.(((ord($match[0][0]) & 0x07) << 18) | ((ord($match[0][1]) & 0x3F) << 12) | ((ord($match[0][2]) & 0x3F) << 6) | (ord($match[0][3]) & 0x3F)).';';
+    }, $clean);
+
+    return ((is_string($references)) ? $references : $clean);
   }
 
 //--------------------------------------------------------------
