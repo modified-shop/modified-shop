@@ -66,6 +66,8 @@ if (isset($_GET['oID'])
       $payment_data = $paypal->get_payment_data($_GET['oID']);
       // a payment PayPal cannot be asked about now still blocks a second one
       $payment_started = (count($payment_data) > 0 || $paypal->has_payment_started($_GET['oID']));
+      // only an executed payment is paid, a kept order may hold one PayPal shows as not executed
+      $payment_done = (isset($payment_data['state']) && $payment_data['state'] == 'approved');
       
       if (!isset($_GET['payment_error'])
           && !$payment_started
@@ -76,14 +78,14 @@ if (isset($_GET['oID'])
       } else {
         if (isset($_SESSION['customer_id'])) {
           if ($payment_started) {
-            $messageStack->add_session('paypallink', ((count($payment_data) > 0) ? TEXT_PAYPAL_ERROR_ALREADY_PAID : TEXT_PAYPAL_PAYMENT_UNCONFIRMED_ERROR));          
+            $messageStack->add_session('paypallink', (($payment_done) ? TEXT_PAYPAL_ERROR_ALREADY_PAID : TEXT_PAYPAL_PAYMENT_UNCONFIRMED_ERROR));          
           } else {
             $messageStack->add_session('paypallink', MODULE_PAYMENT_PAYPALLINK_TEXT_ERROR_MESSAGE);
           }
           xtc_redirect(xtc_href_link(FILENAME_ACCOUNT_HISTORY_INFO, 'order_id='.(int)$_GET['oID'], 'SSL'));
         } else {
           if ($payment_started) {
-            $messageStack->add_session('logoff', ((count($payment_data) > 0) ? TEXT_PAYPAL_ERROR_ALREADY_PAID : TEXT_PAYPAL_PAYMENT_UNCONFIRMED_ERROR));          
+            $messageStack->add_session('logoff', (($payment_done) ? TEXT_PAYPAL_ERROR_ALREADY_PAID : TEXT_PAYPAL_PAYMENT_UNCONFIRMED_ERROR));          
           } else {
             $messageStack->add_session('logoff', MODULE_PAYMENT_PAYPALLINK_TEXT_ERROR_MESSAGE);
           }

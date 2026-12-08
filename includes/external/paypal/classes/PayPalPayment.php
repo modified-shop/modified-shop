@@ -102,8 +102,9 @@ class PayPalPayment extends PayPalPaymentBase {
   var $intent;
   var $transaction_type;
 
-  // the end of the history comment of a kept order, a payment link looks for it
+  // the ends of the history comments of a kept order and of a confirmed payment without its reference, a payment link looks for both
   const UNCLEAR_PAYMENT_NOTE = ' - payment not confirmed, please check this order in PayPal';
+  const MISSING_REFERENCE_NOTE = ' - payment confirmed, its reference could not be saved';
   
   function __construct($class) {  
     $this->loglevel = ((PayPalPaymentBase::check_install() === true) ? $this->get_config('PAYPAL_LOG_LEVEL') : 'INFO'); 
@@ -702,7 +703,8 @@ class PayPalPayment extends PayPalPaymentBase {
         'payer_id' => $_SESSION['paypal']['PayerID'],
       );
       if (xtc_db_perform(TABLE_PAYPAL_PAYMENT, $sql_data_array) === false) {
-        $this->keep_unclear_payment($_SESSION['paypal']['paymentId']);
+        // PayPal confirmed the payment, so the order goes on; the history keeps the reference for the merchant and the payment link
+        $this->add_order_history('Payment ID: '.$_SESSION['paypal']['paymentId'].self::MISSING_REFERENCE_NOTE, $insert_id);
       }
 
       $payment = $this->read_payment($apiContext);
@@ -951,7 +953,8 @@ class PayPalPayment extends PayPalPaymentBase {
       'payer_id' => $_SESSION['paypal']['PayerID'],
     );
     if (xtc_db_perform(TABLE_PAYPAL_PAYMENT, $sql_data_array) === false) {
-      $this->keep_unclear_payment($_SESSION['paypal']['paymentId']);
+      // PayPal confirmed the payment, so the order goes on; the history keeps the reference for the merchant and the payment link
+      $this->add_order_history('Payment ID: '.$_SESSION['paypal']['paymentId'].self::MISSING_REFERENCE_NOTE, $insert_id);
     }
 
     $payment = $this->read_payment($apiContext);
@@ -1029,7 +1032,7 @@ class PayPalPayment extends PayPalPaymentBase {
   }
 
 
-  // a payment link starts no second payment for an order with a payment: its reference, or the note of a kept order
+  // a payment link starts no second payment for an order with a payment: its reference, or the note written
   // when the reference could not be saved; a failed read blocks as well, PayPal cannot be asked about the payment then
   function has_payment_started($orders_id) {
     $check_query = xtc_db_query("SELECT paypal_id
@@ -1042,7 +1045,8 @@ class PayPalPayment extends PayPalPaymentBase {
     $check_query = xtc_db_query("SELECT orders_status_history_id
                                    FROM ".TABLE_ORDERS_STATUS_HISTORY."
                                   WHERE orders_id = '".(int)$orders_id."'
-                                    AND comments LIKE '%".xtc_db_input(self::UNCLEAR_PAYMENT_NOTE)."'");
+                                    AND (comments LIKE '%".xtc_db_input(self::UNCLEAR_PAYMENT_NOTE)."'
+                                         OR comments LIKE '%".xtc_db_input(self::MISSING_REFERENCE_NOTE)."')");
 
     return ($check_query === false || xtc_db_num_rows($check_query) > 0);
   }
