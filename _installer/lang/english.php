@@ -69,7 +69,8 @@
   define('TEXT_UPDATE_SYSTEM_SUCCESS', 'System updates executed successful');
   define('TEXT_UPDATE_MODULE_SCHEMA_ERROR', 'The database update for %s failed. Check the module tables and run the system update again.');
   define('TEXT_UPDATE_MODULE_SCHEMA_UNKNOWN', 'The installer skipped the schema update for %s because its registration is ambiguous. Check the module status and the installed module list. After correcting the registration, run the system update again.');
-  define('TEXT_UPDATE_SECURITY_SEQUENCE', 'Complete the SQL update, then run the system update and the database structure update. If the SQL update stopped, resume it in the same installer session. If the saved progress is unavailable and the failure occurred in update_3.3.0_to_3.3.1.sql after all earlier SQL files completed, sign in to the installer in a private browser window. Check the installer log and use Manual SQL input to run the remaining statements from that file, starting with the failed statement. Otherwise restore the backup through Database restore in the installer and restart the SQL update. If you restore outside the installer, start a new installer session before restarting the update. If the automatic update took an online shop offline, check that the update completed successfully before bringing the shop back online in the admin area.');
+  define('TEXT_UPDATE_REOPEN_SHOP', 'If the automatic update took an online shop offline, check that the update completed successfully before bringing the shop back online in the admin area.');
+  define('TEXT_UPDATE_SECURITY_SEQUENCE', 'Complete the SQL update, then run the system update and the database structure update. If the SQL update stopped, resume it in the same installer session. If the saved progress is unavailable and the failure occurred in update_3.3.0_to_3.3.1.sql after all earlier SQL files completed, sign in to the installer in a private browser window. Check the installer log and use Manual SQL input to run the remaining statements from that file, starting with the failed statement. Otherwise restore the backup through Database restore in the installer and restart the SQL update. If you restore outside the installer, start a new installer session before restarting the update. '.TEXT_UPDATE_REOPEN_SHOP);
   define('TEXT_UPDATE_SECURITY_DATA_ERROR', 'The system update stopped. Check the existing data for %s and run this step again.');
   define('TEXT_PAYMENT_INSTALL_ADMIN', 'Complete the shop update. Then check and install the payment module in the module administration.');
   define('TEXT_CHECK_UPDATE', 'Check Update');
@@ -232,11 +233,11 @@
   define('ERROR_DATABASE_ENGINE_NOT_VALID', 'The specified database engine is not compatible with the character set!');
   define('ERROR_MODULES_PAYMENT', 'Unfortunately we could not find this type of payment...');
   define('ERROR_SQL_UPDATE_NO_FILE', 'Unfortunately we could not find any SQL update file...');
-  define('ERROR_SQL_UPDATE_FAILED', 'An SQL statement failed. Check the installer log at log/%s.');
+  define('ERROR_SQL_UPDATE_FAILED', 'An SQL statement failed. Check the installer log at log/%s. '.TEXT_UPDATE_REOPEN_SHOP);
   define('ERROR_SQL_UPDATE_QUEUE_WRITE', 'The SQL update queue could not be written. Check the permissions and available disk space in the installer update directory, then try again.');
   define('ERROR_SQL_UPDATE_QUEUE_READ', 'The saved SQL update queue is missing or unreadable. Return to the installer overview for recovery. '.TEXT_UPDATE_SECURITY_SEQUENCE);
   define('ERROR_SQL_UPDATE_DATABASE_VERSION', 'The installer could not read the database version. Check the database connection and error log, then try again.');
-  define('ERROR_SQL_UPDATE_DATABASE_CHANGED', 'The database version record changed outside this SQL update. The saved progress was discarded. If you restored a backup, start a new installer session and restart the SQL update. Otherwise use Database restore in the installer before restarting.');
+  define('ERROR_SQL_UPDATE_DATABASE_CHANGED', 'The database version record changed outside this SQL update. The saved progress was discarded. If you restored a backup, start a new installer session and restart the SQL update. Otherwise use Database restore in the installer before restarting. '.TEXT_UPDATE_REOPEN_SHOP);
   define('ERROR_SQL_UPDATE_DATABASE_UNKNOWN', 'The installer could not verify the database version after running an SQL statement. The SQL update stopped. '.TEXT_UPDATE_SECURITY_SEQUENCE);
   define('ERROR_FTP_LOGIN_NOT_POSSIBLE', 'FTP access data incorrect, host not available');
   define('ERROR_FTP_CHMOD_WAS_NOT_SUCCESSFUL', 'Changing the directory permissions was unsuccessful');
