@@ -153,18 +153,19 @@
         }
       }
 
-      // xtc_get_tax_rate() adds up all zones of a country: a country of the zone that another zone
-      // already taxes for one of these classes would pay both rates, so nothing is written for it
+      // xtc_get_tax_rate() adds up all zones of an address, the country wide rows and those of its region:
+      // an address of the zone that another zone already taxes for one of these classes would pay both
+      // rates, so nothing is written for it
       $classes_list = implode(', ', array_map('intval', array_keys($country_data['rates'])));
       $double_query = xtc_db_query("SELECT z2gz.zone_country_id
                                       FROM ".TABLE_ZONES_TO_GEO_ZONES." z2gz
                                       JOIN ".TABLE_ZONES_TO_GEO_ZONES." own
                                            ON own.zone_country_id = z2gz.zone_country_id
                                           AND own.geo_zone_id = ".(int)$geo_zones_array[$iso_code_2]."
+                                          AND (own.zone_id = 0 OR z2gz.zone_id = 0 OR own.zone_id = z2gz.zone_id)
                                       JOIN ".TABLE_TAX_RATES." tr
                                            ON tr.tax_zone_id = z2gz.geo_zone_id
                                           AND tr.tax_class_id IN (".$classes_list.")
-                                          AND tr.tax_priority <> 99
                                      WHERE z2gz.geo_zone_id <> ".(int)$geo_zones_array[$iso_code_2]);
       if ($double_query === false || xtc_db_num_rows($double_query) > 0) {
         $success = false;
@@ -238,9 +239,10 @@
         // so an assignment that already taxes the country has to be moved instead
         // of joined by a second one. the zone is found through its rates, because a
         // zone name is free text in the admin. a rate of any class counts, the zone
-        // may tax a class an earlier run could not write yet; the rates of the EEL
-        // module (priority 99) belong to zones of their own. regions count too: a new
-        // country wide row would apply on top of every one of them.
+        // may tax a class an earlier run could not write yet; a rate of the EEL module
+        // (priority 99) only counts for a class of the answer, its zone stays apart
+        // otherwise, and a rate of a deleted class taxes nothing the answer writes.
+        // regions count too: a new country wide row would apply on top of every one of them.
         // a zone flagged geo_zone_info counts even without rates. it marks a country
         // as outside the tax area, and get_allow_tax() drops the tax of an order for
         // it, which contradicts the rates this module is about to write
@@ -250,7 +252,11 @@
                                             ON gz.geo_zone_id = z2gz.geo_zone_id
                                   LEFT JOIN ".TABLE_TAX_RATES." tr
                                             ON tr.tax_zone_id = z2gz.geo_zone_id
-                                           AND tr.tax_priority <> 99
+                                           AND tr.tax_class_id IN (SELECT tax_class_id FROM ".TABLE_TAX_CLASS.")
+                                           AND (tr.tax_priority IS NULL
+                                                OR tr.tax_priority <> 99
+                                                OR tr.tax_class_id IN (".$classes_list.")
+                                               )
                                       WHERE z2gz.zone_country_id = ".(int)$zone_country_id."
                                         AND z2gz.geo_zone_id <> ".(int)$geo_zones_array[$iso_code_2]."
                                         AND (tr.tax_rates_id IS NOT NULL
@@ -271,11 +277,18 @@
         if (xtc_db_num_rows($check_query) == 1) {
           $check = xtc_db_fetch_array($check_query);
 
-          // a rate of the old zone for a class the answer does not cover would be gone after the move
-          $lost_query = xtc_db_query("SELECT tax_rates_id
-                                        FROM ".TABLE_TAX_RATES."
-                                       WHERE tax_zone_id = ".(int)$check['geo_zone_id']."
-                                         AND tax_class_id NOT IN (".$classes_list.")");
+          // a rate of the old zone for a class the answer does not cover would be gone after the move,
+          // a rate of a deleted class is not, and a zone with rates of the EEL module is not moved at all
+          $lost_query = xtc_db_query("SELECT tr.tax_rates_id
+                                        FROM ".TABLE_TAX_RATES." tr
+                                   LEFT JOIN ".TABLE_TAX_CLASS." tc
+                                             ON tc.tax_class_id = tr.tax_class_id
+                                       WHERE tr.tax_zone_id = ".(int)$check['geo_zone_id']."
+                                         AND (tr.tax_priority = 99
+                                              OR (tr.tax_class_id NOT IN (".$classes_list.")
+                                                  AND tc.tax_class_id IS NOT NULL
+                                                 )
+                                             )");
           if ($lost_query === false || xtc_db_num_rows($lost_query) > 0) {
             $success = false;
             continue;
