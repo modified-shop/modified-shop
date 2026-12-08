@@ -457,6 +457,14 @@ class PayPalCommon extends PayPalAuth {
         xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, ''), 'NONSSL');
       }
       $check_customer = xtc_db_fetch_array($check_customer_query);
+      // the session only takes a row that was read, and for a known id only that customer
+      if (!is_array($check_customer)
+          || (int)$check_customer['customers_id'] < 1
+          || ($customer_id != '' && (int)$check_customer['customers_id'] !== (int)$customer_id)
+          )
+      {
+        return false;
+      }
  
 			$_SESSION['customer_id'] = $check_customer['customers_id'];
       
