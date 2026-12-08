@@ -562,7 +562,9 @@ class PayPalPayment extends PayPalPaymentBase {
           {
             // PayPal payer data must not log in an existing customer account without password
             $this->create_account($customer, true);
-          } elseif (!isset($_SESSION['customer_id'])) {
+          }
+
+          if (!isset($_SESSION['customer_id'])) {
             // redirect
             unset($_SESSION['paypal']);
             xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'payment_error='.$this->code, 'NONSSL'));
