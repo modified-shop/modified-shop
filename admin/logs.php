@@ -112,7 +112,7 @@
                       $dir = dir(DIR_FS_LOG);
                       $contents_array = array();
                       while ($file = $dir->read()) {
-                        if (is_file(DIR_FS_LOG . $file) && logs_file_name($file)) {
+                        if (logs_file_path($file) !== false) {
                           foreach ($exts as $value) {
                             if (xtc_CheckExt($file, $value)) {
                               $contents_array[(date('Y-m-d', filemtime(rtrim($dir->path, '/').'/'.$file)))][] = $file;
