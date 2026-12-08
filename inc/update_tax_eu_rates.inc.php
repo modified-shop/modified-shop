@@ -265,7 +265,7 @@
 
       // a zone without countries taxes nobody yet: a rate of a class the answer does not name may be left
       // from a run whose removal failed, and the first assignment would make it count unconfirmed.
-      // a row left from a deleted country taxes nobody either
+      // a row left from a deleted country or region does not count, the zone is then treated as not in effect
       $unconfirmed_query = xtc_db_query("SELECT tr.tax_rates_id
                                            FROM ".TABLE_TAX_RATES." tr
                                           WHERE tr.tax_zone_id = ".(int)$geo_zones_array[$iso_code_2]."
@@ -275,6 +275,13 @@
                                                               JOIN ".TABLE_COUNTRIES." c
                                                                    ON c.countries_id = z2gz.zone_country_id
                                                              WHERE z2gz.geo_zone_id = tr.tax_zone_id
+                                                               AND (z2gz.zone_id = 0
+                                                                    OR EXISTS (SELECT 1
+                                                                                 FROM ".TABLE_ZONES." z
+                                                                                WHERE z.zone_id = z2gz.zone_id
+                                                                                  AND z.zone_country_id = z2gz.zone_country_id
+                                                                              )
+                                                                   )
                                                            )");
       if ($unconfirmed_query === false || xtc_db_num_rows($unconfirmed_query) > 0) {
         $success = false;
