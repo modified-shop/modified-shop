@@ -36,7 +36,8 @@
         
       case 'deleteconfirm':
         // only a listed file, never a folder or the log directory itself
-        if (!admin_form_posted() || !isset($_GET['file']) || !logs_file_name($_GET['file']) || !is_file(DIR_FS_LOG . $_GET['file'])) {
+        $log_path = logs_file_path(isset($_GET['file']) ? $_GET['file'] : '');
+        if (!admin_form_posted() || $log_path === false || !is_readable($log_path)) {
           xtc_redirect(xtc_href_link(FILENAME_LOGS));
         }
 
