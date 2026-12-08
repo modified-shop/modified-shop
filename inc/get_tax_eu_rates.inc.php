@@ -18,7 +18,8 @@
     require_once(DIR_FS_CATALOG.'includes/classes/modified_api.php');
 
     modified_api::reset();
-    $response = modified_api::request('modified/tax/');
+    // raw field types, cleaning would turn null or false into an empty string that removes a rate
+    $response = modified_api::request('modified/tax/', '', 5, false);
 
     if (!is_array($response) || count($response) == 0) {
       $complete = false;

@@ -153,6 +153,55 @@
         }
       }
 
+      // the rates come first, a failed write must not leave the country in a zone without them
+      $rates_complete = true;
+      foreach ($country_data['rates'] as $tax_class_id => $tax_rate) {
+        $check_query = xtc_db_query("SELECT tax_rates_id
+                                       FROM ".TABLE_TAX_RATES."
+                                      WHERE tax_class_id = ".(int)$tax_class_id."
+                                        AND tax_zone_id = ".(int)$geo_zones_array[$iso_code_2]);
+        if ($check_query === false) {
+          $success = $rates_complete = false;
+          continue;
+        }
+
+        if (xtc_db_num_rows($check_query) == 0 && $tax_rate != '') {
+          $sql_data_array = array(
+            'tax_zone_id' => (int)$geo_zones_array[$iso_code_2],
+            'tax_class_id' => (int)$tax_class_id,
+            'tax_priority' => '1',
+            'tax_rate' => $tax_rate,
+            'tax_description' => sprintf('DE::MwSt. %s%%||EN::VAT %s%%', $tax_rate, $tax_rate),
+            'date_added' => 'now()'
+          );
+          if (xtc_db_perform(TABLE_TAX_RATES, $sql_data_array) === false) {
+            $success = $rates_complete = false;
+          }
+        } else {
+          $check = xtc_db_fetch_array($check_query);
+
+          if (isset($check['tax_rates_id'])) {
+            if ($tax_rate != '') {
+              if (xtc_db_query("UPDATE ".TABLE_TAX_RATES."
+                                   SET tax_rate = '".$tax_rate."',
+                                       tax_description = '".xtc_db_input(sprintf('DE::MwSt. %s%%||EN::VAT %s%%', $tax_rate, $tax_rate))."',
+                                       last_modified = now()
+                                 WHERE tax_rates_id = ".(int)$check['tax_rates_id']) === false) {
+                $success = $rates_complete = false;
+              }
+            } else {
+              if (xtc_db_query("DELETE FROM ".TABLE_TAX_RATES." WHERE tax_rates_id = ".(int)$check['tax_rates_id']) === false) {
+                $success = $rates_complete = false;
+              }
+            }
+          }
+        }
+      }
+
+      if ($rates_complete === false) {
+        continue;
+      }
+
       foreach ($country_data['countries'] as $zone_country_id) {
         $check_query = xtc_db_query("SELECT association_id
                                        FROM ".TABLE_ZONES_TO_GEO_ZONES."
@@ -223,49 +272,6 @@
         );
         if (xtc_db_perform(TABLE_ZONES_TO_GEO_ZONES, $sql_data_array) === false) {
           $success = false;
-        }
-      }
-
-      foreach ($country_data['rates'] as $tax_class_id => $tax_rate) {
-        $check_query = xtc_db_query("SELECT tax_rates_id
-                                       FROM ".TABLE_TAX_RATES."
-                                      WHERE tax_class_id = ".(int)$tax_class_id."
-                                        AND tax_zone_id = ".(int)$geo_zones_array[$iso_code_2]);
-        if ($check_query === false) {
-          $success = false;
-          continue;
-        }
-
-        if (xtc_db_num_rows($check_query) == 0 && $tax_rate != '') {
-          $sql_data_array = array(
-            'tax_zone_id' => (int)$geo_zones_array[$iso_code_2],
-            'tax_class_id' => (int)$tax_class_id,
-            'tax_priority' => '1',
-            'tax_rate' => $tax_rate,
-            'tax_description' => sprintf('DE::MwSt. %s%%||EN::VAT %s%%', $tax_rate, $tax_rate),
-            'date_added' => 'now()'
-          );
-          if (xtc_db_perform(TABLE_TAX_RATES, $sql_data_array) === false) {
-            $success = false;
-          }
-        } else {
-          $check = xtc_db_fetch_array($check_query);
-
-          if (isset($check['tax_rates_id'])) {
-            if ($tax_rate != '') {
-              if (xtc_db_query("UPDATE ".TABLE_TAX_RATES."
-                                   SET tax_rate = '".$tax_rate."',
-                                       tax_description = '".xtc_db_input(sprintf('DE::MwSt. %s%%||EN::VAT %s%%', $tax_rate, $tax_rate))."',
-                                       last_modified = now()
-                                 WHERE tax_rates_id = ".(int)$check['tax_rates_id']) === false) {
-                $success = false;
-              }
-            } else {
-              if (xtc_db_query("DELETE FROM ".TABLE_TAX_RATES." WHERE tax_rates_id = ".(int)$check['tax_rates_id']) === false) {
-                $success = false;
-              }
-            }
-          }
         }
       }
     }
