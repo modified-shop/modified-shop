@@ -1346,9 +1346,17 @@ class PayPalPaymentBase extends PayPalCommon {
   }
 
 
-  function delete_webhook_id() {
-    $this->delete_config($this->get_webhook_config_key());
-    $this->delete_config('PAYPAL_WEBHOOK_ID');
+  function delete_webhook_id($webhook_id = null) {
+    if ($webhook_id === null) {
+      $this->delete_config($this->get_webhook_config_key());
+      $this->delete_config('PAYPAL_WEBHOOK_ID');
+      return;
+    }
+
+    // another webhook was deleted: the stored id stays
+    xtc_db_query("DELETE FROM ".TABLE_PAYPAL_CONFIG."
+                        WHERE config_key IN ('".xtc_db_input($this->get_webhook_config_key())."', 'PAYPAL_WEBHOOK_ID')
+                          AND BINARY config_value = '".xtc_db_input($webhook_id)."'");
   }
   
   
