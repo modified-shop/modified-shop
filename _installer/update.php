@@ -264,9 +264,10 @@
           if (isset($_POST['sql']) && $_POST['sql'] != '') {
             $sql_data_array = sql_update($_POST['sql'], true);
             if (count($sql_data_array) > 0) {
-              foreach ($sql_data_array as $sql) {
+              foreach ($sql_data_array as $index => $sql) {
                 if (execute_sql($sql) === false) {
-                  $messageStack->add_session('update', ERROR_SQL_UPDATE_FAILED, 'error');
+                  $log_filename = installer_log('FAILED SQL (manual statement '.($index + 1).')');
+                  $messageStack->add_session('update', sprintf(ERROR_SQL_UPDATE_FAILED, $log_filename), 'error');
                   break;
                 }
               }

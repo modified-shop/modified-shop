@@ -320,7 +320,9 @@
       if (empty($sql_data)) {
         return array();
       }
-      $sql_data_array = array_merge($sql_data_array, $sql_data);
+      foreach ($sql_data as $sql) {
+        $sql_data_array[] = array('source' => $name, 'sql' => base64_encode($sql));
+      }
     }
     return $sql_data_array;
   }
@@ -932,7 +934,9 @@
 
 
   function installer_log($messages) {
-    error_log($messages."\n", 3, DIR_FS_LOG.'mod_installer_info_'.date('Y-m-d').'.log');
+    $filename = 'mod_installer_info_'.date('Y-m-d').'.log';
+    error_log($messages."\n", 3, DIR_FS_LOG.$filename);
+    return $filename;
   }
 
   /**
