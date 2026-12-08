@@ -384,6 +384,20 @@
             $success = false;
             continue;
           }
+
+          // rows of deleted regions only tax no address that can be chosen, moved alone they would not tax the country either
+          $live_query = xtc_db_query("SELECT mv.association_id
+                                        FROM ".TABLE_ZONES_TO_GEO_ZONES." mv
+                                   LEFT JOIN ".TABLE_ZONES." z
+                                             ON z.zone_id = mv.zone_id
+                                            AND z.zone_country_id = mv.zone_country_id
+                                       WHERE mv.zone_country_id = ".(int)$zone_country_id."
+                                         AND mv.geo_zone_id = ".$source_zone_id."
+                                         AND (mv.zone_id = 0 OR z.zone_id IS NOT NULL)");
+          if ($live_query === false || xtc_db_num_rows($live_query) < 1) {
+            $success = false;
+            continue;
+          }
         }
 
         // the zones the country keeps must not tax a class of the new zone for the same address, also not
