@@ -685,7 +685,7 @@ class PayPalPayment extends PayPalPaymentBase {
       }
 
       // an answer without the executed payment, e.g. an empty one, leaves the payment as it was read before
-      if ($execute_error !== null || $payment->getState() != 'approved') {
+      if ($execute_error !== null || $payment->getState() !== 'approved') {
         $payment = $this->check_failed_execute($execute_error, $apiContext);
         if ($payment === null) {
           $this->remove_order($insert_id);
@@ -776,9 +776,17 @@ class PayPalPayment extends PayPalPaymentBase {
         }
       }
     }
-    // without the answer of the check the payment may be executed already, a PATCH would fail and remove the order
+    // without the answer of the check the payment may be executed already, a PATCH would fail and remove the order;
+    // PayPal decides then: executed takes the duplicate path, created goes on, anything else keeps the order
     if ($payment_noted === false && ($check_query === false || $noted_query === false)) {
-      $this->keep_unclear_payment($_SESSION['paypal']['paymentId']);
+      $payment = $this->read_payment($this->apiContext());
+      if ($payment === null
+          || ($payment->getState() !== 'created' && $payment->getState() !== 'approved')
+          )
+      {
+        $this->keep_unclear_payment($_SESSION['paypal']['paymentId']);
+      }
+      $payment_noted = ($payment->getState() === 'approved');
     }
     if ($payment_noted === true) {
         $status_id = $this->order_status_tmp;
@@ -971,7 +979,7 @@ class PayPalPayment extends PayPalPaymentBase {
     }
 
     // an answer without the executed payment, e.g. an empty one, leaves the payment as it was read before
-    if ($execute_error !== null || $payment->getState() != 'approved') {
+    if ($execute_error !== null || $payment->getState() !== 'approved') {
       $payment = $this->check_failed_execute($execute_error, $apiContext);
       if ($payment === null) {
         $this->remove_order($insert_id);
@@ -1042,7 +1050,8 @@ class PayPalPayment extends PayPalPaymentBase {
     {
       $error = json_decode((string)$exception->getData(), true);
       $error_name = ((is_array($error) && isset($error['name']) && is_string($error['name'])) ? trim($error['name']) : '');
-      $refused = ($error_name != '' && $error_name !== 'PAYMENT_ALREADY_DONE');
+      // PayPal names an error in capitals and underscores, e.g. INSTRUMENT_DECLINED; anything else is no readable name
+      $refused = (preg_match('/^[A-Z][A-Z0-9_]*$/', $error_name) === 1 && $error_name !== 'PAYMENT_ALREADY_DONE');
     }
 
     $payment = $this->read_payment($apiContext);
@@ -1054,14 +1063,14 @@ class PayPalPayment extends PayPalPaymentBase {
       return null;
     }
 
-    if ($payment->getState() == 'approved') {
+    if ($payment->getState() === 'approved') {
       return $payment;
     }
 
     // failed is the verdict of PayPal, created proves no execution only after a request that failed:
     // an accepted request may not show yet, any other state is still open at PayPal
-    if ($payment->getState() != 'failed'
-        && ($payment->getState() != 'created' || $exception === null)
+    if ($payment->getState() !== 'failed'
+        && ($payment->getState() !== 'created' || $exception === null)
         )
     {
       $this->keep_unclear_payment($_SESSION['paypal']['paymentId']);
@@ -1081,7 +1090,11 @@ class PayPalPayment extends PayPalPaymentBase {
       return null;
     }
 
-    if ($payment->getId() == '' || $payment->getState() == '') {
+    // the SDK keeps the JSON type of a field, a state that is no text is not readable either
+    if (!is_string($payment->getId()) || $payment->getId() == ''
+        || !is_string($payment->getState()) || $payment->getState() == ''
+        )
+    {
       $this->LoggingManager->log('DEBUG', 'Payment', array('unreadable' => $_SESSION['paypal']['paymentId']));
       return null;
     }
@@ -1550,6 +1563,11 @@ class PayPalPayment extends PayPalPaymentBase {
           $valid = false;
         }
         
+        // a resource read with an empty answer has no amount, it is left out
+        if ($valid === true && !is_object($object->getAmount())) {
+          $valid = false;
+        }
+
         if ($valid === true) {
           // set amount
           $amount = $object->getAmount();

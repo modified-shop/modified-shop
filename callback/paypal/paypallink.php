@@ -48,6 +48,7 @@ if (isset($_GET['oID'])
 		if (isset($_GET['PayerID']) && $_GET['PayerID'] != '' 
 		    && isset($_GET['token']) && $_GET['token'] != '' 
 		    && isset($_GET['paymentId']) && $_GET['paymentId'] != '' 
+		    && isset($_SESSION['paypal']['paymentId'])
 		    && $_GET['paymentId'] == $_SESSION['paypal']['paymentId']		
 		    ) 
 		{
@@ -67,7 +68,7 @@ if (isset($_GET['oID'])
       // a payment PayPal cannot be asked about now still blocks a second one
       $payment_started = (count($payment_data) > 0 || $paypal->has_payment_started($_GET['oID']));
       // only an executed payment is paid, a kept order may hold one PayPal shows as not executed
-      $payment_done = (isset($payment_data['state']) && $payment_data['state'] == 'approved');
+      $payment_done = (isset($payment_data['state']) && $payment_data['state'] === 'approved');
       
       if (!isset($_GET['payment_error'])
           && !$payment_started
