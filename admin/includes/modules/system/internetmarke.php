@@ -117,8 +117,9 @@
 
         switch ($_GET['subaction']) {
           case 'im_update':
-            $filename = DIR_FS_CATALOG.'cache/ppl.csv';
+            $filename = false;
             $downloaded = false;
+            $written_bytes = 0;
 
             modified_api::reset();
             $response = modified_api::request('internetmarke/pplupdate');
@@ -129,21 +130,28 @@
                 && is_scalar($response['requestURL'])
                 )
             {
-              // include needed functions
-              require_once (DIR_FS_INC.'get_external_content.inc.php');
-
-              $request_url = trim((string)$response['requestURL']);
-              $request_url_scheme = ($request_url != '') ? parse_url($request_url, PHP_URL_SCHEME) : false;
-              if (filter_var($request_url, FILTER_VALIDATE_URL) !== false
-                  && is_string($request_url_scheme)
-                  && strtolower($request_url_scheme) == 'https'
+              $ppl_file_content = $this->downloadPriceList(trim((string)$response['requestURL']));
+              if (is_string($ppl_file_content)
+                  && trim($ppl_file_content) != ''
                   )
               {
-                $ppl_file_content = get_external_content($request_url, 3, false);
-                if (is_string($ppl_file_content)
-                    && trim($ppl_file_content) != ''
+                // one file per request, removed after the import
+                $filename = tempnam(DIR_FS_CATALOG.'cache', 'ppl_');
+                // tempnam() falls back to the system directory when cache/ is not usable
+                if ($filename !== false
+                    && realpath(dirname($filename)) !== realpath(DIR_FS_CATALOG.'cache')
                     )
                 {
+                  unlink($filename);
+                  $filename = false;
+                }
+                if ($filename !== false) {
+                  // the file is also removed when the request ends early
+                  register_shutdown_function(function ($file) {
+                    if (is_file($file)) {
+                      unlink($file);
+                    }
+                  }, $filename);
                   $written_bytes = file_put_contents($filename, $ppl_file_content);
                   $downloaded = ($written_bytes === strlen($ppl_file_content));
                 }
@@ -152,6 +160,7 @@
 
             $products = array();
             if ($downloaded === true && is_file($filename)) {
+              $read_complete = false;
               if (($handle = fopen($filename, "r")) !== false) {
                 while (($data = fgetcsv($handle, 4096, ";", '"', "\\")) !== false) {
                   if (!isset($data[2], $data[4], $data[5])) {
@@ -175,10 +184,13 @@
                     'PROPR' => (float)$product_price,
                   );
                 }
+                // feof() is also true after a read error
+                $read_complete = (feof($handle) && ftell($handle) === $written_bytes);
                 fclose($handle);
               }
 
-              if (count($products) > 0) {
+              // a truncated read must not remove the missing products
+              if ($read_complete === true && count($products) > 0) {
                 $import_success = true;
                 foreach ($products as $product) {
                   $import_query = xtc_db_query("INSERT INTO `internetmarke` (`PROID`, `PRODNAME`, `PROPR`)
@@ -207,9 +219,11 @@
               } else {
                 $messageStack->add_session(MODULE_INTERNETMARKE_TEXT_UPDATE_ERROR, 'error');
               }
-              unlink($filename);
             } else {
               $messageStack->add_session(MODULE_INTERNETMARKE_TEXT_UPDATE_ERROR, 'error');
+            }
+            if (is_string($filename) && is_file($filename)) {
+              unlink($filename);
             }
             break;
 
@@ -271,6 +285,53 @@
             break;
         }
       }
+    }
+
+    function downloadPriceList($request_url) {
+      if (!function_exists('curl_init')
+          || filter_var($request_url, FILTER_VALIDATE_URL) === false
+          || strtolower((string)parse_url($request_url, PHP_URL_SCHEME)) !== 'https'
+          )
+      {
+        return false;
+      }
+
+      $curl = curl_init($request_url);
+      if ($curl === false) {
+        return false;
+      }
+
+      // redirects may only lead to https, a rejected option must not send the request
+      $protocols_set = false;
+      if (defined('CURLOPT_PROTOCOLS_STR')) {
+        $protocols_set = curl_setopt_array($curl, array(
+          CURLOPT_PROTOCOLS_STR => 'https',
+          CURLOPT_REDIR_PROTOCOLS_STR => 'https',
+        ));
+      }
+      if ($protocols_set !== true) {
+        $protocols_set = curl_setopt_array($curl, array(
+          CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+          CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
+        ));
+      }
+      if ($protocols_set !== true
+          || curl_setopt_array($curl, array(
+               CURLOPT_TIMEOUT => 3,
+               CURLOPT_RETURNTRANSFER => true,
+               CURLOPT_FOLLOWLOCATION => true,
+               CURLOPT_SSL_VERIFYPEER => true,
+               CURLOPT_SSL_VERIFYHOST => 2,
+             )) !== true
+          )
+      {
+        return false;
+      }
+
+      $content = curl_exec($curl);
+      $http_code = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+
+      return ($http_code === 200 && is_string($content)) ? $content : false;
     }
 
     function display() {
