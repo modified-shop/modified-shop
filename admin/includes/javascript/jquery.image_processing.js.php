@@ -14,7 +14,7 @@
 ?>
 
 <script>
-  var aip_debug = true;
+  var aip_debug = false;
   var total = 0;
 
   jQuery(document).submit(function(e){
@@ -45,7 +45,7 @@
       type: 'POST',
       timeout: 60000, //Set a timeout (in milliseconds) for the request. 
       dataType: 'json',
-      data : dataStr,
+      data: dataStr + '&admin_write_token=' + encodeURIComponent(adminWriteToken),
       error: function(xhr, status, error) {
         alert(xhr.responseText);
       },

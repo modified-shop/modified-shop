@@ -115,7 +115,7 @@ if (isset($_POST['action']) && ($_POST['action'] == 'process')) {
   // prepare variables
   foreach ($_POST as $key => $value) {
     if ((!isset(${$key}) || !is_object(${$key})) && in_array($key , $valid_params)) {
-      ${$key} = xtc_db_prepare_input($value);
+      ${$key} = (is_array($value) ? '' : xtc_db_prepare_input($value));
     }
   }
   
@@ -280,6 +280,11 @@ if (isset($_POST['action']) && ($_POST['action'] == 'process')) {
   
   foreach(auto_include(DIR_FS_CATALOG.'includes/extra/account/create_account_check_data','php') as $file) require ($file);
 
+  if ($error == false && !xtc_session_renew()) {
+    $error = true;
+    $messageStack->add('create_account', xtc_session_renew_error());
+  }
+
   if ($error == false) {
     $customers_password_time = time();
     
@@ -375,9 +380,7 @@ if (isset($_POST['action']) && ($_POST['action'] == 'process')) {
       );
       xtc_db_perform(TABLE_CUSTOMERS_INFO, $sql_data_array);
 
-      if (SESSION_RECREATE == 'True') {
-        xtc_session_recreate();
-      }
+
 
       // write customers session
       write_customers_session((int)$_SESSION['customer_id']);
@@ -504,7 +507,8 @@ if (isset($_POST['action']) && ($_POST['action'] == 'process')) {
         
               $smarty->assign('SEND_COUPON', 'true');
               $smarty->assign('COUPON_DESC', $coupon['coupon_description']);
-              $smarty->assign('COUPON_CODE', $coupon['coupon_code']);
+              $mail_coupon_code = $coupon['coupon_code'];
+              $smarty->assign('COUPON_CODE', encode_htmlspecialchars($mail_coupon_code, ENT_NOQUOTES));
               $send_mail = true;
             }
           }
@@ -514,6 +518,10 @@ if (isset($_POST['action']) && ($_POST['action'] == 'process')) {
       // create templates
       $smarty->caching = 0;
       $html_mail = $smarty->fetch(CURRENT_TEMPLATE.'/mail/'.$_SESSION['language'].'/create_account_mail.html');
+      if (isset($mail_coupon_code)) {
+        $smarty->assign('COUPON_CODE', $mail_coupon_code);
+        unset($mail_coupon_code);
+      }
       $txt_mail = $smarty->fetch(CURRENT_TEMPLATE.'/mail/'.$_SESSION['language'].'/create_account_mail.txt');
     
       if (SEND_EMAILS == 'true' && $send_mail == true) {

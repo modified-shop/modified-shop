@@ -149,7 +149,7 @@
                <?php
               }
               ?>
-              <td class="categories_view_data"><?php echo $cross_data['products_model']; ?></td>
+              <td class="categories_view_data"><?php echo htmlspecialchars((string)$cross_data['products_model'], ENT_COMPAT | (defined('ENT_HTML5') ? ENT_HTML5 : 0), 'ISO-8859-1', false); ?></td>
               <td class="categories_view_data"><?php echo $cross_data['products_name']; ?></td>
               <td class="categories_view_data"><?php echo buildCAT($categorie_data['categories_id']); ?> </td>
             </tr>
@@ -301,7 +301,7 @@
                  <?php
                 }
                 ?>
-                <td class="categories_view_data"><?php echo $search_data['products_model']; ?></td>
+                <td class="categories_view_data"><?php echo htmlspecialchars((string)$search_data['products_model'], ENT_COMPAT | (defined('ENT_HTML5') ? ENT_HTML5 : 0), 'ISO-8859-1', false); ?></td>
                 <td class="categories_view_data"><?php echo $search_data['products_name']; ?></td>
                 <td class="categories_view_data"><?php echo buildCAT($categorie_data['categories_id']); ?> </td>
               </tr>

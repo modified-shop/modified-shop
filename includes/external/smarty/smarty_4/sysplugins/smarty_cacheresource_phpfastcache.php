@@ -12,8 +12,11 @@ require_once(DIR_FS_CATALOG.'includes/classes/modified_cache.php');
 
 class Smarty_CacheResource_Phpfastcache extends Smarty_CacheResource_KeyValueStore {
     
+    // Do not reuse cached template code from another Smarty version.
+    private const CACHE_PREFIX = 'tpl_' . Smarty::SMARTY_VERSION . '_';
+
     private $cache = null;
-    
+
     public function __construct()
     {
         global $modified_cache;
@@ -21,7 +24,6 @@ class Smarty_CacheResource_Phpfastcache extends Smarty_CacheResource_KeyValueSto
         include(DIR_FS_CATALOG.'includes/modified_cache.php');
 
         $this->cache = $modified_cache;
-        $this->prefix = 'tpl_';
     }
 
     /**
@@ -35,7 +37,7 @@ class Smarty_CacheResource_Phpfastcache extends Smarty_CacheResource_KeyValueSto
     {
         $_keys = $_res = array();
         foreach ($keys as $k) {
-            $_k = $this->prefix.sha1($k);
+            $_k = self::CACHE_PREFIX.sha1($k);
             $this->cache->setID($_k);
             $_res[$k] = $this->cache->get();
         }
@@ -52,7 +54,7 @@ class Smarty_CacheResource_Phpfastcache extends Smarty_CacheResource_KeyValueSto
     protected function write(array $keys, $expire = DB_CACHE_EXPIRE)
     {
        foreach ($keys as $k => $v) {
-            $_k = $this->prefix.sha1($k);
+            $_k = self::CACHE_PREFIX.sha1($k);
             $this->cache->setID($_k);
             $this->cache->set($v, $expire);
             $this->cache->setTags(array('template'));
@@ -69,7 +71,7 @@ class Smarty_CacheResource_Phpfastcache extends Smarty_CacheResource_KeyValueSto
     protected function delete(array $keys)
     {
         foreach ($keys as $k) {
-            $this->cache->delete($this->prefix.$k);
+            $this->cache->delete(self::CACHE_PREFIX.$k);
         }
         return true;
     }

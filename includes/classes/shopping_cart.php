@@ -31,6 +31,7 @@
    
 //new module support
 require_once (DIR_FS_CATALOG.'includes/classes/shopping_cartModules.class.php');
+require_once(DIR_FS_INC.'clean_html_output.inc.php');
 $scModules = new shoppingCartModules();
 
 // include needed functions
@@ -471,6 +472,147 @@ class shoppingCart {
   }
 
   /**
+   * Get the quantity of all cart positions sharing the stock of a product.
+   */
+  function get_stock_quantity($products_id) {
+    // A download that keeps its stock only counts for its own position.
+    if (!$this->reduces_stock($products_id)) {
+      return $this->get_quantity($products_id);
+    }
+
+    $quantity = 0;
+    if (is_array($this->contents)) {
+      foreach ($this->contents as $id => $data) {
+        if ((int)$id == (int)$products_id && !empty($data['qty']) && $this->reduces_stock($id)) {
+          $quantity += $data['qty'];
+        }
+      }
+    }
+    return $quantity;
+  }
+
+  /**
+   * Get the quantity of all cart positions of a product for its special offer.
+   */
+  function get_products_quantity($products_id) {
+    $quantity = 0;
+    if (is_array($this->contents)) {
+      foreach ($this->contents as $id => $data) {
+        if ((int)$id == (int)$products_id && !empty($data['qty'])) {
+          $quantity += $data['qty'];
+        }
+      }
+    }
+    return $quantity;
+  }
+
+  /**
+   * Get the quantity of all cart positions sharing the stock of an attribute.
+   */
+  function get_attribute_stock_quantity($products_id, $option_id, $value_id) {
+    // A download attribute that keeps its stock only counts for its own position.
+    if ($this->get_stock_free_download($products_id, $option_id, $value_id) !== false) {
+      return $this->get_quantity($products_id);
+    }
+
+    $quantity = 0;
+    if (is_array($this->contents)) {
+      foreach ($this->contents as $id => $data) {
+        if ((int)$id == (int)$products_id
+            && !empty($data['qty'])
+            && isset($data['attributes'][$option_id])
+            && (int)$data['attributes'][$option_id] == (int)$value_id
+            )
+        {
+          $quantity += $data['qty'];
+        }
+      }
+    }
+    return $quantity;
+  }
+
+  /**
+   * Checkout uses the first attribute to determine whether to decrement product stock.
+   */
+  function reduces_stock($products_id) {
+    if (isset($this->contents[$products_id]['attributes']) && is_array($this->contents[$products_id]['attributes'])) {
+      foreach ($this->contents[$products_id]['attributes'] as $option_id => $value_id) {
+        $download = $this->get_stock_free_download($products_id, $option_id, $value_id);
+        return empty($download);
+      }
+    }
+    return true;
+  }
+
+  /**
+   * Return the download filename or false if the attribute uses stock.
+   */
+  function get_stock_free_download($products_id, $option_id, $value_id) {
+    static $download_array = array();
+
+    if (DOWNLOAD_ENABLED != 'true' || (defined('STOCK_LIMITED_DOWNLOADS') && STOCK_LIMITED_DOWNLOADS != 'false')) {
+      return false;
+    }
+
+    $key = (int)$products_id.'_'.(int)$option_id.'_'.(int)$value_id;
+    if (!isset($download_array[$key])) {
+      $download_array[$key] = false;
+      $download_query = xtc_db_query("SELECT pad.products_attributes_filename
+                                        FROM ".TABLE_PRODUCTS_ATTRIBUTES." pa
+                                        JOIN ".TABLE_PRODUCTS_ATTRIBUTES_DOWNLOAD." pad
+                                             ON pad.products_attributes_id = pa.products_attributes_id
+                                       WHERE pa.products_id = '".(int)$products_id."'
+                                         AND pa.options_id = '".(int)$option_id."'
+                                         AND pa.options_values_id = '".(int)$value_id."'");
+      if (xtc_db_num_rows($download_query) > 0) {
+        $download = xtc_db_fetch_array($download_query);
+        $download_array[$key] = (string)$download['products_attributes_filename'];
+      }
+    }
+
+    return $download_array[$key];
+  }
+
+  /**
+   * Check the current cart against the enabled stock limits.
+   */
+  function has_stock_shortage() {
+    global $main, $xtPrice;
+
+    if (STOCK_CHECK != 'true' && STOCK_CHECK_SPECIALS != 'true') {
+      return false;
+    }
+
+    $products = $this->get_products();
+    if (!is_array($products)) {
+      return false;
+    }
+
+    require_once (DIR_FS_INC.'xtc_check_stock.inc.php');
+    require_once (DIR_FS_INC.'check_stock_specials.inc.php');
+    foreach ($products as $product) {
+      if (STOCK_CHECK == 'true') {
+        if (xtc_check_stock($product['id'], $this->get_stock_quantity($product['id']), $product['stock'])) {
+          return true;
+        }
+        if (ATTRIBUTE_STOCK_CHECK == 'true' && isset($product['attributes']) && is_array($product['attributes'])) {
+          foreach ($product['attributes'] as $option => $value) {
+            $attributes = $main->getAttributes($product['id'], $option, $value);
+            if ($attributes['attributes_stock'] - $this->get_attribute_stock_quantity($product['id'], $option, $value) < 0) {
+              return true;
+            }
+          }
+        }
+      }
+      if (STOCK_CHECK_SPECIALS == 'true' && $xtPrice->xtcCheckSpecial($product['id'])
+          && check_stock_specials($product['id'], $this->get_products_quantity($product['id']))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
    * check if product is in cart
    *
    * @param integer $products_id
@@ -882,7 +1024,7 @@ class shoppingCart {
     $output = array();
     foreach ($this->tax as $key => $value) {
       if ($this->tax[$key]['value'] > 0) {
-        $output[] = $this->tax[$key]['desc'].': '.$xtPrice->xtcFormat($this->tax[$key]['value'], true);
+        $output[] = clean_html_output(xtc_get_tax_description_html($this->tax[$key]['desc'])).': '.$xtPrice->xtcFormat($this->tax[$key]['value'], true);
         $tax += $this->tax[$key]['value'];
       }
     }

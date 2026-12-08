@@ -291,6 +291,9 @@ define('ENTRY_NEWSLETTER_NO', 'nicht abonniert');
 define('ENTRY_MAIL_ERROR','&nbsp;<span class="errorText">Bitte treffen Sie eine Auswahl</span>');
 define('ENTRY_PASSWORD','Passwort (autom. erstellt)');
 define('ENTRY_PASSWORD_ERROR','&nbsp;<span class="errorText">Ihr Passwort muss aus mindestens ' . (defined('ENTRY_PASSWORD_MIN_LENGTH') ? ENTRY_PASSWORD_MIN_LENGTH : 0) . ' Zeichen bestehen.</span>');
+define('ENTRY_PASSWORD_ERROR_MAX_LENGTH', 'Ihr Passwort darf aus h&ouml;chstens %s Zeichen bestehen.');
+define('ENTRY_PASSWORD_ERROR_BCRYPT_LENGTH', 'Ihr Passwort &uuml;berschreitet die 72-Byte-Grenze von bcrypt.');
+define('ENTRY_PASSWORD_ERROR_INVALID_CHAR', 'Ihr Passwort enth&auml;lt ung&uuml;ltige Zeichen.');
 define('ENTRY_MAIL_COMMENTS','Zus&auml;tzlicher E-Mail-Text:');
 
 define('ENTRY_MAIL','E-Mail mit Passwort an Kunden versenden?');
@@ -624,3 +627,9 @@ define('TEXT_NO_PAYMENT', 'Keine Zahlart');
 
 define('TEXT_ERROR_EMPTY_NOT_ALLOWED', '<span class="error_message" style="display:inline-block;">Pflichtfeld (bitte ausf&uuml;llen)</span>');
 define('TEXT_IMAGE_NONEXISTENT', 'Bild existiert nicht');
+
+define('TEXT_CFG_FUNCTION_UNKNOWN', 'Unbekannte Feldfunktion, nicht ausgef&uuml;hrt:');
+define('ERROR_ADMIN_ACTION_TOKEN', 'Das Formular ist abgelaufen. Bitte laden Sie die Seite neu und versuchen Sie es erneut.');
+define('ERROR_CUSTOMERS_ADMIN_ACCOUNT', 'Nur Administratoren mit dem Recht zur Verwaltung von Adminrechten haben Zugriff auf Konten mit Administratorstatus.');
+
+define('DELETE_LOGS_INCOMPLETE', 'Nicht alles im Logverzeichnis wurde gel&ouml;scht. Ordner, Links auf Ordner und Links aus dem Verzeichnis heraus bleiben stehen. Noch vorhanden: %s');

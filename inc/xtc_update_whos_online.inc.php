@@ -18,6 +18,7 @@
 
   // include needed functions
   require_once (DIR_FS_INC.'ip_clearing.inc.php');
+  require_once (DIR_FS_INC.'strip_session_id_from_url.inc.php');
 
   function xtc_update_whos_online() {
     global $PHP_SELF;
@@ -52,13 +53,13 @@
     if ($crawler !== 0) {
       $wo_session_id = 'BOT|'.substr(md5($crawler), 4);
     } else {
-      $wo_session_id = xtc_session_id();
+      $wo_session_id = xtc_session_id() != '' ? xtc_session_hash(xtc_session_id()) : '';
       $wo_cart_status = (($_SESSION['cart']->count_contents() > 0) ? 1 : 0);
     }
 
     $wo_ip_address = xtc_db_prepare_input($_SESSION['tracking']['ip']);
-    $wo_last_page_url = xtc_db_prepare_input(end($_SESSION['tracking']['pageview_history']));
-    $wo_referer = xtc_db_prepare_input($_SESSION['tracking']['http_referer']['url']);
+    $wo_last_page_url = xtc_db_prepare_input(strip_session_id_from_url((string)end($_SESSION['tracking']['pageview_history']), array('key')));
+    $wo_referer = xtc_db_prepare_input(strip_session_id_from_url((string)$_SESSION['tracking']['http_referer']['url'], array('key')));
 
     $current_time = time();
     $time_last_click = 900;
@@ -72,6 +73,6 @@
 
     xtc_db_query("INSERT INTO " . TABLE_WHOS_ONLINE . " (customer_id, full_name, session_id, time_entry, ip_address, time_last_click, last_page_url, http_referer, cart_status)
                        VALUES ('". (int)$wo_customer_id ."', '".xtc_db_input($wo_full_name)."', '".xtc_db_input($wo_session_id)."', '".xtc_db_input($current_time)."', '".xtc_db_input($wo_ip_address)."', '".xtc_db_input($current_time)."', '".xtc_db_input($wo_last_page_url)."', '".xtc_db_input($wo_referer)."', '".(int)$wo_cart_status."')
-                       ON DUPLICATE KEY UPDATE customer_id = '".(int)$wo_customer_id."', full_name = '".xtc_db_input($wo_full_name)."', ip_address = '".xtc_db_input($wo_ip_address)."', time_last_click = '".xtc_db_input($current_time)."', last_page_url = '".xtc_db_input($wo_last_page_url)."', cart_status = '".(int)$wo_cart_status."'");
+                       ON DUPLICATE KEY UPDATE customer_id = '".(int)$wo_customer_id."', full_name = '".xtc_db_input($wo_full_name)."', ip_address = '".xtc_db_input($wo_ip_address)."', time_last_click = '".xtc_db_input($current_time)."', last_page_url = '".xtc_db_input($wo_last_page_url)."', http_referer = '".xtc_db_input($wo_referer)."', cart_status = '".(int)$wo_cart_status."'");
 
   }

@@ -126,6 +126,27 @@ function checkRelativePath($path){
 }
 
 /**
+* Check the session token sent in an AJAX header or a form field.
+*
+* @return bool
+*/
+function rfm_check_token()
+{
+    $sent = '';
+    if (isset($_SERVER['HTTP_X_RFM_TOKEN'])) {
+        $sent = $_SERVER['HTTP_X_RFM_TOKEN'];
+    } elseif (isset($_POST['rfm_token'])) {
+        $sent = $_POST['rfm_token'];
+    }
+
+    return (isset($_SESSION['RF']['token'])
+            && is_string($_SESSION['RF']['token'])
+            && $_SESSION['RF']['token'] != ''
+            && is_string($sent)
+            && hash_equals($_SESSION['RF']['token'], $sent));
+}
+
+/**
 * Check if the given path is an upload dir based on config
 *
 * @param  string  $path
@@ -249,15 +270,37 @@ function deleteDir($dir,$ftp = null, $config = null)
 *
 * @param  string  $old_path
 * @param  string  $name      New file name without extension
+* @param  bool    $replace   true for the thumbnail or a derived image of a copy that was just made
 *
-* @return  bool
+* @return  bool|null  false when the name is taken
 */
-function duplicate_file( $old_path, $name, $ftp = null, $config = null )
+function duplicate_file( $old_path, $name, $ftp = null, $config = null, $replace = false )
 {
 	$info = pathinfo($old_path);
 	$new_path = $info['dirname'] . "/" . $name . "." . $info['extension'];
 	if($ftp){
 		try{
+			if (!$replace) {
+				// FTP cannot create a file only when its name is free, so the listing of the folder decides
+				$found = false;
+				$taken = false;
+				foreach ($ftp->nlist("/".$info['dirname']) as $entry) {
+					$entry = fix_strtolower(basename($entry));
+					if ($entry == fix_strtolower($info['basename'])) {
+						$found = true;
+					}
+					if ($entry == fix_strtolower($name . "." . $info['extension'])) {
+						$taken = true;
+					}
+				}
+				if ($taken) {
+					return false;
+				}
+				// a listing without the source file is not complete
+				if (!$found) {
+					return null;
+				}
+			}
 			$tmp = time().$name . "." . $info['extension'];
 			$ftp->get($tmp, "/".$old_path, FTP_BINARY);
 			$ftp->put("/".$new_path, $tmp, FTP_BINARY);
@@ -274,8 +317,12 @@ function duplicate_file( $old_path, $name, $ftp = null, $config = null )
 			{
 				return false;
 			}
+			if ($replace) {
+				return copy($old_path, $new_path);
+			}
 
-			return copy($old_path, $new_path);
+			// a copy never takes the place of another file
+			return rfm_copy_new($old_path, $new_path, filesize($old_path));
 		}
 	}
 }
@@ -568,7 +615,7 @@ function create_folder($path = null, $path_thumbs = null,$ftp = null,$config = n
 		$ftp->mkdir($path);
 		$ftp->mkdir($path_thumbs);
 	}else{
-		if(file_exists($path) || file_exists($path_thumbs)){
+		if(file_exists($path) || ($path_thumbs && file_exists($path_thumbs))){
 			return false;
 		}
 		$oldumask = umask(0);
@@ -626,11 +673,11 @@ function check_files_extensions_on_path($path, $ext)
 function check_file_extension($extension,$config){
 	$check = false;
 	if (!$config['ext_blacklist']) {
-		if(in_array(mb_strtolower($extension), $conf['ext'])){
+		if(in_array(mb_strtolower($extension), $config['ext'])){
 			$check = true;
 		}
     } else {
-    	if(!in_array(mb_strtolower($extension), $conf['ext_blacklist'])){
+		if(!in_array(mb_strtolower($extension), $config['ext_blacklist'])){
 			$check = true;
 		}
     }
@@ -650,24 +697,34 @@ function check_file_extension($extension,$config){
 * @param  array   $files
 * @param  string  $basepath
 * @param  string  $ext
+* @param  array   $omitted   files with an allowed extension that are left out for their name
 */
-function check_files_extensions_on_phar($phar, &$files, $basepath, $config)
+function check_files_extensions_on_phar($phar, &$files, $basepath, $config, &$omitted = null)
 {
 	foreach ($phar as $file)
 	{
 		if ($file->isFile())
 		{
-			if (check_file_extension($file->getExtension()))
+			if (check_file_extension($file->getExtension(), $config))
 			{
-				$files[] = $basepath . $file->getFileName();
+				// a name with more than one dot is left out and listed, an entry of a TAR archive is not renamed
+				if (substr_count($file->getFileName(), '.') < 2)
+				{
+					$files[] = $basepath . $file->getFileName();
+				}
+				elseif (is_array($omitted))
+				{
+					$omitted[] = $basepath . $file->getFileName();
+				}
 			}
 		}
 		else
 		{
 			if ($file->isDir())
 			{
-				$iterator = new DirectoryIterator($file);
-				check_files_extensions_on_phar($iterator, $files, $basepath . $file->getFileName() . '/', $config);
+				// the full path keeps the recursion inside the archive for deeper folders
+				$iterator = new DirectoryIterator($file->getPathname());
+				check_files_extensions_on_phar($iterator, $files, $basepath . $file->getFileName() . '/', $config, $omitted);
 			}
 		}
 	}
@@ -683,6 +740,40 @@ function check_files_extensions_on_phar($phar, &$files, $basepath, $config)
 function fix_get_params($str)
 {
 	return strip_tags(preg_replace("/[^a-zA-Z0-9\.\[\]_| -]/", '', $str));
+}
+
+
+/**
+* Escape a value for output in HTML
+*
+* File names come from the file system and may contain quotes or angle
+* brackets, so they cannot be echoed verbatim.
+*
+* @param  string  $str
+*
+* @return  string
+*/
+function rfm_esc($str)
+{
+	return htmlspecialchars((string)$str, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+
+/**
+* Escape a value for use inside a script element
+*
+* The HEX flags keep the literal out of the surrounding HTML, and the substitute flag
+* keeps a file name in a foreign encoding from turning the encoder into false, which
+* would leave the assignment without a right hand side and break the whole block.
+*
+* @param  mixed  $value
+* @return string
+*/
+function rfm_json_value($value)
+{
+	$json = json_encode((string)$value, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE);
+
+	return ($json === false ? '""' : $json);
 }
 
 
@@ -728,6 +819,64 @@ function sanitize($str)
 *
 * @return string
 */
+/**
+* Replace the inner dots of a file name like the upload does
+*
+* Servers that map every extension of a name, e.g. Apache AddHandler, would run
+* "example.php.gif" as a script.
+*
+* @param  string  $name
+* @param  bool    $has_extension  false for a name the extension is appended to later
+*
+* @return string
+*/
+function rfm_replace_inner_dots($name, $has_extension = true)
+{
+	$parts = explode('.', (string)$name);
+	if (!$has_extension) {
+		return implode('-', $parts);
+	}
+	if (count($parts) > 2) {
+		$ext = array_pop($parts);
+		return implode('-', $parts) . '.' . $ext;
+	}
+	return (string)$name;
+}
+
+/**
+* Write a new file from a stream, a file that is already there is never replaced
+*
+* The mode x creates the file only when its name is free, in one step, so a file that
+* appears between a check and the write stays as well.
+*
+* @param  string    $source
+* @param  string    $target
+* @param  int|null  $size    expected size of the file, when it is known
+*
+* @return bool|null  true when written, false when the target exists,
+*                    null when source or target cannot be opened or the copy is incomplete
+*/
+function rfm_copy_new($source, $target, $size = null)
+{
+	$in = @fopen($source, 'rb');
+	if ($in === false) {
+		return null;
+	}
+	$out = @fopen($target, 'xb');
+	if ($out === false) {
+		fclose($in);
+		return (file_exists($target) ? false : null);
+	}
+	$copied = stream_copy_to_stream($in, $out);
+	fclose($in);
+	// a part of a file would keep the name taken for the next attempt
+	if (!fclose($out) || $copied === false || ($size !== null && $copied != $size)) {
+		@unlink($target);
+		return null;
+	}
+	return true;
+}
+
 function fix_filename($str, $config, $is_folder = false)
 {
 	$str = sanitize($str);
@@ -740,7 +889,7 @@ function fix_filename($str, $config, $is_folder = false)
 	{
 		if (!mb_detect_encoding($str, 'UTF-8', true))
 		{
-			$str = utf8_encode($str);
+			$str = mb_convert_encoding($str, 'UTF-8', 'ISO-8859-1');
 		}
 		if (function_exists('transliterator_transliterate'))
 		{
@@ -1002,12 +1151,12 @@ function new_thumbnails_creation($targetPath, $targetFile, $name, $current_path,
 */
 function get_file_by_url($url)
 {
-	if (ini_get('allow_url_fopen'))
+	if (ini_get('allow_url_fopen') && (stripos($url, 'https://') !== 0 || version_compare(PHP_VERSION, '5.6.0', '>=')))
 	{
 		$arrContextOptions=array(
 		    "ssl"=>array(
-		        "verify_peer"=>false,
-		        "verify_peer_name"=>false,
+		        "verify_peer"=>true,
+		        "verify_peer_name"=>true,
 		    ),
 		);
 		return file_get_contents($url, false, stream_context_create($arrContextOptions));
@@ -1022,6 +1171,8 @@ function get_file_by_url($url)
 	curl_setopt($ch, CURLOPT_HEADER, 0);
 	curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
 	curl_setopt($ch, CURLOPT_URL, $url);
+	curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+	curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
 
 	$data = curl_exec($ch);
 	curl_close($ch);

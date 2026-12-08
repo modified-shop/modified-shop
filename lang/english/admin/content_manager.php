@@ -107,3 +107,6 @@
   defined('TEXT_CHARACTERS') OR define('TEXT_CHARACTERS','Signs');
   define('TEXT_KEEP_FILENAME', 'Keep filename:');
   define('TEXT_CONTENT_HELP', 'To create a new attachment, use the search');
+
+define('ERROR_CONTENT_FILE', 'Error: The file %s cannot be assigned here. The previous assignment stays.');
+define('WARNING_CONTENT_FILE', 'Note: The shop does not use the assigned file %s. The assignment stays stored.');

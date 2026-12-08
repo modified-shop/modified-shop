@@ -41,6 +41,7 @@
     'MODULE_PAYMENT_EASYINVOICE_TEXT_LEGAL' => 'Vorvertragliche Informationen zum Rechnungskauf hier abrufen',
   
     'TEXT_EASYINVOICE_TBAID' => 'Vorgangskennung',
+    'TEXT_EASYINVOICE_CHECKOUT_ON_HOLD' => 'Pr&uuml;fe die easyCredit-Autorisierung und ein eventuell gebuchtes Gutscheinguthaben, bevor du diese Bestellung bearbeitest.',
     'TEXT_EASYINVOICE_RATING_PLAN' => 'Finanzierung ab %s in %s Raten mit easyCredit-Rechnungskauf',
     'TEXT_EASYINVOICE_RATING_PLAN_SHORT' => 'Finanzierung ab %s im Monat',
     'TEXT_EASYINVOICE_RATING_PLAN_CALC' => 'mehr Infos zum Rechnungskauf',

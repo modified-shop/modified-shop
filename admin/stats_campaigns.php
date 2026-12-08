@@ -105,6 +105,15 @@ if (isset($_GET['endY']) && (xtc_not_null($_GET['endY'])) ) {
 }
 $endDate = mktime(0, 0, 0, $eMon, $eDay + 1, $eYear);
 
+$status_filter = ((isset($_GET['status']) && is_string($_GET['status']) && ctype_digit($_GET['status'])) ? (int)$_GET['status'] : 0);
+if ($status_filter > 0 && !isset($orders_status_array[$status_filter])
+    && xtc_db_num_rows(xtc_db_query("SELECT orders_status_id
+                                      FROM ".TABLE_ORDERS_STATUS."
+                                     WHERE orders_status_id = '".$status_filter."'
+                                     LIMIT 1")) < 1) {
+  $status_filter = 0;
+}
+$campaign_filter = ((isset($_GET['campaign']) && is_string($_GET['campaign']) && $_GET['campaign'] != '') ? $_GET['campaign'] : 0);
 $campaign_array = array(
   'report' => $srView,
   'startD' => $sDay,
@@ -113,8 +122,8 @@ $campaign_array = array(
   'endD' => $eDay,
   'endM' => $eMon,
   'endY' => $eYear,
-  'status' => ((isset($_GET['status']) && $_GET['status'] != '') ? $_GET['status'] : 0),
-  'campaign' => ((isset($_GET['campaign']) && $_GET['campaign'] != '') ? $_GET['campaign'] : 0),
+  'status' => $status_filter,
+  'campaign' => $campaign_filter,
 );
 $campaign = new campaigns($campaign_array);
 
@@ -191,7 +200,7 @@ require (DIR_WS_INCLUDES.'head.php');
                         <td class="menuBoxHeading">
                           <?php 
                             echo '<p class="pdg2 mrg0"><b>'.REPORT_STATUS_FILTER.'</b></p>';
-                            echo xtc_draw_pull_down_menu('status', array_merge(array(array('id' => '0', 'text' => REPORT_ALL)), $orders_statuses), ((isset($_GET['status']) && $_GET['status'] != '') ? $_GET['status'] : 0)); 
+                            echo xtc_draw_pull_down_menu('status', array_merge(array(array('id' => '0', 'text' => REPORT_ALL)), $orders_statuses), $status_filter); 
                           ?> 
                         </td>
                       </tr>
@@ -207,7 +216,7 @@ require (DIR_WS_INCLUDES.'head.php');
                         <td class="menuBoxHeading">
                           <?php 
                             echo '<p class="pdg2 mrg0"><b>'.REPORT_CAMPAIGN_FILTER.'</b></p>';
-                            echo xtc_draw_pull_down_menu('campaign', array_merge(array(array('id' => '0', 'text' => REPORT_ALL)), $campaigns), ((isset($_GET['campaign']) && $_GET['campaign'] != '') ? $_GET['campaign'] : 0)); 
+                            echo xtc_draw_pull_down_menu('campaign', array_merge(array(array('id' => '0', 'text' => REPORT_ALL)), $campaigns), $campaign_filter); 
                           ?> 
                         </td>
                       </tr>
@@ -242,7 +251,7 @@ require (DIR_WS_INCLUDES.'head.php');
                   for ($n = 0; $n < count($campaign->result); $n ++) {
                   ?>
                     <tr class="dataTableRow"> 
-                      <td class="main" colspan="7" style="border-bottom: 2px solid;"><br /><?php echo $campaign->result[$n]['text'].' '.TEXT_REFERER .' ('.$campaign->result[$n]['id'].')'; ?></td>
+                      <td class="main" colspan="7" style="border-bottom: 2px solid;"><br /><?php echo $campaign->result[$n]['text'].' '.TEXT_REFERER .' ('.encode_htmlspecialchars($campaign->result[$n]['id']).')'; ?></td>
                     </tr>
                     <?php
                     // show values

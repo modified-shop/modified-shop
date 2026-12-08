@@ -36,6 +36,11 @@
   
   // Admin Language Switch
   $ls_languages = xtc_get_languages();  
+  foreach ($ls_languages as $selector_key => $selector_language) {
+    if (!admin_setting_language_files($selector_language['directory'], true)) {
+      unset($ls_languages[$selector_key]);
+    }
+  }
   $languages_array = array();
   if (count($ls_languages) > 1) {
     foreach ($ls_languages as $key => $value) {

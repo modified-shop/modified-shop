@@ -13,6 +13,8 @@
    --------------------------------------------------------------*/
   
   require('includes/application_top.php');
+  require_once(DIR_FS_INC.'admin_write_guard.inc.php');
+  admin_write_guard('cookie_consent.php');
 
   //display per page
   $cfg_max_display_options_key = 'MAX_DISPLAY_NUMBER_OF_COOKIE_CATEGORIES';
@@ -336,9 +338,9 @@ require (DIR_WS_INCLUDES.'head.php');
                 <td class="dataTableContent">
                   <?php
                   if ($values['status'] == 1) {
-                    echo xtc_image(DIR_WS_IMAGES . 'icon_status_green.gif', IMAGE_ICON_STATUS_GREEN, 12, 12, 'style="margin-left: 5px;"') . '<a href="' . xtc_href_link(basename($PHP_SELF), xtc_get_all_get_params(array('saction', 'vID')) . 'saction=setvaluesflag&flag=0&vID='.$values['cookies_id']) . '">' . xtc_image(DIR_WS_IMAGES . 'icon_status_red_light.gif', IMAGE_ICON_STATUS_RED_LIGHT, 12, 12, 'style="margin-left: 5px;"') . '</a>';
+                    echo xtc_image(DIR_WS_IMAGES . 'icon_status_green.gif', IMAGE_ICON_STATUS_GREEN, 12, 12, 'style="margin-left: 5px;"') . '<a onclick="return postLink(this, event);" href="' . xtc_href_link(basename($PHP_SELF), xtc_get_all_get_params(array('saction', 'vID')) . 'saction=setvaluesflag&flag=0&vID='.$values['cookies_id']) . '">' . xtc_image(DIR_WS_IMAGES . 'icon_status_red_light.gif', IMAGE_ICON_STATUS_RED_LIGHT, 12, 12, 'style="margin-left: 5px;"') . '</a>';
                   } else {
-                    echo '<a href="' . xtc_href_link(basename($PHP_SELF), xtc_get_all_get_params(array('saction', 'vID')) . 'saction=setvaluesflag&flag=1&vID='.$values['cookies_id']) . '">' . xtc_image(DIR_WS_IMAGES . 'icon_status_green_light.gif', IMAGE_ICON_STATUS_GREEN_LIGHT, 12, 12, 'style="margin-left: 5px;"') . '</a>' . xtc_image(DIR_WS_IMAGES . 'icon_status_red.gif', IMAGE_ICON_STATUS_RED, 12, 12, 'style="margin-left: 5px;"');
+                    echo '<a onclick="return postLink(this, event);" href="' . xtc_href_link(basename($PHP_SELF), xtc_get_all_get_params(array('saction', 'vID')) . 'saction=setvaluesflag&flag=1&vID='.$values['cookies_id']) . '">' . xtc_image(DIR_WS_IMAGES . 'icon_status_green_light.gif', IMAGE_ICON_STATUS_GREEN_LIGHT, 12, 12, 'style="margin-left: 5px;"') . '</a>' . xtc_image(DIR_WS_IMAGES . 'icon_status_red.gif', IMAGE_ICON_STATUS_RED, 12, 12, 'style="margin-left: 5px;"');
                   }
                   ?>
                 </td>
@@ -448,7 +450,7 @@ require (DIR_WS_INCLUDES.'head.php');
                     }
                     $contents[] = array('text' => '<br />' . TEXT_INFO_VALUE_DESCRIPTION . '<br />');
                     for ($i = 0, $n = sizeof($languages); $i < $n; $i++) {
-                      $contents[] = array('text' => xtc_image(DIR_WS_LANGUAGES.$languages[$i]['directory'].'/admin/images/'.$languages[$i]['image']) . '&nbsp;' . xtc_draw_textarea_field('cookies_description[' . $languages[$i]['id'] . ']', '', '45', '5', xtc_get_cookies_detail($vInfo->cookies_id, $languages[$i]['id'], 'cookies_description')));
+                      $contents[] = array('text' => xtc_image(DIR_WS_LANGUAGES.$languages[$i]['directory'].'/admin/images/'.$languages[$i]['image']) . '&nbsp;' . xtc_draw_textarea_field('cookies_description[' . $languages[$i]['id'] . ']', '', '45', '5', xtc_get_cookies_detail($vInfo->cookies_id, $languages[$i]['id'], 'cookies_description'), '', true, true));
                     }
                     $contents[] = array('text' => '<br />' . TEXT_INFO_VALUE_COOKIES . '<br />' . xtc_draw_input_field('cookies_list', $vInfo->cookies_list) . '<br /><small>' . TEXT_INFO_VALUE_COOKIES_DESC . '</small><br />');
                     $contents[] = array('text' => '<br />' . TEXT_INFO_VALUE_SORT . '<br />' . xtc_draw_input_field('sort_order', $vInfo->sort_order));
@@ -460,13 +462,13 @@ require (DIR_WS_INCLUDES.'head.php');
 
                     $contents = array('form' => xtc_draw_form('values', basename($PHP_SELF), 'page=' . $page . '&oID=' . (int)$_GET['oID'] . '&action=list&spage=' . $spage . '&vID=' . $vInfo->cookies_id . '&saction=deleteconfirm_values'));
                     $contents[] = array('text' => TEXT_INFO_DELETE_VALUE_INTRO);
-                    $contents[] = array('text' => '<br /><b>' . xtc_get_cookies_detail($vInfo->cookies_id, $_SESSION['languages_id'], 'cookies_name') . '</b>');
+                    $contents[] = array('text' => '<br /><b>' . encode_htmlentities(xtc_get_cookies_detail($vInfo->cookies_id, $_SESSION['languages_id'], 'cookies_name')) . '</b>');
                     $contents[] = array('align' => 'center', 'text' => '<br /><input type="submit" class="button" onclick="this.blur();" value="' . BUTTON_DELETE . '"/> <a class="button" onclick="this.blur();" href="' . xtc_href_link(basename($PHP_SELF), 'page=' . $page . '&oID=' . (int)$_GET['oID'] . '&action=list&spage=' . $spage . '&vID=' . $vInfo->cookies_id) . '">' . BUTTON_CANCEL . '</a>');
                     break;
 
                   default:
                     if (isset($vInfo) && is_object($vInfo)) {
-                      $heading[] = array('text' => '<b>' . xtc_get_cookies_detail($vInfo->cookies_id, $_SESSION['languages_id'], 'cookies_name') . '</b>');
+                      $heading[] = array('text' => '<b>' . encode_htmlentities(xtc_get_cookies_detail($vInfo->cookies_id, $_SESSION['languages_id'], 'cookies_name')) . '</b>');
                       
                       $consent_buttons = '';
                       $consent_buttons .= '<a class="button" onclick="this.blur();" href="' . xtc_href_link(basename($PHP_SELF), 'page=' . $page . '&oID=' . (int)$_GET['oID'] . '&action=list&spage=' . $spage . '&vID=' . $vInfo->cookies_id . '&saction=edit_value') . '">' . BUTTON_EDIT . '</a> ';
@@ -520,7 +522,7 @@ require (DIR_WS_INCLUDES.'head.php');
                     }
                     $contents[] = array('text' => '<br />' . TEXT_INFO_OPTION_DESCRIPTION . '<br />');
                     for ($i = 0, $n = sizeof($languages); $i < $n; $i++) {
-                      $contents[] = array('text' => xtc_image(DIR_WS_LANGUAGES.$languages[$i]['directory'].'/admin/images/'.$languages[$i]['image']) . '&nbsp;' . xtc_draw_textarea_field('categories_description[' . $languages[$i]['id'] . ']', '', '45', '5', xtc_get_cookies_categories_detail($oInfo->categories_id, $languages[$i]['id'], 'categories_description')));
+                      $contents[] = array('text' => xtc_image(DIR_WS_LANGUAGES.$languages[$i]['directory'].'/admin/images/'.$languages[$i]['image']) . '&nbsp;' . xtc_draw_textarea_field('categories_description[' . $languages[$i]['id'] . ']', '', '45', '5', xtc_get_cookies_categories_detail($oInfo->categories_id, $languages[$i]['id'], 'categories_description'), '', true, true));
                     }
                     $contents[] = array('text' => '<br />' . TEXT_INFO_OPTION_SORT . '<br />' . xtc_draw_input_field('sort_order', $oInfo->sort_order));
                     $contents[] = array('align' => 'center', 'text' => '<br /><input type="submit" class="button" onclick="this.blur();" value="' . BUTTON_UPDATE . '"/> <a class="button" onclick="this.blur();" href="' . xtc_href_link(basename($PHP_SELF), 'page=' . $page . '&oID=' . $oInfo->categories_id) . '">' . BUTTON_CANCEL . '</a>');
@@ -531,7 +533,7 @@ require (DIR_WS_INCLUDES.'head.php');
 
                     $contents = array('form' => xtc_draw_form('options', basename($PHP_SELF), 'page=' . $page . '&oID=' . $oInfo->categories_id . '&action=deleteconfirm_options'));
                     $contents[] = array('text' => TEXT_INFO_DELETE_OPTION_INTRO);
-                    $contents[] = array('text' => '<br /><b>' . xtc_get_cookies_categories_detail($oInfo->categories_id, $_SESSION['languages_id'], 'categories_name') . '</b>');
+                    $contents[] = array('text' => '<br /><b>' . encode_htmlentities(xtc_get_cookies_categories_detail($oInfo->categories_id, $_SESSION['languages_id'], 'categories_name')) . '</b>');
                     $cookies_query = xtc_db_query("SELECT * 
                                                       FROM ".TABLE_COOKIE_CONSENT_COOKIES." 
                                                      WHERE categories_id = '".(int)$oInfo->categories_id."' 
@@ -545,7 +547,7 @@ require (DIR_WS_INCLUDES.'head.php');
 
                   default:
                     if (is_object($oInfo)) {
-                      $heading[] = array('text' => '<b>' . xtc_get_cookies_categories_detail($oInfo->categories_id, $_SESSION['languages_id'], 'categories_name') . '</b>');
+                      $heading[] = array('text' => '<b>' . encode_htmlentities(xtc_get_cookies_categories_detail($oInfo->categories_id, $_SESSION['languages_id'], 'categories_name')) . '</b>');
 
                       $consent_buttons = '';
                       $consent_buttons .= '<a class="button btnbox" onclick="this.blur();" href="' . xtc_href_link(basename($PHP_SELF), 'page=' . $page . '&oID=' . $oInfo->categories_id . '&action=edit_option') . '">' . BUTTON_EDIT . '</a> ';

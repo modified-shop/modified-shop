@@ -13,6 +13,7 @@
    Released under the GNU General Public License
    --------------------------------------------------------------*/
 
+  @ini_set('display_errors', false);
   define ('_VALID_XTC', true);
   define('RUN_MODE_ADMIN',true);
 
@@ -40,16 +41,21 @@
   require_once(DIR_FS_INC.'db_functions_'.DB_MYSQL_TYPE.'.inc.php');
   require_once(DIR_FS_INC.'db_functions.inc.php');
   
+  @ini_set('display_errors', false);
+  // An error mail can query tables while the restore is replacing them.
+  defined('EMAIL_SQL_ERRORS') or define('EMAIL_SQL_ERRORS', 'false');
+
   xtc_db_connect() or die('Unable to connect to database server!');
 
   // set application wide parameters
   define('DB_CACHE', 'false');
   $duplicate_configuration = array();
+  require_once (DIR_FS_INC.'check_installed_modules.inc.php');
   $configuration_query = xtc_db_query('select configuration_key as cfgKey, configuration_value as cfgValue from ' . TABLE_CONFIGURATION . '');
   while ($configuration = xtc_db_fetch_array($configuration_query)) {
-    if ($configuration['cfgKey'] != 'DB_CACHE' && $configuration['cfgKey'] != 'STORE_DB_TRANSACTIONS') {
+    if ($configuration['cfgKey'] != 'DB_CACHE' && $configuration['cfgKey'] != 'STORE_DB_TRANSACTIONS' && $configuration['cfgKey'] != 'EMAIL_SQL_ERRORS') {
       if (!defined($configuration['cfgKey'])) {
-        define($configuration['cfgKey'], stripslashes($configuration['cfgValue']));
+        define($configuration['cfgKey'], check_installed_modules($configuration['cfgKey'], stripslashes($configuration['cfgValue'])));
       } else {
         $duplicate_configuration[] = $configuration['cfgKey'];
       }
@@ -67,28 +73,9 @@
   }
   $session_started = xtc_session_start();  
   
-  // verfiy SECURE Token
-  if (is_array($_POST) && count($_POST) > 0) {
-    if (isset($_POST[$_SESSION['SECName']])) {
-      if ($_POST[$_SESSION['SECName']] != $_SESSION['SECToken']) {
-        trigger_error("SECToken manipulation.\n".print_r($_POST, true), E_USER_WARNING);
-        unset($_POST);
-        unset($_GET['action']);
-        unset($_GET['saction']);
-        die('Direct Access to this location is not allowed.');
+  require_once(DIR_FS_INC.'admin_write_guard.inc.php');
+  admin_write_restore_guard(isset($_GET['action']) ? $_GET['action'] : '');
 
-      }
-    } else {
-      trigger_error("SECToken not defined.\n".print_r($_POST, true), E_USER_WARNING);
-      unset($_POST);
-      unset($_GET['action']);
-      unset($_GET['saction']);
-      die('Direct Access to this location is not allowed.');
-    }
-  } elseif (!isset($_SESSION['SECName']) || !isset($_SESSION['SECToken'])) {
-    die('Direct Access to this location is not allowed.');
-  }
-  
   // set the language
   if (!isset($_SESSION['language']) || isset($_GET['language']) || (isset($_SESSION['language']) && !isset($_SESSION['language_charset']))) {
     require_once (DIR_WS_CLASSES.'language.php');
@@ -108,6 +95,12 @@
     $_SESSION['language_charset'] = $lng->language['language_charset'];
     $_SESSION['language_code'] = $lng->language['code'];
   }
+
+
+    if (!function_exists('set_session_charset')) {
+      require_once(DIR_FS_INC.'html_encoding.php');
+    }
+    set_session_charset();
 
   // Global entries for the <html> tag
   define('HTML_PARAMS','dir="ltr" lang="de"');

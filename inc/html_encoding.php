@@ -20,7 +20,7 @@ define('ENCODE_DEFAULT_CHARSET', 'ISO-8859-15');
 function encode_htmlentities($string, $flags = ENT_COMPAT, $encoding = '')
 {
   if (!empty($string)) {
-    $encoding = get_default_encoding($encoding);
+    $encoding = get_html_encoding($encoding);
     return htmlentities($string, $flags , $encoding);
   } else {
     return $string;
@@ -33,7 +33,7 @@ function encode_htmlentities($string, $flags = ENT_COMPAT, $encoding = '')
 function encode_htmlspecialchars($string, $flags = ENT_COMPAT, $encoding = '')
 {
   if (!empty($string)) {
-    $encoding = get_default_encoding($encoding);
+    $encoding = get_html_encoding($encoding);
     return htmlspecialchars($string, $flags , $encoding);
   } else {
     return $string;
@@ -45,7 +45,9 @@ function encode_htmlspecialchars($string, $flags = ENT_COMPAT, $encoding = '')
  */
 function encode_utf8($string, $encoding = '', $force_utf8 = false)
 {
-  if (!empty($string) && (strtolower($_SESSION['language_charset']) == 'utf-8' || $force_utf8 === true)) {
+  $name = normalize_charset($encoding);
+  $encoding = ($name !== '') ? $name : $encoding;
+  if (!empty($string) && (strtolower(get_language_charset()) == 'utf-8' || $force_utf8 === true)) {
     $cur_encoding = !empty($encoding) && in_array(strtoupper($encoding), get_supported_charset()) ? strtoupper($encoding) : detect_encoding($string);
     if ($cur_encoding == 'UTF-8' && mb_check_encoding($string, 'UTF-8')) {
       return $string;
@@ -63,7 +65,7 @@ function encode_utf8($string, $encoding = '', $force_utf8 = false)
 function decode_htmlentities($string, $flags = ENT_COMPAT, $encoding = '')
 {
   if (!empty($string)) {
-    $encoding = get_default_encoding($encoding);
+    $encoding = get_html_encoding($encoding);
     return html_entity_decode($string, $flags , $encoding);
   } else {
     return $string;
@@ -76,8 +78,7 @@ function decode_htmlentities($string, $flags = ENT_COMPAT, $encoding = '')
 function decode_htmlspecialchars($string, $flags = ENT_COMPAT, $encoding = '')
 {
   if (!empty($string)) {
-    $encoding = get_default_encoding($encoding);
-    return htmlspecialchars_decode($string, $flags , $encoding);
+    return htmlspecialchars_decode($string, $flags);
   } else {
     return $string;
   }
@@ -88,7 +89,9 @@ function decode_htmlspecialchars($string, $flags = ENT_COMPAT, $encoding = '')
  */
 function decode_utf8($string, $encoding = '', $force_utf8 = false) 
 {
-  if (strtolower($_SESSION['language_charset']) != 'utf-8' || $force_utf8 === true) {
+  $name = normalize_charset($encoding);
+  $encoding = ($name !== '') ? $name : $encoding;
+  if (strtolower(get_language_charset()) != 'utf-8' || $force_utf8 === true) {
     $encoding = get_default_encoding($encoding);
     
     $cur_encoding = detect_encoding($string, 'UTF-8');
@@ -116,8 +119,7 @@ function get_supported_charset()
  */
 function get_default_charset()
 {
-  $default_charset = isset($_SESSION['language_charset']) && in_array(strtoupper($_SESSION['language_charset']), get_supported_charset()) ? strtoupper($_SESSION['language_charset']) : ENCODE_DEFAULT_CHARSET;
-  return $default_charset;
+  return get_language_charset();
 }
 
 /**
@@ -125,6 +127,10 @@ function get_default_charset()
  */
 function get_default_encoding($encoding)
 {
+  $name = normalize_charset($encoding);
+  if ($name !== '') {
+    return $name;
+  }
   $encoding = !empty($encoding) && in_array(strtoupper($encoding), get_supported_charset()) ? strtoupper($encoding) : get_default_charset();
   return $encoding;
 }
@@ -139,4 +145,59 @@ function detect_encoding($string, $encodings = ENCODE_DEFINED_CHARSETS, $strict 
     $encoding = mb_detect_encoding($string, $encodings, false);
   }
   return $encoding;
+}
+
+function get_language_charsets()
+{
+  return array('UTF-8', 'ISO-8859-15');
+}
+
+function normalize_charset($charset)
+{
+  if (!is_string($charset)) {
+    return '';
+  }
+
+  $alias = preg_replace('/[^A-Z0-9]/', '', strtoupper(trim($charset)));
+  switch ($alias) {
+    case 'UTF8':
+      return 'UTF-8';
+    case 'ISO885915':
+    case 'LATIN9':
+      return 'ISO-8859-15';
+  }
+  return '';
+}
+
+function get_language_charset($charset = '')
+{
+  $name = normalize_charset($charset);
+  if ($name === '') {
+    $name = normalize_charset(isset($_SESSION['language_charset']) ? $_SESSION['language_charset'] : '');
+  }
+  return ($name !== '') ? $name : ENCODE_DEFAULT_CHARSET;
+}
+
+function set_session_charset()
+{
+  $_SESSION['language_charset'] = get_language_charset();
+  @ini_set('default_charset', $_SESSION['language_charset']);
+}
+
+function get_html_encoding($encoding)
+{
+  $name = normalize_charset($encoding);
+  if ($name !== '') {
+    return $name;
+  }
+  // The mbstring detection list also contains names PHP HTML functions do not accept.
+  if (is_string($encoding)) {
+    $encoding = strtoupper(trim($encoding));
+    $supported = array('ISO-8859-1', 'ISO-8859-5', 'CP866', 'CP1251', 'CP1252',
+                       'KOI8-R', 'BIG5', 'GB2312', 'BIG5-HKSCS', 'SHIFT_JIS', 'SJIS', 'EUC-JP');
+    if (in_array($encoding, $supported, true)) {
+      return $encoding;
+    }
+  }
+  return get_language_charset();
 }

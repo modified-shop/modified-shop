@@ -73,7 +73,7 @@
               <td class="dataTableContent txta-c"><?php echo $content_array['content_read']; ?></td>
               <td class="dataTableContent txta-r"><?php echo $content_array['sort_order']; ?></td>
               <td class="dataTableContent txta-l">
-                <a href="<?php echo xtc_href_link(FILENAME_CONTENT_MANAGER, xtc_get_all_get_params(array('action')) . 'last_action='.$_GET['action'].'&special=delete_product&coID='.$content_array['content_id'].'&set=product'); ?>" onclick="return confirmLink('<?php echo CONFIRM_DELETE.'<br/>'.CONTINUE_WITHOUT_SAVE; ?>', '', this)">
+                <a href="<?php echo xtc_href_link(FILENAME_CONTENT_MANAGER, xtc_get_all_get_params(array('action')) . 'last_action='.$_GET['action'].'&special=delete_product&coID='.$content_array['content_id'].'&set=product'); ?>" onclick="return confirmPostLink('<?php echo CONFIRM_DELETE.'<br/>'.CONTINUE_WITHOUT_SAVE; ?>', '', this, event)">
                 <?php
                   echo xtc_image(DIR_WS_ICONS.'delete.gif', ICON_DELETE,'','','style="cursor:pointer"').'  '.TEXT_DELETE.'</a>&nbsp;&nbsp;';
                 ?>
@@ -95,7 +95,7 @@
                       preg_match('/.bmp/i',$content_array['content_file'])
                     ) {
                     ?>
-                    <a style="cursor:pointer" onclick="javascript:window.open('<?php echo xtc_href_link(FILENAME_CONTENT_PREVIEW,'pID=media&coID='.$content_array['content_id']); ?>', 'popup', 'toolbar=no,location=no,directories=no,status=no,menubar=no,scrollbars=yes,resizable=yes,copyhistory=no, width=640, height=600')">
+                    <a style="cursor:pointer" onclick="javascript:window.open('<?php echo xtc_href_link(FILENAME_CONTENT_PREVIEW,'set=product&coID='.$content_array['content_id']); ?>', 'popup', 'toolbar=no,location=no,directories=no,status=no,menubar=no,scrollbars=yes,resizable=yes,copyhistory=no, width=640, height=600')">
                     <?php
                     echo xtc_image(DIR_WS_ICONS.'preview.gif', ICON_PREVIEW,'','',' style="cursor:pointer"').'&nbsp;&nbsp;'.TEXT_PREVIEW.'</a>';
                   }

@@ -37,7 +37,20 @@ if (isset($_REQUEST['speed'])) {
     include_once('includes/configure.php');
   }
 } else {
+  if (isset($_SERVER['REQUEST_METHOD'], $_GET['ext'], $_REQUEST['ext'])
+      && $_SERVER['REQUEST_METHOD'] === 'POST'
+      && $_GET['ext'] === 'get_shipping_methods'
+      && $_REQUEST['ext'] === 'get_shipping_methods') {
+    define('RUN_MODE_PAYPAL_SHIPPING_CALLBACK', true);
+  }
   include_once('includes/application_top.php');
+}
+
+header('X-Content-Type-Options: nosniff');
+header('Content-Type: text/plain');
+
+if (!isset($_REQUEST['ext']) || !is_string($_REQUEST['ext'])) {
+  die('no extension');
 }
 
 // check for extension
@@ -50,12 +63,8 @@ $ajax_ext = preg_replace("/[^a-z0-9\\.\\_]/i", "", $_REQUEST['ext']);
 
 $ajax_ext_file = DIR_WS_INCLUDES . 'extra/ajax/' . $ajax_ext . '.php';
 
-// response type (e.g. json, xml or html): default is json
-$ajax_rt = (isset($_REQUEST['type']) ?  preg_replace("/[^h-x]/i", "", $_REQUEST['type']) : 'json');
-if (isset($_REQUEST['type1']) && isset($_REQUEST['type2'])) {
-  $ajax_rt1 = (isset($_REQUEST['type1']) ?  preg_replace("/[^a-z]/i", "", $_REQUEST['type1']) : 'application');
-  $ajax_rt2 = (isset($_REQUEST['type2']) ?  preg_replace("/[^a-z]/i", "", $_REQUEST['type2']) : 'json');  
-}
+// Only send JSON or plain text.
+$ajax_rt = (isset($_REQUEST['type']) && is_string($_REQUEST['type']) && strtolower($_REQUEST['type']) == 'plain') ? 'plain' : 'json';
 
 // return error if file not exist or include it
 !file_exists($ajax_ext_file) ? die('extension does not exist!') : include_once($ajax_ext_file);
@@ -91,13 +100,11 @@ if (!isset($_REQUEST['speed'])
   header('Content-Encoding: ' . $encoding);
 }
 
-if ($ajax_rt == 'json' || (isset($ajax_rt2) && $ajax_rt2 == 'json')) {
+if ($ajax_rt == 'json') {
   $response = json_encode($response);
   header('Content-Type: application/json');
-} elseif (isset($ajax_rt1) && isset($ajax_rt2)) {
-  header('Content-Type: '.$ajax_rt1.'/'.$ajax_rt2);
 } else {
-  header('Content-Type: text/'.$ajax_rt);
+  header('Content-Type: text/plain');
 }
 
 // response headers
@@ -127,6 +134,7 @@ if (!isset($_REQUEST['speed'])
 if (defined('STORE_PAGE_PARSE_TIME') && STORE_PAGE_PARSE_TIME == 'true') {
   $parse_time = number_format((microtime(true) - PAGE_PARSE_START_TIME), 3);
   if ($parse_time >= STORE_PAGE_PARSE_TIME_THRESHOLD) {
-    error_log(date(STORE_PARSE_DATE_TIME_FORMAT) . ' [' . $parse_time . 's] ' . getenv('REQUEST_URI') . "\n", 3, DIR_FS_LOG.'mod_parsetime_'. date('Y-m-d') .'.log');
+    require_once(DIR_FS_INC.'strip_session_id_from_url.inc.php');
+    error_log(date(STORE_PARSE_DATE_TIME_FORMAT) . ' [' . $parse_time . 's] ' . strip_session_id_from_url((string)getenv('REQUEST_URI'), array('sec', 'key')) . "\n", 3, DIR_FS_LOG.'mod_parsetime_'. date('Y-m-d') .'.log');
   }
 }

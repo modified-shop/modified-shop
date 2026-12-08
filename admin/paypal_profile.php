@@ -12,6 +12,8 @@
 
 
 require('includes/application_top.php');
+require_once(DIR_FS_INC.'admin_write_guard.inc.php');
+admin_write_guard('paypal_profile.php');
 
 // include needed classes
 require_once(DIR_FS_EXTERNAL.'paypal/classes/PayPalAdmin.php');

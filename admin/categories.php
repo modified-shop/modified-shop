@@ -23,6 +23,12 @@
    --------------------------------------------------------------*/
 
 require_once ('includes/application_top.php');
+require_once(DIR_FS_INC.'admin_write_guard.inc.php');
+admin_write_guard('categories.php');
+
+if (isset($_GET['origin'])) {
+  $_GET['origin'] = is_string($_GET['origin']) ? preg_replace('/[^A-Za-z0-9_.-]/', '', basename($_GET['origin'])) : '';
+}
 
 // include needed function
 require_once (DIR_FS_INC.'xtc_get_tax_rate.inc.php');
@@ -34,7 +40,8 @@ require_once (DIR_FS_INC.'parse_multi_language_value.inc.php');
 require_once (DIR_FS_INC.'xtc_get_manufacturers.inc.php');
 
 // include needed classes
-require_once (DIR_WS_CLASSES.FILENAME_IMAGEMANIPULATOR);
+require_once (DIR_FS_INC.'get_image_manipulator_file.inc.php');
+require_once (DIR_WS_CLASSES.get_image_manipulator_file(defined('FILENAME_IMAGEMANIPULATOR') ? FILENAME_IMAGEMANIPULATOR : ''));
 require_once (DIR_WS_CLASSES.'categories.php');
 require_once (DIR_WS_CLASSES.'currencies.php');
 
@@ -167,7 +174,14 @@ if (xtc_not_null($action)) {
       xtc_redirect(xtc_href_link(FILENAME_CATEGORIES, xtc_get_all_get_params(array('cPath', 'action', 'pID', 'cID', 'page')).xtc_get_path($current_category_id).'&pID='.$result['products_id'].$catfunc->page_parameter));
       break;
     case 'edit_crossselling' :
-      $catfunc->edit_cross_sell($_REQUEST);
+      require_once(DIR_FS_INC.'admin_form_posted.inc.php');
+      if (admin_form_posted() && isset($_POST['special'], $_GET['current_product_id'])
+          && is_string($_GET['current_product_id']) && ctype_digit($_GET['current_product_id'])
+          && (int)$_GET['current_product_id'] > 0) {
+        $cross_data = $_POST;
+        $cross_data['current_product_id'] = (int)$_GET['current_product_id'];
+        $catfunc->edit_cross_sell($cross_data);
+      }
       break;
     case 'multi_action_confirm' :
       // --- MULTI DELETE ---

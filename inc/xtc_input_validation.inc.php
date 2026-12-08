@@ -19,6 +19,10 @@
 
   function xtc_input_validation($var, $type, $replace_char = '') {
 
+    if (!is_scalar($var)) {
+      return '';
+    }
+
     switch($type) {
       case 'cPath':
         $replace_param = '/[^0-9_]/';

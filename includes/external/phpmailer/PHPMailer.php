@@ -2847,7 +2847,7 @@ class PHPMailer
     {
         $result = '';
 
-        $result .= $this->headerLine('Date', '' === $this->MessageDate ? self::rfcDate() : $this->MessageDate);
+        $result .= $this->headerLine('Date', self::sanitiseDate($this->MessageDate));
 
         //The To header is created automatically by mail(), so needs to be omitted here
         if ('mail' !== $this->Mailer) {
@@ -2916,7 +2916,7 @@ class PHPMailer
             );
         } elseif (is_string($this->XMailer) && trim($this->XMailer) !== '') {
             //Some string
-            $result .= $this->headerLine('X-Mailer', trim($this->XMailer));
+            $result .= $this->headerLine('X-Mailer', $this->secureHeader(trim($this->XMailer)));
         } //Other values result in no X-Mailer header
 
         if ('' !== $this->ConfirmReadingTo) {
@@ -2945,6 +2945,9 @@ class PHPMailer
      */
     public function getMailMIME()
     {
+        if (!$this->validateEncoding($this->Encoding)) {
+            throw new Exception(self::lang('encoding') . $this->Encoding);
+        }
         $result = '';
         $ismultipart = true;
         switch ($this->message_type) {
@@ -2966,7 +2969,7 @@ class PHPMailer
                 break;
             default:
                 //Catches case 'plain': and case '':
-                $result .= $this->textLine('Content-Type: ' . $this->ContentType . '; charset=' . $this->CharSet);
+                $result .= $this->textLine('Content-Type: ' . $this->secureHeader($this->ContentType) . '; charset=' . $this->secureHeader($this->CharSet));
                 $ismultipart = false;
                 break;
         }
@@ -3045,6 +3048,9 @@ class PHPMailer
         //Create unique IDs and preset boundaries
         $this->setBoundaries();
 
+        if (!$this->validateEncoding($this->Encoding)) {
+            throw new Exception(self::lang('encoding') . $this->Encoding);
+        }
         $this->setWordWrap();
 
         $bodyEncoding = $this->Encoding;
@@ -3354,7 +3360,7 @@ class PHPMailer
             $encoding = $this->Encoding;
         }
         $result .= $this->textLine('--' . $boundary);
-        $result .= sprintf('Content-Type: %s; charset=%s', $contentType, $charSet);
+        $result .= sprintf('Content-Type: %s; charset=%s', $this->secureHeader($contentType), $this->secureHeader($charSet));
         $result .= static::$LE;
         //RFC1341 part 5 says 7bit is assumed if not specified
         if (static::ENCODING_7BIT !== $encoding) {
@@ -4166,7 +4172,7 @@ class PHPMailer
     protected function validateEncoding($encoding)
     {
         return in_array(
-            $encoding,
+            is_string($encoding) ? strtolower($encoding) : '',
             [
                 self::ENCODING_7BIT,
                 self::ENCODING_QUOTED_PRINTABLE,
@@ -4437,6 +4443,26 @@ class PHPMailer
         date_default_timezone_set(@date_default_timezone_get());
 
         return date('D, j M Y H:i:s O');
+    }
+
+    /**
+     * Normalize a supplied date to the format used in the Date header.
+     */
+    private static function sanitiseDate($date)
+    {
+        try {
+            if ($date instanceof \DateTime || $date instanceof \DateTimeImmutable) {
+                $datetime = $date;
+            } elseif (is_string($date) && $date !== '' && !preg_match('/[\x00-\x1F\x7F]/', $date)) {
+                $datetime = new \DateTime($date);
+            } else {
+                return self::rfcDate();
+            }
+
+            return $datetime->format('U') > time() ? self::rfcDate() : $datetime->format('D, j M Y H:i:s O');
+        } catch (\Exception $e) {
+            return self::rfcDate();
+        }
     }
 
     /**

@@ -11,6 +11,13 @@
    ---------------------------------------------------------------------------------------*/
 
   require('includes/application_top.php');
+  require_once(DIR_FS_INC.'admin_form_posted.inc.php');
+  if (isset($_GET['saction']) && in_array($_GET['saction'], array('insert_values', 'save_values', 'deleteconfirm_values'), true) && !admin_form_posted()) {
+    xtc_redirect(xtc_href_link(FILENAME_PRODUCTS_ATTRIBUTES, xtc_get_all_get_params(array('saction'))));
+  }
+  if (isset($_GET['action']) && in_array($_GET['action'], array('insert_options', 'save_options', 'deleteconfirm_options'), true) && !admin_form_posted()) {
+    xtc_redirect(xtc_href_link(FILENAME_PRODUCTS_ATTRIBUTES, xtc_get_all_get_params(array('action'))));
+  }
 
   $oldaction = isset($_GET['oldaction']) ? '&oldaction='.$_GET['oldaction'] : (isset($_POST['oldaction']) ? '&oldaction='.$_POST['oldaction']: '');
   $oldpage = isset($_GET['page']) ? '&page='.$_GET['page'] : (isset($_POST['page']) ? '&page='.$_POST['page']: '') ;

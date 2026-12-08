@@ -60,7 +60,8 @@
     if (isset($_GET['cid']) && $_GET['cid'] != '') {
       $template = 'send_coupon';
       
-      $smarty->assign('COUPON_ID', $data['coupon_code']);
+      $mail_coupon_code = $data['coupon_code'];
+      $smarty->assign('COUPON_ID', encode_htmlspecialchars($mail_coupon_code, ENT_NOQUOTES));
       $smarty->assign('COUPON_AMOUNT', $data['coupon_amount']);
     } else {
       $template = 'send_gift';
@@ -78,6 +79,10 @@
     $smarty->caching = 0;
 
     $html_mail = $smarty->fetch(CURRENT_TEMPLATE . '/admin/mail/'.$_SESSION['language'].'/'.$template.'.html');
+    if (isset($mail_coupon_code)) {
+      $smarty->assign('COUPON_ID', $mail_coupon_code);
+      unset($mail_coupon_code);
+    }
     $txt_mail = $smarty->fetch(CURRENT_TEMPLATE . '/admin/mail/'.$_SESSION['language'].'/'.$template.'.txt');
     $txt_mail = strip_tags($txt_mail);
     
@@ -324,7 +329,7 @@
               <?php
                 foreach ($_POST as $key => $value) {
                   if (!is_array($_POST[$key])) {
-                    echo xtc_draw_hidden_field($key, encode_htmlspecialchars(stripslashes($value)));
+                    echo xtc_draw_hidden_field($key, stripslashes($value));
                   }
                 }
               ?>

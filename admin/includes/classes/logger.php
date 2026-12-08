@@ -42,7 +42,8 @@
       $this->timer_total = number_format(($time_end[1] + $time_end[0] - ($time_start[1] + $time_start[0])), 3);
 
       if ($this->timer_total >= STORE_PAGE_PARSE_TIME_THRESHOLD) {
-        $this->write($_SERVER['REQUEST_URI'], $this->timer_total . 's');
+        require_once(DIR_FS_INC.'strip_session_id_from_url.inc.php');
+      $this->write(strip_session_id_from_url((string)$_SERVER['REQUEST_URI'], array('sec', 'key')), $this->timer_total . 's');
       }
 
       if ($display == 'true') {

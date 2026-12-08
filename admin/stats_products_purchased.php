@@ -203,7 +203,7 @@ require (DIR_WS_INCLUDES.'head.php');
                   }
                   ?>
                     <td class="dataTableContent"><?php echo $rows; ?>.</td>
-                    <td class="dataTableContent"><?php echo $products['products_model']; ?>&nbsp;</td>
+                    <td class="dataTableContent"><?php echo htmlspecialchars((string)$products['products_model'], ENT_COMPAT | (defined('ENT_HTML5') ? ENT_HTML5 : 0), 'ISO-8859-1', false); ?>&nbsp;</td>
                     <td class="dataTableContent"><?php echo $products['products_name']; ?></td>                      
                     <td class="dataTableContent" align="center"><?php echo $products['products_ordered']; ?>&nbsp;</td>
                     <td class="dataTableContent" align="center"><?php echo $products['products_quantity']; ?>&nbsp;</td>

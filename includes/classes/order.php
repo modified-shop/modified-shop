@@ -278,10 +278,13 @@
       }
     }
 
-    function getOrderData($oID) {
+    function getOrderData($oID, $encode_numbers = false) {
       global $xtPrice, $PHP_SELF;
 
       require_once(DIR_FS_INC . 'xtc_get_attributes_model.inc.php');
+      if ($encode_numbers) {
+        require_once(DIR_FS_INC.'encode_order_model_number.inc.php');
+      }
       require_once(DIR_FS_INC . 'xtc_get_short_description.inc.php');
       require_once(DIR_FS_INC . 'xtc_get_description.inc.php');
       require_once(DIR_FS_INC . 'xtc_get_products_image.inc.php');
@@ -329,7 +332,7 @@
             'model' => $attrib_model,
           );
           $attributes_data .= '<br />'.$attributes_data_values['products_options'].': '.$attributes_data_values['products_options_values'];
-          $attributes_model .= $attr_model_delimiter.$attrib_model;
+          $attributes_model .= $attr_model_delimiter.($encode_numbers ? encode_model_number($attrib_model, array(), ENT_NOQUOTES) : $attrib_model);
           
           //new module support
           $attributes_array[$subindex] = $this->orderModules->order_data_attributes($attributes_array[$subindex],$attributes_data_values,$order_data_values,$oID,$order_lang_id);
@@ -355,6 +358,9 @@
         $order_data[$index]['PRODUCTS_IMAGE'] = xtc_get_products_image($order_data_values['products_id']);
         $order_data[$index]['PRODUCTS_ATTRIBUTES'] = $attributes_data;
         $order_data[$index]['PRODUCTS_ATTRIBUTES_ARRAY'] = $attributes_array;
+        if ($encode_numbers) {
+          $order_data[$index]['PRODUCTS_MODEL'] = encode_order_model_number($order_data_values['products_model'], $order_data_values['orders_products_id'], ENT_NOQUOTES);
+        }
         $order_data[$index]['PRODUCTS_ATTRIBUTES_MODEL'] = $attributes_model;
         $order_data[$index]['PRODUCTS_PRICE'] = $xtPrice->xtcFormat($order_data_values['final_price'], true);
         $order_data[$index]['PRODUCTS_SINGLE_PRICE'] = $xtPrice->xtcFormat($order_data_values['products_price'], true);
@@ -389,7 +395,8 @@
       return $order_data;
     }
 
-    function getTotalData($oID) {
+    function getTotalData($oID, $html = false) {
+      require_once(DIR_FS_INC.'clean_html_output.inc.php');
       global $xtPrice,$db;
 
       $index = 0;
@@ -405,6 +412,11 @@
       $order_total = array ();
       $order_total_query = xtc_db_query($order_total_query);
       while ($order_total_values = xtc_db_fetch_array($order_total_query)) {
+        if ($html) {
+          $order_total_values['title'] = clean_stored_order_total_title(
+            $order_total_values['title'], $order_total_values['class']
+          );
+        }
 
         // build order_total array dynamically
         foreach ($order_total_values as $key => $val) {

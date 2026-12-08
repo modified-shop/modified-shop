@@ -56,6 +56,22 @@ class shipcloud {
   }
 
   function install() {
+    require_once(DIR_FS_INC . 'security_module_schema.inc.php');
+    security_update_require_module('shipcloud', true);
+    $table_array = array(
+      array('column' => 'external', 'default' => 'INT(1) NOT NULL'),
+      array('column' => 'sc_label_url', 'default' => 'VARCHAR(512) NOT NULL'),
+      array('column' => 'sc_id', 'default' => 'VARCHAR(256) NOT NULL'),
+      array('column' => 'sc_date_added', 'default' => 'DATETIME DEFAULT NULL'),
+      array('column' => 'sc_date_pickup', 'default' => 'DATETIME DEFAULT NULL'),
+    );
+    foreach ($table_array as $table) {
+      $check_query = xtc_db_query("SHOW COLUMNS FROM ".TABLE_ORDERS_TRACKING." LIKE '".xtc_db_input($table['column'])."'");
+      if (xtc_db_num_rows($check_query) < 1) {
+        xtc_db_query("ALTER TABLE ".TABLE_ORDERS_TRACKING." ADD ".$table['column']." ".$table['default']."");
+      }
+    }
+    security_update_require_module('shipcloud', false);
     xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value,  configuration_group_id, sort_order, set_function, date_added) VALUES ('MODULE_SHIPCLOUD_STATUS', 'False',  '6', '1', 'xtc_cfg_select_option(array(\'True\', \'False\'), ', now())");
     xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value,  configuration_group_id, sort_order, set_function, date_added) VALUES ('MODULE_SHIPCLOUD_API', '',  '6', '1', '', now())");
     xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value,  configuration_group_id, sort_order, set_function, date_added) VALUES ('MODULE_SHIPCLOUD_EMAIL', 'False',  '6', '1', 'xtc_cfg_select_option(array(\'True\', \'False\'), ', now())");    
@@ -74,19 +90,6 @@ class shipcloud {
     xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value,  configuration_group_id, sort_order, set_function, date_added) VALUES ('MODULE_SHIPCLOUD_ACCOUNT_BIC', '',  '6', '1', '', now())");
     xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value,  configuration_group_id, sort_order, set_function, date_added) values ('MODULE_SHIPCLOUD_PARCEL', '20,40,30;15,20,20;', '6', '1', 'xtc_cfg_textarea(', now())");
 
-    $table_array = array(
-      array('column' => 'external', 'default' => 'INT(1) NOT NULL'),
-      array('column' => 'sc_label_url', 'default' => 'VARCHAR(512) NOT NULL'),
-      array('column' => 'sc_id', 'default' => 'VARCHAR(256) NOT NULL'),
-      array('column' => 'sc_date_added', 'default' => 'DATETIME NOT NULL'),
-      array('column' => 'sc_date_pickup', 'default' => 'DATETIME NOT NULL'),
-    );
-    foreach ($table_array as $table) {
-      $check_query = xtc_db_query("SHOW COLUMNS FROM ".TABLE_ORDERS_TRACKING." LIKE '".xtc_db_input($table['column'])."'");
-      if (xtc_db_num_rows($check_query) < 1) {
-        xtc_db_query("ALTER TABLE ".TABLE_ORDERS_TRACKING." ADD ".$table['column']." ".$table['default']."");
-      }
-    }
 
     $admin_query = xtc_db_query("SELECT * 
                                    FROM ".TABLE_ADMIN_ACCESS."

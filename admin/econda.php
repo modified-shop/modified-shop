@@ -26,8 +26,12 @@
     switch ($_GET['action']) {
       case 'save':
         $configuration_query = xtc_db_query("select configuration_key,configuration_id, configuration_value, use_function,set_function from " . TABLE_CONFIGURATION . " where configuration_group_id = '23' order by sort_order");
-        while ($configuration = xtc_db_fetch_array($configuration_query))
-          xtc_db_query("UPDATE ".TABLE_CONFIGURATION." SET configuration_value='".$_POST[$configuration['configuration_key']]."' where configuration_key='".$configuration['configuration_key']."'");
+        while ($configuration = xtc_db_fetch_array($configuration_query)) {
+          if (!isset($_POST[$configuration['configuration_key']]) && isset($_POST['cfg_radio'][$configuration['configuration_key']])) {
+            continue;
+          }
+          xtc_db_query("UPDATE ".TABLE_CONFIGURATION." SET configuration_value='".xtc_db_input((isset($_POST[$configuration['configuration_key']])) ? $_POST[$configuration['configuration_key']] : '')."' where configuration_key='".xtc_db_input($configuration['configuration_key'])."'");
+        }
         xtc_redirect(xtc_href_link('econda.php'));
         break;
 
@@ -79,19 +83,9 @@ require (DIR_WS_INCLUDES.'head.php');
 
                                 while ($configuration = xtc_db_fetch_array($configuration_query)) {
                                   if (xtc_not_null($configuration['use_function'])) {
-                                    $use_function = $configuration['use_function'];
-                                    if (preg_match('/->/', $use_function)) { // Hetfield - 2009-08-19 - replaced deprecated function ereg with preg_match to be ready for PHP >= 5.3
-                                      $class_method = explode('->', $use_function);
-                                      if (!is_object(${$class_method[0]})) {
-                                        include(DIR_WS_CLASSES . $class_method[0] . '.php');
-                                        ${$class_method[0]} = new $class_method[0]();
-                                      }
-                                      $cfgValue = xtc_call_function($class_method[1], $configuration['configuration_value'], ${$class_method[0]});
-                                    } else {
-                                      $cfgValue = xtc_call_function($use_function, $configuration['configuration_value']);
-                                    }
+                                    $cfgValue = xtc_call_use_function($configuration['use_function'], $configuration['configuration_value']);
                                   } else {
-                                    $cfgValue = $configuration['configuration_value'];
+                                    $cfgValue = encode_htmlspecialchars($configuration['configuration_value']);
                                   }
 
                                   if (((!$_GET['cID']) || (@$_GET['cID'] == $configuration['configuration_id'])) && (!$cInfo) && (substr($_GET['action'], 0, 3) != 'new')) {
@@ -101,7 +95,10 @@ require (DIR_WS_INCLUDES.'head.php');
                                     $cInfo = new objectInfo($cInfo_array);
                                   }
                                   if ($configuration['set_function']) {
-                                    eval('$value_field = ' . $configuration['set_function'] . '"' . encode_htmlspecialchars($configuration['configuration_value']) . '");');
+                                    $value_field = xtc_call_set_function($configuration['set_function'], $configuration['configuration_value']);
+                                    if ($value_field === false) {
+                                      $value_field = xtc_draw_input_field($configuration['configuration_key'], $configuration['configuration_value'], 'size=40').xtc_get_cfg_function_notice($configuration['set_function']);
+                                    }
                                   } else {
                                     $value_field = xtc_draw_input_field($configuration['configuration_key'], $configuration['configuration_value'],'size=40');
                                   }

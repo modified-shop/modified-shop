@@ -291,6 +291,9 @@ define('ENTRY_NEWSLETTER_NO', 'Unsubscribed');
 define('ENTRY_MAIL_ERROR','&nbsp;<span class="errorText">Please choose an option</span>');
 define('ENTRY_PASSWORD','Password (generated)');
 define('ENTRY_PASSWORD_ERROR','&nbsp;<span class="errorText">min. ' . (defined('ENTRY_PASSWORD_MIN_LENGTH') ? ENTRY_PASSWORD_MIN_LENGTH : 0) . ' chars</span>');
+define('ENTRY_PASSWORD_ERROR_MAX_LENGTH', 'Your password must not exceed %s characters.');
+define('ENTRY_PASSWORD_ERROR_BCRYPT_LENGTH', 'Your password exceeds the 72-byte limit of bcrypt.');
+define('ENTRY_PASSWORD_ERROR_INVALID_CHAR', 'Your password contains invalid characters.');
 define('ENTRY_MAIL_COMMENTS','additional e-mail text:');
 
 define('ENTRY_MAIL','Send e-mail with password to customer?');
@@ -625,3 +628,9 @@ define('TEXT_NO_PAYMENT', 'No payment method');
 
 define('TEXT_ERROR_EMPTY_NOT_ALLOWED', '<span class="error_message" style="display:inline-block;">Mandatory (please fill in)</span>');
 define('TEXT_IMAGE_NONEXISTENT', 'Image does not exist');
+
+define('TEXT_CFG_FUNCTION_UNKNOWN', 'Unknown field function, not called:');
+define('ERROR_ADMIN_ACTION_TOKEN', 'The form has expired. Reload the page and try again.');
+define('ERROR_CUSTOMERS_ADMIN_ACCOUNT', 'Accounts with admin status can only be changed by administrators with the right to manage admin rights.');
+
+define('DELETE_LOGS_INCOMPLETE', 'Not everything in the log directory was deleted. Folders, links to folders and links out of the directory stay. Still there: %s');

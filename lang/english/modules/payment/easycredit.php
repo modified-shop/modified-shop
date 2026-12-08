@@ -41,6 +41,7 @@
     'MODULE_PAYMENT_EASYCREDIT_TEXT_LEGAL' => 'Get pre-contractual information on installment purchase here',
   
     'TEXT_EASYCREDIT_TBAID' => 'Activity identification',
+    'TEXT_EASYCREDIT_CHECKOUT_ON_HOLD' => 'Check the easyCredit authorization and any reserved voucher credit before processing this checkout.',
     'TEXT_EASYCREDIT_RATING_PLAN' => 'Financing from %s in %s installments with easyCredit-Ratenkauf',
     'TEXT_EASYCREDIT_RATING_PLAN_SHORT' => 'Financing from %s per month',
     'TEXT_EASYCREDIT_RATING_PLAN_CALC' => 'more information about installment purchase',

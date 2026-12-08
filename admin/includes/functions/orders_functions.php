@@ -18,6 +18,7 @@
 
   // include needed functions
   require_once (DIR_FS_INC.'xtc_get_tax_class_id.inc.php');
+  require_once(DIR_FS_INC.'parse_multi_language_html.inc.php');
   require_once (DIR_FS_INC.'xtc_get_tax_rate.inc.php');
   require_once (DIR_FS_INC.'xtc_oe_get_options_name.inc.php');
   require_once (DIR_FS_INC.'xtc_oe_get_options_values_name.inc.php');
@@ -327,7 +328,7 @@
                                            code, 
                                            value 
                                       FROM ".TABLE_CURRENCIES." 
-                                     WHERE code = '".$data_array['old_currency']."'");
+                                     WHERE code = '".xtc_db_input(is_scalar($data_array['old_currency']) ? $data_array['old_currency'] : '')."'");
     $old_curr = xtc_db_fetch_array($old_curr_query);
 
     $sql_data_array = array(
@@ -694,13 +695,35 @@
 
   function orders_product_delete($oID, $data_array) {
 
-    // Update Attributes Stock
+    // a position recorded at checkout gives back what it still holds, nothing after a revert;
+    // without an answer the position and everything the hooks remove with it stay
+    $bookings_query = xtc_db_query("SELECT orders_bookings_id
+                                      FROM ".TABLE_ORDERS_BOOKINGS."
+                                     WHERE orders_id = '".(int)$oID."'
+                                       AND orders_products_id = '".(int)$data_array['opID']."'
+                                       AND class = 'specials'");
+    if ($bookings_query === false) {
+      return;
+    }
+    $bookings_exist = (xtc_db_num_rows($bookings_query) > 0);
+
+    $delete_products_attributes_query = false;
     if (STOCK_LIMITED == 'true') {
       $delete_products_attributes_query = xtc_db_query("SELECT *
                                                           FROM ".TABLE_ORDERS_PRODUCTS_ATTRIBUTES." opa
                                                           JOIN ".TABLE_ORDERS_PRODUCTS." op
-                                                               ON op.orders_products_id=opa.orders_products_id
-                                                         WHERE op.orders_products_id = '".(int)$data_array['opID']."'");
+                                                               ON op.orders_products_id=opa.orders_products_id AND op.orders_id=opa.orders_id
+                                                         WHERE op.orders_products_id = '".(int)$data_array['opID']."'
+                                                           AND op.orders_id = '".(int)$oID."'");
+    }
+
+    require_once(DIR_FS_INC.'order_downloads_cleanup.inc.php');
+    if (!xtc_delete_order_download_position($oID, $data_array['opID'])) {
+      return;
+    }
+
+    // Update Attributes Stock
+    if ($delete_products_attributes_query !== false) {
       while ($delete_products_attributes = xtc_db_fetch_array($delete_products_attributes_query)) {
         xtc_db_query("UPDATE " . TABLE_PRODUCTS_ATTRIBUTES . " 
                          SET attributes_stock = attributes_stock + ".sprintf('%d', (double)$delete_products_attributes['products_quantity'])."
@@ -710,18 +733,25 @@
       }
     }
 
-    xtc_db_query("DELETE FROM ".TABLE_ORDERS_PRODUCTS_ATTRIBUTES." WHERE orders_products_id = '".(int)($data_array['opID'])."'");
-    xtc_db_query("DELETE FROM ".TABLE_ORDERS_PRODUCTS." WHERE orders_id = '".(int)($oID)."' AND orders_products_id = '".(int)($data_array['opID'])."'");
-
     xtc_db_query("UPDATE ".TABLE_PRODUCTS." 
                      SET products_quantity = products_quantity + ".sprintf('%d', (double)$data_array['del_qty']).",
                          products_ordered = products_ordered - ".sprintf('%d', (double)$data_array['del_qty'])."
                    WHERE products_id = ".(int)$data_array['products_id']);
 
-    xtc_db_query("UPDATE ".TABLE_SPECIALS." 
-                     SET specials_quantity = specials_quantity + ".sprintf('%d', (double)$data_array['del_qty'])."
-                   WHERE products_id = ".(int)$data_array['products_id']."
-                     AND specials_quantity != 0");
+    if ($bookings_exist === true) {
+      require_once(DIR_FS_INC.'xtc_revert_order_bookings.inc.php');
+      xtc_revert_order_bookings($oID, $data_array['opID']);
+      xtc_db_query("DELETE FROM ".TABLE_ORDERS_BOOKINGS."
+                          WHERE orders_id = '".(int)$oID."'
+                            AND orders_products_id = '".(int)$data_array['opID']."'
+                            AND class = 'specials'");
+    } else {
+      xtc_db_query("UPDATE ".TABLE_SPECIALS."
+                       SET specials_quantity = specials_quantity + ".sprintf('%d', (double)$data_array['del_qty'])."
+                     WHERE products_id = ".(int)$data_array['products_id']."
+                       AND specials_quantity != 0");
+    }
+
 
     xtc_db_perform(TABLE_ORDERS, array('last_modified' => 'now()'), 'update', "orders_id = '".(int)$oID."'");
   }
@@ -913,7 +943,7 @@
       'attributes_model' => xtc_db_prepare_input($products_attributes['attributes_model']),
       'attributes_ean' => xtc_db_prepare_input($products_attributes['attributes_ean']),
     );
-    xtc_db_perform(TABLE_ORDERS_PRODUCTS_ATTRIBUTES, $sql_data_array);
+    $attribute_download_id = xtc_db_perform(TABLE_ORDERS_PRODUCTS_ATTRIBUTES, $sql_data_array) ? xtc_db_insert_id() : 0;
 
     $products_query = xtc_db_query("SELECT op.products_id, 
                                            op.products_quantity
@@ -962,7 +992,10 @@
           'download_maxdays' => $attributes_downloads['products_attributes_maxdays'],
           'download_count' => $attributes_downloads['products_attributes_maxcount'],
         );
-        xtc_db_perform(TABLE_ORDERS_PRODUCTS_DOWNLOAD, $sql_data_array);
+        require_once(DIR_FS_INC.'new_download_key.inc.php');
+        $sql_data_array['download_key'] = xtc_new_download_key();
+        require_once(DIR_FS_INC.'order_downloads_cleanup.inc.php');
+        xtc_insert_order_attribute_download($attribute_download_id, $sql_data_array);
       }
     }
 
@@ -982,13 +1015,24 @@
 
     $status = get_customers_taxprice_status();
 
-    // Update Attributes Stock
+    $delete_products_attributes_query = false;
     if (STOCK_LIMITED == 'true') {
       $delete_products_attributes_query = xtc_db_query("SELECT *
                                                           FROM ".TABLE_ORDERS_PRODUCTS_ATTRIBUTES." opa
                                                           JOIN ".TABLE_ORDERS_PRODUCTS." op
-                                                               ON op.orders_products_id=opa.orders_products_id
-                                                         WHERE orders_products_attributes_id = '".(int)$data_array['opAID']."'");
+                                                               ON op.orders_products_id=opa.orders_products_id AND op.orders_id=opa.orders_id
+                                                         WHERE orders_products_attributes_id = '".(int)$data_array['opAID']."'
+                                                           AND op.orders_id = '".(int)$oID."'
+                                                           AND op.orders_products_id = '".(int)$data_array['opID']."'");
+    }
+
+    require_once(DIR_FS_INC.'order_downloads_cleanup.inc.php');
+    if (!xtc_delete_order_download_attribute($oID, $data_array['opID'], $data_array['opAID'])) {
+      return;
+    }
+
+    // Update Attributes Stock
+    if ($delete_products_attributes_query !== false) {
       $delete_products_attributes = xtc_db_fetch_array($delete_products_attributes_query);
       xtc_db_query("UPDATE " . TABLE_PRODUCTS_ATTRIBUTES . " 
                        SET attributes_stock = attributes_stock + ".sprintf('%d', (double)$delete_products_attributes['products_quantity'])."
@@ -997,8 +1041,6 @@
                        AND options_values_id = '".(int)$delete_products_attributes['orders_products_options_values_id']."'");
     }
                
-    xtc_db_query("DELETE FROM ".TABLE_ORDERS_PRODUCTS_ATTRIBUTES." WHERE orders_products_attributes_id = '".(int)($data_array['opAID'])."'");
-  
     $products_id = orders_product_update($oID, $data_array, $status);
 
     return $products_id;
@@ -1011,7 +1053,7 @@
     $check_total_query = xtc_db_query("SELECT orders_total_id 
                                          FROM ".TABLE_ORDERS_TOTAL." 
                                         WHERE orders_id = '".(int)$oID."' 
-                                          AND class = '".$data_array['ot_class']."'");
+                                          AND class = '".xtc_db_input(is_scalar($data_array['ot_class']) ? $data_array['ot_class'] : '')."'");
     if (xtc_db_num_rows($check_total_query) > 0) {
       $check_total = xtc_db_fetch_array($check_total_query);
 
@@ -1403,8 +1445,8 @@
                                        WHERE tax_rate = '".$ust['tax_rate']."'");
       $ust_desc = xtc_db_fetch_array($ust_desc_query);
 
-      $title = parse_multi_language_value($ust_desc['tax_description'], $lang['code']);
-      $title = $tax_info . $title.':';
+      $title = parse_multi_language_html_value(isset($ust_desc['tax_description']) ? $ust_desc['tax_description'] : '', $lang['code']);
+      $title = clean_html_output($tax_info . (string)$title, 254) . ':';
 
       if ($ust['tax_value_new']) {
         $text = $xtPrice->xtcFormat($ust['tax_value_new'], true);

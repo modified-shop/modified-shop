@@ -45,7 +45,7 @@
   }
 
   if (isset($_GET['option_order_by']) && $_GET['option_order_by']) {
-    $option_order_by = $_GET['option_order_by'];
+    $option_order_by = (in_array($_GET['option_order_by'], array('products_options_id', 'products_options_name', 'products_options_sortorder'), true) ? $_GET['option_order_by'] : 'products_options_sortorder');
     $_POST['current_product_id'] = (int)$_GET['current_product_id'];
   } else {
     $option_order_by = 'products_options_sortorder';
@@ -164,13 +164,14 @@ require (DIR_WS_INCLUDES.'head.php');
               <input type="hidden" name="action" value="change">
               <?php
               echo '<input type="hidden" name="products_options_id" value="' . (isset($products_options_id) ? $products_options_id : '')  . '">';
-              echo '<input type="hidden" name="option_order_by" value="' . $option_order_by . '">';
+              echo '<input type="hidden" name="option_order_by" value="' . encode_htmlspecialchars($option_order_by) . '">';
               $_POST['cpath'] = isset($_GET['cpath']) ? $_GET['cpath'] : (isset($_POST['cpath']) ? $_POST['cpath']: '') ;
+              $_POST['cpath'] = (is_string($_POST['cpath']) ? preg_replace('/[^0-9_]/', '', $_POST['cpath']) : '');
               if ($_POST['cpath'] != '') {
                 $param ='cPath='. $_POST['cpath'] . '&current_product_id='. (int)$_POST['current_product_id'] . $oldaction.$oldpage ;
-                echo '<input type="hidden" name="cpath" value="' . $_POST['cpath'] . '">';
-                echo '<input type="hidden" name="oldaction" value="' . str_replace('&oldaction=','',$oldaction) . '">';
-                echo '<input type="hidden" name="page" value="' . str_replace('&page=','',$oldpage) . '">';
+                echo '<input type="hidden" name="cpath" value="' . encode_htmlspecialchars($_POST['cpath']) . '">';
+                echo '<input type="hidden" name="oldaction" value="' . encode_htmlspecialchars(str_replace('&oldaction=','',$oldaction)) . '">';
+                echo '<input type="hidden" name="page" value="' . encode_htmlspecialchars(str_replace('&page=','',$oldpage)) . '">';
               } else {
                 $param = '';
               }
@@ -289,8 +290,8 @@ require (DIR_WS_INCLUDES.'head.php');
                         $output .= '</td>'. PHP_EOL;
           
                         $output .= '<td class="main nobr"><input'.$disable.'type="text" name="' . $current_value_id . '_sortorder" value="' . (isset($attr_array['sortorder'])?$attr_array['sortorder']:'') . '" size="8"></td>'. PHP_EOL;
-                        $output .= '<td class="main nobr"><input'.$disable.'type="text" name="' . $current_value_id . '_model" value="' . (isset($attr_array['attributes_model'])?$attr_array['attributes_model']:'') . '" size="15"></td>'. PHP_EOL;
-                        $output .= '<td class="main nobr"><input'.$disable.'type="text" name="' . $current_value_id . '_ean" value="' . (isset($attr_array['attributes_ean'])?$attr_array['attributes_ean']:'') . '" size="15"></td>'. PHP_EOL;
+                        $output .= '<td class="main nobr"><input'.$disable.'type="text" name="' . $current_value_id . '_model" value="' . (isset($attr_array['attributes_model'])?htmlspecialchars((string)$attr_array['attributes_model'], ENT_COMPAT, 'ISO-8859-1'):'') . '" size="15"></td>'. PHP_EOL;
+                        $output .= '<td class="main nobr"><input'.$disable.'type="text" name="' . $current_value_id . '_ean" value="' . (isset($attr_array['attributes_ean'])?htmlspecialchars((string)$attr_array['attributes_ean'], ENT_COMPAT, 'ISO-8859-1'):'') . '" size="15"></td>'. PHP_EOL;
                         $output .= '<td class="main nobr"><input'.$disable.'type="text" name="' . $current_value_id . '_stock" value="' . (isset($attr_array['attributes_stock'])?$attr_array['attributes_stock']:'') . '" size="10"></td>'. PHP_EOL;
                     
                         //VPE
@@ -347,7 +348,7 @@ require (DIR_WS_INCLUDES.'head.php');
                 <a class="button button_save" style="display:none;"><?php echo ATTR_SAVE_ACTIVE;?></a>
                 <?php
                   echo xtc_button(BUTTON_SAVE,'submit','name="button_submit"');
-                  echo isset($_GET['options_id']) ? '<input type="hidden" name="get_options_id" value="'.$_GET['options_id'].'">'. PHP_EOL : '';
+                  echo (isset($_GET['options_id']) && is_string($_GET['options_id'])) ? '<input type="hidden" name="get_options_id" value="'.encode_htmlspecialchars($_GET['options_id'], ENT_QUOTES).'">'. PHP_EOL : '';
                   if (!isset($_GET['iframe'])) {
                     echo '&emsp;'. xtc_button_link(BUTTON_BACK, xtc_href_link(FILENAME_CATEGORIES, $param));
                   }

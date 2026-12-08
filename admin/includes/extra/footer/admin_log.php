@@ -108,8 +108,10 @@
           break;
     
         case 'content_manager.php':
-          if (isset($_GET['coID']) && $_GET['coID'] != '0') {
-            $where = " content_group = '".(int)$_GET['coID']."' ";
+          if (isset($_GET['coID']) && (int)$_GET['coID'] > 0) {
+            // the list of the view names the type of the entry. Older entries have none and are shown in every list, as before
+            $admin_log_type = ((isset($_GET['set']) && in_array($_GET['set'], array('product', 'content', 'email'), true)) ? $_GET['set'] : 'pages');
+            $where = " type IN ('".xtc_db_input($admin_log_type)."', '') AND content_group = '".(int)$_GET['coID']."' ";
           }
           break;
 
@@ -140,7 +142,7 @@
 
         case 'orders_edit.php':
           if (isset($_GET['oID'])) {
-            $where = " type = '".((isset($_GET['edit_action'])) ? $_GET['edit_action'] : 'edit')."' AND orders_id = '".(int)$_GET['oID']."' ";
+            $where = " type = '".((isset($_GET['edit_action']) && in_array($_GET['edit_action'], array('address', 'products', 'options', 'other', 'custom'), true)) ? $_GET['edit_action'] : 'edit')."' AND orders_id = '".(int)$_GET['oID']."' ";
           }
           break;
       }
@@ -153,29 +155,132 @@
                                      FROM admin_log al
                                      JOIN ".TABLE_CUSTOMERS." c
                                           ON al.customers_id = c.customers_id
-                                    WHERE ".$where);
+                                    WHERE ".$where." ORDER BY al.id");
   
         if (xtc_db_num_rows($log_query) > 0) {
           echo '<div style="max-width:1000px; margin:20px auto; font-family: Verdana,Arial,sans-serif; font-size: 10px;">' . PHP_EOL .
                  '<h2 style="color: rgb(190, 50, 50);">Admin Log:</h2>' . PHP_EOL;
           $lc = 0;
+          $log_bases = array();
+          $log_switch_status = array();
           while ($log = xtc_db_fetch_array($log_query)) {
             if (MODULE_ADMIN_LOG_SHOW_DETAILS == 'true') {
               $log['text'] = unserialize(base64_decode($log['text']));
+              if (!is_array($log['text'])) {
+                $log['text'] = array();
+              }
+              foreach ($log['text'] as $log_key => $log_value) {
+                if (is_string($log_value)
+                    && preg_match('/^[0-9a-zA-Z]{6}$/D', (string)$log_key)
+                    && preg_match('/^[0-9a-zA-Z]{32}$/D', $log_value)) {
+                  unset($log['text'][$log_key]);
+                }
+              }
               if (MODULE_ADMIN_LOG_SHOW_DETAILS_FULL == 'false') {
-                if ($lc == 0) {
+                // a posted link is shown also when the entry before had no such field: on the manufacturers page its
+                // action and value, on the other pages, as an event each time, an entry with only values of the address.
+                // Every other entry is compared as before, a form can hold access data of a module
+                $log_manufacturer = (basename($PHP_SELF) == 'manufacturers.php');
+                $log_content_manager = (basename($PHP_SELF) == 'content_manager.php');
+                $log_switch_fields = array('setaflag' => 'content_active', 'setsflag' => 'content_status');
+                $log_event = false;
+                if ($log_manufacturer === true) {
+                  $log_link = array_intersect_key($log['text'], array('action' => 1, 'flag' => 1));
+                } elseif (is_array($log['text'])
+                          && count($log['text']) > 0
+                          && count(array_diff_key($log['text'], array('action' => 1, 'subaction' => 1, 'special' => 1, 'flag' => 1, 'coIndex' => 1))) == 0
+                          )
+                {
+                  $log_link = $log['text'];
+                  $log_event = true;
+                } else {
+                  $log_link = array();
+                }
+                $log_index = '';
+                if ($log_content_manager === true) {
+                  foreach (array('content_group_index', 'coIndex') as $log_key) {
+                    if (isset($log['text'][$log_key]) && is_scalar($log['text'][$log_key])) {
+                      $log_index = (string)$log['text'][$log_key];
+                    }
+                  }
+                  $log_first = !isset($log_bases[$log_index]);
+                  if ($log_first !== true) {
+                    $base = $log_bases[$log_index];
+                  }
+                } else {
+                  $log_first = ($lc == 0);
+                }
+                if ($log_first === true) {
                   $base = $log['text'];
+                } elseif ($log_event !== true) {
+                  $log_link = array_diff_key($log_link, $base);
+                  // the first form after a status link: only its status is compared, with the one the link set
+                  if ($log_manufacturer === true
+                      && isset($log['text']['manufacturers_status'], $base['flag'])
+                      && !isset($base['manufacturers_status'])
+                      && $log['text']['manufacturers_status'] != $base['flag']
+                      )
+                  {
+                    $log_link['manufacturers_status'] = $log['text']['manufacturers_status'];
+                  }
+                  // the same for the first form after a status switch of the content manager, in every language
+                  if ($log_content_manager === true && isset($log_switch_status[$log_index])) {
+                    foreach ($log_switch_status[$log_index] as $log_field => $log_flag) {
+                      if (isset($log['text'][$log_field]) && is_array($log['text'][$log_field]) && !isset($base[$log_field])) {
+                        $log_differs = false;
+                        array_walk_recursive($log['text'][$log_field], function ($value) use ($log_flag, &$log_differs) {
+                          if ((string)$value !== $log_flag) {
+                            $log_differs = true;
+                          }
+                        });
+                        if ($log_differs === true) {
+                          $log_link[$log_field] = $log['text'][$log_field];
+                        }
+                        unset($log_switch_status[$log_index][$log_field]);
+                      }
+                    }
+                  }
                 }
                 $base_new = array_merge($base, $log['text']);
-                $log['text'] = arrayRecursiveLogDiff($base, $base_new);
+                $log_shown = array_merge(arrayRecursiveLogDiff($base, $base_new), $log_link);
+                // the status link of the manufacturers list and the form store one status under two names:
+                // the next entry is compared with the last status, whichever of the two set it
+                if ($log_manufacturer === true) {
+                  if (isset($log['text']['action'], $log['text']['flag'], $base_new['manufacturers_status']) && $log['text']['action'] == 'setflag') {
+                    $base_new['manufacturers_status'] = $log['text']['flag'];
+                  } elseif (isset($log['text']['manufacturers_status'], $base_new['flag'])) {
+                    $base_new['flag'] = $log['text']['manufacturers_status'];
+                  }
+                }
+                // a status switch of the content manager sets the field of its form in every language of the entry
+                if ($log_content_manager === true
+                    && $log_event === true
+                    && isset($log['text']['special'], $log['text']['flag'])
+                    && is_string($log['text']['special'])
+                    && isset($log_switch_fields[$log['text']['special']])
+                    )
+                {
+                  $log_field = $log_switch_fields[$log['text']['special']];
+                  $log_flag = (string)$log['text']['flag'];
+                  if (isset($base_new[$log_field]) && is_array($base_new[$log_field])) {
+                    array_walk_recursive($base_new[$log_field], function (&$value) use ($log_flag) {
+                      $value = $log_flag;
+                    });
+                  } else {
+                    $log_switch_status[$log_index][$log_field] = $log_flag;
+                  }
+                }
+                if ($log_content_manager === true) {
+                  $log_bases[$log_index] = $base_new;
+                }
+                $log['text'] = $log_shown;
               }
-              $log = array_map_recursive('encode_htmlentities', $log);
             }
             echo '<div class="log_row">
-                    <div class="log_title cf">'.((MODULE_ADMIN_LOG_SHOW_DETAILS == 'true') ? '<div class="log_arrow">&rsaquo;</div>' : '').date('d.m.Y H:i:s', strtotime($log['date_modified'])).'&nbsp;&nbsp;&nbsp;&nbsp;'.$log['customers_firstname'].' '.$log['customers_lastname'].'</div>
+                    <div class="log_title cf">'.((MODULE_ADMIN_LOG_SHOW_DETAILS == 'true') ? '<div class="log_arrow">&rsaquo;</div>' : '').date('d.m.Y H:i:s', strtotime($log['date_modified'])).'&nbsp;&nbsp;&nbsp;&nbsp;'.encode_htmlspecialchars($log['customers_firstname'].' '.$log['customers_lastname']).'</div>
                       '.((MODULE_ADMIN_LOG_SHOW_DETAILS == 'true') ? '<div class="log_entry" style="display:none;">
                         <div class="log_desc">
-                          <pre>'.((count($log['text']) > 0) ? print_r($log['text'], true) : TEXT_NONE).'</pre>
+                          <pre>'.((count($log['text']) > 0) ? encode_htmlspecialchars(print_r($log['text'], true)) : TEXT_NONE).'</pre>
                         </div>
                       </div>' : '').'
                   </div>';

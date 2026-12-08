@@ -33,7 +33,7 @@
   // prepare variables
   foreach ($_POST as $key => $value) {
     if ((!isset(${$key}) || !is_object(${$key})) && in_array($key , $valid_params)) {
-      ${$key} = xtc_db_prepare_input($value);
+      ${$key} = (is_array($value) ? '' : xtc_db_prepare_input($value));
     }
   }
 
@@ -152,7 +152,16 @@
     foreach(auto_include(DIR_FS_CATALOG.'includes/extra/account/checkout_address_data','php') as $file) require ($file);
     
     if (isset($address_book_id) || isset($edit_address_book_id)) {
-      xtc_db_perform(TABLE_ADDRESS_BOOK, $sql_data_array, 'update', "address_book_id = '".((isset($edit_address_book_id)) ? (int)$edit_address_book_id : (int)$address_book_id)."'");
+      $owner_query = xtc_db_query("SELECT address_book_id FROM ".TABLE_ADDRESS_BOOK.
+                                  " WHERE address_book_id = '".(isset($edit_address_book_id) ? (int)$edit_address_book_id : (int)$address_book_id)."'"
+                                  ." AND customers_id = '".(int)$_SESSION['customer_id']."'");
+      if (xtc_db_num_rows($owner_query) < 1) {
+        unset($address_book_id, $edit_address_book_id);
+      }
+    }
+
+    if (isset($address_book_id) || isset($edit_address_book_id)) {
+      xtc_db_perform(TABLE_ADDRESS_BOOK, $sql_data_array, 'update', "address_book_id = '".((isset($edit_address_book_id)) ? (int)$edit_address_book_id : (int)$address_book_id)."'"." AND customers_id = '".(int)$_SESSION['customer_id']."'");
       $new_address_book_id = isset($edit_address_book_id) ? $edit_address_book_id : $address_book_id;
     } else {
       xtc_db_perform(TABLE_ADDRESS_BOOK, $sql_data_array);      

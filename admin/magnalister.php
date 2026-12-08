@@ -133,7 +133,7 @@ if (isset($_GET['UPDATE_PATH'])) {
 }
 
 //define('FILENAME_MAGNALISTER', basename($_SERVER['SCRIPT_NAME']));
-defined('MAGNA_SERVICE_URL') OR define('MAGNA_SERVICE_URL', 'http://api.magnalister.com/');
+defined('MAGNA_SERVICE_URL') OR define('MAGNA_SERVICE_URL', 'https://api.magnalister.com/');
 define('MAGNA_PUBLIC_SERVER', 'http://magnalister.com/');
 define('MAGNA_PLUGIN_DIR', 'magnalister/');
 define('DIR_MAGNALISTER_ABSOLUTE', dirname(__FILE__).'/');
@@ -216,104 +216,63 @@ function __ml_useCURL($bl = null) {
 }
 
 function fileGetContentsPHP($path, &$warnings = null, $timeout = 10) {
-	//echo __METHOD__."\n";
+	$scheme = parse_url($path, PHP_URL_SCHEME);
+	$options = array('follow_location' => 0, 'max_redirects' => 0);
 	if ($timeout > 0) {
-		$context = stream_context_create(array(
-			'http' => array('timeout' => $timeout)
-		));
-	} else {
-		$context = null;
+		$options['timeout'] = $timeout;
 	}
-	$timeout_ts = time() + $timeout;
-	$next_try = false;
-	
-	ob_start();
-	do {
-		if ($next_try) usleep(rand(500000, 1500000));
-		$return = file_get_contents($path, false, $context);
-		$warnings = ob_get_contents();
-		$next_try = true;
-	} while ((false === $return) && (time() < $timeout_ts));
-	ob_end_clean();
-	
-	return $return;
+	if ($scheme === null) {
+		return @file_get_contents($path);
+	}
+	if (strcasecmp($scheme, 'https') !== 0 || version_compare(PHP_VERSION, '5.6.0', '<')) {
+		$warnings = 'Verified HTTPS transport is unavailable';
+		return false;
+	}
+	$context = stream_context_create(array(
+		'http' => $options + array('ignore_errors' => true),
+		'ssl' => array('verify_peer' => true, 'verify_peer_name' => true, 'allow_self_signed' => false),
+	));
+	$result = @file_get_contents($path, false, $context);
+	if (!isset($http_response_header[0]) || !preg_match('/^HTTP\/\S+ 2[0-9]{2}(?: |$)/', $http_response_header[0])) {
+		$warnings = 'Verified HTTPS download failed';
+		return false;
+	}
+	return $result;
 }
 
-function fileGetContentsCURL($path, &$warnings = null, $timeout = 10, $forceSSLOff = false) {
-	$useCURL = __ml_useCURL();
-	if ($useCURL === false) {
-		$warnings = 'cURL disabled';
+function fileGetContentsCURL($path, &$warnings = null, $timeout = 10, $forceSSLOff = false, &$httpStatus = null) {
+	if (!__ml_useCURL() || !function_exists('curl_init') || stripos($path, 'https://') !== 0) {
 		return false;
 	}
-	
-	//echo __METHOD__."\n";
-	if (!function_exists('curl_init') || (strpos($path, 'http') !== 0)) {
-		return false;
-	}
-	$cURLVersion = curl_version();
-	if (!is_array($cURLVersion) || !array_key_exists('version', $cURLVersion)) {
-		return false;
-	}
-	
-	$warnings = '';
-	$ch = curl_init();
-	
-	$hasSSL = is_array($cURLVersion) && array_key_exists('protocols', $cURLVersion) && in_array('https', $cURLVersion['protocols']);
-	if ($hasSSL && !$forceSSLOff) {
-		$path = str_replace('http://', 'https://', $path);
-		curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, 0);
-		curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
-		if (defined('MAGNA_CURLOPT_SSLVERSION')) {
-			curl_setopt($ch, CURLOPT_SSLVERSION, MAGNA_CURLOPT_SSLVERSION);
-		}
-	}
-	
-	curl_setopt($ch, CURLOPT_URL, $path);
-	curl_setopt($ch, CURLOPT_HEADER, 0);
+	$ch = curl_init($path);
+	curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+	curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
+	curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
 	curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+	if (defined('MAGNA_CURLOPT_SSLVERSION')) {
+		curl_setopt($ch, CURLOPT_SSLVERSION, MAGNA_CURLOPT_SSLVERSION);
+	}
 	if ($timeout > 0) {
 		curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
 		curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, $timeout);
 	}
-	//*
-	$timeout_ts = time() + $timeout;
-	$next_try = false;
-	$return = false;
-	
-	do {
-		//break;
-		if ($next_try) usleep(rand(500000, 1500000));
-		$return = curl_exec($ch);
-		$next_try = true;
-	} while (curl_errno($ch) && (time() < $timeout_ts));
-	//*/
-	if (curl_errno($ch) == CURLE_OPERATION_TIMEOUTED) {
-		__ml_useCURL(false);
-		$return = false;
-	}
-	
+	$result = curl_exec($ch);
+	$httpStatus = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 	$warnings = curl_error($ch);
-	/*
-	__ml_useCURL(false);
-	$return = false;
-	$warnings = 'Timeout';
-	//*/
-	
-	if (!empty($return)) {
-		__ml_useCURL('ForceCURL');
-	}
-	
 	curl_close($ch);
-	
-	return $return;
+	return ($httpStatus >= 200 && $httpStatus < 300) ? $result : false;
 }
 
 function fileGetContents($path, &$warnings = null, $timeout = 10) {
-	if (!defined('Magna_CURL_NO_SSL') && ($contents = fileGetContentsCURL($path, $warnings, $timeout)) !== false) {
+	if (stripos($path, 'http://') === 0) {
+		$path = 'https://'.substr($path, 7);
+	}
+	if (($contents = fileGetContentsCURL($path, $warnings, $timeout, false, $httpStatus)) !== false) {
+		__ml_useCURL('ForceCURL');
 		return $contents;
-	} elseif (($contents = fileGetContentsCURL($path, $warnings, $timeout, true)) !== false) {// no-ssl
-		defined('Magna_CURL_NO_SSL') or define('Magna_CURL_NO_SSL', true);
-		return $contents;
+	}
+	if ($httpStatus >= 300) {
+		return false;
 	}
 	return fileGetContentsPHP($path, $warnings, $timeout);
 }

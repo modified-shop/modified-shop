@@ -32,25 +32,26 @@
 
 
   function xtc_restore_configuration($configuration) {
-    if (!is_array($configuration)) {
-      $configuration = array($configuration);
-    }
-    foreach ($configuration as $configuration_key) {
-      $check_query = xtc_db_query("SELECT * FROM ".TABLE_CONFIGURATION." WHERE configuration_key = '".xtc_db_input($configuration_key)."'");
-      if (xtc_db_num_rows($check_query) > 0) {
-        $restore_query = xtc_db_query("SELECT * FROM ".TABLE_MODULE_BACKUP." WHERE configuration_key = '".xtc_db_input($configuration_key)."'");
-        if (xtc_db_num_rows($restore_query )> 0) {
-          $restore = xtc_db_fetch_array($restore_query);
-          xtc_db_query("UPDATE " . TABLE_CONFIGURATION . " 
-                           SET configuration_value = '" . xtc_db_input($restore['configuration_value']) . "', 
-                               last_modified = now() 
-                         WHERE configuration_key = '" . xtc_db_input($configuration_key) . "'
-                      ");
-        }
+    $values = array();
+    foreach ((array)$configuration as $configuration_key) {
+      $key = xtc_db_input($configuration_key);
+      $restore_query = xtc_db_query("SELECT b.configuration_value FROM " . TABLE_MODULE_BACKUP . " b
+                                      WHERE b.configuration_key = '" . $key . "'
+                                        AND EXISTS (SELECT 1 FROM " . TABLE_CONFIGURATION . " c
+                                                     WHERE c.configuration_key = '" . $key . "')");
+      if (xtc_db_num_rows($restore_query) > 0) {
+        $restore = xtc_db_fetch_array($restore_query);
+        $values[$configuration_key] = $restore['configuration_value'];
       }
     }
+    require_once(DIR_FS_INC . 'security_module_schema.inc.php');
+    $values = security_update_check_activation($values);
+    foreach ($values as $configuration_key => $value) {
+      xtc_db_query("UPDATE " . TABLE_CONFIGURATION . "
+                       SET configuration_value = '" . xtc_db_input($value) . "', last_modified = now()
+                     WHERE configuration_key = '" . xtc_db_input($configuration_key) . "'");
+    }
   }
-
 
   function xtc_reset_configuration($configuration) {
     if (!is_array($configuration)) {

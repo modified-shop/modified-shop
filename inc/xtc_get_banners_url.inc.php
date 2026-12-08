@@ -41,7 +41,23 @@
   }
 
 
+
+  // The HTML attribute accepts web, mail and phone URLs.
+  function xtc_get_banners_link($banners_url) {
+    $banners_url = xtc_get_banners_url($banners_url);
+    $scheme = (preg_match('/^([a-z][a-z0-9+.-]*):/i', $banners_url, $match) ? strtolower($match[1]) : '');
+    if (!in_array($scheme, array('http', 'https', 'mailto', 'tel'), true)) {
+      return '';
+    }
+
+    $encoding = (function_exists('get_default_encoding') ? get_default_encoding('') : $_SESSION['language_charset']);
+    return htmlspecialchars($banners_url, ENT_QUOTES | (defined('ENT_HTML5') ? ENT_HTML5 : 0), $encoding, false);
+  }
+
   function check_url_scheme($url) {
+    if (preg_match('/^(tel|mailto):/i', $url)) {
+      return $url;
+    }
     if ($url != '') {
       $parse_url = parse_url($url);
       if (!isset($parse_url['scheme'])) {

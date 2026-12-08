@@ -74,6 +74,7 @@ $values_group_update = array();
   $values[] = "(NULL, 'POLICY_MIN_UPPER_CHARS', '1', '2', '12', NULL, NOW(), NULL, NULL);";
   $values[] = "(NULL, 'POLICY_MIN_NUMERIC_CHARS', '1', '2', '12', NULL, NOW(), NULL, NULL);";
   $values[] = "(NULL, 'POLICY_MIN_SPECIAL_CHARS', '1', '2', '12', NULL, NOW(), NULL, NULL);";
+  $values[] = "(NULL, 'ENTRY_PASSWORD_MAX_LENGTH', '72', '2', '13', NULL, NOW(), NULL, NULL);";
 
   $values_update[] = array (
                            'values' => "configuration_group_id = '6', configuration_value = '0'",
@@ -278,6 +279,7 @@ $values_group_update = array();
   $values[] = "(NULL, 'USE_SENDMAIL_OPTIONS', 'true', 12, 2, NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'true\', \'false\'),');";
   $values[] = "(NULL, 'SMTP_SECURE', 'none', 12, 8, NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'none\', \'ssl\', \'tls\'),');";
   $values[] = "(NULL, 'SMTP_AUTO_TLS', 'false', 12, 8, NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'true\', \'false\'),');";
+  $values[] = "(NULL, 'SMTP_VERIFY_CERTIFICATE', 'true', 12, 8, NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'true\', \'false\'),');";
   $values[] = "(NULL, 'SMTP_DEBUG', '0', 12, 8, NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'0\', \'1\', \'2\', \'3\', \'4\'),');";
   $values[] = "(NULL, 'SMTP_AUTH_TYPE', 'PLAIN', 12, 8, NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'default\', \'PLAIN\', \'LOGIN\', \'CRAM-MD5\', \'XOAUTH2\'),');";
   $values[] = "(NULL, 'EMAIL_SQL_ERRORS', 'false', '12', '14', NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'true\', \'false\'),');";

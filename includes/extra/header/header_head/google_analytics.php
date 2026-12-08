@@ -399,6 +399,13 @@ function pushgTagEventAction() {";
   }
 
 
+  // Inline JavaScript literals must be valid in both the page charset and HTML.
+  function googleAnalyticsAddressJson($value) {
+    $value = encode_utf8((string)$value, get_default_charset(), true);
+    $json = json_encode($value, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+    return (($json !== false) ? $json : '""');
+  }
+
   function getConversionGoogleAnalytics() {
     global $last_order;
 
@@ -411,11 +418,11 @@ function pushgTagEventAction() {";
     address: {
       sha256_first_name: '".hash('sha256', strtolower(trim($order->customer['firstname'])))."',
       sha256_last_name: '".hash('sha256', strtolower(trim($order->customer['lastname'])))."',
-      street: '".$order->customer['street_address']."',
-      city: '".$order->customer['city']."',
-      region: '".$order->customer['state']."',
-      postal_code: '".$order->customer['postcode']."',
-      country: '".$order->customer['country_iso_2']."'
+      street: ".googleAnalyticsAddressJson(isset($order->customer['street_address']) ? $order->customer['street_address'] : '').",
+      city: ".googleAnalyticsAddressJson(isset($order->customer['city']) ? $order->customer['city'] : '').",
+      region: ".googleAnalyticsAddressJson(isset($order->customer['state']) ? $order->customer['state'] : '').",
+      postal_code: ".googleAnalyticsAddressJson(isset($order->customer['postcode']) ? $order->customer['postcode'] : '').",
+      country: ".googleAnalyticsAddressJson(isset($order->customer['country_iso_2']) ? $order->customer['country_iso_2'] : '')."
     }
   });
   gtag('event', 'conversion', {
@@ -448,8 +455,8 @@ function pushgTagEventAction() {";
     $index = defined('MODULE_GOOGLE_ANALYTICS_ITEM_ID') ? MODULE_GOOGLE_ANALYTICS_ITEM_ID : 'model';
     $item_data = "
       {
-        item_id: '".addslashes($item[$index])."',
-        item_name: '".addslashes($item['name'])."',
+        item_id: '".str_replace(array('<', '>', "\r", "\n", "\xe2\x80\xa8", "\xe2\x80\xa9"), array('\x3C', '\x3E', '\r', '\n', '\u2028', '\u2029'), addslashes($item[$index]))."',
+        item_name: '".str_replace(array('<', '>', "\r", "\n", "\xe2\x80\xa8", "\xe2\x80\xa9"), array('\x3C', '\x3E', '\r', '\n', '\u2028', '\u2029'), addslashes($item['name']))."',
         price: ".numberFormatGoogleAnalytics($item['price']).",
         quantity: ".(($use_qty && isset($item['quantity']) && $item['quantity'] > 0) ? $item['quantity'] : 1)."
       }";

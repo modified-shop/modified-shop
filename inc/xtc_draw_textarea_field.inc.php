@@ -23,10 +23,11 @@
 
     $field .= '>';
 
-    if ( (isset($GLOBALS[$name])) && ($reinsert_value == true) ) {
-      $field .= $GLOBALS[$name];
-    } elseif (xtc_not_null($text)) {
-      $field .= $text;
+    $flags = ENT_COMPAT | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0);
+    if (isset($GLOBALS[$name]) && is_scalar($GLOBALS[$name]) && $reinsert_value == true) {
+      $field .= encode_htmlspecialchars((string)$GLOBALS[$name], $flags);
+    } elseif (is_scalar($text) && xtc_not_null($text)) {
+      $field .= encode_htmlspecialchars((string)$text, $flags);
     }
 
     $field .= '</textarea>';

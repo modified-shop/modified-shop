@@ -12,12 +12,32 @@
    
   defined( '_VALID_XTC' ) or die( 'Direct Access to this location is not allowed.' );
   
+  $current_status = (int)$order->info['orders_status'];
+  $status = (isset($status) && is_scalar($status) && ctype_digit((string)$status)) ? (int)$status : $current_status;
+  if ($status != $current_status
+      && xtc_db_num_rows(xtc_db_query("SELECT orders_status_id
+                                        FROM ".TABLE_ORDERS_STATUS."
+                                       WHERE orders_status_id = '".$status."'
+                                       LIMIT 1")) < 1)
+  {
+    $status = $current_status;
+  }
   if ($order->info['orders_status'] != $status || $comments != '' || $email_preview) {
-    if (!$email_preview) {  
+    if (!empty($shipcloud_event_id)) {
+      $order_updated = shipcloud_store_order_event_history(
+        (int)$shipcloud_event_id, $oID, $comments, isset($_POST['notify']) && $_POST['notify'] === 'on'
+      );
+      if ($order_updated !== true) {
+        return;
+      }
+      xtc_db_query("UPDATE ".TABLE_ORDERS." SET last_modified = NOW() WHERE orders_id = '".(int)$oID."'");
+    }
+
+    if (!$email_preview && empty($shipcloud_event_id)) {  
       xtc_db_query("UPDATE ".TABLE_ORDERS."
-                       SET orders_status = ".$status.",
+                       SET orders_status = ".(int)$status.",
                            last_modified = now()
-                     WHERE orders_id = '".$oID."'");
+                     WHERE orders_id = '".(int)$oID."'");
     }
 
     $customer_notified = 0;
@@ -34,15 +54,15 @@
         }
       } 
       $smarty->assign('GENDER', $order->customer['gender']);
-      $smarty->assign('FIRSTNAME',$order->customer['firstname'] != '' ? $order->customer['firstname'] : $order->customer['name']);
-      $smarty->assign('LASTNAME',$order->customer['lastname'] != '' ? $order->customer['lastname'] : $order->customer['name']);
+      $smarty->assign('FIRSTNAME',encode_htmlspecialchars($order->customer['firstname'] != '' ? $order->customer['firstname'] : $order->customer['name'], ENT_NOQUOTES));
+      $smarty->assign('LASTNAME',encode_htmlspecialchars($order->customer['lastname'] != '' ? $order->customer['lastname'] : $order->customer['name'], ENT_NOQUOTES));
     
       $smarty->assign('order', $order);
-      $smarty->assign('order_data', $order->getOrderData($oID));
+      $smarty->assign('order_data', $order->getOrderData($oID, true));
 
       $smarty->assign('tpl_path',DIR_WS_BASE.'templates/'.CURRENT_TEMPLATE.'/');
       $smarty->assign('logo_path', HTTP_SERVER.DIR_WS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/img/');
-      $smarty->assign('NAME', $order->customer['name']);
+      $smarty->assign('NAME', encode_htmlspecialchars($order->customer['name'], ENT_NOQUOTES));
       $smarty->assign('ORDER_NR', $order->info['order_id']);
       $smarty->assign('ORDER_ID', $oID);
       //send no order link to customers with guest account
@@ -55,8 +75,8 @@
       $smarty->assign('PARCEL_ARRAY', $tracking_array);
     
       $smarty->assign('ORDER_DATE', xtc_date_long($order->info['date_purchased']));
-      $smarty->assign('NOTIFY_COMMENTS', nl2br($notify_comments));
-      $smarty->assign('ORDER_STATUS', $orders_status_lang_array[$lang][$status]);
+      $smarty->assign('NOTIFY_COMMENTS', nl2br(encode_htmlspecialchars($notify_comments, ENT_NOQUOTES)));
+      $smarty->assign('ORDER_STATUS', isset($orders_status_lang_array[$lang][$status]) ? $orders_status_lang_array[$lang][$status] : '');
       $smarty->assign('ORDER_STATUS_ID', $status);
 
       // assign language
@@ -123,7 +143,9 @@
       'comments' => $comments,
       'comments_sent' => ((isset($_POST['notify_comments']) && $_POST['notify_comments'] == 'on') ? 1 : 0)
     );
-    xtc_db_perform(TABLE_ORDERS_STATUS_HISTORY,$sql_data_array);
+    if (empty($shipcloud_event_id)) {
+      xtc_db_perform(TABLE_ORDERS_STATUS_HISTORY,$sql_data_array);
+    }
     $order_updated = true;
   }
 ?>

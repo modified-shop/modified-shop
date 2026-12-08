@@ -5,7 +5,7 @@
 <!DOCTYPE html{$doctype}>
 <html {$html_params}>
 <head>
-  <meta charset="{$charset}" />
+  <meta charset="{$charset|encodedtext}" />
   <title>{$PRODUCTS_NAME} / {$PRODUCTS_MODEL}</title>
   <meta name="robots" content="noindex, nofollow, noodp" />
   {if $CanonicalLink}<link href="{$CanonicalLink}" rel="canonical" />{/if}
@@ -26,7 +26,7 @@
 <body class="popupprint">
 
 <div class="printwrap cf">
-  <div class="printlogo"><img src="{$tpl_path}img/logo.gif" alt="{$smarty.const.STORE_NAME}" /></div>
+  <div class="printlogo"><img src="{$tpl_path}img/logo.gif" alt="{$smarty.const.STORE_NAME|encodedtext}" /></div>
   <h1>{$PRODUCTS_NAME}</h1>
 
   <div class="printColumsInfoLeft">

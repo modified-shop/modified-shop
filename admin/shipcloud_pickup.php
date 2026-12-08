@@ -71,7 +71,7 @@ require (DIR_WS_INCLUDES.'head.php');
 						$shipcloud_query = xtc_db_query("SELECT * 
 																							FROM ".TABLE_ORDERS_TRACKING." 
 																						 WHERE carrier_id = '".$carriers['carrier_id']."'
-																						   AND TIMESTAMP(sc_date_pickup) = 0");
+																						   AND (sc_date_pickup IS NULL OR TIMESTAMP(sc_date_pickup) = 0)");
 						if (xtc_db_num_rows($shipcloud_query) > 0) {
 		          echo xtc_draw_form('pickup', basename($PHP_SELF), 'action=pickup');
 		          echo xtc_draw_hidden_field('carrier', strtolower($carriers['carrier_name']));

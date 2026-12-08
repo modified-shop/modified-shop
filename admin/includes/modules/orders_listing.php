@@ -248,7 +248,7 @@
               /* magnalister v1.0.0 */
               if (function_exists('magnaExecute')) echo magnaExecute('magnaRenderOrderPlatformIcon', array('oID' => $orders['orders_id']), array('order_details.php'));
               /* END magnalister */
-            ?>><?php echo $orders['customers_name']; ?></td>
+            ?>><?php echo encode_htmlspecialchars($orders['customers_name']); ?></td>
             <td class="dataTableContent" align="right"><?php echo $orders['orders_id']; ?></td>
             <?php if (defined('MODULE_INVOICE_NUMBER_STATUS') && MODULE_INVOICE_NUMBER_STATUS == 'True') { ?>
             <td class="dataTableContent" align="right"><?php echo $orders['ibn_billnr']; ?></td>
@@ -276,20 +276,42 @@
         <?php
           $heading = array ();
           $contents = array ();
+          // a checkout that never completed may still hold what it booked, the payment decides whether it goes back
+          $revert_open = false;
+          if (in_array($action, array('storno', 'delete'))
+              && isset($oInfo)
+              && is_object($oInfo)
+              && property_exists($oInfo, 'orders_date_finished')
+              && !xtc_not_null($oInfo->orders_date_finished)
+              )
+          {
+            $bookings_query = xtc_db_query("SELECT orders_bookings_id
+                                              FROM ".TABLE_ORDERS_BOOKINGS."
+                                             WHERE orders_id = '".(int)$oInfo->orders_id."'
+                                               AND value != 0
+                                             LIMIT 1");
+            $revert_open = (xtc_db_num_rows($bookings_query) > 0);
+          }
+          // a language pack without these texts gets the English ones
+          defined('TEXT_INFO_REVERT_ORDER_BOOKINGS') OR define('TEXT_INFO_REVERT_ORDER_BOOKINGS', 'Revert used voucher balance, coupon and specials quantity, switch sold out specials back on');
+          defined('TEXT_INFO_REVERT_ORDER_BOOKINGS_OPEN') OR define('TEXT_INFO_REVERT_ORDER_BOOKINGS_OPEN', 'The checkout of this order was not completed, it still holds used voucher balance or specials quantity. Check the payment before you decide whether to revert them.');
+
           switch ($action) {
             case 'storno' :
               $heading[] = array ('text' => '<b>'.TEXT_INFO_HEADING_REVERSE_ORDER.'</b>');
               $contents = array ('form' => xtc_draw_form('orders', FILENAME_ORDERS, xtc_get_all_get_params(array ('oID', 'action')).'oID='.$oInfo->orders_id.'&action=stornoconfirm'));
-              $contents[] = array ('text' => TEXT_INFO_REVERSE_INTRO.'<br /><br /><b>'.$oInfo->customers_name.'</b><br /><b>'.TABLE_HEADING_ORDERS_ID.'</b>: '.$oInfo->orders_id);
+              $contents[] = array ('text' => TEXT_INFO_REVERSE_INTRO.'<br /><br /><b>'.encode_htmlspecialchars($oInfo->customers_name).'</b><br /><b>'.TABLE_HEADING_ORDERS_ID.'</b>: '.$oInfo->orders_id);
               $contents[] = array ('text' => HEADING_TITLE_STATUS . '<br />' . xtc_draw_pull_down_menu('status_storno', array_merge(array(array('id' => '0', 'text' => TEXT_VALIDATING)), $orders_statuses), $oInfo->orders_status));
               $contents[] = array ('text' => xtc_draw_checkbox_field('restock').' '.TEXT_INFO_RESTOCK_PRODUCT_QUANTITY);
+              $contents[] = array ('text' => xtc_draw_checkbox_field('revert').' '.TEXT_INFO_REVERT_ORDER_BOOKINGS.(($revert_open === true) ? '<br />'.TEXT_INFO_REVERT_ORDER_BOOKINGS_OPEN : ''));
               $contents[] = array ('align' => 'center', 'text' => '<br /><input type="submit" class="button" value="'. BUTTON_REVERSE .'"><a class="button" href="'.xtc_href_link(FILENAME_ORDERS, xtc_get_all_get_params(array ('oID', 'action')).'oID='.$oInfo->orders_id).'">' . BUTTON_CANCEL . '</a>');
               break;
             case 'delete' :
               $heading[] = array ('text' => '<b>'.TEXT_INFO_HEADING_DELETE_ORDER.'</b>');
               $contents = array ('form' => xtc_draw_form('orders', FILENAME_ORDERS, xtc_get_all_get_params(array ('oID', 'action')).'oID='.$oInfo->orders_id.'&action=deleteconfirm'));
-              $contents[] = array ('text' => TEXT_INFO_DELETE_INTRO.'<br /><br /><b>'.$oInfo->customers_name.'</b><br /><b>'.TABLE_HEADING_ORDERS_ID.'</b>: '.$oInfo->orders_id);
+              $contents[] = array ('text' => TEXT_INFO_DELETE_INTRO.'<br /><br /><b>'.encode_htmlspecialchars($oInfo->customers_name).'</b><br /><b>'.TABLE_HEADING_ORDERS_ID.'</b>: '.$oInfo->orders_id);
               $contents[] = array ('text' => '<br />'.xtc_draw_checkbox_field('restock').' '.TEXT_INFO_RESTOCK_PRODUCT_QUANTITY);
+              $contents[] = array ('text' => xtc_draw_checkbox_field('revert').' '.TEXT_INFO_REVERT_ORDER_BOOKINGS.(($revert_open === true) ? '<br />'.TEXT_INFO_REVERT_ORDER_BOOKINGS_OPEN : ''));
               $contents[] = array ('align' => 'center', 'text' => '<br /><input type="submit" class="button" value="'. BUTTON_DELETE .'"><a class="button" href="'.xtc_href_link(FILENAME_ORDERS, xtc_get_all_get_params(array ('oID', 'action')).'oID='.$oInfo->orders_id).'">' . BUTTON_CANCEL . '</a>');
               break;
             default :
@@ -299,7 +321,7 @@
                                                                      <a class="button" href="'.xtc_href_link(FILENAME_ORDERS, xtc_get_all_get_params(array ('oID', 'action')).'oID='.$oInfo->orders_id.'&action=delete').'">'.BUTTON_DELETE.'</a>
                                                                      <a class="button" href="'.xtc_href_link(FILENAME_ORDERS, xtc_get_all_get_params(array ('oID', 'action')).'oID='.$oInfo->orders_id.'&action=storno').'">'.BUTTON_REVERSE.'</a>');
                 if (AFTERBUY_ACTIVATED == 'true') {
-                  $contents[] = array ('align' => 'center', 'text' => '<a class="button" href="'.xtc_href_link(FILENAME_ORDERS, xtc_get_all_get_params(array ('oID', 'action')).'oID='.$oInfo->orders_id.'&action=custom&subaction=afterbuy_send').'">'.BUTTON_AFTERBUY_SEND.'</a>');
+                  $contents[] = array ('align' => 'center', 'text' => '<a onclick="return postLink(this, event)" class="button" href="'.xtc_href_link(FILENAME_ORDERS, xtc_get_all_get_params(array ('oID', 'action')).'oID='.$oInfo->orders_id.'&action=custom&subaction=afterbuy_send').'">'.BUTTON_AFTERBUY_SEND.'</a>');
                 }
                 $contents[] = array ('text' => '<br />'.TEXT_DATE_ORDER_CREATED.' '.xtc_date_short($oInfo->date_purchased));
                   if (xtc_not_null($oInfo->last_modified)) {
@@ -343,7 +365,7 @@
                   }
                 }
                 if ($order->info['comments']<>'') {
-                  $contents[] = array ('text' => '<br><strong>'.TABLE_HEADING_COMMENTS.':</strong><br>'.$order->info['comments']);
+                  $contents[] = array ('text' => '<br><strong>'.TABLE_HEADING_COMMENTS.':</strong><br>'.encode_htmlspecialchars($order->info['comments']));
                 }
               }
               break;

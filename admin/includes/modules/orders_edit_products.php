@@ -260,8 +260,8 @@
             <td class="dataTableContent">&nbsp;<?php echo $products_status;?></td>
             <td class="dataTableContent">&nbsp;<?php echo '<a target="_blank" href="'. xtc_href_link(FILENAME_CATEGORIES, xtc_get_all_get_params(array('cPath', 'action', 'pID', 'cID', 'edit_action', 'search', 'page', 'oID')) . 'pID=' . $products['products_id'] ) . '&action=new_product' . '">' . xtc_image(DIR_WS_ICONS . 'icon_edit.gif', ICON_EDIT, '', '', 'style="padding-right:8px;"'). '</a> '. $products['products_name'];?></td>
             <td class="dataTableContent">&nbsp;<?php echo xtc_product_thumb_image($products['products_image'], $products['products_name'], '','',$admin_thumbs_size);?></td>
-            <td class="dataTableContent">&nbsp;<?php echo $products['products_model'];?></td>
-            <td class="dataTableContent">&nbsp;<?php echo $products['products_ean'];?></td>
+            <td class="dataTableContent">&nbsp;<?php echo htmlspecialchars((string)$products['products_model'], ENT_QUOTES | (defined('ENT_HTML5') ? ENT_HTML5 : 0), 'ISO-8859-1', false);?></td>
+            <td class="dataTableContent">&nbsp;<?php echo htmlspecialchars((string)$products['products_ean'], ENT_QUOTES | (defined('ENT_HTML5') ? ENT_HTML5 : 0), 'ISO-8859-1', false);?></td>
             <td class="dataTableContent">&nbsp;<?php echo xtc_date_short($products['products_date_available']);?></td>
             <td class="dataTableContent"><?php echo $products_price?></td>
             <?php 

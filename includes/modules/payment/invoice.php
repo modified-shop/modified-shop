@@ -55,13 +55,14 @@ class invoice {
     
     $customer_id = (isset($_SESSION['customer_id']) ? (int)$_SESSION['customer_id'] : (isset($_SESSION['customer_gid']) ? (int)$_SESSION['customer_gid'] : 0));
     
+    $order_status_ids = array_map('intval', explode(',', MODULE_PAYMENT_INVOICE_MIN_ORDER_STATUS_ID));
     $check_order_query = xtc_db_query("SELECT COUNT(*) as count 
                                          FROM ".TABLE_ORDERS." 
                                         WHERE customers_id = '".$customer_id."' 
-                                          AND orders_status IN (".MODULE_PAYMENT_INVOICE_MIN_ORDER_STATUS_ID.")");
+                                          AND orders_status IN (".implode(',', $order_status_ids).")");
     $order_check = xtc_db_fetch_array($check_order_query);
 
-    if ($order_check['count'] < MODULE_PAYMENT_INVOICE_MIN_ORDER) {
+    if ((int)$order_check['count'] < MODULE_PAYMENT_INVOICE_MIN_ORDER) {
       $check_flag = false;
       $this->enabled = false;
     } elseif (MODULE_PAYMENT_INVOICE_MAX_AMOUNT > 0 

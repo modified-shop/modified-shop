@@ -64,9 +64,9 @@ if ($order->delivery != false) {
   if ($order->info['shipping_method']) { $smarty->assign('SHIPPING_METHOD', $order->info['shipping_method']); }
 }
 
-$order_total = $order->getTotalData($order->info['order_id']);
+$order_total = $order->getTotalData($order->info['order_id'], true);
 
-$smarty->assign('order_data', $order->getOrderData($order->info['order_id']));
+$smarty->assign('order_data', $order->getOrderData($order->info['order_id'], true));
 $smarty->assign('order_total', $order_total['data']);
 
 // Payment Method

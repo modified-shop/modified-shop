@@ -11,6 +11,8 @@
    ---------------------------------------------------------------------------------------*/
 
   require('includes/application_top.php');
+  require_once(DIR_FS_INC.'admin_write_guard.inc.php');
+  admin_write_guard('newsletter_recipients.php');
   
   // include needed function
   require_once(DIR_FS_INC.'xtc_href_link_from_admin.inc.php');
@@ -240,8 +242,8 @@
                   }
                   ?>
                   <td class="dataTableContent"><?php echo $newsletter['customers_email_address']; ?></td>
-                  <td class="dataTableContent"><?php echo $newsletter['customers_firstname']; ?></td>
-                  <td class="dataTableContent"><?php echo $newsletter['customers_lastname']; ?></td>
+                  <td class="dataTableContent"><?php echo encode_htmlspecialchars($newsletter['customers_firstname']); ?></td>
+                  <td class="dataTableContent"><?php echo encode_htmlspecialchars($newsletter['customers_lastname']); ?></td>
                   <td class="dataTableContent"><?php echo $newsletter['customers_status_name']; ?></td>
                   <td class="dataTableContent txta-c"><?php echo xtc_image(DIR_WS_ICONS.(($newsletter['mail_status'] == '1') ? 'tick.gif' : (($newsletter['mail_status'] == '2') ? 'cross.gif' : 'time_delete.png'))); ?></td>
                   <td class="dataTableContent txta-c"><?php echo xtc_date_short($newsletter['date_added']); ?></td>
@@ -299,7 +301,7 @@
                   }
 
                   if ($oInfo->mail_status == '0') {
-                    $contents[] = array('align' => 'center', 'text' => '<a class="button" onclick="this.blur();" href="' . xtc_href_link(FILENAME_NEWSLETTER_RECIPIENTS, xtc_get_all_get_params(array('action','mail')).'mail=' . md5($oInfo->customers_email_address) . '&action=remind') . '">' . BUTTON_REMIND . '</a>');
+                    $contents[] = array('align' => 'center', 'text' => '<a class="button" onclick="this.blur(); return postLink(this, event);" href="' . xtc_href_link(FILENAME_NEWSLETTER_RECIPIENTS, xtc_get_all_get_params(array('action','mail')).'mail=' . md5($oInfo->customers_email_address) . '&action=remind') . '">' . BUTTON_REMIND . '</a>');
                   }
                 }
                 break;

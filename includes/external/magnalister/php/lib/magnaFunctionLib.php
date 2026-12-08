@@ -1463,6 +1463,43 @@ function renderCategoryPath($id, $from = 'category', $appendedText = '&nbsp;<spa
 	return $calculated_category_path_string;
 }
 
+function magnaAuthenticateCronFormLinks($content) {
+	global $magnaConfig;
+	if (!is_string($content) || empty($magnaConfig['maranon']['ShopID'])) {
+		return $content;
+	}
+	$passPhrase = (string)getDBConfigValue('general.passphrase', 0, '');
+	if ($passPhrase === '') {
+		return $content;
+	}
+	$secureUrl = defined('HTTPS_CATALOG_SERVER') ? HTTPS_CATALOG_SERVER : (defined('HTTPS_SERVER') ? HTTPS_SERVER : '');
+	if (stripos($secureUrl, 'https://') === 0) {
+		$baseUrl = $secureUrl;
+	} else {
+		$baseUrl = defined('HTTP_CATALOG_SERVER') ? HTTP_CATALOG_SERVER : (defined('HTTP_SERVER') ? HTTP_SERVER : '');
+	}
+	if (stripos($baseUrl, 'http://') === 0) {
+		$baseUrl = 'https://'.substr($baseUrl, 7);
+	}
+	if (stripos($baseUrl, 'https://') !== 0) {
+		return $content;
+	}
+	$basePath = defined('DIR_WS_CATALOG') ? DIR_WS_CATALOG : '';
+	if ($baseUrl === $secureUrl && defined('DIR_WS_HTTPS_CATALOG')) {
+		$basePath = DIR_WS_HTTPS_CATALOG;
+	}
+	$url = rtrim($baseUrl, '/').'/'.ltrim($basePath, '/');
+	$callback = trim(json_encode(rtrim($url, '/').'/magnaCallback.php'), '"');
+	$hash = md5($magnaConfig['maranon']['ShopID'].$passPhrase);
+	$pattern = '~https?:(?:\\\\?/){2}[^\s"<>?]*?(?:\\\\?/)magnaCallback\.php\?do=([A-Za-z0-9_,]+)(?![A-Za-z0-9_,]|(?:&amp;|&)auth=)~i';
+	preg_match_all($pattern, $content, $matches, PREG_SET_ORDER);
+	$replacements = array();
+	foreach ($matches as $match) {
+		$replacements[$match[0]] = $callback.'?do='.$match[1].'&amp;auth='.$hash;
+	}
+	return strtr($content, $replacements);
+}
+
 function loadConfigForm($lang, $files, $replace = array()) {
     $form = array();
     foreach ($files as $file => $options) {
@@ -1480,6 +1517,7 @@ function loadConfigForm($lang, $files, $replace = array()) {
         if (!empty($replace)) {
             $fC = str_replace(array_keys($replace), array_values($replace), $fC);
         }
+        $fC = magnaAuthenticateCronFormLinks($fC);
         $fC = json_decode($fC, true);
         if (array_key_exists('unset', $options)) {
             foreach ($options['unset'] as $key) {

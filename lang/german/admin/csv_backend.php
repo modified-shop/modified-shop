@@ -29,7 +29,7 @@ define('COMPRESS_EXPORT_DESC','Kompression der exportierten Daten');
 define('CSV_SETUP','Einstellungen');
 define('TEXT_IMPORT','');
 define('TEXT_PRODUCTS','Produkte');
-define('TEXT_EXPORT','Exportierte Datei wird im /export Verzeichnis gespeichert');
+define('TEXT_EXPORT','CSV-Datei direkt herunterladen.');
 define('CSV_CATEGORY_DEFAULT_TITLE','Kategorie f&uuml;r den Import');
 define('CSV_CATEGORY_DEFAULT_DESC','Alle Artikel, die in der CSV-Importdatei <b>keine</b> Kategorie zugeordnet haben und noch nicht im Shop vorhanden sind, werden in diese Kategorie importiert.<br/><b>Wichtig:</b> Wenn Sie Artikel ohne Kategorie in der CSV-Importdatei nicht importieren m&ouml;chten, dann w&auml;hlen Sie Kategorie "Top" aus, da in diese Kategorie keine Artikel importiert werden.');
 define('CSV_CAT_DEPTH_TITLE','Kategorietiefe');

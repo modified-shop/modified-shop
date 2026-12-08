@@ -18,115 +18,42 @@ defined('POLICY_MIN_UPPER_CHARS') or define('POLICY_MIN_UPPER_CHARS', 1);
 defined('POLICY_MIN_NUMERIC_CHARS') or define('POLICY_MIN_NUMERIC_CHARS', 1);
 defined('POLICY_MIN_SPECIAL_CHARS') or define('POLICY_MIN_SPECIAL_CHARS', 1);
 
-class password_policy 
+require_once (DIR_FS_INC.'xtc_password_limits.inc.php');
+
+class password_policy
 {
+    private $errors = array();
 
-    private $rules = array();     // Array of policy rules
-    private $errors = array();    // Array of errors for the last validation
-    
-    /**
-     * Constructor
-     */
-    function __construct ()
-    {
-        /**
-         *  Define Rules
-         *    Key is rule identifier
-         *    Value is rule parameter
-         *      false is disabled (default)
-         *    Test is php code condition returning true if rule is passed
-         *      password string is $p
-         *      rule value is $v
-         *    Error is rule string definition
-         */
-        $this->rules['min_length'] = array(
-            'value' => ENTRY_PASSWORD_MIN_LENGTH,
-            'test'  => 'return strlen($p) >= $v;',
-            'error' => ENTRY_PASSWORD_ERROR);
-                        
-        $this->rules['min_lowercase_chars'] = array(
-            'value' => ((POLICY_MIN_LOWER_CHARS > 0) ? POLICY_MIN_LOWER_CHARS : false),
-            'test'  => 'return preg_match_all("/[a-z]/", $p, $x) >= $v;',
-            'error' => ENTRY_PASSWORD_ERROR_MIN_LOWER);
-                        
-        $this->rules['min_uppercase_chars'] = array(
-            'value' => ((POLICY_MIN_UPPER_CHARS > 0) ? POLICY_MIN_UPPER_CHARS : false),
-            'test'  => 'return preg_match_all("/[A-Z]/", $p, $x) >= $v;',
-            'error' => ENTRY_PASSWORD_ERROR_MIN_UPPER);
-                                    
-        $this->rules['min_numeric_chars'] = array(
-            'value' => ((POLICY_MIN_NUMERIC_CHARS > 0) ? POLICY_MIN_NUMERIC_CHARS : false),
-            'test'  => 'return preg_match_all("/[0-9]/", $p, $x) >= $v;',
-            'error' => ENTRY_PASSWORD_ERROR_MIN_NUM);
-                                
-        $this->rules['min_nonalphanumeric_chars'] = array(
-            'value' => ((POLICY_MIN_SPECIAL_CHARS > 0) ? POLICY_MIN_SPECIAL_CHARS : false),
-            'test'  => 'return preg_match_all("/[\W_]/", $p, $x) >= $v;',
-            'error' => ENTRY_PASSWORD_ERROR_MIN_CHAR);
-
-        $this->rules['invalid_chars'] = array(
-            'value' => false,
-            'test'  => '',
-            'error' => ENTRY_PASSWORD_ERROR_INVALID_CHAR);
-    }
-    
-    /*
-     * Validate a password against the policy
-     *
-     * @param  string  password The password string to validate
-     * @return boolean          1 if password conforms to policy
-     *                          0 otherwise
-     */
     public function validate($password)
     {
-        foreach ($this->rules as $k=>$rule)
-        {
-            // Aliases for password and rule value
-            $p = $password;
-            $v = $rule['value'];
-            
-            // Apply each configured rule in turn
-            if ($rule['value'] !== false && !eval($rule['test']))
-            {
-                $this->errors[$k] = $this->get_rule_error($k);
+        $this->errors = xtc_password_length_errors($password, $utf8);
+        if ($utf8 === false) {
+            return false;
+        }
+
+        $rules = array(
+            'min_lowercase_chars' => array(POLICY_MIN_LOWER_CHARS, '/\p{Ll}/u', ENTRY_PASSWORD_ERROR_MIN_LOWER),
+            'min_uppercase_chars' => array(POLICY_MIN_UPPER_CHARS, '/\p{Lu}/u', ENTRY_PASSWORD_ERROR_MIN_UPPER),
+            'min_numeric_chars' => array(POLICY_MIN_NUMERIC_CHARS, '/\p{Nd}/u', ENTRY_PASSWORD_ERROR_MIN_NUM),
+            'min_nonalphanumeric_chars' => array(POLICY_MIN_SPECIAL_CHARS, '/[^\p{L}\p{M}\p{N}]/u', ENTRY_PASSWORD_ERROR_MIN_CHAR),
+        );
+
+        foreach ($rules as $key => $rule) {
+            if ($rule[0] > 0 && preg_match_all($rule[1], $utf8, $matches) < $rule[0]) {
+                $this->errors[$key] = sprintf($rule[2], $rule[0]);
             }
         }
-        
-        if (preg_match("/[\\\\]/", $password) > 0) {
-            $this->errors['invalid_chars'] = $this->get_rule_error('invalid_chars');
+
+        if (strpos($password, '\\') !== false) {
+            $this->errors['invalid_chars'] = xtc_password_error_text('ENTRY_PASSWORD_ERROR_INVALID_CHAR');
         }
-        
-        return sizeof($this->errors) == 0;
+
+        return count($this->errors) == 0;
     }
-    
-    /*
-     * Get the errors showing which rules were not matched on the last validation
-     *
-     * Returns array of strings where each element has a key that is the failed
-     * rule identifier and a string value that is a human readable description 
-     * of the rule
-     *
-     * @return array        Array of descriptive strings
-     */
+
     public function get_errors()
     {
         return $this->errors;
-    }
-        
-    /*
-     * Get the error description for a rule
-     *
-     * @param  string   $rule       Identifier for the rule to be applied
-     * @return string               Error string for rule if it exists
-     *                              false otherwise
-     */
-    private function get_rule_error($rule)
-    {
-        if (isset($this->rules[$rule]) && isset($this->rules[$rule]['value']))
-        {
-            return sprintf($this->rules[$rule]['error'], $this->rules[$rule]['value']);
-        }
-        return false;
     }
 }
 ?>

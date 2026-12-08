@@ -29,7 +29,7 @@ define('COMPRESS_EXPORT_DESC','Compress export file');
 define('CSV_SETUP','Config');
 define('TEXT_IMPORT','');
 define('TEXT_PRODUCTS','Products');
-define('TEXT_EXPORT','Create exportfile and save in /export Folder');
+define('TEXT_EXPORT','Download the CSV file directly.');
 define('CSV_CATEGORY_DEFAULT_TITLE','Category for Import');
 define('CSV_CATEGORY_DEFAULT_DESC','All products in the csv-importfile that do <b>not</b> have a category defined will be imported into this category.<br/><b>Attention:</b> If you do not want to import products which have no category defined, then select category "Top" as it is not possible to import into this category.');
 define('CSV_CAT_DEPTH_TITLE','Category depth');

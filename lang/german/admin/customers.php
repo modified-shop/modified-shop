@@ -86,4 +86,7 @@ define('TEXT_DELETE_REVIEWS_ELEMENTS', 'Rezensionen l&ouml;schen');
 define('TEXT_INFO_DATE','Datum');
 define('TEXT_INFO_IP','IP');
 define('TEXT_INFO_REFID','RefID');
+
+define('ERROR_CUSTOMERS_ACCOUNT_UPDATE', 'Das Kundenkonto konnte nicht gespeichert werden. Laden Sie den Kundendatensatz erneut und versuchen Sie es noch einmal.');
+define('WARNING_CUSTOMERS_OWN_SESSION_VERSION', 'Die &Auml;nderung wurde gespeichert, die neue Sitzungsversion konnte aber nicht best&auml;tigt werden. Sie m&uuml;ssen sich eventuell neu anmelden.');
 ?>

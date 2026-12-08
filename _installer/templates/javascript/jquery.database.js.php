@@ -39,6 +39,27 @@ function JStoPHPResponse(data) {
   var response = data ;
   if (debug) console.log('response:' + $.param(response));
   
+  // a run that cannot go on: its message and the way back
+  if ('error' in response) {
+    $('#info_wait').html('&nbsp;');
+    $('#info_text').html(response.error);
+    $('#process_info_wait').html('&nbsp;');
+    if (typeof button_back !== 'undefined') {
+      $('#button_back').html(button_back);
+    }
+    $('.processing_bar').hide();
+    if (response.retry === true) {
+      $('<button type="button"></button>')
+        .text('<?php echo BUTTON_SQL_UPDATE_RETRY; ?>')
+        .one('click', function() {
+          $(this).prop('disabled', true);
+          ajaxCall('');
+        })
+        .appendTo('#info_text');
+    }
+    return;
+  }
+  
   var data_ok = '';
   
   if ('nr' in response && response.nr != '' && response.nr != 'undefined') {
@@ -71,7 +92,7 @@ function JStoPHPResponse(data) {
      if (debug) console.log('$.param:' + dataStrNew); 
      ajaxCall(dataStrNew);
   } else if (typeof continue_url !== 'undefined') {
-    $(location).attr('href', decodeEntities(continue_url));
+    installerGo(decodeEntities(continue_url));
   } else {
     var infoText = '<?php echo constant("TEXT_INFO_DO_".strtoupper($process)."_OK");?>';
     var infoWait = '<?php echo constant("TEXT_INFO_FINISH");?>';
