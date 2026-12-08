@@ -232,7 +232,11 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
                                       o.orders_date_finished,
                                       (SELECT COUNT(*)
                                          FROM ".TABLE_ORDERS_PRODUCTS." op
-                                        WHERE op.orders_id = o.orders_id) AS orders_products
+                                        WHERE op.orders_id = o.orders_id) AS orders_products,
+                                      (SELECT COUNT(*)
+                                         FROM ".TABLE_ORDERS_STATUS_HISTORY." osh
+                                        WHERE osh.orders_id = o.orders_id
+                                          AND osh.orders_status_id = '0') AS orders_stopped
                                  FROM ".TABLE_ORDERS." o
                                 WHERE o.customers_id = '".(int)$_SESSION['customer_id']."'
                                   AND o.orders_ident_key = '".xtc_db_input($checkout_nonce)."'");
@@ -258,9 +262,9 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
     session_abort();
 
     if (!xtc_not_null($check['orders_date_finished'])) {
-      // a stopped attempt keeps its key and has no items, a new one starts on the payment page; a payment module
-      // may keep its running order at status 0 as well (PAYONE)
-      if ($check['orders_status'] == '0' && $check['orders_products'] == '0') {
+      // a stopped attempt keeps its key, has no items and its stop noted at status 0, a new one starts on the payment
+      // page; a running order may stand at status 0 without items as well (PAYONE) until its bookings follow
+      if ($check['orders_status'] == '0' && $check['orders_products'] == '0' && $check['orders_stopped'] > 0) {
         xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=not_completed', 'SSL'));
       }
       xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=running', 'SSL'));
