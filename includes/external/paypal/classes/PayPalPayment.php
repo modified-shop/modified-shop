@@ -754,8 +754,12 @@ class PayPalPayment extends PayPalPaymentBase {
                                   WHERE orders_id = '".(int)$insert_id."'
                                     AND comments IN ('".xtc_db_input('Payment ID: '.$_SESSION['paypal']['paymentId'].self::MISSING_REFERENCE_NOTE)."',
                                                      '".xtc_db_input('Payment ID: '.$_SESSION['paypal']['paymentId'].self::UNCLEAR_PAYMENT_NOTE)."')");
+    // without the answer of the check the payment may be executed already, a PATCH would fail and remove the order
+    if ($check_query === false || $noted_query === false) {
+      $this->keep_unclear_payment($_SESSION['paypal']['paymentId']);
+    }
     if (xtc_db_num_rows($check_query) > 0
-        || ($noted_query !== false && xtc_db_num_rows($noted_query) > 0)
+        || xtc_db_num_rows($noted_query) > 0
         )
     {
         $status_id = $this->order_status_tmp;
@@ -1025,7 +1029,20 @@ class PayPalPayment extends PayPalPaymentBase {
       return null;
     }
 
-    return (($payment->getState() == 'approved') ? $payment : null);
+    if ($payment->getState() == 'approved') {
+      return $payment;
+    }
+
+    // failed is the verdict of PayPal, created proves no execution only after a request that failed:
+    // an accepted request may not show yet, any other state is still open at PayPal
+    if ($payment->getState() != 'failed'
+        && ($payment->getState() != 'created' || $exception === null)
+        )
+    {
+      $this->keep_unclear_payment($_SESSION['paypal']['paymentId']);
+    }
+
+    return null;
   }
 
 

@@ -112,6 +112,9 @@ if (isset($_GET['oID'])
       $cancel_link = xtc_href_link(FILENAME_LOGOFF, '', 'SSL');
       if (isset($_SESSION['customer_id'])) {
         $cancel_link = xtc_href_link(FILENAME_ACCOUNT_HISTORY_INFO, 'order_id='.(int)$_GET['oID'], 'SSL');
+      } elseif ($payment_started && !$payment_done) {
+        // the logoff page empties the cart of the guest, a blocked payment that is not confirmed leaves it alone
+        $cancel_link = xtc_href_link(FILENAME_SHOPPING_CART, '', 'SSL');
       }
       $smarty->assign('BUTTON_BACK', '<a href="'.$cancel_link.'">'.xtc_image_button('button_back.gif', IMAGE_BUTTON_BACK).'</a>');
     
