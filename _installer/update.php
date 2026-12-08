@@ -35,6 +35,7 @@
 
   // language
   require_once(DIR_FS_INSTALLER.'lang/'.$_SESSION['language'].'.php');
+  require_once(DIR_FS_INSTALLER.'includes/update_sql.php');
  
   if (!isset($_SESSION['visited'])) $_SESSION['visited'] = array();
   
@@ -189,16 +190,18 @@
       case 'sql_update_confirm':
       case 'sql_update_process':
         if ($_GET['action'] === 'sql_update_process') {
-          $action = 'sql_update_process';
-          include(DIR_FS_INSTALLER.'includes/update_sql.php');
+          echo json_encode(installer_process_sql_plan($_GET['sql_plan'] ?? null));
+          exit();
         }
 
-        $sql_pending = ($_SESSION['visited']['sql_update'] ?? '') === 'pending'
-                       && isset($_SESSION['installer_sql_update']['sql_plan']);
+        $sql_pending = ($_SESSION['visited']['sql_update'] ?? '') === 'pending';
+        $sql_plan = $_SESSION['installer_sql_update']['sql_plan'] ?? null;
         $sql_files_array = array();
         if (!$sql_pending) {
           $dbversion = get_database_version_installer();
           $sql_files_array = get_update_sql_files($dbversion['plain']);
+        } elseif ($sql_plan === null) {
+          $messageStack->add('update', ERROR_SQL_UPDATE_QUEUE_READ, 'error');
         }
 
         // form
@@ -212,21 +215,20 @@
             $messageStack->add_session('update', ERROR_SQL_UPDATE_NO_FILE, 'error');
             xtc_redirect(xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), 'action=sql_update&installer_token='.installer_token(), $request_type));
           }
-          $action = 'processnow';
-          $sql_data_array = installer_load_update_sql($sql_files_array);
-          include(DIR_FS_INSTALLER.'includes/update_sql.php');
-          $sql_pending = $sql_prepared;
-          if (!$sql_prepared) {
-            $messageStack->add('update', ERROR_SQL_UPDATE_NO_FILE, 'error');
+          $sql_error = installer_prepare_sql_plan(installer_load_update_sql($sql_files_array));
+          $sql_pending = $sql_error === null;
+          $sql_plan = $sql_pending ? $_SESSION['installer_sql_update']['sql_plan'] : null;
+          if (!$sql_pending) {
+            $messageStack->add('update', $sql_error, 'error');
           }
         }
 
-        if ($sql_pending) {
+        if ($sql_pending && $sql_plan !== null) {
           $javascript = '
           <script type="text/javascript">
             var debug = true;
             var button_back = \'<a href="'.xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), '', $request_type).'">'.BUTTON_BACK.'</a>\';
-            var ajax_url = \''.xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), 'action=sql_update_process&sql_plan='.$_SESSION['installer_sql_update']['sql_plan'], $request_type).'\';
+            var ajax_url = \''.xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), 'action=sql_update_process&sql_plan='.$sql_plan, $request_type).'\';
             var maxReloads = '.UPDATE_MAX_RELOADS.';
           </script>
           ';
@@ -530,14 +532,8 @@
           if ($action === 'restoredb' && ($_SESSION['restore']['aufruf'] ?? null) === 0
               && isset($_SESSION['restore']['file']) && is_file($_SESSION['restore']['file'])
               && is_readable($_SESSION['restore']['file']) && !is_link($_SESSION['restore']['file'])) {
-            $sql_update = $_SESSION['installer_sql_update'] ?? array();
-            if (isset($sql_update['sql_queue'], $sql_update['sql_hash'])
-                && !is_link($sql_update['sql_queue']) && is_file($sql_update['sql_queue'])
-                && @hash_file('sha256', $sql_update['sql_queue']) === $sql_update['sql_hash']) {
-              @unlink($sql_update['sql_queue']);
-            }
-            unset($_SESSION['installer_sql_update'], $_SESSION['db_update'], $_SESSION['visited']['sql_update'],
-                  $_SESSION['visited']['system_updates'], $_SESSION['visited']['updatenow']);
+            installer_discard_sql_plan();
+            unset($_SESSION['db_update']);
           }
 
           include (DIR_FS_CATALOG.DIR_ADMIN.'includes/db_actions.php');

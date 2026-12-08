@@ -36,6 +36,7 @@
 
   // language
   require_once(DIR_FS_INSTALLER.'lang/'.$_SESSION['language'].'.php');
+  require_once(DIR_FS_INSTALLER.'includes/update_sql.php');
  
   // smarty
   $smarty = new Smarty();
@@ -87,8 +88,7 @@
     xtc_redirect(xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), '', $request_type));
   }
 
-  $sql_pending = ($_SESSION['visited']['sql_update'] ?? '') === 'pending'
-                 && isset($_SESSION['installer_sql_update']['sql_plan']);
+  $sql_pending = ($_SESSION['visited']['sql_update'] ?? '') === 'pending';
   $smarty->assign('BUTTON_DB_BACKUP', '<a href="'.xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), 'action=db_backup', $request_type).'" class="ActionLink" style="display:none">'.BUTTON_DB_BACKUP.'</a>');
   
   $smarty->assign('AUTOUPDATE', true);
@@ -333,36 +333,42 @@
         $modulelist[$step - 1]['BUTTON'] = '<i class="fas fa-clock fa-spin"></i>';
 
         if (($_GET['action'] ?? '') === 'sql_update_process') {
-          $action = 'sql_update_process';
-          include(DIR_FS_INSTALLER.'includes/update_sql.php');
+          echo json_encode(installer_process_sql_plan($_GET['sql_plan'] ?? null));
+          exit();
         }
 
-        if (!$sql_pending) {
+        $sql_error = null;
+        $sql_plan = $_SESSION['installer_sql_update']['sql_plan'] ?? null;
+        $sql_back = '<a href="'.xtc_href_link(DIR_WS_INSTALLER.'update.php', '', $request_type).'">'.BUTTON_BACK.'</a>';
+        if ($sql_pending && $sql_plan === null) {
+          $sql_error = ERROR_SQL_UPDATE_QUEUE_READ;
+        } elseif (!$sql_pending) {
           $dbversion = get_database_version_installer();
           if ($dbversion['plain'] === get_shop_version()) {
-            if (($_SESSION['visited']['sql_update'] ?? '') === 'pending') {
-              $messageStack->add('update', TEXT_UPDATE_SECURITY_SEQUENCE, 'error');
-              $smarty->clear_assign('FORM_ACTION');
-              $modulelist[$step - 1]['BUTTON'] = '<i class="fas fa-exclamation-triangle"></i>';
-            }
             break;
           }
-          $action = 'processnow';
-          $sql_data_array = installer_load_update_sql(get_update_sql_files($dbversion['plain']));
-          include(DIR_FS_INSTALLER.'includes/update_sql.php');
-          if (!$sql_prepared) {
-            $messageStack->add('update', ERROR_SQL_UPDATE_NO_FILE, 'error');
-            $smarty->clear_assign('FORM_ACTION');
-            $modulelist[$step - 1]['BUTTON'] = '<i class="fas fa-exclamation-triangle"></i>';
-            break;
+          $sql_error = installer_prepare_sql_plan(installer_load_update_sql(get_update_sql_files($dbversion['plain'])));
+          $sql_plan = $_SESSION['installer_sql_update']['sql_plan'] ?? null;
+        }
+        if ($sql_error !== null) {
+          $messageStack->add('update', $sql_error, 'error');
+          $smarty->clear_assign('FORM_ACTION');
+          $smarty->assign('BUTTON_BACK', $sql_back);
+          if ($sql_error === ERROR_SQL_UPDATE_QUEUE_WRITE || $sql_error === ERROR_SQL_UPDATE_DATABASE_VERSION) {
+            $smarty->assign('FORM_ACTION', xtc_draw_form('autoupdate', xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), 'action=processnow&uaction=update&step=5', $request_type), 'post', 'name="db_backup"').xtc_draw_hidden_field(xtc_session_name(), xtc_session_id()));
+            $smarty->assign('BUTTON_SUBMIT', '<button type="submit">'.BUTTON_UPDATE_CONTINUE.'</button>');
+            $smarty->assign('FORM_END', '</form>');
           }
+          $modulelist[$step - 1]['BUTTON'] = '<i class="fas fa-exclamation-triangle"></i>';
+          break;
         }
 
         $javascript = '
           <script type="text/javascript">
             var debug = true;
             var continue_url = \''.xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), 'uaction=update&step='.$step, $request_type).'\';
-            var ajax_url = \''.xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), 'action=sql_update_process&uaction=update&step='.$step.'&sql_plan='.$_SESSION['installer_sql_update']['sql_plan'], $request_type).'\';
+            var button_back = \''.$sql_back.'\';
+            var ajax_url = \''.xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), 'action=sql_update_process&uaction=update&step='.$step.'&sql_plan='.$sql_plan, $request_type).'\';
             var maxReloads = '.UPDATE_MAX_RELOADS.';
           </script>
           ';
@@ -375,7 +381,7 @@
         $smarty->assign('JAVASCRIPT', $javascript);
 
         $smarty->assign('PROCESSING', 'db_update');
-        $smarty->assign('BUTTON_BACK', '<a href="'.xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), '', $request_type).'">'.BUTTON_BACK.'</a>');
+        $smarty->assign('BUTTON_BACK', $sql_back);
         $smarty->clear_assign('FORM_ACTION');
         break;
 

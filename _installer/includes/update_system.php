@@ -47,6 +47,9 @@
       installer_update_paypal_link_timestamp();
     }
   } catch (Exception $e) {
+    if ($security_step === 'PAYPAL_LINK_TOKEN_MIGRATION_TIMESTAMP' && $e->getMessage() === 'PAYPAL_VERSION') {
+      $security_step = 'PAYPAL_VERSION';
+    }
     $messageStack->add_session('update', sprintf($security_message, $security_step).($security_detail !== '' ? ' '.htmlspecialchars($security_detail, ENT_QUOTES, 'UTF-8') : ''), 'error');
     xtc_redirect(xtc_href_link(DIR_WS_INSTALLER.'update.php', '', $request_type));
   }

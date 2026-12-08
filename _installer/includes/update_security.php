@@ -37,15 +37,11 @@ function installer_security_sql_ready() {
 
   // A new installer session can resume after the version row was written at the start of the SQL file.
   $config = security_update_mt('configuration');
-  $settings = security_update_query("SELECT configuration_key, configuration_value FROM ".$config."
+  $settings = security_update_query("SELECT configuration_key FROM ".$config."
                                      WHERE configuration_key IN ('SMTP_VERIFY_CERTIFICATE','ENTRY_PASSWORD_MAX_LENGTH')");
   $found = array();
   while ($row = security_update_row($settings)) {
-    $key = strtoupper($row['configuration_key']);
-    if ($key === 'ENTRY_PASSWORD_MAX_LENGTH' && preg_match('/^0+$/D', (string)$row['configuration_value'])) {
-      return false;
-    }
-    $found[$key] = true;
+    $found[strtoupper($row['configuration_key'])] = true;
   }
   if (count($found) !== 2) {
     return false;
