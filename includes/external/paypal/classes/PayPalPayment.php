@@ -676,6 +676,8 @@ class PayPalPayment extends PayPalPaymentBase {
       
       $execute_error = null;
       $execute_unreadable = false;
+      // the SDK refuses a payment without its id before it sends the request, PayPal has not answered then
+      $execute_sent = ((is_string($payment->getId())) ? (trim($payment->getId()) != '') : ($payment->getId() !== null));
       try {
         // Execute the payment
         $payment->execute($execution, $apiContext);
@@ -683,7 +685,7 @@ class PayPalPayment extends PayPalPaymentBase {
       } catch (Exception $ex) {
         $this->LoggingManager->log('DEBUG', 'Execute', array('exception' => $ex));  
         // the SDK checks the answer after the request, e.g. a total that is no number: PayPal answered, its content is unknown
-        if ($ex instanceof InvalidArgumentException) {
+        if ($ex instanceof InvalidArgumentException && $execute_sent === true) {
           $execute_unreadable = true;
         } else {
           $execute_error = $ex;
@@ -980,6 +982,8 @@ class PayPalPayment extends PayPalPaymentBase {
 
     $execute_error = null;
     $execute_unreadable = false;
+    // the SDK refuses a payment without its id before it sends the request, PayPal has not answered then
+    $execute_sent = ((is_string($payment->getId())) ? (trim($payment->getId()) != '') : ($payment->getId() !== null));
     try {
       // Execute the payment
       $payment->execute($execution, $apiContext);      
@@ -987,7 +991,7 @@ class PayPalPayment extends PayPalPaymentBase {
     } catch (Exception $ex) {
       $this->LoggingManager->log('DEBUG', 'Execute', array('exception' => $ex));
       // the SDK checks the answer after the request, e.g. a total that is no number: PayPal answered, its content is unknown
-      if ($ex instanceof InvalidArgumentException) {
+      if ($ex instanceof InvalidArgumentException && $execute_sent === true) {
         $execute_unreadable = true;
       } else {
         $execute_error = $ex;
@@ -1029,21 +1033,14 @@ class PayPalPayment extends PayPalPaymentBase {
         $sql_data_array['transaction_id'] = $executed['transaction_id'];
       }
     }
-    $reference_saved = true;
     if (xtc_db_perform(TABLE_PAYPAL_PAYMENT, $sql_data_array) === false) {
       // PayPal confirmed the payment, so the order goes on; the history keeps the reference for the merchant and the payment link
       $this->add_order_history('Payment ID: '.$_SESSION['paypal']['paymentId'].self::MISSING_REFERENCE_NOTE, $insert_id);
-      $reference_saved = false;
     }
 
     $payment = $this->read_payment($apiContext);
     if ($payment === null) {
       $this->keep_unclear_payment($_SESSION['paypal']['paymentId'], ((isset($sql_data_array['transaction_id'])) ? $sql_data_array['transaction_id'] : ''));
-    }
-
-    // without the reference the admin cannot read the payment instructions of an invoice at PayPal, the order keeps them
-    if ($reference_saved === false) {
-      $this->save_payment_instructions($insert_id, $payment);
     }
 
     $status = $this->get_orders_status($payment);
@@ -1118,8 +1115,8 @@ class PayPalPayment extends PayPalPaymentBase {
       return null;
     }
 
-    // the SDK keeps the JSON type of a field, a state that is no text is not readable either
-    if (!is_string($payment->getId()) || $payment->getId() == ''
+    // the SDK keeps the JSON type of a field, a state that is no text is not readable either; an answer for another payment says nothing about this one
+    if (!is_string($payment->getId()) || $payment->getId() !== $_SESSION['paypal']['paymentId']
         || !is_string($payment->getState()) || $payment->getState() == ''
         )
     {
