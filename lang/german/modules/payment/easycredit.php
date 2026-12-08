@@ -41,6 +41,7 @@
     'MODULE_PAYMENT_EASYCREDIT_TEXT_LEGAL' => 'Vorvertragliche Informationen zum Ratenkauf hier abrufen',
   
     'TEXT_EASYCREDIT_TBAID' => 'Vorgangskennung',
+    'TEXT_EASYCREDIT_CHECKOUT_ON_HOLD' => 'Pr&uuml;fe die easyCredit-Autorisierung und ein eventuell gebuchtes Gutscheinguthaben, bevor du diese Bestellung bearbeitest.',
     'TEXT_EASYCREDIT_RATING_PLAN' => 'Finanzierung ab %s in %s Raten mit easyCredit-Ratenkauf',
     'TEXT_EASYCREDIT_RATING_PLAN_SHORT' => 'Finanzierung ab %s im Monat',
     'TEXT_EASYCREDIT_RATING_PLAN_CALC' => 'mehr Infos zum Ratenkauf',

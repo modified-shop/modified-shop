@@ -83,6 +83,9 @@
     if (DB_SERVER_USERNAME != '') {
       // make a connection to the database... now
       $check_db = xtc_db_connect();
+      if ($check_db === false) {
+        die('Unable to connect to database server!');
+      }
       
       if ($check_db !== false) {
         $check_db = false;

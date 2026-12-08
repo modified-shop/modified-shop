@@ -85,7 +85,7 @@ function SendScriptVersion ()
    $schema = '<?xml version="1.0" encoding="' . CHARSET . '"?>' . "\n" .
              '<STATUS>' . "\n" .
              '<STATUS_DATA>' . "\n" .
-             '<ACTION>' . $_GET['action'] . '</ACTION>' . "\n" .
+             '<ACTION>' . encode_htmlspecialchars($_GET['action']) . '</ACTION>' . "\n" .
              '<CODE>' . '111' . '</CODE>' . "\n" .
              '<SCRIPT_VER>' . $version_nr . '</SCRIPT_VER>' . "\n" .
              '<SCRIPT_DATE>' . $version_datum . '</SCRIPT_DATE>' . "\n" .
@@ -103,7 +103,7 @@ function print_xml_status ($code, $action, $msg, $mode, $item, $value)
             '<STATUS>' . "\n" .
             '<STATUS_DATA>' . "\n" .
             '<CODE>' . $code . '</CODE>' . "\n" .
-            '<ACTION>' . $action . '</ACTION>' . "\n" .
+            '<ACTION>' . encode_htmlspecialchars((string)$action) . '</ACTION>' . "\n" .
             '<MESSAGE>' . $msg . '</MESSAGE>' . "\n";
 
   if (strlen($mode)>0) {
@@ -111,7 +111,7 @@ function print_xml_status ($code, $action, $msg, $mode, $item, $value)
   }
 
   if (strlen($item)>0) {
-    $schema .= '<' . $item . '>' . $value . '</' . $item . '>' . "\n";
+    $schema .= '<' . $item . '>' . encode_htmlspecialchars((string)$value) . '</' . $item . '>' . "\n";
   }
   $schema .= '</STATUS_DATA>' . "\n" .
              '</STATUS>' . "\n\n";
@@ -138,12 +138,11 @@ function table_exists($table_name)
 
 function column_exists($table, $column)
 {
-  $result = xtc_db_query("SELECT * FROM ".$table." LIMIT 1");
-  $result_array = xtc_db_fetch_array($result);
-  if (isset($result_array[$column])) {
-    return true;
+  if (!preg_match('/^[A-Za-z0-9_]+$/D', $table)) {
+    return false;
   }
-  return false;
+  $result = xtc_db_query("SHOW COLUMNS FROM ".$table." WHERE Field = '".xtc_db_input($column)."'");
+  return xtc_db_num_rows($result) > 0;
 }
 
 //--------------------------------------------------------------
@@ -184,7 +183,7 @@ function SendCategories ()
     {
       $details = encode_request($details);
       
-      $schema .= "<CATEGORIES_DESCRIPTION ID='" . $details["language_id"] ."' CODE='" . $details["lang_code"] . "' NAME='" . $details["lang_name"] . "'>\n";
+      $schema .= "<CATEGORIES_DESCRIPTION ID='" . $details["language_id"] ."' CODE='" . encode_htmlspecialchars($details["lang_code"], ENT_QUOTES) . "' NAME='" . encode_htmlspecialchars($details["lang_name"], ENT_QUOTES) . "'>\n";
       $schema .= "<NAME>" . encode_htmlspecialchars($details["categories_name"]) . "</NAME>" . "\n";
       $schema .= "<HEADING_TITLE>" . encode_htmlspecialchars($details["categories_heading_title"]) . "</HEADING_TITLE>" . "\n";
       $schema .= "<DESCRIPTION>" . encode_htmlspecialchars($details["categories_description"]) . "</DESCRIPTION>" . "\n";
@@ -254,7 +253,7 @@ function  SendManufacturers ()
     {
       $details = encode_request($details);
       
-      $schema .= "<MANUFACTURERS_DESCRIPTION ID='" . $details["languages_id"] ."' CODE='" . $details["lang_code"] . "' NAME='" . $details["lang_name"] . "'>\n";
+      $schema .= "<MANUFACTURERS_DESCRIPTION ID='" . $details["languages_id"] ."' CODE='" . encode_htmlspecialchars($details["lang_code"], ENT_QUOTES) . "' NAME='" . encode_htmlspecialchars($details["lang_name"], ENT_QUOTES) . "'>\n";
       $schema .= "<URL>" . encode_htmlspecialchars($details["manufacturers_url"]) . "</URL>" . "\n" ;
       $schema .= "<URL_CLICK>" . $details["url_clicked"] . "</URL_CLICK>" . "\n" ;
       $schema .= "<DATE_LAST_CLICK>" . $details["date_last_click"] . "</DATE_LAST_CLICK>" . "\n" ;
@@ -273,9 +272,13 @@ function SendOrders ()
 {
   global $_GET, $order_total_class;
 
-  $order_from = xtc_db_prepare_input($_GET['order_from']);
-  $order_to = xtc_db_prepare_input($_GET['order_to']);
-  $order_status = xtc_db_prepare_input($_GET['order_status']);
+  $order_from = cao_request_id($_GET, 'order_from', 0);
+  $order_to = cao_request_id($_GET, 'order_to', 0);
+  $order_status = cao_request_id($_GET, 'order_status', 0);
+  if ($order_from === false || $order_to === false || $order_status === false) {
+    print_xml_status(99, isset($_GET['action']) ? $_GET['action'] : '', 'PARAMETER ERROR', '', '', '');
+    return;
+  }
 
   if (defined('SET_TIME_LIMIT')) { @set_time_limit(0);}
 
@@ -283,16 +286,16 @@ function SendOrders ()
             '<ORDER>' . "\n";
   echo $schema;
 
-  $sql ="select c.countries_id, o.* from " . TABLE_ORDERS . " o JOIN ".TABLE_COUNTRIES." c on o.delivery_country_iso_code_2 = c.countries_iso_code_2 where o.orders_id >= '" . xtc_db_input($order_from) . "'";
+  $sql ="select c.countries_id, o.* from " . TABLE_ORDERS . " o JOIN ".TABLE_COUNTRIES." c on o.delivery_country_iso_code_2 = c.countries_iso_code_2 where o.orders_id >= '" . max(0, $order_from) . "'";
   
   if ($order_to) {
-    $sql .= " and orders_id <= " . $order_to;
+    $sql .= " and orders_id <= " . (int)$order_to;
   }
 
   if (!$order_status && !$order_from) {
     $o_status = DEFAULT_ORDERS_STATUS_ID;
     if (defined('MODULE_CAO_FAKTURA_ORDERS_STATUS') && MODULE_CAO_FAKTURA_ORDERS_STATUS != '') {
-      $o_status = MODULE_CAO_FAKTURA_ORDERS_STATUS;
+      $o_status = implode(',', array_map('intval', explode(',', MODULE_CAO_FAKTURA_ORDERS_STATUS)));
     }
     $sql .= " and orders_status IN (". $o_status .")";
   } elseif ($order_status) {
@@ -480,7 +483,7 @@ function SendOrders ()
       }    
 
       $schema .= '<TOTAL>' . "\n" .
-                 '<TOTAL_TITLE>' . encode_htmlspecialchars(strip_tags($totals['title'])) . '</TOTAL_TITLE>' . "\n" .
+                 '<TOTAL_TITLE>' . cao_xml_text($totals['title']) . '</TOTAL_TITLE>' . "\n" .
                  '<TOTAL_VALUE>' . encode_htmlspecialchars(abs($totals['value'])) . '</TOTAL_VALUE>' . "\n" .
                  '<TOTAL_CLASS>' . encode_htmlspecialchars($totals['class']) . '</TOTAL_CLASS>' . "\n" .
                  '<TOTAL_SORT_ORDER>' . encode_htmlspecialchars($totals['sort_order']) . '</TOTAL_SORT_ORDER>' . "\n" .
@@ -552,12 +555,16 @@ function SendProducts ()
   }
 
 
-  $from = xtc_db_prepare_input($_GET['products_from']);
-  $anz  = xtc_db_prepare_input($_GET['products_count']);
+  $from = cao_request_id($_GET, 'products_from', null);
+  $anz = cao_request_id($_GET, 'products_count', null);
+  if ($from === false || $anz === false) {
+    print_xml_status(99, isset($_GET['action']) ? $_GET['action'] : '', 'PARAMETER ERROR', '', '', '');
+    return;
+  }
   if (isset($from))
   {
     if (!isset($anz)) $anz=1000;
-    $sql .= " limit " . $from . "," . $anz;
+    $sql .= " limit " . max(0, $from) . "," . max(0, $anz);
   }
 
   $orders_query = xtc_db_query($sql);
@@ -791,7 +798,7 @@ function SendProducts ()
     {
       $details = encode_request($details);
       
-      $schema .= "<PRODUCT_DESCRIPTION ID='" . $details["language_id"] ."' CODE='" . $details["language_code"] . "' NAME='" . $details["language_name"] . "'>\n";
+      $schema .= "<PRODUCT_DESCRIPTION ID='" . $details["language_id"] ."' CODE='" . encode_htmlspecialchars($details["language_code"], ENT_QUOTES) . "' NAME='" . encode_htmlspecialchars($details["language_name"], ENT_QUOTES) . "'>\n";
 
       if ($details["products_name"] !='Array')
       {
@@ -850,8 +857,12 @@ function SendCustomers ()
             '<CUSTOMERS>' . "\n";
   echo $schema;
 
-  $from = xtc_db_prepare_input($_GET['customers_from']);
-  $anz  = xtc_db_prepare_input($_GET['customers_count']);
+  $from = cao_request_id($_GET, 'customers_from', null);
+  $anz = cao_request_id($_GET, 'customers_count', null);
+  if ($from === false || $anz === false) {
+    print_xml_status(99, isset($_GET['action']) ? $_GET['action'] : '', 'PARAMETER ERROR', '', '', '');
+    return;
+  }
 
   $address_query = "select
                     c.customers_gender,
@@ -887,7 +898,7 @@ function SendCustomers ()
   if (isset($from))
   {
     if (!isset($anz)) $anz = 1000;
-    $address_query.= " limit " . $from . "," . $anz;
+    $address_query.= " limit " . max(0, $from) . "," . max(0, $anz);
   }
   $address_result = xtc_db_query($address_query);
 
@@ -933,19 +944,31 @@ function SendCustomersNewsletter ()
   if (defined('SET_TIME_LIMIT')) { @set_time_limit(0);}
 
   $schema = '<?xml version="1.0" encoding="' . CHARSET . '"?>' . "\n" .
-            '<CUSTOMERS>' . "\n".
+            '<CUSTOMERS>' . "\n";
 
-  $from = xtc_db_prepare_input($_GET['customers_from']);
-  $anz  = xtc_db_prepare_input($_GET['customers_count']);
+  $from = cao_request_id($_GET, 'customers_from', null);
+  $anz = cao_request_id($_GET, 'customers_count', null);
+  if ($from === false || $anz === false) {
+    print_xml_status(99, isset($_GET['action']) ? $_GET['action'] : '', 'PARAMETER ERROR', '', '', '');
+    return;
+  }
 
-  $address_query = "select *
-                    from " . TABLE_CUSTOMERS. "
-                    where customers_newsletter = 1";
+  $address_query = "SELECT DISTINCT c.customers_id,
+                                    c.customers_cid,
+                                    c.customers_gender,
+                                    c.customers_firstname,
+                                    c.customers_lastname,
+                                    c.customers_email_address
+                               FROM ".TABLE_CUSTOMERS." c
+                               JOIN ".TABLE_NEWSLETTER_RECIPIENTS." nr
+                                 ON nr.customers_email_address = c.customers_email_address
+                                AND nr.mail_status = 1
+                           ORDER BY c.customers_id";
 
   if (isset($from))
   {
     if (!isset($anz)) $anz = 1000;
-    $address_query.= " limit " . $from . "," . $anz;
+    $address_query.= " limit " . max(0, $from) . "," . max(0, $anz);
   }
   $address_result = xtc_db_query($address_query);
   while ($address = xtc_db_fetch_array($address_result))
@@ -954,11 +977,11 @@ function SendCustomersNewsletter ()
     
     $schema .= '<CUSTOMERS_DATA>' . "\n";
     $schema .= '<CUSTOMERS_ID>' . $address['customers_id'] . '</CUSTOMERS_ID>' . "\n";
-    $schema .= '<CUSTOMERS_CID>' . $address['customers_cid'] . '</CUSTOMERS_CID>' . "\n";
-    $schema .= '<CUSTOMERS_GENDER>' . $address['customers_gender'] . '</CUSTOMERS_GENDER>' . "\n";
-    $schema .= '<CUSTOMERS_FIRSTNAME>' . $address['customers_firstname'] . '</CUSTOMERS_FIRSTNAME>' . "\n";
-    $schema .= '<CUSTOMERS_LASTNAME>' . $address['customers_lastname'] . '</CUSTOMERS_LASTNAME>' . "\n";
-    $schema .= '<CUSTOMERS_EMAIL_ADDRESS>' . $address['customers_email_address'] . '</CUSTOMERS_EMAIL_ADDRESS>' . "\n";
+    $schema .= '<CUSTOMERS_CID>' . encode_htmlspecialchars($address['customers_cid'], ENT_COMPAT, CHARSET) . '</CUSTOMERS_CID>' . "\n";
+    $schema .= '<CUSTOMERS_GENDER>' . encode_htmlspecialchars($address['customers_gender'], ENT_COMPAT, CHARSET) . '</CUSTOMERS_GENDER>' . "\n";
+    $schema .= '<CUSTOMERS_FIRSTNAME>' . encode_htmlspecialchars($address['customers_firstname'], ENT_COMPAT, CHARSET) . '</CUSTOMERS_FIRSTNAME>' . "\n";
+    $schema .= '<CUSTOMERS_LASTNAME>' . encode_htmlspecialchars($address['customers_lastname'], ENT_COMPAT, CHARSET) . '</CUSTOMERS_LASTNAME>' . "\n";
+    $schema .= '<CUSTOMERS_EMAIL_ADDRESS>' . encode_htmlspecialchars($address['customers_email_address'], ENT_COMPAT, CHARSET) . '</CUSTOMERS_EMAIL_ADDRESS>' . "\n";
     $schema .= '</CUSTOMERS_DATA>' . "\n";
   }
   $schema .= '</CUSTOMERS>' . "\n\n";
@@ -984,9 +1007,9 @@ function SendShopConfig ()
     $schema = '<ENTRY ID="' . $config['configuration_id'] . '">' .  "\n" .
              '<PARAM>' . encode_htmlspecialchars($config['configuration_key']) . '</PARAM>' . "\n" .
              '<VALUE>' . encode_htmlspecialchars($config['configuration_value']) . '</VALUE>' . "\n" .
-             '<TITLE>' . encode_htmlspecialchars($config['configuration_title']) . '</TITLE>' . "\n" .
-             '<DESCRIPTION>' . encode_htmlspecialchars($config['configuration_description']) . '</DESCRIPTION>' . "\n" .
-             '<GROUP_ID>' . encode_htmlspecialchars($config['config_group_id']) . '</GROUP_ID>' . "\n" .
+             '<TITLE>' . encode_htmlspecialchars(isset($config['configuration_title']) ? $config['configuration_title'] : '') . '</TITLE>' . "\n" .
+             '<DESCRIPTION>' . encode_htmlspecialchars(isset($config['configuration_description']) ? $config['configuration_description'] : '') . '</DESCRIPTION>' . "\n" .
+             '<GROUP_ID>' . encode_htmlspecialchars(isset($config['config_group_id']) ? $config['config_group_id'] : '') . '</GROUP_ID>' . "\n" .
              '<SORT_ORDER>' . encode_htmlspecialchars($config['sort_order']) . '</SORT_ORDER>' . "\n" .
              '<USE_FUNCTION>' . encode_htmlspecialchars($config['use_function']) . '</USE_FUNCTION>' . "\n" .
              '<SET_FUNCTION>' . encode_htmlspecialchars($config['set_function']) . '</SET_FUNCTION>' . "\n" .
@@ -1109,7 +1132,7 @@ function SendHTMLHeader ()
   header ("Last-Modified: ". gmdate ("D, d M Y H:i:s"). " GMT");  // immer geändert
   header ("Cache-Control: no-cache, must-revalidate"); // HTTP/1.1
   header ("Pragma: no-cache"); // HTTP/1.0
-  header ("Content-type: text/html");
+  header ("Content-type: text/html; charset=" . CHARSET);
 }
 
 //--------------------------------------------------------------
@@ -1120,7 +1143,7 @@ function ShowHTMLMenu ()
 
   SendHTMLHeader();
 
-  $Url = $PHP_SELF . "?user=" . $user . "&password=" . $password;
+  $Url = encode_htmlspecialchars($PHP_SELF."?user=".rawurlencode($user)."&password=".rawurlencode($password), ENT_QUOTES);
 
 
 ?>
@@ -1141,8 +1164,6 @@ function ShowHTMLMenu ()
 <a href="<?php echo $Url; ?>&action=orders_export">Ausgabe XML Orders</a><br>
 <br>
 <a href="<?php echo $Url; ?>&action=config_export">Ausgabe XML Shop-Config</a><br>
-<br>
-<a href="<?php echo $Url; ?>&action=update_tables">MySQL-Tabellen f&uuml;r die verwendung mit CAO-Faktura aktualisieren</a><br>
 <br>
 <a href="<?php echo $Url; ?>&action=send_log">aktuelles Transfer-Log ansehen (die le. 100 Eintr&auml;ge)</a><br>
 </body>
@@ -1176,7 +1197,8 @@ function xtc_RandomString($length)
 
 function xtc_create_password($pass)
 {
-  return md5($pass);
+  require_once(DIR_FS_INC . 'xtc_encrypt_password.inc.php');
+  return xtc_encrypt_password($pass);
 }
 
 //--------------------------------------------------------------
@@ -1259,6 +1281,10 @@ function xtc_remove_product($product_id)
         xtc_db_query("DELETE FROM ".TABLE_PRODUCTS_IMAGES." WHERE products_id = '".(int)$product_id."'");
         xtc_db_query("DELETE FROM ".TABLE_PRODUCTS_TO_CATEGORIES." WHERE products_id = '".(int)$product_id."'");
         xtc_db_query("DELETE FROM ".TABLE_PRODUCTS_DESCRIPTION." WHERE products_id = '".(int)$product_id."'");
+        xtc_db_query("DELETE pad FROM ".TABLE_PRODUCTS_ATTRIBUTES_DOWNLOAD." pad
+                        JOIN ".TABLE_PRODUCTS_ATTRIBUTES." pa
+                          ON pa.products_attributes_id = pad.products_attributes_id
+                         AND pa.products_id = '".(int)$product_id."'");
         xtc_db_query("DELETE FROM ".TABLE_PRODUCTS_ATTRIBUTES." WHERE products_id = '".(int)$product_id."'");
         xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS_BASKET." WHERE products_id = '" . (int)$product_id . "' OR products_id LIKE '" . (int)$product_id . "{%'");
         xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS_BASKET_ATTRIBUTES." WHERE products_id = '" . (int)$product_id . "' OR products_id LIKE '" . (int)$product_id . "{%'");
@@ -1281,7 +1307,7 @@ function xtc_remove_product($product_id)
           }
 
           for ($i=0,$n=sizeof($customers_statuses_array);$i<$n;$i++) {
-              xtc_db_query("delete from personal_offers_by_customers_status_" . $i . " where products_id = '" . xtc_db_input($product_id) . "'");
+              xtc_db_query("delete from personal_offers_by_customers_status_" . (int)$customers_statuses_array[$i]['id'] . " where products_id = '" . xtc_db_input($product_id) . "'");
           }
 
           $product_reviews_query = xtc_db_query("select reviews_id from " . TABLE_REVIEWS . " where products_id = '" . xtc_db_input($product_id) . "'");
@@ -1295,43 +1321,57 @@ function xtc_remove_product($product_id)
 
 function ManufacturersImageUpload ()
 {
-  global $_GET, $_POST;
+  global $_GET, $_POST, $accepted_image_extensions, $accepted_image_mime_types;
 
-  if ($manufacturers_image = &xtc_try_upload('manufacturers_image',DIR_FS_CATALOG.DIR_WS_IMAGES,'777', '', true))
+  $filename = '';
+  if ($manufacturers_image = cao_upload_image('manufacturers_image', DIR_FS_CATALOG.DIR_WS_IMAGES.'manufacturers/original_images/', $accepted_image_extensions, $accepted_image_mime_types))
   {
+    $filename = $manufacturers_image->filename;
+    $manufacturers_image_name_process = $manufacturers_image_name = $filename;
+    defined('DIR_FS_ADMIN') or define('DIR_FS_ADMIN', DIR_FS_CATALOG.(defined('DIR_ADMIN') ? DIR_ADMIN : 'admin/'));
+    defined('DIR_FS_CATALOG_IMAGES') or define('DIR_FS_CATALOG_IMAGES', DIR_FS_CATALOG.DIR_WS_IMAGES);
+    require(DIR_FS_ADMIN.'includes/manufacturers_image.php');
     $code = 0;
     $message = 'OK';
   } else {
     $code = -1;
     $message = 'UPLOAD FAILED';
   }
-  print_xml_status ($code, $_POST['action'], $message, '', 'FILE_NAME', $manufacturers_image->filename);
+  print_xml_status ($code, $_POST['action'], $message, '', 'FILE_NAME', $filename);
 }
 
 //--------------------------------------------------------------
 
 function CategoriesImageUpload ()
 {
-  global $_GET, $_POST;
-  if ( $categories_image = &xtc_try_upload('categories_image',DIR_FS_CATALOG.DIR_WS_IMAGES.'categories/','777', '', true))
+  global $_GET, $_POST, $accepted_image_extensions, $accepted_image_mime_types;
+  $filename = '';
+  if ($categories_image = cao_upload_image('categories_image', DIR_FS_CATALOG.DIR_WS_IMAGES.'categories/original_images/', $accepted_image_extensions, $accepted_image_mime_types))
   {
+    $filename = $categories_image->filename;
+    $categories_image_name_process = $categories_image_name = $filename;
+    defined('DIR_FS_ADMIN') or define('DIR_FS_ADMIN', DIR_FS_CATALOG.(defined('DIR_ADMIN') ? DIR_ADMIN : 'admin/'));
+    defined('DIR_FS_CATALOG_IMAGES') or define('DIR_FS_CATALOG_IMAGES', DIR_FS_CATALOG.DIR_WS_IMAGES);
+    require(DIR_FS_ADMIN.'includes/categories_image.php');
     $code = 0;
     $message = 'OK';
   } else {
     $code = -1;
     $message = 'UPLOAD FAILED';
   }
-  print_xml_status ($code, $_POST['action'], $message, '', 'FILE_NAME', $categories_image->filename);
+  print_xml_status ($code, $_POST['action'], $message, '', 'FILE_NAME', $filename);
 }
 
 //--------------------------------------------------------------
 
 function ProductsImageUpload ()
 {
-  global $_GET, $_POST;
+  global $_GET, $_POST, $accepted_image_extensions, $accepted_image_mime_types;
   
-  if ($products_image = &xtc_try_upload('products_image',DIR_FS_CATALOG.DIR_WS_ORIGINAL_IMAGES,'777', '', true))
+  $filename = '';
+  if ($products_image = cao_upload_image('products_image', DIR_FS_CATALOG.DIR_WS_ORIGINAL_IMAGES, $accepted_image_extensions, $accepted_image_mime_types))
   {
+    $filename = $products_image->filename;
     $products_image_name = $products_image_name_process = $products_image->filename;
     
     // rewrite values to use resample classes
@@ -1357,7 +1397,7 @@ function ProductsImageUpload ()
     $code = -1;
     $message = 'UPLOAD FAILED';
   }
-  print_xml_status ($code, $_POST['action'], $message, '', 'FILE_NAME', $products_image->filename);
+  print_xml_status ($code, $_POST['action'], $message, '', 'FILE_NAME', $filename);
 }
 
 //--------------------------------------------------------------
@@ -1427,7 +1467,11 @@ function ManufacturersUpdate ()
 {
   global $_POST;
 
-  $manufacturers_id = xtc_db_prepare_input($_POST['mID']);
+  $manufacturers_id = cao_post_id('mID', 0);
+  if (!isset($_POST['mID']) || $manufacturers_id === false || $manufacturers_id < 0) {
+    print_xml_status(99, $_POST['action'], 'PARAMETER ERROR', '', '', '');
+    return;
+  }
 
   if (isset($manufacturers_id))
   {
@@ -1521,7 +1565,7 @@ function ManufacturersUpdate ()
       xtc_db_perform(TABLE_MANUFACTURERS_INFO, $sql_data_array, 'update', 'manufacturers_id = \'' . xtc_db_input($manufacturers_id) . '\' and languages_id = \'' . $language_id . '\'');
     }
     }
-    print_xml_status (0, $_POST['action'], 'OK', $mode ,'MANUFACTURERS_ID', $mID);
+    print_xml_status (0, $_POST['action'], 'OK', $mode ,'MANUFACTURERS_ID', '');
   }
     else
   {
@@ -1535,7 +1579,11 @@ function ManufacturersErase ()
 {
   global $_POST;
 
-  $ManID  = xtc_db_prepare_input($_POST['mID']);
+  $ManID = cao_post_id('mID');
+  if ($ManID <= 0) {
+    print_xml_status(99, $_POST['action'], 'PARAMETER ERROR', '', '', '');
+    return;
+  }
 
   if (isset($ManID))
   {
@@ -1568,7 +1616,11 @@ function ProductsUpdate ()
                                'image' => $languages['image'],
                                'directory' => $languages['directory']);
   }
-  $products_id = xtc_db_prepare_input($_POST['pID']);
+  $products_id = cao_post_id('pID', 0);
+  if ($products_id === false || $products_id < 0) {
+    print_xml_status(99, $_POST['action'], 'PARAMETER ERROR', '', '', '');
+    return;
+  }
 
 
   //VPE JP20060130
@@ -1579,7 +1631,7 @@ function ProductsUpdate ()
       $vpe_name = xtc_db_prepare_input($_POST['products_me']);
 
       $vpe_query = xtc_db_query("select products_vpe_id from " . TABLE_PRODUCTS_VPE .
-                                " where products_vpe_name='" . $vpe_name . "' and " .
+                                " where products_vpe_name='" . xtc_db_input($vpe_name) . "' and " .
                                 "language_id='" . $LangID ."'");
       if ($vpe_res = xtc_db_fetch_array($vpe_query))
       {
@@ -1908,13 +1960,13 @@ function ProductsUpdate ()
                                                WHERE language_id = '".$LangID."' 
                                             ORDER BY customers_status_id");
     while ($customers_statuses = xtc_db_fetch_array($customers_statuses_query)) {
-      xtc_db_query("DELETE FROM personal_offers_by_customers_status_" . $customers_statuses['customers_status_id'] . " WHERE products_id='" . $products_id . "'");
       
       if (isset($prices_array[$customers_statuses['customers_status_id']])
           && $prices_array[$customers_statuses['customers_status_id']] != ''
           && isset($_POST['products_vk'.$prices_array[$customers_statuses['customers_status_id']]])
           )
       {
+        xtc_db_query("DELETE FROM personal_offers_by_customers_status_" . (int)$customers_statuses['customers_status_id'] . " WHERE products_id='" . (int)$products_id . "' AND quantity = '1'");
         $sql_data_array = array(
           'products_id' => $products_id,
           'quantity' => '1',
@@ -1936,7 +1988,11 @@ function ProductsErase ()
 {
   global $_POST;
 
-  $ProdID  = xtc_db_prepare_input($_POST['prodid']);
+  $ProdID = cao_post_id('prodid');
+  if ($ProdID <= 0) {
+    print_xml_status(99, $_POST['action'], 'PARAMETER ERROR', '', '', '');
+    return;
+  }
   if (isset($ProdID))
   {
     // ProductsToCategieries loeschen bei denen die products_id = ... ist
@@ -1961,11 +2017,14 @@ function ProductsSpecialPriceUpdate ()
 {
   global $_POST;
 
-  $ProdID  = xtc_db_prepare_input($_POST['prodid']);
+  $ProdID = cao_post_id('prodid');
+  if ($ProdID <= 0) {
+    print_xml_status(99, $_POST['action'], 'PARAMETER ERROR', '', '', '');
+    return;
+  }
 
-  $Price  = xtc_db_prepare_input($_POST['price']);
-  $Status = xtc_db_prepare_input($_POST['status']);
-  $Expire = xtc_db_prepare_input($_POST['expired']);
+  $Price = (isset($_POST['price']) && is_string($_POST['price'])) ? xtc_db_prepare_input($_POST['price']) : '';
+  $Expire = (isset($_POST['expired']) && is_string($_POST['expired'])) ? xtc_db_prepare_input($_POST['expired']) : '';
 
   if (isset($ProdID))
   {
@@ -1975,7 +2034,7 @@ function ProductsSpecialPriceUpdate ()
     */
     $sp_sql = "select specials_id from " . TABLE_SPECIALS . " " .
               "where products_id='" . (int)$ProdID . "'";
-    $sp_query = xtc_db_query($sql);
+    $sp_query = xtc_db_query($sp_sql);
 
     if ($sp = xtc_db_fetch_array($sp_query))
     {
@@ -1984,10 +2043,11 @@ function ProductsSpecialPriceUpdate ()
 
       xtc_db_query(
               "update " . TABLE_SPECIALS .
-              " set specials_new_products_price = '" . $Price . "'," .
+              " set specials_new_products_price = '" . xtc_db_input($Price) . "'," .
               " specials_last_modified = now()," .
-              " expires_date = '" . $Expire .
+              " expires_date = '" . xtc_db_input($Expire) .
               "' where specials_id = '" . (int)$SpecialID. "'");
+
 
       print_xml_status (0, $_POST['action'], 'OK', 'UPDATE', '', '');
     }
@@ -1997,7 +2057,7 @@ function ProductsSpecialPriceUpdate ()
       xtc_db_query(
               "insert into " . TABLE_SPECIALS .
               " (products_id, specials_new_products_price, specials_date_added, expires_date, status) " .
-              " values ('" . (int)$ProdID . "', '" . $Price . "', now(), '" . $Expire . "', '1')");
+              " values ('" . (int)$ProdID . "', '" . xtc_db_input($Price) . "', now(), '" . xtc_db_input($Expire) . "', '1')");
 
       print_xml_status (0, $_POST['action'], 'OK', 'APPEND', '', '');
     }
@@ -2014,7 +2074,11 @@ function ProductsSpecialPriceErase ()
 {
   global $_POST;
 
-  $ProdID  = xtc_db_prepare_input($_POST['prodid']);
+  $ProdID = cao_post_id('prodid');
+  if ($ProdID <= 0) {
+    print_xml_status(99, $_POST['action'], 'PARAMETER ERROR', '', '', '');
+    return;
+  }
   if (isset($ProdID))
   {
     xtc_db_query("delete from " . TABLE_SPECIALS . " where products_id = '" . (int)$ProdID . "'");
@@ -2032,8 +2096,12 @@ function CategoriesUpdate ()
 {
   global $_POST, $LangID;
 
-  $CatID    = xtc_db_prepare_input($_POST['catid']);
-  $ParentID = xtc_db_prepare_input($_POST['parentid']);
+  $CatID = cao_post_id('catid', 0);
+  $ParentID = cao_post_id('parentid', 0);
+  if (!isset($_POST['catid']) || $CatID === false || $CatID < 0 || !isset($_POST['parentid']) || $ParentID === false || $ParentID < 0) {
+    print_xml_status(99, $_POST['action'], 'PARAMETER ERROR', '', '', '');
+    return;
+  }
 
   if (isset($ParentID) && isset($CatID))
   {
@@ -2054,7 +2122,7 @@ function CategoriesUpdate ()
     else $exists = 0;
 
     // Variablen nur ueberschreiben wenn als Parameter vorhanden !!!
-    if (isset($_POST['parentid'])) $ParentID = xtc_db_prepare_input($_POST['parentid']);
+    $ParentID = cao_post_id('parentid', 0);
     if (isset($_POST['sort']))     $Sort     = xtc_db_prepare_input($_POST['sort']);
     if (isset($_POST['image']))    $Image    = xtc_db_prepare_input($_POST['image']);
 
@@ -2201,7 +2269,11 @@ function CategoriesErase ()
 {
   global $_POST;
 
-  $CatID  = xtc_db_prepare_input($_POST['catid']);
+  $CatID = cao_post_id('catid');
+  if ($CatID <= 0) {
+    print_xml_status(99, $_POST['action'], 'PARAMETER ERROR', '', '', '');
+    return;
+  }
 
   if (isset($CatID))
   {
@@ -2226,8 +2298,12 @@ function Prod2CatUpdate ()
 {
   global $_POST;
 
-  $ProdID = xtc_db_prepare_input($_POST['prodid']);
-  $CatID  = xtc_db_prepare_input($_POST['catid']);
+  $ProdID = cao_post_id('prodid');
+  $CatID = cao_post_id('catid', 0);
+  if ($ProdID <= 0 || !isset($_POST['catid']) || $CatID === false || $CatID < 0) {
+    print_xml_status(99, $_POST['action'], 'PARAMETER ERROR', '', '', '');
+    return;
+  }
 
   if (isset($ProdID) && isset($CatID))
   {
@@ -2246,8 +2322,12 @@ function Prod2CatErase ()
 {
   global $_POST;
 
-  $ProdID = xtc_db_prepare_input($_POST['prodid']);
-  $CatID  = xtc_db_prepare_input($_POST['catid']);
+  $ProdID = cao_post_id('prodid');
+  $CatID = cao_post_id('catid', 0);
+  if ($ProdID <= 0 || !isset($_POST['catid']) || $CatID === false || $CatID < 0) {
+    print_xml_status(99, $_POST['action'], 'PARAMETER ERROR', '', '', '');
+    return;
+  }
 
   if (isset($ProdID) && isset($CatID))
   {
@@ -2271,9 +2351,13 @@ function OrderUpdate ()
   if ((isset($_POST['order_id'])) && (isset($_POST['status'])))
   {
     // Per Post übergebene Variablen
-    $oID = (int)$_POST['order_id'];
-    $status = (int)$_POST['status'];
-    $comments = xtc_db_prepare_input($_POST['comments']);
+    $oID = cao_post_id('order_id');
+    $status = cao_post_id('status');
+    if ($oID <= 0 || $status === false || $status < 0) {
+      print_xml_status(99, $_POST['action'], 'PARAMETER ERROR', '', '', '');
+      return;
+    }
+    $comments = ((isset($_POST['comments']) && is_string($_POST['comments'])) ? xtc_db_prepare_input($_POST['comments']) : '');
 
     //Status überprüfen
     $check_status_query = xtc_db_query("select * from " . TABLE_ORDERS . " where orders_id = '" . xtc_db_input($oID) . "'");
@@ -2320,28 +2404,13 @@ function OrderUpdate ()
         $customer_notified = '0';
         if ($_POST['notify'] == 'on')
         {
-          // Falls eine Sprach ID zur Order existiert die Emailbestätigung in dieser Sprache ausführen
-          if (isset($check_status['orders_language_id']) && $check_status['orders_language_id'] > 0 )
-          {
-            $orders_status_query = xtc_db_query("select orders_status_id, orders_status_name from " . TABLE_ORDERS_STATUS . " where language_id = '" . $check_status['orders_language_id'] . "'");
-            if (xtc_db_num_rows($orders_status_query) == 0)
-            {
-              $orders_status_query = xtc_db_query("select orders_status_id, orders_status_name from " . TABLE_ORDERS_STATUS . " where language_id = '" . $languages_id . "'");
-            }
-          }
-            else
-          {
-            $orders_status_query = xtc_db_query("select orders_status_id, orders_status_name from " . TABLE_ORDERS_STATUS . " where language_id = '" . $languages_id . "'");
-          }
-          $orders_statuses = array();
-          $orders_status_array = array();
-          while ($orders_status = xtc_db_fetch_array($orders_status_query))
-          {
-            $orders_statuses[] = array('id' => $orders_status['orders_status_id'],
-                                       'text' => $orders_status['orders_status_name']);
-            $orders_status_array[$orders_status['orders_status_id']] = $orders_status['orders_status_name'];
-          }
           // status query
+          $order_language = cao_find_language(
+            (isset($check_status['languages_id']) ? $check_status['languages_id'] : (isset($check_status['orders_language_id']) ? $check_status['orders_language_id'] : 0)),
+            (isset($check_status['language']) ? $check_status['language'] : ''),
+            $LangID
+          );
+          $order_directory = (is_array($order_language) ? $order_language['directory'] : (isset($check_status['language']) ? $check_status['language'] : 'german'));
           $orders_status_query = xtc_db_query("select orders_status_name from " . TABLE_ORDERS_STATUS . " where language_id = '" . $LangID . "' and orders_status_id='".$status."'");
           $o_status=xtc_db_fetch_array($orders_status_query);
           $o_status=$o_status['orders_status_name'];
@@ -2361,14 +2430,14 @@ function OrderUpdate ()
           $smarty->compile_dir = DIR_FS_CATALOG.'templates_c';
           $smarty->config_dir = DIR_FS_CATALOG.'lang';
           
-          $smarty->assign('language', $check_status['language']);
+          $smarty->assign('language', $order_directory);
           $smarty->assign('tpl_path', HTTP_SERVER.DIR_WS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/');
           $smarty->assign('logo_path', HTTP_SERVER.DIR_WS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/img/');
           $smarty->assign('NAME',$check_status['customers_name']);
           $smarty->assign('ORDER_NR',$oID);
           $smarty->assign('ORDER_LINK',xtc_href_link(FILENAME_ACCOUNT_HISTORY_INFO, 'order_id=' . $oID, 'SSL'));
           $smarty->assign('ORDER_DATE',xtc_date_long($check_status['date_purchased']));
-          $smarty->assign('NOTIFY_COMMENTS',$comments);
+          $smarty->assign('NOTIFY_COMMENTS',((isset($_POST['notify_comments']) && $_POST['notify_comments'] === 'on') ? $comments : ''));
           $smarty->assign('ORDER_STATUS',$o_status);
 
           if (isset($tracking_id)) {
@@ -2377,11 +2446,11 @@ function OrderUpdate ()
             $smarty->assign('PARCEL_ARRAY', $tracking_array);
           }
           
-          $html_mail = $smarty->fetch(CURRENT_TEMPLATE . '/admin/mail/'.$check_status['language'].'/change_order_mail.html');
-          $txt_mail = $smarty->fetch(CURRENT_TEMPLATE . '/admin/mail/'.$check_status['language'].'/change_order_mail.txt');
+          $html_mail = $smarty->fetch(CURRENT_TEMPLATE . '/admin/mail/'.$order_directory.'/change_order_mail.html');
+          $txt_mail = $smarty->fetch(CURRENT_TEMPLATE . '/admin/mail/'.$order_directory.'/change_order_mail.txt');
 
           $order_subject_search = array('{$nr}', '{$date}', '{$lastname}', '{$firstname}');
-          $order_subject_replace = array($oID, xtc_date_long($check_status['date_purchased']), $check_status['customers_lastname'], $check_status['customers_lfirstname']);
+          $order_subject_replace = array($oID, xtc_date_long($check_status['date_purchased']), $check_status['customers_lastname'], (isset($check_status['customers_lfirstname']) ? $check_status['customers_lfirstname'] : ''));
           $order_subject = str_replace($order_subject_search, $order_subject_replace, EMAIL_BILLING_SUBJECT);
 
           // send mail with html/txt template
@@ -2472,14 +2541,22 @@ function CustomersUpdate ()
   // include PW function
   require_once(DIR_FS_INC . 'xtc_encrypt_password.inc.php');
 
-  if (isset($_POST['cID'])) $customers_id = xtc_db_prepare_input($_POST['cID']);
+  $customers_id = cao_post_id('cID', -1);
+  if ($customers_id === false) {
+    print_xml_status(99, $_POST['action'], 'PARAMETER ERROR', '', '', '');
+    return;
+  }
 
   // security check, if user = admin, dont allow to perform changes
   if ($customers_id!=-1)
   {
     $sec_query=xtc_db_query("SELECT customers_status FROM ".TABLE_CUSTOMERS." where customers_id='".$customers_id."'");
     $sec_data=xtc_db_fetch_array($sec_query);
-    if ($sec_data['customers_status']==0)
+    if (!is_array($sec_data)) {
+  print_xml_status(99, $_POST['action'], 'PARAMETER ERROR', '', '', '');
+  return;
+}
+if ($sec_data['customers_status']==0)
     {
       print_xml_status (120, $_POST['action'], 'CAN NOT CHANGE ADMIN USER!', '', '', '');
       return;
@@ -2498,7 +2575,7 @@ function CustomersUpdate ()
   
   if (file_exists('cao_custupd_1.php')) { include('cao_custupd_1.php'); }
 
-  if (isset($_POST['customers_password']))
+  if (isset($_POST['customers_password']) && is_string($_POST['customers_password']) && $_POST['customers_password'] !== '')
   {
     $sql_customers_data_array['customers_password'] = xtc_encrypt_password($_POST['customers_password']);
   }
@@ -2510,12 +2587,11 @@ function CustomersUpdate ()
   if (isset($_POST['customers_city'])) $sql_address_data_array['entry_city'] = $_POST['customers_city'];
   if (isset($_POST['customers_postcode'])) $sql_address_data_array['entry_postcode'] = $_POST['customers_postcode'];
   if (isset($_POST['customers_gender'])) $sql_address_data_array['entry_gender'] = $_POST['customers_gender'];
-  if (isset($_POST['customers_country_id'])) $country_code = $_POST['customers_country_id'];
-
-  $country_query = "SELECT countries_id FROM ".TABLE_COUNTRIES." WHERE countries_iso_code_2 = '".$country_code ."' LIMIT 1";
+  $country_code = (isset($_POST['customers_country_id']) && is_string($_POST['customers_country_id'])) ? $_POST['customers_country_id'] : '';
+  $country_query = "SELECT countries_id FROM ".TABLE_COUNTRIES." WHERE countries_iso_code_2 = '".xtc_db_input($country_code)."' LIMIT 1";
   $country_result = xtc_db_query($country_query);
   $row = xtc_db_fetch_array($country_result);
-  $sql_address_data_array['entry_country_id'] = $row['countries_id'];
+  $sql_address_data_array['entry_country_id'] = $row ? (int)$row['countries_id'] : null;
 
   $count_query = xtc_db_query("SELECT count(*) as count FROM " . TABLE_CUSTOMERS . " WHERE customers_id='" . (int)$customers_id . "' LIMIT 1");
   $check = xtc_db_fetch_array($count_query);
@@ -2527,14 +2603,25 @@ function CustomersUpdate ()
     $mode = 'UPDATE';
     $address_book_result = xtc_db_query("SELECT customers_default_address_id FROM ".TABLE_CUSTOMERS." WHERE customers_id = '". (int)$customers_id ."' LIMIT 1");
     $customer = xtc_db_fetch_array($address_book_result);
+    $email_row = xtc_db_query("SELECT customers_email_address FROM ".TABLE_CUSTOMERS." WHERE customers_id = '".(int)$customers_id."'");
+    $current_account = xtc_db_fetch_array($email_row);
+    $address_changed = isset($sql_customers_data_array['customers_email_address']) && $current_account
+                       && $sql_customers_data_array['customers_email_address'] !== $current_account['customers_email_address'];
+    if (isset($sql_customers_data_array['customers_password']) || $address_changed) {
+      require_once (DIR_FS_INC.'xtc_password_time_update.inc.php');
+      $sql_customers_data_array['password_request_key'] = '';
+      $sql_customers_data_array['password_request_time'] = 'null';
+      xtc_password_time_update($customers_id, $sql_customers_data_array);
+    } else {
     xtc_db_perform(TABLE_CUSTOMERS, $sql_customers_data_array, 'update', "customers_id = '" . xtc_db_input($customers_id) . "' LIMIT 1");
+    }
     xtc_db_perform(TABLE_ADDRESS_BOOK, $sql_address_data_array, 'update', "customers_id = '" . xtc_db_input($customers_id) . "' AND address_book_id = '".$customer['customers_default_address_id']."' LIMIT 1");
     xtc_db_query("update " . TABLE_CUSTOMERS_INFO . " set customers_info_date_account_last_modified = now() where customers_info_id = '" . (int)$customers_id . "'  LIMIT 1");
   }
     else
   {
     $mode= 'APPEND';
-    if (strlen($_POST['customers_password'])==0)
+    if (!isset($sql_customers_data_array['customers_password']))
     {
       // generate PW if empty
       $pw=xtc_RandomString(8);
@@ -2610,11 +2697,15 @@ function CustomersErase ()
 {
   global $_POST;
 
-  $cID  = xtc_db_prepare_input($_POST['cID']);
+  $cID = cao_post_id('cID');
+  if ($cID <= 0) {
+    print_xml_status(99, $_POST['action'], 'PARAMETER ERROR', '', '', '');
+    return;
+  }
 
   $sec_query=xtc_db_query("SELECT customers_status FROM ".TABLE_CUSTOMERS." where customers_id='".$cID."'");
   $sec_data=xtc_db_fetch_array($sec_query);
-  if ($sec_data['customers_status']==0)
+  if (is_array($sec_data) && $sec_data['customers_status']==0)
   {
     print_xml_status (120, $_POST['action'], 'CAN NOT CHANGE ADMIN USER!', '', '', '');
     return;
@@ -2623,7 +2714,7 @@ function CustomersErase ()
   {
     xtc_db_query("update " . TABLE_REVIEWS . " set customers_id = null where customers_id = '" .  $cID . "'");
     xtc_db_query("delete from " . TABLE_ADDRESS_BOOK . " where customers_id = '" . $cID . "'");
-    xtc_db_query("delete from " . TABLE_CUSTOMERS . " where customers_id = '" .$cID . "'");
+    $res1 = xtc_db_query("delete from " . TABLE_CUSTOMERS . " where customers_id = '" .$cID . "'");
     xtc_db_query("delete from " . TABLE_CUSTOMERS_INFO . " where customers_info_id = '" . $cID. "'");
     xtc_db_query("delete from " . TABLE_CUSTOMERS_BASKET . " where customers_id = '" . $cID . "'");
     xtc_db_query("delete from " . TABLE_CUSTOMERS_BASKET_ATTRIBUTES . " where customers_id = '" . $cID . "'");
@@ -2644,8 +2735,12 @@ function XsellUpdate ()
 {
   global $_POST;
 
-  $ProdID = xtc_db_prepare_input($_POST['prodid']);
-  $XsellID  = xtc_db_prepare_input($_POST['xsellid']);
+  $ProdID = cao_post_id('prodid');
+  $XsellID = cao_post_id('xsellid');
+  if ($ProdID <= 0 || $XsellID <= 0) {
+    print_xml_status(99, $_POST['action'], 'PARAMETER ERROR', '', '', '');
+    return;
+  }
 
   if (isset($ProdID) && isset($XsellID))
   {
@@ -2682,8 +2777,12 @@ function XsellErase ()
 {
   global $_POST;
 
-  $ProdID = xtc_db_prepare_input($_POST['prodid']);
-  $XsellID  = xtc_db_prepare_input($_POST['xsellid']);
+  $ProdID = cao_post_id('prodid');
+  $XsellID = cao_post_id('xsellid');
+  if ($ProdID <= 0 || $XsellID <= 0) {
+    print_xml_status(99, $_POST['action'], 'PARAMETER ERROR', '', '', '');
+    return;
+  }
 
   if (isset($ProdID) && isset($XsellID))
   {
@@ -2720,11 +2819,11 @@ function SendLog ()
     $res = xtc_db_query($sql);
     while ($log = xtc_db_fetch_array($res))
     {
-      echo 'Date:' . $log['date_added'] . '<br>' . "\n";
-      echo 'Method:' . $log['method'] . '<br>' . "\n";
-      echo 'Action:' . $log['action'] . '<br>' . "\n";
-      echo 'Post-Data:<br>' . nl2br($log['post_data']) . '<br>' . "\n";
-      echo 'Get-Data:<br>' . nl2br($log['get_data']) . '<br>' . "\n";
+      echo 'Date:' . cao_log_output($log['date_added']) . '<br>' . "\n";
+      echo 'Method:' . cao_log_output($log['method']) . '<br>' . "\n";
+      echo 'Action:' . cao_log_output($log['action']) . '<br>' . "\n";
+      echo 'Post-Data:<br>' . nl2br(cao_log_output($log['post_data'])) . '<br>' . "\n";
+      echo 'Get-Data:<br>' . nl2br(cao_log_output($log['get_data'])) . '<br>' . "\n";
 
       echo "<hr>" . "\n";
     }
@@ -2787,46 +2886,46 @@ function SendLog ()
   }
 
 
-  if (defined('MODULE_CAO_FAKTURA_LOG')
-      && MODULE_CAO_FAKTURA_LOG == 'true'
-      )
-  {
-    // log data into db.
-
-    $pdata = '';
-    foreach ($_POST as $key => $value)
-    {
-       if (is_array($value))
-       {
-         foreach ($value as $key1 => $value1)
-         {
-           $pdata .= xtc_db_input($key)."[" . xtc_db_input($key1)."] => ".xtc_db_input($value1)."\r\n";
-         }
-       }
-         else
-       {
-         $pdata .= xtc_db_input($key)." => ".xtc_db_input($value)."\r\n";
-       }
-    }
-
-    $gdata ='';
-    foreach ($_GET as $key => $value)
-    {
-       $gdata .= xtc_db_input($key)." => ".xtc_db_input($value)."\r\n";
-    }
-
-
-     if ($_GET['action'] != 'send_log')
-     {
-        $sql_data_array = array(
-          'user' => $user,
-          'pass' => $password,
-          'method' => $_SERVER['REQUEST_METHOD'],
-          'action' => $_REQUEST['action'],
-          'post_data' => $pdata,
-          'get_data' => $gdata,
-          'date_added' => 'now()',
-        );
-        xtc_db_perform('cao_log', $sql_data_array);
-     }
+function LogRequest($user, $method, $action)
+{
+  if (defined('MODULE_CAO_FAKTURA_LOG') && MODULE_CAO_FAKTURA_LOG === 'true' && $action !== 'send_log') {
+    $fields = array(
+      'user' => $user,
+      'pass' => '',
+      'method' => $method,
+      'action' => $action,
+      'post_data' => cao_log_lines($_POST),
+      'get_data' => cao_log_lines($_GET),
+      'date_added' => 'now()',
+    );
+    xtc_db_perform('cao_log', $fields);
   }
+}
+
+// An order total is stored as HTML. Export its text using the declared XML charset.
+function cao_xml_text($title)
+{
+  $charset = defined('CHARSET') ? get_html_encoding(CHARSET) : get_language_charset();
+  $text = strip_tags((string)$title);
+  $text = str_replace('&apos;', "'", $text);
+  $flags = ENT_QUOTES | (defined('ENT_HTML5') ? constant('ENT_HTML5') : 0);
+  $escape_flags = ENT_COMPAT | (defined('ENT_SUBSTITUTE') ? constant('ENT_SUBSTITUTE') : 0);
+  if ($charset !== 'UTF-8') {
+    if (!function_exists('mb_convert_encoding') || !function_exists('mb_substitute_character')) {
+      $text = html_entity_decode($text, $flags, $charset);
+      $text = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', $text);
+      return htmlspecialchars($text, $escape_flags, $charset);
+    }
+    $text = mb_convert_encoding($text, 'UTF-8', $charset);
+  }
+  $text = html_entity_decode($text, $flags, 'UTF-8');
+  $text = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]|\xEF\xBF[\xBE\xBF]/', '', $text);
+  $text = htmlspecialchars($text, $escape_flags, 'UTF-8');
+  if ($charset !== 'UTF-8') {
+    $substitute = mb_substitute_character();
+    mb_substitute_character('entity');
+    $text = mb_convert_encoding($text, $charset, 'UTF-8');
+    mb_substitute_character($substitute);
+  }
+  return $text;
+}

@@ -22,6 +22,8 @@
    --------------------------------------------------------------*/
 
   require('includes/application_top.php');
+  require_once(DIR_FS_INC.'admin_write_guard.inc.php');
+  admin_write_guard('module_export.php');
 
   // include needed functions
   require_once(DIR_FS_INC.'update_module_configuration.inc.php');
@@ -36,11 +38,20 @@
   if (isset($_GET['error'])) {
     $map='error';
     if ($_GET['kind']=='success') $map='success';
-    $messageStack->add($_GET['error'], $map);
+    $messageStack->add(is_string($_GET['error']) ? encode_htmlspecialchars($_GET['error'], ENT_QUOTES) : '', $map);
   }
 
-  $set = ((isset($_GET['set']) && $_GET['set'] != '') ? strip_tags($_GET['set']) : 'export');
-  $module_class = (isset($_GET['module']) ? strip_tags($_GET['module']) : '');
+  $set = (isset($_GET['set']) && is_string($_GET['set'])) ? preg_replace('/[^A-Za-z0-9_-]/', '', $_GET['set']) : '';
+  if (!xtc_not_null($set)) {
+    $set = 'export';
+  }
+  $module_class = (isset($_GET['module']) && is_string($_GET['module'])) ? preg_replace('/[^A-Za-z0-9_]/', '', $_GET['module']) : '';
+  if (isset($_GET['set'])) {
+    $_GET['set'] = $set;
+  }
+  if (isset($_GET['module'])) {
+    $_GET['module'] = $module_class;
+  }
   $box = (isset($_GET['box']) ? true : false);
 
   if (xtc_not_null($set)) {
@@ -75,6 +86,9 @@
     }
   }
   $action = (isset($_GET['action']) ? $_GET['action'] : '');
+  if (in_array($action, array('save', 'edit', 'module_processing_do', 'ready'), true) && (empty($module_directory) || !is_file($module_directory . $module_class . $file_extension))) {
+    xtc_redirect(xtc_href_link(FILENAME_MODULE_EXPORT, 'set=' . $set));
+  }
 
   if (xtc_not_null($action)) {
     //load language file for action
@@ -97,36 +111,72 @@
         break;
       //EOF NEW MODULE PROCESSING
       case 'save':
-        if (isset($_POST['configuration']) 
-            && is_array($_POST['configuration'])
+      require_once(DIR_FS_INC.'check_export_filename.inc.php');
+      $export_class = basename($module_class);
+      if ($export_class == 'products_export'
+          && isset($_POST['configuration']['MODULE_PRODUCTS_EXPORT_FILE'])
+          && !check_export_filename($_POST['configuration']['MODULE_PRODUCTS_EXPORT_FILE'], array('csv'))
+          ) {
+        defined('MODULE_PRODUCTS_EXPORT_ERROR_FILENAME') OR define('MODULE_PRODUCTS_EXPORT_ERROR_FILENAME', 'The filename may only contain letters, digits, dots, hyphens and underscores and must end with .csv.');
+        $messageStack->add_session(MODULE_PRODUCTS_EXPORT_ERROR_FILENAME);
+        xtc_redirect(xtc_href_link(FILENAME_MODULE_EXPORT, 'set=' . $set . '&module=' . $module_class . '&action=edit'));
+      }
+      if ($export_class == 'sitemaporg' && isset($_POST['configuration']['MODULE_SITEMAPORG_FILE'])) {
+        $sitemap_names = $_POST['configuration']['MODULE_SITEMAPORG_FILE'];
+        if (!is_array($sitemap_names)) $sitemap_names = array($sitemap_names);
+        foreach ($sitemap_names as $sitemap_name) {
+          if ($sitemap_name !== '' && !check_export_filename($sitemap_name, array('xml'))) {
+            defined('MODULE_SITEMAPORG_ERROR_FILENAME_FORMAT') OR define('MODULE_SITEMAPORG_ERROR_FILENAME_FORMAT', 'The filename may only contain letters, digits, dots, hyphens and underscores and must end with .xml.');
+            $messageStack->add_session(MODULE_SITEMAPORG_ERROR_FILENAME_FORMAT);
+            xtc_redirect(xtc_href_link(FILENAME_MODULE_EXPORT, 'set=' . $set . '&module=' . $module_class . '&action=edit'));
+          }
+        }
+      }
+        $class = basename($module_class);
+        if ($class == '' || $module_directory == '' || !is_file($module_directory . $class . '.php')) {
+          xtc_redirect(xtc_href_link(FILENAME_MODULE_EXPORT, 'set=' . $set));
+        }
+        if (is_file(DIR_FS_LANGUAGES . $_SESSION['language'] . '/modules/' . $module_type . '/' . $class . '.php')) {
+          include_once(DIR_FS_LANGUAGES . $_SESSION['language'] . '/modules/' . $module_type . '/' . $class . '.php');
+        }
+        include_once($module_directory . $class . '.php');
+        $module = instantiate_class($class);
+        $module_keys = method_exists($module, 'keys') ? (array)$module->keys() : array();
+        if (isset($module->keys_dispnone)) {
+          $module_keys = array_diff($module_keys, (array)$module->keys_dispnone);
+        }
+        $configuration = (isset($_POST['configuration']) && is_array($_POST['configuration'])) ? $_POST['configuration'] : array();
+        $configuration = array_intersect_key($configuration, array_flip($module_keys));
+        require_once(DIR_FS_INC . 'security_module_schema.inc.php');
+        $configuration = security_update_check_activation($configuration);
+
+        $file = '';
+        if (is_array($configuration)
             )
         {
-          foreach ($_POST['configuration'] as $key => $value) {
-            if (is_array($_POST['configuration'][$key])) {
+          foreach ($configuration as $key => $value) {
+            if (is_array($configuration[$key])) {
               // multi language config
-              $keys = array_keys($_POST['configuration'][$key]);
+              $keys = array_keys($configuration[$key]);
               if (gettype(array_shift($keys)) == 'string') {
                 $config_value = array();
-                foreach ($_POST['configuration'][$key] as $k => $v) {
+                foreach ($configuration[$key] as $k => $v) {
                   if (xtc_not_null($v)) {
                     $config_value[] =  $k . '::' . $v;
                   }
                 }
                 $value = implode('||', $config_value);
               } else {
-                $value = implode(',', $_POST['configuration'][$key]);
+                $value = implode(',', $configuration[$key]);
               }
             }
             xtc_db_query("UPDATE " . TABLE_CONFIGURATION . " 
                              SET configuration_value = '" . xtc_db_input($value) . "',
                                  last_modified = NOW()
-                           WHERE configuration_key = '" . $key . "'");
+                           WHERE configuration_key = '" . xtc_db_input($key) . "'");
             if (@strpos($key,'FILE') !== false) $file = $value;
           }
         }
-        $class = basename($module_class);
-        include($module_directory . $class . $file_extension);
-        $module = instantiate_class($class);
         //BOF NEW MODULE PROCESSING
         if (isset($_POST['process']) && $_POST['process'] == 'module_processing_do') {
           $get_params = isset($module->get_params) ? $module->get_params : array();
@@ -138,7 +188,7 @@
           //convert params array to params string
           $params = convert_params_array_to_string($get_params);          
           if (trim($params) != '') {
-            xtc_redirect(xtc_href_link(FILENAME_MODULE_EXPORT,$params));
+            admin_write_continue(xtc_href_link(FILENAME_MODULE_EXPORT,$params));
           } else {
             $messageStack->add(ERROR_PARAMETERS_NOT_SET, 'error');//PARAMETER ERROR
           }
@@ -160,6 +210,8 @@
           include($module_directory . $class . $file_extension);
           $module = instantiate_class($class);
           if ($action == 'install') {
+            require_once(DIR_FS_INC . 'security_module_schema.inc.php');
+            security_update_check_install(get_class($module));
             $module->install();
           } elseif ($action == 'removeconfirm') {
             $module->remove();
@@ -211,8 +263,8 @@
                                               use_function,
                                               set_function
                                          FROM " . TABLE_CONFIGURATION . "
-                                        WHERE configuration_key IN ('" . implode("', '", $module_keys) . "')
-                                     ORDER BY FIELD(configuration_key, '".implode("', '", $module_keys)."')");
+                                        WHERE configuration_key IN ('" . implode("', '", array_map('xtc_db_input', $module_keys)) . "')
+                                     ORDER BY FIELD(configuration_key, '".implode("', '", array_map('xtc_db_input', $module_keys))."')");
       while ($key_value = xtc_db_fetch_array($key_value_query)) {
         $keys_extra[$key_value['configuration_key']] = array(
           'title' => constant(strtoupper($key_value['configuration_key'] .'_TITLE')),
@@ -469,11 +521,11 @@ if (xtc_not_null($action) && !$box) {
                         
                         ksort($installed_modules);
                         $installed_modules = array_reduce($installed_modules, 'array_merge', array());
-                        $check_query = xtc_db_query("select configuration_value from " . TABLE_CONFIGURATION . " where configuration_key = '" . $module_key . "'");
+                        $check_query = xtc_db_query("select configuration_value from " . TABLE_CONFIGURATION . " where configuration_key = '" . xtc_db_input($module_key) . "'");
                         if (xtc_db_num_rows($check_query)) {
                           $check = xtc_db_fetch_array($check_query);
                           if ($check['configuration_value'] != implode(';', $installed_modules)) {
-                            xtc_db_query("update " . TABLE_CONFIGURATION . " set configuration_value = '" . implode(';', $installed_modules) . "', last_modified = now() where configuration_key = '" . $module_key . "'");
+                            xtc_db_query("update " . TABLE_CONFIGURATION . " set configuration_value = '" . implode(';', $installed_modules) . "', last_modified = now() where configuration_key = '" . xtc_db_input($module_key) . "'");
                           }
                         } else {
                           xtc_db_query("insert into " . TABLE_CONFIGURATION . " (configuration_key, configuration_value, configuration_group_id, sort_order, date_added) values ( '" . $module_key . "', '" . implode(';', $installed_modules) . "','6', '0', now())");
@@ -514,22 +566,11 @@ if (xtc_not_null($action) && !$box) {
                     foreach ($mInfo->keys as $key => $value) {
                       $keys .= '<b>' . $value['title'] . '</b>' . (($value['description'] != '') ? '<br />' . $value['description'] : '').'<br />';
                       if ($value['set_function']) {
-                        if (strpos($value['set_function'], '->') !== false) {
-                          $class_method = explode('->', $value['set_function']);
-                          if (!isset(${$class_method[0]}) || !is_object(${$class_method[0]})) {
-                            include(DIR_WS_CLASSES . $class_method[0] . '.php');
-                            ${$class_method[0]} = new $class_method[0]();
-                          }
-                          $keys .= call_user_func_array(array(${$class_method[0]}, $class_method[1]), array($value['value'], $key));
-                        } elseif (strpos($value['set_function'], '(') !== false) {
-                          eval('$keys .= ' . $value['set_function'] . "'" . encode_htmlspecialchars($value['value'], ENT_QUOTES) . "', '" . $key . "');");
-                        } else {
-                          $parameters = explode(';', $value['set_function']);
-                          $function = trim($parameters[0]);
-                          $parameters[0] = $value['value'];
-                          $parameters[] = 'configuration[%s]';
-                          $keys .= xtc_call_function($function, $parameters);
+                        $set_field = xtc_call_set_function($value['set_function'], $value['value'], $key);
+                        if ($set_field === false) {
+                          $set_field = xtc_draw_input_field('configuration[' . $key . ']', $value['value'], 'class="inputModule"').xtc_get_cfg_function_notice($value['set_function']);
                         }
+                        $keys .= $set_field;
                       } else {
                         $keys .= xtc_draw_input_field('configuration[' . $key . ']', $value['value'], 'class="inputModule"');
                       }
@@ -588,19 +629,9 @@ if (xtc_not_null($action) && !$box) {
                         foreach ($mInfo->keys as $value) {
                           $keys .= '<b>' . $value['title'] . '</b><br />';
                           if ($value['use_function']) {
-                            $use_function = $value['use_function'];
-                            if (strpos($use_function, '->') !== false) {
-                              $class_method = explode('->', $use_function);
-                              if (!isset(${$class_method[0]}) || !is_object(${$class_method[0]})) {
-                                include(DIR_WS_CLASSES . $class_method[0] . '.php');
-                                ${$class_method[0]} = new $class_method[0]();
-                              }
-                              $keys .= xtc_call_function($class_method[1], $value['value'], ${$class_method[0]});
-                            } else {
-                              $keys .= xtc_call_function($use_function, $value['value']);
-                            }
+                            $keys .= xtc_call_use_function($value['use_function'], $value['value']);
                           } else {
-                            $keys .=  (strlen($value['value']) > 30) ? substr(strip_tags($value['value']),0,30) . ' ...' : $value['value'];
+                            $keys .= encode_htmlspecialchars(((strlen($value['value']) > 30) ? substr(strip_tags($value['value']),0,30) . ' ...' : $value['value']), (ENT_COMPAT | (defined('ENT_SUBSTITUTE') ? constant('ENT_SUBSTITUTE') : 0)));
                           }
                           $keys .= '<br /><br />';
                         }

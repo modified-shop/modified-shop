@@ -18,6 +18,7 @@
    ---------------------------------------------------------------------------------------*/
 
 require_once (DIR_FS_EXTERNAL.'payone/classes/PayonePayment.php');
+require_once (DIR_FS_EXTERNAL.'payone/classes/PayonePdf.php');
 
 class payone_installment extends PayonePayment {
 
@@ -73,27 +74,28 @@ class payone_installment extends PayonePayment {
 		  'DK' => array('locale' => 'en_DK',
 		                'agb' => 'true',
 		                'confirm' => 'false',
-		                'required' => array('personalid' => ((isset($_SESSION[$this->code]['installment_personalid'])) ? $_SESSION[$this->code]['installment_ainstallment_personalidddressaddition'] : '')),
+			                'required' => array('personalid' => ((isset($_SESSION[$this->code]['installment_personalid'])) ? $_SESSION[$this->code]['installment_personalid'] : '')),
 		                ),
 		  'FI' => array('locale' => 'en_FI',
 		                'agb' => 'true',
 		                'confirm' => 'false',
-		                'required' => array('personalid' => ((isset($_SESSION[$this->code]['installment_personalid'])) ? $_SESSION[$this->code]['installment_ainstallment_personalidddressaddition'] : '')),
+			                'required' => array('personalid' => ((isset($_SESSION[$this->code]['installment_personalid'])) ? $_SESSION[$this->code]['installment_personalid'] : '')),
 		                ),
 		  'NO' => array('locale' => 'en_NO',
 		                'agb' => 'true',
 		                'confirm' => 'false',
-		                'required' => array('personalid' => ((isset($_SESSION[$this->code]['installment_personalid'])) ? $_SESSION[$this->code]['installment_ainstallment_personalidddressaddition'] : '')),
+			                'required' => array('personalid' => ((isset($_SESSION[$this->code]['installment_personalid'])) ? $_SESSION[$this->code]['installment_personalid'] : '')),
 		                ),
 		  'SE' => array('locale' => 'en_SE',
 		                'agb' => 'true',
 		                'confirm' => 'false',
-		                'required' => array('personalid' => ((isset($_SESSION[$this->code]['installment_personalid'])) ? $_SESSION[$this->code]['installment_ainstallment_personalidddressaddition'] : '')),
+			                'required' => array('personalid' => ((isset($_SESSION[$this->code]['installment_personalid'])) ? $_SESSION[$this->code]['installment_personalid'] : '')),
 		                ),
 		);
 	}
   
   function _payment_plan($active_genre_identifier) {
+    unset($_SESSION[$this->code]['financing_plans']);
 		$financingtype = $this->installmenttypes[$_SESSION[$this->code]['installment_type']];
 		$standard_parameters = parent::_standard_parameters('preauthorization');
 
@@ -132,6 +134,7 @@ class payone_installment extends PayonePayment {
       $payment_plan = $this->response->getPaydata();
       $payment_plan_array = $payment_plan->toAssocArray();
       ksort($payment_plan_array);
+      $payment_array = array();
       foreach ($payment_plan_array as $key => $value) {
         preg_match_all('!\d+!', $key, $matches);
         
@@ -139,9 +142,6 @@ class payone_installment extends PayonePayment {
         if (count($matches[0]) == 1) {
           $name = str_replace('PaymentDetails_'.$index.'_', '', $key);
           $payment_array[$index][$name] = $value;
-          if ($name == 'StandardCreditInformationUrl') {
-            $payment_array[$index][$name] = $this->save_contract($active_genre_identifier, $value, $index);
-          }
         } else {
           $name = str_replace('PaymentDetails_'.$index.'_Installment_'.$matches[0][1].'_', '', $key);
           $payment_array[$index]['plan'][$matches[0][1]][$name] = $value;
@@ -149,7 +149,7 @@ class payone_installment extends PayonePayment {
         }        
       }
       
-      return $payment_array;
+      return $this->prepareFinancingPlans($payment_array, $active_genre_identifier);
 
     } elseif ($this->response instanceof Payone_Api_Response_Error) {
       $_SESSION['payone_error'] = $this->response->getCustomermessage();
@@ -159,22 +159,84 @@ class payone_installment extends PayonePayment {
     }
   }
   
-  function save_contract($active_genre_identifier, $url, $id) {
-    $filename = 'contract_'.strtolower($_SESSION[$this->code]['workorderid']).'_'.$id.'.pdf';
-    
-    $fp = fopen(SQL_CACHEDIR.$filename, 'w+');
+  function save_contract($active_genre_identifier, $url, $id, &$contract_key = null) {
+    $contract_key = null;
+    $customer_id = PayonePdf::customerId();
+    if ($customer_id === 0
+        || !is_string($url)
+        || empty($_SESSION[$this->code]['workorderid'])
+        )
+    {
+      return '';
+    }
 
-    $ch = curl_init();
-    curl_setopt($ch, CURLOPT_URL, $url);
-    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_FILE, $fp);
-    curl_setopt($ch, CURLOPT_USERPWD, $this->config[$active_genre_identifier]['genre_specific']['payolution']['channelid'].':'.$this->config[$active_genre_identifier]['genre_specific']['payolution']['channelpwd']);
-    curl_setopt($ch, CURLOPT_TIMEOUT, 5);
-    curl_exec($ch);
-    curl_close($ch);
-    fclose($fp);
-    
-    return xtc_href_link('cache/'.$filename, '', 'SSL', false);
+    $context = array($customer_id, session_id(), $_SESSION[$this->code]['workorderid'], $id, $url);
+    $filename = 'contract_'.hash('sha256', serialize($context)).'.pdf';
+    $key = md5($filename);
+    $file = SQL_CACHEDIR.$filename;
+    $userpwd = $this->config[$active_genre_identifier]['genre_specific']['payolution']['channelid'].':'.$this->config[$active_genre_identifier]['genre_specific']['payolution']['channelpwd'];
+
+    if (!PayonePdf::download($url, $file, $userpwd) && !PayonePdf::isValid($file)) {
+      unset($_SESSION[$this->code]['contracts'][$key]);
+      return '';
+    }
+
+    // Keep earlier calculations available for other tabs of the same checkout.
+    $_SESSION[$this->code]['contracts'][$key] = array('customer_id' => $customer_id, 'filename' => $filename);
+    $contract_key = $key;
+    return str_replace('&amp;', '&', xtc_href_link('ajax.php', 'ext=get_payone_pdf&doc=contract&key='.$key, 'SSL'));
+  }
+
+
+  function prepareFinancingPlans($plans, $active_genre_identifier) {
+    $available = array();
+    $contracts = array();
+    foreach ($plans as $index => $plan) {
+      if (empty($plan['StandardCreditInformationUrl']) || !isset($plan['Duration'])
+          || (!is_string($plan['Duration']) && !is_int($plan['Duration']))
+          || !ctype_digit((string)$plan['Duration']) || isset($contracts[$plan['Duration']])) {
+        continue;
+      }
+
+      $url = $this->save_contract($active_genre_identifier, $plan['StandardCreditInformationUrl'], $index, $key);
+      if ($url !== '') {
+        $plan['StandardCreditInformationUrl'] = $url;
+        $available[$index] = $plan;
+        $contracts[$plan['Duration']] = $key;
+      }
+    }
+
+    if (!$available) {
+      $_SESSION['payone_error'] = PAYDATA_INCOMPLETE;
+      xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL', true));
+    }
+
+    $workorder = $_SESSION[$this->code]['workorderid'];
+    $_SESSION[$this->code]['financing_plans'] = array(
+      'workorderid' => $workorder,
+      'token' => hash('sha256', serialize(array($workorder, $contracts))),
+      'contracts' => $contracts,
+    );
+    return $available;
+  }
+
+
+  function hasFinancingDocument($duration, $token) {
+    if ((!is_string($duration) && !is_int($duration))
+        || !isset($_SESSION[$this->code]['financing_plans'], $_SESSION[$this->code]['workorderid'])) {
+      return false;
+    }
+
+    $plans = $_SESSION[$this->code]['financing_plans'];
+    if ($plans['workorderid'] !== $_SESSION[$this->code]['workorderid']
+        || $plans['token'] !== $token || !isset($plans['contracts'][$duration])) {
+      return false;
+    }
+
+    $key = $plans['contracts'][$duration];
+    return isset($_SESSION[$this->code]['contracts'][$key])
+           && $_SESSION[$this->code]['contracts'][$key]['customer_id'] === PayonePdf::customerId()
+           && PayonePdf::isValid(SQL_CACHEDIR.$_SESSION[$this->code]['contracts'][$key]['filename']);
   }
   
 	function _paymentDataFormProcess($active_genre_identifier) {
@@ -197,9 +259,9 @@ class payone_installment extends PayonePayment {
       if ($type_config['active'] == 'true') {
         if ($type_name == 'payolution_financing' && $_SESSION[$this->code]['installment_type'] == 'payolution_financing') {
             $required_fields = array(
-              'customers_telephone' => $_SESSION[$this->code]['installment_customers_telephone'],
-              'iban' => $_SESSION[$this->code]['installment_iban'],
-              'bic' => $_SESSION[$this->code]['installment_bic'],
+              'customers_telephone' => ((isset($_SESSION[$this->code]['installment_customers_telephone'])) ? $_SESSION[$this->code]['installment_customers_telephone'] : ''),
+              'iban' => ((isset($_SESSION[$this->code]['installment_iban'])) ? $_SESSION[$this->code]['installment_iban'] : ''),
+              'bic' => ((isset($_SESSION[$this->code]['installment_bic'])) ? $_SESSION[$this->code]['installment_bic'] : ''),
             );
             
             if ($order->billing['company'] != '' || $order->customer['company'] != '') {
@@ -208,16 +270,18 @@ class payone_installment extends PayonePayment {
               $required_fields['company_register_key'] = $_SESSION[$this->code]['installment_company_register_key'];
             } else {
               $required_fields = array_reverse($required_fields, true);
-              $required_fields['customers_dob'] = $_SESSION[$this->code]['installment_customers_dob'];
+              $required_fields['customers_dob'] = ((isset($_SESSION[$this->code]['installment_customers_dob'])) ? $_SESSION[$this->code]['installment_customers_dob'] : '');
               $required_fields = array_reverse($required_fields, true);
             }
             $payment_smarty->assign('required_fields', $required_fields);                        
-            $payment_smarty->assign('installment_plan', $this->_payment_plan($active_genre_identifier));                        
+            $plans = $this->_payment_plan($active_genre_identifier);
+            $payment_smarty->assign('financing_plan_token', $_SESSION[$this->code]['financing_plans']['token']);
+            $payment_smarty->assign('installment_plan', $plans);                        
             $payment_smarty->assign('confirm_text', TEXT_PAYOLUTION_CONFIRM);
         }
         if ($type_name == 'payolution_monthly' && $_SESSION[$this->code]['installment_type'] == 'payolution_monthly') {
             $required_fields = array(
-              'customers_telephone' => $_SESSION[$this->code]['installment_customers_telephone'],
+              'customers_telephone' => ((isset($_SESSION[$this->code]['installment_customers_telephone'])) ? $_SESSION[$this->code]['installment_customers_telephone'] : ''),
             );
             if ($order->billing['company'] != '' || $order->customer['company'] != '') {
               $required_fields['company_uid'] = $_SESSION[$this->code]['installment_company_uid'];
@@ -225,7 +289,7 @@ class payone_installment extends PayonePayment {
               $required_fields['company_register_key'] = $_SESSION[$this->code]['installment_company_register_key'];
             } else {
               $required_fields = array_reverse($required_fields, true);
-              $required_fields['customers_dob'] = $_SESSION[$this->code]['installment_customers_dob'];
+              $required_fields['customers_dob'] = ((isset($_SESSION[$this->code]['installment_customers_dob'])) ? $_SESSION[$this->code]['installment_customers_dob'] : '');
               $required_fields = array_reverse($required_fields, true);
             }
             $payment_smarty->assign('required_fields', $required_fields);                        
@@ -234,8 +298,8 @@ class payone_installment extends PayonePayment {
         if ($type_name == 'klarna' && $_SESSION[$this->code]['installment_type'] == 'klarna') {
           if (in_array($order->billing['country']['iso_code_2'], $genre_config['genre_specific']['klarna']['countries'])) {
             $required_fields = array(
-              'customers_dob' => $_SESSION[$this->code]['installment_customers_dob'], 
-              'customers_telephone' => $_SESSION[$this->code]['installment_customers_telephone']
+              'customers_dob' => ((isset($_SESSION[$this->code]['installment_customers_dob'])) ? $_SESSION[$this->code]['installment_customers_dob'] : ''),
+              'customers_telephone' => ((isset($_SESSION[$this->code]['installment_customers_telephone'])) ? $_SESSION[$this->code]['installment_customers_telephone'] : '')
             );
             $required_fields = array_merge($required_fields, $this->klarnalocale[$order->billing['country']['iso_code_2']]['required']);
 
@@ -280,12 +344,15 @@ class payone_installment extends PayonePayment {
 		$genre_config = $this->config[$active_genre_identifier];		
     
 		foreach ($genre_config['types'] as $key => $value) {
+		  if ($genre_config['types'][$key]['active'] != 'true') {
+		    unset($genre_config['types'][$key]);
+		    continue;
+		  }
+
 		  switch ($key) {
         case 'klarna':
-          if ($genre_config['types']['klarna']['active'] == 'true') {
-            if ($genre_config['genre_specific']['klarna']['storeid'] == '' || !in_array($order->billing['country']['iso_code_2'], $genre_config['genre_specific']['klarna']['countries'])) {            
-              unset($genre_config['types']['klarna']);
-            }
+          if ($genre_config['genre_specific']['klarna']['storeid'] == '' || !in_array($order->billing['country']['iso_code_2'], $genre_config['genre_specific']['klarna']['countries'])) {
+            unset($genre_config['types']['klarna']);
           }
           break;
           
@@ -297,11 +364,8 @@ class payone_installment extends PayonePayment {
           }
           break;
         
-        default:
-          if ($genre_config['types'][$key]['active'] != 'true') {
-            unset($genre_config['types'][$key]);
-          }
-          break;
+		default:
+		  break;
 		  }
 		}
 		
@@ -321,6 +385,33 @@ class payone_installment extends PayonePayment {
 		}
 	}
 
+	function _isInstallmentTypeAvailable($type, $active_genre_identifier) {
+	  global $order;
+
+	  if (!is_string($type)
+	      || !isset($this->installmenttypes[$type])
+	      || !isset($this->config[$active_genre_identifier]['types'][$type]['active'])
+	      || $this->config[$active_genre_identifier]['types'][$type]['active'] != 'true'
+	      )
+	  {
+	    return false;
+	  }
+
+	  $genre_config = $this->config[$active_genre_identifier];
+	  if ($type === 'klarna') {
+	    return $genre_config['genre_specific']['klarna']['storeid'] != ''
+	           && in_array($order->billing['country']['iso_code_2'], $genre_config['genre_specific']['klarna']['countries']);
+	  }
+	  if (($type === 'payolution_monthly' || $type === 'payolution_financing')
+	      && ($order->billing['company'] != '' || $order->customer['company'] != '')
+	      )
+	  {
+	    return false;
+	  }
+
+	  return true;
+	}
+
 	function pre_confirmation_check() {
 	  global $order;
 	  
@@ -330,13 +421,15 @@ class payone_installment extends PayonePayment {
 			$_SESSION['payone_error'] = ADDRESSES_MUST_BE_EQUAL; 
 			xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL', true));
 		}
-		if (isset($_POST['payone_installment_type'])) {
-			$_SESSION[$this->code]['installment_type'] = $_POST['payone_installment_type'];
-		}
-		if (empty($_SESSION[$this->code]['installment_type'])) {
+		$active_genre = $this->_getActiveGenreIdentifier();
+		$installment_type = ((isset($_POST['payone_installment_type']))
+		                     ? $_POST['payone_installment_type']
+		                     : ((isset($_SESSION[$this->code]['installment_type'])) ? $_SESSION[$this->code]['installment_type'] : ''));
+		if ($active_genre === false || !$this->_isInstallmentTypeAvailable($installment_type, $active_genre)) {
 			$_SESSION['payone_error'] = INSTALLMENT_TYPE_NOT_SELECTED;
 			xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL', true));
 		}
+		$_SESSION[$this->code]['installment_type'] = $installment_type;
 		if ($_SESSION[$this->code]['installment_type'] == 'klarna' && !isset($this->klarnalocale[$order->billing['country']['iso_code_2']])) {
 			$_SESSION['payone_error'] = INSTALLMENT_TYPE_COUNTRY_NOT_ALLOWED;
 			xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL', true));		
@@ -367,6 +460,8 @@ class payone_installment extends PayonePayment {
 	}
 
 	function before_process() {
+		global $order;
+
 		parent::before_process();    
 
     $valid_request = array(
@@ -378,15 +473,22 @@ class payone_installment extends PayonePayment {
       'iban', 
       'bic', 
       'duration', 
+      'plan_token',
       'company_uid', 
       'company_trade_registry_number', 
       'company_register_key',
     );
     
 		if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+			$_SESSION[$this->code]['installment_conditions'] = false;
+			unset($_SESSION[$this->code]['installment_duration'], $_SESSION[$this->code]['installment_plan_token']);
 		  foreach ($valid_request as $key) {
 		    if (isset($_POST[$key])) {
-		      $_SESSION[$this->code]['installment_'.$key] = $_POST[$key];
+					if (!is_scalar($_POST[$key])) {
+						$_SESSION['payone_error'] = PAYDATA_INCOMPLETE;
+						xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_CONFIRMATION, 'conditions=true&payment_error='.$this->code, 'SSL', true));
+					}
+		      $_SESSION[$this->code]['installment_'.$key] = (string)$_POST[$key];
 		    }
 		  }
 		}
@@ -397,22 +499,35 @@ class payone_installment extends PayonePayment {
 	      )
 	  {
 		  //check
-		  if (isset($_SESSION[$this->code]['installment_customers_dob'])) {
-        $date = xtc_date_raw($_SESSION[$this->code]['installment_customers_dob']);
-        if (is_numeric($date) == false
-            || strlen($date) != 8
-            || checkdate(substr($date, 4, 2), substr($date, 6, 2), substr($date, 0, 4)) == false
-            )
-        {
-          $_SESSION['payone_error'] = ENTRY_DATE_OF_BIRTH_ERROR;
-          xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_CONFIRMATION, 'conditions=true&payment_error='.$this->code, 'SSL', true));		
-        }
+		  $date = ((isset($_SESSION[$this->code]['installment_customers_dob'])) ? xtc_date_raw($_SESSION[$this->code]['installment_customers_dob']) : '');
+      if (is_numeric($date) == false
+          || strlen($date) != 8
+          || checkdate(substr($date, 4, 2), substr($date, 6, 2), substr($date, 0, 4)) == false
+          )
+      {
+        $_SESSION['payone_error'] = ENTRY_DATE_OF_BIRTH_ERROR;
+        xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_CONFIRMATION, 'conditions=true&payment_error='.$this->code, 'SSL', true));
       }
-      if (strlen($_SESSION[$this->code]['installment_customers_telephone']) < ENTRY_TELEPHONE_MIN_LENGTH) {
+      $telephone = ((isset($_SESSION[$this->code]['installment_customers_telephone'])) ? $_SESSION[$this->code]['installment_customers_telephone'] : '');
+	      if (strlen($telephone) < ENTRY_TELEPHONE_MIN_LENGTH) {
         $_SESSION['payone_error'] = ENTRY_TELEPHONE_NUMBER_ERROR;
         xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_CONFIRMATION, 'conditions=true&payment_error='.$this->code, 'SSL', true));		
       }
-      if ((!isset($_SESSION[$this->code]['installment_conditions']) || $_SESSION[$this->code]['installment_conditions'] == false)) {
+			$country = $order->billing['country']['iso_code_2'];
+		  if ($_SESSION[$this->code]['installment_type'] == 'klarna') {
+		    foreach(array_keys($this->klarnalocale[$country]['required']) as $field) {
+		      if (empty($_SESSION[$this->code]['installment_'.$field])) {
+		        $_SESSION['payone_error'] = PAYDATA_INCOMPLETE;
+		        xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_CONFIRMATION, 'conditions=true&payment_error='.$this->code, 'SSL', true));
+		      }
+		    }
+		  }
+			$conditions_required = $_SESSION[$this->code]['installment_type'] != 'klarna'
+			                       || $this->klarnalocale[$country]['confirm'] == 'true';
+      if ($conditions_required
+				  && (!isset($_SESSION[$this->code]['installment_conditions']) || $_SESSION[$this->code]['installment_conditions'] == false)
+				  )
+			{
         if ($_SESSION[$this->code]['installment_type'] == 'klarna') {
           $_SESSION['payone_error'] = TEXT_KLARNA_ERROR_CONDITIONS;
         } else {
@@ -422,11 +537,22 @@ class payone_installment extends PayonePayment {
       }
       if ($_SESSION[$this->code]['installment_type'] == 'payolution_financing') {
         if ((!isset($_SESSION[$this->code]['installment_iban']) || $_SESSION[$this->code]['installment_iban'] == '')
-            || (!isset($_SESSION[$this->code]['installment_bic']) || $_SESSION[$this->code]['installment_bic'] == '')
+            || (!isset($_SESSION[$this->code]['installment_duration']) || !ctype_digit((string)$_SESSION[$this->code]['installment_duration']))
+            || empty($_SESSION[$this->code]['workorderid'])
             )
         {
           $_SESSION['payone_error'] = CHECK_BANKDATA;
           xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_CONFIRMATION, 'conditions=true&payment_error='.$this->code, 'SSL', true));		
+        }
+        // An existing order has already passed the parent's PAYONE return check.
+        $existing_order = isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID']);
+        if (!$existing_order
+            && (!isset($_SESSION[$this->code]['installment_plan_token'])
+                || !$this->hasFinancingDocument($_SESSION[$this->code]['installment_duration'], $_SESSION[$this->code]['installment_plan_token']))
+            )
+        {
+          $_SESSION['payone_error'] = PAYDATA_INCOMPLETE;
+          xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_CONFIRMATION, 'conditions=true&payment_error='.$this->code, 'SSL', true));
         }
 		  }
 		}
@@ -437,6 +563,14 @@ class payone_installment extends PayonePayment {
     
     if (!isset($insert_id) || $insert_id == '') {
 		  $insert_id = $_SESSION['tmp_oID'];
+		}
+
+		$active_genre = $this->_getActiveGenreIdentifier();
+		$installment_type = ((isset($_SESSION[$this->code]['installment_type'])) ? $_SESSION[$this->code]['installment_type'] : '');
+		if ($active_genre === false || !$this->_isInstallmentTypeAvailable($installment_type, $active_genre)) {
+			$_SESSION['payone_error'] = INSTALLMENT_TYPE_NOT_SELECTED;
+			$this->_remove_order($insert_id);
+			xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL', true));
 		}
 
 		$this->payone->log("(pre-)authorizing $this->code payment");
@@ -459,14 +593,14 @@ class payone_installment extends PayonePayment {
 		parent::_set_customers_shipping_params();
 
 		$this->payment_method = new Payone_Api_Request_Parameter_Authorization_PaymentMethod_Financing();
-		$this->payment_method->setSuccessurl(((ENABLE_SSL == true) ? HTTPS_SERVER : HTTP_SERVER).DIR_WS_CATALOG.FILENAME_CHECKOUT_PROCESS.'?'.xtc_session_name().'='.xtc_session_id());
+		$this->payment_method->setSuccessurl($this->getCheckoutSuccessUrl($insert_id));
 		$this->payment_method->setBackurl(((ENABLE_SSL == true) ? HTTPS_SERVER : HTTP_SERVER).DIR_WS_CATALOG.FILENAME_CHECKOUT_PAYMENT.'?'.xtc_session_name().'='.xtc_session_id());
 		$this->payment_method->setErrorurl(((ENABLE_SSL == true) ? HTTPS_SERVER : HTTP_SERVER).DIR_WS_CATALOG.FILENAME_CHECKOUT_PAYMENT.'?'.xtc_session_name().'='.xtc_session_id().'&payment_error='.$this->code);
 
     // set order_id for deleting canceld order
     $_SESSION['tmp_payone_oID'] = $_SESSION['tmp_oID'];
 		
-		$financingtype = $this->installmenttypes[$_SESSION[$this->code]['installment_type']];
+		$financingtype = $this->installmenttypes[$installment_type];
 		$this->payment_method->setFinancingtype($financingtype);
 
     $request_parameters = parent::_request_parameters('fnc');
@@ -483,9 +617,9 @@ class payone_installment extends PayonePayment {
      
       $paydata_item = array(
         array('key' => 'b2b', 'data' => (($order->billing['company'] != '' || $order->customer['company'] != '') ? 'yes' : 'no')),
-        array('key' => 'company_uid', 'data' => $_SESSION[$this->code]['installment_company_uid']),
-        array('key' => 'company_trade_registry_number', 'data' => $_SESSION[$this->code]['installment_company_trade_registry_number']),
-        array('key' => 'company_register_key', 'data' => $_SESSION[$this->code]['installment_company_register_key']),
+        array('key' => 'company_uid', 'data' => ((isset($_SESSION[$this->code]['installment_company_uid'])) ? $_SESSION[$this->code]['installment_company_uid'] : '')),
+        array('key' => 'company_trade_registry_number', 'data' => ((isset($_SESSION[$this->code]['installment_company_trade_registry_number'])) ? $_SESSION[$this->code]['installment_company_trade_registry_number'] : '')),
+        array('key' => 'company_register_key', 'data' => ((isset($_SESSION[$this->code]['installment_company_register_key'])) ? $_SESSION[$this->code]['installment_company_register_key'] : '')),
         array('key' => 'installment_duration', 'data' => $_SESSION[$this->code]['installment_duration']),        
       );
       $paydata = new Payone_Api_Request_Parameter_Paydata_Paydata();
@@ -498,7 +632,9 @@ class payone_installment extends PayonePayment {
 
 			$debit = new Payone_Api_Request_Parameter_Authorization_PaymentMethod_DebitPayment();
       $debit->setIban($_SESSION[$this->code]['installment_iban']);
-      $debit->setBic($_SESSION[$this->code]['installment_bic']);
+			if (!empty($_SESSION[$this->code]['installment_bic'])) {
+				$debit->setBic($_SESSION[$this->code]['installment_bic']);
+			}
       
       $this->payment_method->setBankData($debit);
     }

@@ -43,6 +43,8 @@
     
     var $ecCheckout;
     var $ecMerchant;
+    var $ecTransactionApi;
+    var $checkout_transaction;
     var $WebshopDetails;
     var $total_amount;
     
@@ -101,6 +103,7 @@
       );
 
       $LoggingManager = new LoggingManager(DIR_FS_LOG.'mod_teambank_%s_'.((defined('RUN_MODE_ADMIN')) ? 'admin_' : '').'%s.log', $class, strtolower($this->loglevel));
+      $this->ecTransactionApi = $transactionApiInstance;
       $this->ecCheckout = new \Teambank\EasyCreditApiV3\Integration\Checkout(
         $webshopApiInstance,
         $transactionApiInstance,
@@ -112,7 +115,12 @@
       );
       
       if (!defined('RUN_MODE_ADMIN')) {
-        $this->WebshopDetails = $this->ecCheckout->getWebshopDetails();
+        try {
+          $this->WebshopDetails = $this->ecCheckout->getWebshopDetails();
+        } catch (\Exception $e) {
+          $this->WebshopDetails = null;
+          $this->enabled = false;
+        }
       }
     }
 
@@ -187,60 +195,193 @@
     }
   
     function before_process() {
-      if ($this->use_real_order_id !== true) {
-        $this->ecCheckout->restore();
-        $this->ecCheckout->loadTransaction();
-        $result = $this->ecCheckout->authorize($_SESSION['easycredit']['oID']);
-        
-        if ($result !== true) {
+      // BOF - these module versions predate the easyCredit scheduled reconciliation.
+      // Use the existing order-to-transaction table to preserve the binding across requests.
+      if (isset($_SESSION['tmp_oID'])) {
+        $order = $this->find_checkout_order($_SESSION['tmp_oID']);
+        if (is_array($order) && xtc_not_null($order['orders_date_finished'])) {
+          return false;
+        }
+        if (!is_array($order)
+            || empty($order['tbaId'])
+            || !$order['has_products']
+            || !isset($_SESSION['disable_products'])
+            || !is_array($_SESSION['disable_products'])
+            || $this->read_checkout_status($order['tbaId']) !== 'AUTHORIZED')
+        {
           $this->payment_error_redirect();
         }
+        $this->checkout_transaction = array('token' => $order['tbaId'], 'transaction_id' => $order['technicalTbaId']);
+        return false;
       }
-      
+
+      // A returned payment form may contain a different transaction from an order
+      // stopped in the preceding request. Leave the old order bound to its transaction.
+      $pending = xtc_db_query("SELECT o.orders_id
+                                 FROM ".TABLE_ORDERS." o
+                                 JOIN easycredit e ON e.orders_id = o.orders_id
+                                WHERE o.customers_id = '".(int)$_SESSION['customer_id']."'
+                                  AND o.payment_method IN ('easycredit', 'easyinvoice')
+                                  AND o.orders_date_finished IS NULL
+                                  AND o.date_purchased > DATE_SUB(NOW(), INTERVAL 10 MINUTE)
+                                LIMIT 1");
+      $storage = isset($_SESSION['easycredit']['storage']) ? $_SESSION['easycredit']['storage'] : array();
+      $payment_type = ($this->code === 'easyinvoice')
+                      ? \Teambank\EasyCreditApiV3\Model\Transaction::PAYMENT_TYPE_BILL_PAYMENT
+                      : \Teambank\EasyCreditApiV3\Model\Transaction::PAYMENT_TYPE_INSTALLMENT_PAYMENT;
+      if ($pending === false
+          || xtc_db_num_rows($pending) > 0
+          || empty($storage['token'])
+          || empty($storage['transaction_id'])
+          || !isset($storage['payment_type'])
+          || $storage['payment_type'] !== $payment_type
+          || $this->read_checkout_status($storage['token']) !== 'PREAUTHORIZED')
+      {
+        $this->payment_error_redirect();
+      }
+      $this->checkout_transaction = array('token' => (string)$storage['token'], 'transaction_id' => (string)$storage['transaction_id']);
       return false;
     }
-    
-    function before_send_order() {
-      global $insert_id;
-      
-      if ($this->use_real_order_id === true) {
-        $this->ecCheckout->restore();
-        
-        $TransactionInformation = $this->ecCheckout->loadTransaction();
-        $Transaction = $TransactionInformation->getTransaction();
-        $orderDetails = $Transaction->getOrderDetails();
-        $orderDetails->setOrderId($insert_id);
-        
-        $this->ecCheckout->update($Transaction);
 
-        $this->ecCheckout->loadTransaction();
-        $result = $this->ecCheckout->authorize($insert_id);
-        
-        if ($result !== true) {
-          require_once(DIR_FS_INC.'xtc_remove_order.inc.php');
-          xtc_remove_order((int)$insert_id, ((STOCK_LIMITED == 'true') ? 'on' : false));
+    function find_checkout_order($orders_id, $ident_key = '') {
+      if ((int)$orders_id < 1) {
+        return false;
+      }
+      $query = xtc_db_query("SELECT o.orders_status, o.orders_date_finished, e.tbaId, e.technicalTbaId,
+                                   EXISTS (SELECT 1 FROM ".TABLE_ORDERS_PRODUCTS." p
+                                            WHERE p.orders_id = o.orders_id) AS has_products
+                              FROM ".TABLE_ORDERS." o
+                         LEFT JOIN easycredit e ON e.orders_id = o.orders_id
+                             WHERE o.orders_id = '".(int)$orders_id."'
+                               AND o.customers_id = '".(int)$_SESSION['customer_id']."'
+                               AND o.payment_method = '".xtc_db_input($this->code)."'".
+                               (($ident_key !== '') ? " AND o.orders_ident_key = '".xtc_db_input($ident_key)."'" : ''));
+      if ($query === false) {
+        return null;
+      }
+      return (xtc_db_num_rows($query) === 1) ? xtc_db_fetch_array($query) : false;
+    }
 
-          $this->payment_error_redirect();
-        }
+    function authorize_checkout_order($orders_id, $ident_key) {
+      $order = ($ident_key !== '') ? $this->find_checkout_order($orders_id, $ident_key) : false;
+      if (!is_array($order) || xtc_not_null($order['orders_date_finished']) || $order['has_products']
+          || $order['tbaId'] !== null || !is_array($this->checkout_transaction))
+      {
+        $this->payment_error_redirect();
       }
 
-      $wait = 0;
-      for ($i = 0; $i <= 10; $i ++) {
-        $wait += $i * 0.5;
-        sleep($wait);
-  
-        $TransactionInformation = $this->ecCheckout->loadTransaction();
-        if ($TransactionInformation->getStatus() == \Teambank\EasyCreditApiV3\Model\TransactionInformation::STATUS_AUTHORIZED) {
-          return true;
-        } elseif (in_array($TransactionInformation->getStatus(), array(\Teambank\EasyCreditApiV3\Model\TransactionInformation::STATUS_DECLINED, \Teambank\EasyCreditApiV3\Model\TransactionInformation::STATUS_EXPIRED))) {
-          require_once(DIR_FS_INC.'xtc_remove_order.inc.php');
-          xtc_remove_order((int)$insert_id, ((STOCK_LIMITED == 'true') ? 'on' : false));
-          
-          $this->payment_error_redirect();
+      $binding = array(
+        'orders_id' => (int)$orders_id,
+        'tbaId' => $this->checkout_transaction['token'],
+        'technicalTbaId' => $this->checkout_transaction['transaction_id'],
+      );
+      $used_token = xtc_db_query("SELECT orders_id FROM easycredit
+                                  WHERE tbaId = '".xtc_db_input($binding['tbaId'])."'
+                                  LIMIT 1");
+      if ($used_token === false
+          || xtc_db_num_rows($used_token) > 0
+          || xtc_db_perform('easycredit', $binding) === false)
+      {
+        $this->hold_checkout_order($orders_id, $order['orders_status']);
+      }
+      // Read the binding back before an authorization can reach the provider.
+      $bound = $this->find_checkout_order($orders_id, $ident_key);
+      if (!is_array($bound) || $bound['tbaId'] !== $binding['tbaId']
+          || !$this->checkout_links_alive()
+          || $bound['technicalTbaId'] !== $binding['technicalTbaId'])
+      {
+        $this->hold_checkout_order($orders_id, $order['orders_status']);
+      }
+
+      try {
+        $this->ecTransactionApi->apiPaymentV3TransactionTechnicalTransactionIdAuthorizationPostWithHttpInfo(
+          $bound['tbaId'],
+          new \Teambank\EasyCreditApiV3\Model\AuthorizationRequest(array('orderId' => (string)$orders_id))
+        );
+      } catch (\Throwable $error) {
+        // A lost response says nothing about whether the provider accepted the request.
+      }
+      if (!$this->checkout_links_alive()) {
+        $this->hold_checkout_order($orders_id, $order['orders_status']);
+      }
+
+      for ($attempt = 0; $attempt < 6; ++$attempt) {
+        if ($attempt > 0) {
+          usleep($attempt * 500000);
         }
+        $status = $this->read_checkout_status($bound['tbaId']);
+        if (!$this->checkout_links_alive()) {
+          break;
+        }
+        if ($status === 'AUTHORIZED') {
+          return;
+        }
+        if (in_array($status, array('DECLINED', 'EXPIRED'), true)) {
+          // Refund a booked voucher debit through the existing guarded reversal.
+          // Stock and specials have yet to be booked in this checkout.
+          require_once(DIR_FS_INC.'xtc_remove_order.inc.php');
+          if (xtc_remove_order((int)$orders_id, false, true, true) !== false
+              && $this->find_checkout_order($orders_id, $ident_key) === false)
+          {
+            xtc_db_query("DELETE FROM easycredit WHERE orders_id = '".(int)$orders_id."'
+                           AND tbaId = '".xtc_db_input($bound['tbaId'])."'");
+            unset($_SESSION['tmp_oID']);
+            $_SESSION['payment_nonce'] = md5(uniqid((string)rand(), true));
+            $this->payment_error_redirect();
+          }
+          break;
+        }
+      }
+      $this->hold_checkout_order($orders_id, $order['orders_status']);
+    }
+
+    function read_checkout_status($token) {
+      try {
+        // The Checkout wrapper also uses InitializationException for a missing token.
+        // Only a status read from the bound provider transaction can end the order.
+        return $this->ecTransactionApi->apiPaymentV3TransactionTechnicalTransactionIdGet($token)->getStatus();
+      } catch (\Throwable $error) {
+        return null;
       }
     }
-    
+
+    function checkout_links_alive() {
+      foreach (array('db_link', 'checkout_lock_link') as $link) {
+        if (!isset($GLOBALS[$link])) {
+          return false;
+        }
+        try {
+          if (@mysqli_query($GLOBALS[$link], 'SELECT 1') === false) {
+            return false;
+          }
+        } catch (\Throwable $error) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    function hold_checkout_order($orders_id, $orders_status) {
+      // Retain the numbered order and its payment reference for the merchant.
+      // The payment page starts a fresh checkout, so the old attempt keeps its key.
+      $text = 'TEXT_'.strtoupper($this->code).'_CHECKOUT_ON_HOLD';
+      xtc_db_perform(TABLE_ORDERS_STATUS_HISTORY, array(
+        'orders_id' => (int)$orders_id,
+        'orders_status_id' => (int)$orders_status,
+        'date_added' => 'now()',
+        'customer_notified' => 0,
+        'comments' => defined($text) ? constant($text) : 'Check the easyCredit authorization and the order bookings before processing this checkout.',
+      ));
+      unset($_SESSION['tmp_oID']);
+      $_SESSION['payment_nonce'] = md5(uniqid((string)rand(), true));
+      $this->payment_error_redirect();
+    }
+
+    function before_send_order() {
+      return false;
+    }
+    // EOF
+
     function after_process() {
       global $insert_id;
       
@@ -268,16 +409,10 @@
           'orders_status_id' => $this->order_status_success,
           'date_added' => 'now()',
           'customer_notified' => 0,
-          'comments' => constant('TEXT_'.strtoupper($this->code).'_TBAID').' '.$_SESSION['easycredit']['storage']['transaction_id'],
+          'comments' => constant('TEXT_'.strtoupper($this->code).'_TBAID').' '.$this->checkout_transaction['transaction_id'],
         );
         xtc_db_perform(TABLE_ORDERS_STATUS_HISTORY, $sql_data_array);
 
-        $sql_data_array = array (
-          'orders_id' => $insert_id,
-          'tbaId' => $_SESSION['easycredit']['storage']['token'],
-          'technicalTbaId' => $_SESSION['easycredit']['storage']['transaction_id'],
-        );
-        xtc_db_perform('easycredit', $sql_data_array);
       }
       
       $this->ecCheckout->clear();

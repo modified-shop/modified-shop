@@ -25,9 +25,10 @@ if (!defined('MAGNA_ECHO_UPDATE') && isset($_GET['MLDEBUG']) && ($_GET['MLDEBUG'
 
 function magnaProcessCallbackRequest() {
 	$do = array();
-	if (isset($_GET['do']) && !empty($_GET['do'])) {
+	if (isset($_GET['do']) && is_string($_GET['do']) && $_GET['do'] !== '') {
 		$do = explode(',', $_GET['do']);
 	}
+	$do = array_intersect($do, array('ImportOrders', 'UpdateOrders', 'SyncInventory', 'SyncOrderStatus', 'SyncEbayListingDetails', 'updateVariationsTable', 'UploadInvoices', 'ImportCategories'));
 	if (empty($do)) return;
 
         /* check if maintenance mode */

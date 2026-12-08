@@ -931,17 +931,19 @@ class PayPalPaymentBase extends PayPalCommon {
     }
 
     if (strlen($key) === 32) {
+      $migration_timestamp = (int)$this->get_config('PAYPAL_LINK_TOKEN_MIGRATION_TIMESTAMP', false);
+      if ($migration_timestamp <= 0) {
+        return false;
+      }
+
       // Legacy email links were issued only for orders without a PayPal mapping.
       $check = xtc_db_query("SELECT o.orders_id
                                FROM ".TABLE_ORDERS." o
-                               JOIN (SELECT MIN(CAST(configuration_value AS UNSIGNED)) AS started
-                                       FROM ".TABLE_CONFIGURATION."
-                                      WHERE configuration_key = 'PAYPAL_LINK_TOKEN_MIGRATION_TIMESTAMP') m
-                                 ON UNIX_TIMESTAMP(o.date_purchased) > 0
-                                AND UNIX_TIMESTAMP(o.date_purchased) < m.started
                               WHERE o.orders_id = '".(int)$orders_id."'
-                                AND UNIX_TIMESTAMP() >= m.started
-                                AND UNIX_TIMESTAMP() < m.started + 2592000
+                                AND UNIX_TIMESTAMP(o.date_purchased) > 0
+                                AND UNIX_TIMESTAMP(o.date_purchased) < ".$migration_timestamp."
+                                AND UNIX_TIMESTAMP() >= ".$migration_timestamp."
+                                AND UNIX_TIMESTAMP() < ".$migration_timestamp." + 2592000
                                 AND NOT EXISTS (SELECT 1
                                                   FROM ".TABLE_PAYPAL_PAYMENT." p
                                                  WHERE p.orders_id = o.orders_id)
@@ -1962,6 +1964,22 @@ class PayPalPaymentBase extends PayPalCommon {
   
   
   function paypal_update() {
+    $installed_paypal_version = $this->get_config('PAYPAL_VERSION', false);
+    if ($installed_paypal_version != ''
+        && version_compare($installed_paypal_version, '1.111', '<')
+        && $this->get_config('PAYPAL_LINK_TOKEN_MIGRATION_TIMESTAMP', false) == ''
+        )
+    {
+      $migration_query = xtc_db_query("SELECT UNIX_TIMESTAMP() AS migration_timestamp");
+      $migration = xtc_db_fetch_array($migration_query);
+      $this->save_config(array(
+        array(
+          'config_key' => 'PAYPAL_LINK_TOKEN_MIGRATION_TIMESTAMP',
+          'config_value' => (int)$migration['migration_timestamp'],
+        ),
+      ));
+    }
+
     $table_array = array(
       array('column' => 'transaction_id', 'default' => "varchar(64) NOT NULL DEFAULT ''"),
       array('column' => 'send_order', 'default' => "int(1) NOT NULL default '0'"),

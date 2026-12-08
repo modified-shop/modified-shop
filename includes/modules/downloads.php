@@ -93,10 +93,6 @@ $downloads_query = xtc_db_query("SELECT o.customers_id,
 if (xtc_db_num_rows($downloads_query) > 0) {
   $jj = 0;
   while ($downloads = xtc_db_fetch_array($downloads_query)) {
-    if (empty($downloads['download_key'])) {
-      require_once(DIR_FS_INC.'new_download_key.inc.php');
-      $downloads['download_key'] = xtc_complete_download_key($downloads['orders_products_download_id'], $downloads['download_key']);
-    }
     // The link will appear only if:
     // - Download remaining count is > 0, AND
     // - The file is present in the DOWNLOAD directory, AND EITHER

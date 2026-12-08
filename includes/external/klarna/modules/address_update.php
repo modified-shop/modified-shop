@@ -50,6 +50,13 @@ if (isset($klarna_data['billing_address'])
     // user info
     xtc_write_user_info((int)$_SESSION['customer_id']);    
   } else {
+    $customer_id = (int)$_SESSION['customer_id'];
+    $email_row = xtc_db_query("SELECT customers_email_address FROM ".TABLE_CUSTOMERS." WHERE customers_id = '".$customer_id."'");
+    $current_account = xtc_db_fetch_array($email_row);
+    if ($current_account && $sql_data_array['customers_email_address'] !== $current_account['customers_email_address']) {
+      $sql_data_array['password_request_key'] = '';
+      $sql_data_array['password_request_time'] = 'null';
+    }
     xtc_db_perform(TABLE_CUSTOMERS, $sql_data_array, 'update', "customers_id = '".(int)$_SESSION['customer_id']."'");
   }
 
