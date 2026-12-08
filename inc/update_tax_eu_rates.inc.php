@@ -289,16 +289,30 @@
       }
 
       foreach ($country_data['countries'] as $zone_country_id) {
-        $check_query = xtc_db_query("SELECT association_id
-                                       FROM ".TABLE_ZONES_TO_GEO_ZONES."
-                                      WHERE zone_country_id = ".(int)$zone_country_id."
-                                        AND geo_zone_id = ".(int)$geo_zones_array[$iso_code_2]);
+        $check_query = xtc_db_query("SELECT z2gz.zone_id,
+                                            z.zone_id AS region_id
+                                       FROM ".TABLE_ZONES_TO_GEO_ZONES." z2gz
+                                  LEFT JOIN ".TABLE_ZONES." z
+                                            ON z.zone_id = z2gz.zone_id
+                                           AND z.zone_country_id = z2gz.zone_country_id
+                                      WHERE z2gz.zone_country_id = ".(int)$zone_country_id."
+                                        AND z2gz.geo_zone_id = ".(int)$geo_zones_array[$iso_code_2]);
         if ($check_query === false) {
           $success = false;
           continue;
         }
 
         if (xtc_db_num_rows($check_query) > 0) {
+          // rows of deleted regions only tax no address that can be chosen, the update does not decide for them
+          $assigned = false;
+          while ($check = xtc_db_fetch_array($check_query)) {
+            if ((int)$check['zone_id'] == 0 || $check['region_id'] !== null) {
+              $assigned = true;
+            }
+          }
+          if ($assigned === false) {
+            $success = false;
+          }
           continue;
         }
 
