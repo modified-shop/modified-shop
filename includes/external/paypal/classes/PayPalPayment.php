@@ -677,9 +677,12 @@ class PayPalPayment extends PayPalPaymentBase {
       } catch (Exception $ex) {
         $this->LoggingManager->log('DEBUG', 'Execute', array('exception' => $ex));  
 
-        $this->remove_order($insert_id);
-        unset($_SESSION['paypal']);
-        xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
+        $payment = $this->check_failed_execute($ex, $apiContext);
+        if ($payment === null) {
+          $this->remove_order($insert_id);
+          unset($_SESSION['paypal']);
+          xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
+        }
       }
 
       // capture
@@ -695,7 +698,9 @@ class PayPalPayment extends PayPalPaymentBase {
         'payment_id' => $_SESSION['paypal']['paymentId'],
         'payer_id' => $_SESSION['paypal']['PayerID'],
       );
-      xtc_db_perform(TABLE_PAYPAL_PAYMENT, $sql_data_array);
+      if (xtc_db_perform(TABLE_PAYPAL_PAYMENT, $sql_data_array) === false) {
+        $this->keep_unclear_payment($_SESSION['paypal']['paymentId']);
+      }
 
       try {
         // Get the payment Object by passing paymentId
@@ -704,9 +709,7 @@ class PayPalPayment extends PayPalPaymentBase {
       } catch (Exception $ex) {
         $this->LoggingManager->log('DEBUG', 'Payment', array('exception' => $ex));
 
-        $this->remove_order($insert_id);
-        unset($_SESSION['paypal']);
-        xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
+        $this->keep_unclear_payment($_SESSION['paypal']['paymentId']);
       }
       
       $this->save_payment_instructions($insert_id);
@@ -927,10 +930,13 @@ class PayPalPayment extends PayPalPaymentBase {
     } catch (Exception $ex) {
       $this->LoggingManager->log('DEBUG', 'Execute', array('exception' => $ex));
 
-      $this->remove_order($insert_id);
-      unset($_SESSION['paypal']);
-      unset($_SESSION['tmp_oID']);
-      xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'payment_error='.$this->code, 'NONSSL'));
+      $payment = $this->check_failed_execute($ex, $apiContext);
+      if ($payment === null) {
+        $this->remove_order($insert_id);
+        unset($_SESSION['paypal']);
+        unset($_SESSION['tmp_oID']);
+        xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'payment_error='.$this->code, 'NONSSL'));
+      }
     }
 
     // capture
@@ -946,7 +952,9 @@ class PayPalPayment extends PayPalPaymentBase {
       'payment_id' => $_SESSION['paypal']['paymentId'],
       'payer_id' => $_SESSION['paypal']['PayerID'],
     );
-    xtc_db_perform(TABLE_PAYPAL_PAYMENT, $sql_data_array);
+    if (xtc_db_perform(TABLE_PAYPAL_PAYMENT, $sql_data_array) === false) {
+      $this->keep_unclear_payment($_SESSION['paypal']['paymentId']);
+    }
 
     try {
       // Get the payment Object by passing paymentId
@@ -955,10 +963,7 @@ class PayPalPayment extends PayPalPaymentBase {
     } catch (Exception $ex) {
       $this->LoggingManager->log('DEBUG', 'Payment', array('exception' => $ex));
 
-      $this->remove_order($insert_id);
-      unset($_SESSION['paypal']);
-      unset($_SESSION['tmp_oID']);
-      xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'payment_error='.$this->code, 'NONSSL'));
+      $this->keep_unclear_payment($_SESSION['paypal']['paymentId']);
     }
 
     $status = $this->get_orders_status($payment);
@@ -977,6 +982,93 @@ class PayPalPayment extends PayPalPaymentBase {
   }
     
   
+  // PayPal decides after a failed execute: the executed payment, or null when PayPal did not execute it
+  function check_failed_execute($exception, $apiContext) {
+    // a 4xx answer proves that PayPal refused the request, a timeout or a 5xx answer does not
+    $refused = ($exception instanceof \PayPal\Exception\PayPalConnectionException
+                && $exception->getCode() >= 400
+                && $exception->getCode() < 500
+                );
+
+    try {
+      $payment = Payment::get($_SESSION['paypal']['paymentId'], $apiContext);
+
+    } catch (Exception $ex) {
+      $this->LoggingManager->log('DEBUG', 'Payment', array('exception' => $ex));
+
+      if ($refused === false) {
+        $this->keep_unclear_payment($_SESSION['paypal']['paymentId']);
+      }
+      return null;
+    }
+
+    return (($payment->getState() == 'approved') ? $payment : null);
+  }
+
+
+  // the money may have moved, so the order and its PayPal reference stay for the merchant
+  function keep_unclear_payment($payment_id) {
+    global $insert_id, $order_total_modules;
+
+    $this->LoggingManager->log('WARNING', 'Payment not confirmed, order kept', array(
+      'payment_id' => $payment_id,
+      'orders_id' => ((isset($insert_id)) ? (int)$insert_id : 0),
+    ));
+
+    if (isset($insert_id) && (int)$insert_id > 0) {
+      $check_query = xtc_db_query("SELECT paypal_id
+                                     FROM ".TABLE_PAYPAL_PAYMENT."
+                                    WHERE payment_id = '".xtc_db_input($payment_id)."'");
+      if ($check_query !== false && xtc_db_num_rows($check_query) < 1) {
+        $sql_data_array = array(
+          'orders_id' => (int)$insert_id,
+          'payment_id' => $payment_id,
+          'payer_id' => ((isset($_SESSION['paypal']['PayerID'])) ? $_SESSION['paypal']['PayerID'] : ''),
+        );
+        if (xtc_db_perform(TABLE_PAYPAL_PAYMENT, $sql_data_array) === false) {
+          $this->LoggingManager->log('ERROR', 'Payment link not saved', array('payment_id' => $payment_id, 'orders_id' => (int)$insert_id));
+        }
+      }
+
+      // the comment keeps the reference even when the link could not be saved
+      $this->update_order('Payment ID: '.$payment_id.' - payment not confirmed, please check this order in PayPal', $this->order_status_pending, $insert_id);
+    }
+
+    // a payment link pays an order of an earlier checkout, the cart of this session does not belong to it
+    if (!in_array($this->code, array('paypallink', 'paypalpluslink'))) {
+      // the payment may have gone through, the module does not take a second one in this session
+      if (!isset($_SESSION['paypal_payment_forbidden']) || !is_array($_SESSION['paypal_payment_forbidden'])) {
+        $_SESSION['paypal_payment_forbidden'] = array();
+      }
+      if (!in_array($this->code, $_SESSION['paypal_payment_forbidden'])) {
+        $_SESSION['paypal_payment_forbidden'][] = $this->code;
+      }
+
+      // the kept order holds the cart and its checkout choices, so no other payment method orders it again
+      if (isset($_SESSION['cart']) && is_object($_SESSION['cart'])) {
+        $_SESSION['cart']->reset(true);
+      }
+      unset($_SESSION['sendto']);
+      unset($_SESSION['billto']);
+      unset($_SESSION['shipping']);
+      unset($_SESSION['comments']);
+      unset($_SESSION['payment']);
+      unset($_SESSION['payment_nonce']);
+      unset($_SESSION['cc']);
+      unset($_SESSION['credit_covers']);
+      unset($_SESSION['disable_products']);
+      if (is_object($order_total_modules)) {
+        $order_total_modules->clear_posts();
+      }
+    }
+    unset($_SESSION['paypal']);
+    unset($_SESSION['tmp_oID']);
+
+    // the notice goes in the link, so the shopping cart shows it also when the return came without the session cookie
+    xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=payment_unconfirmed', 'SSL'));
+  }
+
+
   function capture_payment($payment, $order_id = '', $total = '', $final = true) {    
     global $insert_id;
     
