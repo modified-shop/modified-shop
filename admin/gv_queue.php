@@ -65,6 +65,25 @@
                 
         $gv_amount = $gv['amount'];
         
+        // only the request that switches the flag releases the entry, a second click or administrator finds it released
+        xtc_db_query("UPDATE " . TABLE_COUPON_GV_QUEUE . "
+                         SET release_flag = 'Y'
+                       WHERE unique_id = '" . (int)$gv['unique_id'] . "'
+                         AND release_flag = 'N'", 'db_link', $query_info);
+        if (!is_array($query_info) || $query_info['success'] !== true || $query_info['affected_rows'] != 1) {
+          xtc_redirect(xtc_href_link('gv_queue.php', xtc_get_all_get_params(array('action', 'gid'))));
+        }
+
+        require_once(DIR_FS_INC . 'xtc_gv_account_credit.inc.php');
+        if (xtc_gv_account_credit($gv['customer_id'], $gv_amount) !== true) {
+          // nothing credited, the entry goes back into the queue
+          xtc_db_query("UPDATE " . TABLE_COUPON_GV_QUEUE . "
+                           SET release_flag = 'N'
+                         WHERE unique_id = '" . (int)$gv['unique_id'] . "'");
+          $messageStack->add_session(ERROR_GV_QUEUE_RELEASE_FAILED, 'error');
+          xtc_redirect(xtc_href_link('gv_queue.php', xtc_get_all_get_params(array('action', 'gid'))));
+        }
+
         //Let's build a message object using the email class
         $mail_query = xtc_db_query("SELECT *
                                       FROM " . TABLE_CUSTOMERS . " 
@@ -110,28 +129,6 @@
                      $order_subject, 
                      $html_mail, 
                      $txt_mail);
-
-        
-        $check_query = xtc_db_query("SELECT amount 
-                                       FROM " . TABLE_COUPON_GV_CUSTOMER . " 
-                                      WHERE customer_id = '".$gv['customer_id']."'");
-        if (xtc_db_num_rows($check_query) > 0) {
-          $check = xtc_db_fetch_array($check_query);
-          $gv_amount += $check['amount'];
-          xtc_db_query("UPDATE " . TABLE_COUPON_GV_CUSTOMER . " 
-                           SET amount = '".$gv_amount."' 
-                         WHERE customer_id = '".$gv['customer_id']."'");
-        } else {
-          $sql_data_array = array(
-            'customer_id' => $gv['customer_id'],
-            'amount' => $gv_amount
-          );
-          xtc_db_perform(TABLE_COUPON_GV_CUSTOMER, $sql_data_array);
-        }
-        
-        xtc_db_query("UPDATE " . TABLE_COUPON_GV_QUEUE . " 
-                         SET release_flag='Y' 
-                       WHERE unique_id='".(int)$_GET['gid']."'");
       }
       xtc_redirect(xtc_href_link('gv_queue.php', xtc_get_all_get_params(array('action', 'gid'))));
       break;
