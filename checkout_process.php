@@ -157,10 +157,14 @@ $order = new order();
 // provider: a request that stops here has started nothing there
 $checkout_lock = '';
 $checkout_locked = false;
+$checkout_held = '';
 $checkout_nonce = ((isset($_SESSION['payment_nonce'])) ? $_SESSION['payment_nonce'] : '');
 if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
   // a return is known by its order, the session may have lost its nonce
   $checkout_locked = (xtc_order_lock($_SESSION['tmp_oID'], CHECKOUT_LOCK_TIMEOUT) === true);
+  if ($checkout_locked === true) {
+    $checkout_held = xtc_order_lock_name($_SESSION['tmp_oID']);
+  }
 } elseif ($checkout_nonce != '') {
   if (xtc_order_lock_link() === true) {
     $lock_query = xtc_db_query("SELECT GET_LOCK('".xtc_db_input('MODchk_'.$checkout_nonce)."', ".(int)CHECKOUT_LOCK_TIMEOUT.") AS checkout_lock", 'order_lock_link');
@@ -274,6 +278,14 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
 
 // load the before_process function from the payment modules
 $payment_modules->before_process();
+
+// the payment module may have waited long for its provider, a server with a short wait_timeout may have closed the idle
+// lock connection meanwhile and let go of the lock; a return completes only while it holds it, a new order finds out
+// when it takes the lock of its order and stays as a stopped attempt
+if ($checkout_held != '' && xtc_order_lock_held($checkout_held) !== true) {
+  session_abort();
+  xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=running', 'SSL'));
+}
 
 require_once(DIR_WS_CLASSES.'order_total.php');
 $order_total_modules = new order_total();

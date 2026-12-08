@@ -19,19 +19,26 @@
     if ($connected === null) {
       $connected = is_object(xtc_db_connect(DB_SERVER, DB_SERVER_USERNAME, DB_SERVER_PASSWORD, DB_DATABASE, 'order_lock_link', false));
       // the connection waits idle while the request books and mails on its own connection, a short wait_timeout of the
-      // server would close it and drop the locks; it ends with the request anyway. A server may cap the value without an
-      // error, an hour is still far more than a checkout request runs; below that the connection is not used
+      // server would close it and drop the locks; it ends with the request anyway. A server may cap or refuse the value,
+      // the connection serves all the same, the checkout learns of a lost lock before it books or completes
       if ($connected === true) {
-        $connected = false;
-        if (xtc_db_query("SET SESSION wait_timeout = GREATEST(@@SESSION.wait_timeout, 28800)", 'order_lock_link') !== false) {
-          $timeout_query = xtc_db_query("SELECT @@SESSION.wait_timeout AS wait_timeout", 'order_lock_link');
-          $timeout = (($timeout_query !== false) ? xtc_db_fetch_array($timeout_query) : false);
-          $connected = (is_array($timeout) && isset($timeout['wait_timeout']) && (int)$timeout['wait_timeout'] >= 3600);
-        }
+        xtc_db_query("SET SESSION wait_timeout = GREATEST(@@SESSION.wait_timeout, 28800)", 'order_lock_link');
       }
     }
 
     return $connected;
+  }
+
+  // true only while the lock connection still holds the named lock, a closed connection has let go of it; the query
+  // also counts as activity of the idle connection
+  function xtc_order_lock_held($lock_name) {
+    if (xtc_order_lock_link() !== true) {
+      return false;
+    }
+    $held_query = xtc_db_query("SELECT IS_USED_LOCK('".xtc_db_input($lock_name)."') = CONNECTION_ID() AS lock_held", 'order_lock_link');
+    $held = (($held_query !== false) ? xtc_db_fetch_array($held_query) : false);
+
+    return (is_array($held) && isset($held['lock_held']) && $held['lock_held'] == '1');
   }
 
   // the lock of an order, the same for the checkout, callbacks and webhooks: true when this request holds it, false
