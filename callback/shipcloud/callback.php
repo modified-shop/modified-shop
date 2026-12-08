@@ -20,11 +20,27 @@ require_once(DIR_FS_EXTERNAL.'shipcloud/class.shipcloud.php');
 
 // include needed functions
 require_once(DIR_FS_INC.'get_customers_status_by_id.inc.php');
+require_once(DIR_FS_INC.'get_tracking_link.inc.php');
+// Some mail templates register the date modifier themselves.
+require_once(DIR_FS_INC.'xtc_date_short.inc.php');
+
+// BOF - the storefront callback includes the admin notification module.
+defined('DIR_FS_ADMIN') or define('DIR_FS_ADMIN', DIR_FS_CATALOG.DIR_ADMIN);
+if (!function_exists('xtc_catalog_href_link')) {
+  function xtc_catalog_href_link($page, $parameters = '', $connection = 'NONSSL') {
+    return xtc_href_link($page, $parameters, $connection, false, true, true, true);
+  }
+}
+// EOF
+
 
 // parse callback
 $request = json_decode(file_get_contents("php://input"), true);
 
-if (is_array($request) && count($request) > 0) {
+if (is_array($request)
+    && isset($request['data']['id'])
+    && is_string($request['data']['id'])
+    && trim($request['data']['id']) !== '') {
   $shipcloud = new shipcloud();
   $shipcloud->LoggingManager->log('INFO', 'callback', array('exception' => $request));
 
@@ -32,8 +48,12 @@ if (is_array($request) && count($request) > 0) {
                                   FROM ".TABLE_ORDERS_TRACKING." ortr
                                   JOIN ".TABLE_CARRIERS." ca
                                        ON ortr.carrier_id = ca.carrier_id
-                                 WHERE ortr.sc_id = '".xtc_db_input($request['data']['id'])."'");
-  if (xtc_db_num_rows($orders_query) > 0) {
+                                 WHERE ortr.sc_id = '".xtc_db_input($request['data']['id'])."' AND ortr.external = '1'");
+  if ($orders_query === false) {
+    header('HTTP/1.1 503 Service Unavailable');
+    exit();
+  }
+  if (xtc_db_num_rows($orders_query) === 1) {
     $orders = xtc_db_fetch_array($orders_query);
     
     // init order
@@ -71,19 +91,70 @@ if (is_array($request) && count($request) > 0) {
     // update order
     $oID = $order->info['orders_id'];
     $status = $order->info['orders_status_id'];
-    $comments = '';
-    if (isset($request['type'])
-        && isset($request['type']['value'])
-        && defined(strtoupper($request['type']['value']))
-        )
-    {
-      $comments = decode_htmlentities(constant(strtoupper($request['type']['value'])));
+    $raw_event_type = isset($request['type']) ? $request['type'] : '';
+    if (is_array($raw_event_type)) {
+      $raw_event_type = isset($raw_event_type['value']) ? $raw_event_type['value'] : '';
     }
-    $order_updated = false;
-    $_POST['notify'] = ((MODULE_SHIPCLOUD_EMAIL == 'True' && MODULE_SHIPCLOUD_EMAIL_TYPE == 'Shop') ? 'on' : 'off');
-    $_POST['notify_comments'] = 'off';
-    
-    define('_VALID_XTC', true);
-    include (DIR_FS_CATALOG.DIR_ADMIN.'includes/modules/orders_update.php');
+    $event_type = is_string($raw_event_type) ? strtoupper($raw_event_type) : '';
+    if (strpos($event_type, 'SHIPMENT.') !== 0 || !defined($event_type)) {
+      exit();
+    }
+
+    $confirmed_events = $shipcloud->get_tracking_events($orders['sc_id']);
+    if ($confirmed_events === null) {
+      header('HTTP/1.1 503 Service Unavailable');
+      exit();
+    }
+    $confirmed_count = 0;
+    if ($event_type === 'SHIPMENT.STATUS.DELETED') {
+      $confirmed_count = ($confirmed_events === false) ? 1 : 0;
+    } elseif (is_array($confirmed_events) && strpos($event_type, 'SHIPMENT.TRACKING.') === 0) {
+      $event_status = strtolower(substr($event_type, 18));
+      $confirmed_count = isset($confirmed_events[$event_status]) ? (int)$confirmed_events[$event_status] : 0;
+    }
+    if ($confirmed_count < 1) {
+      exit();
+    }
+
+    require_once(DIR_FS_INC.'shipcloud_order_events.inc.php');
+    $shipcloud_event_id = shipcloud_claim_order_event(
+      $orders['tracking_id'], $orders['orders_id'], $orders['sc_id'], $event_type, $confirmed_count
+    );
+    if ($shipcloud_event_id === null) {
+      header('HTTP/1.1 503 Service Unavailable');
+      exit();
+    }
+    if ($shipcloud_event_id === false) {
+      exit();
+    }
+
+    try {
+      $status_query = xtc_db_query("SELECT orders_status
+                                      FROM ".TABLE_ORDERS."
+                                     WHERE orders_id = '".(int)$oID."'");
+      $status_row = ($status_query === false) ? false : xtc_db_fetch_array($status_query);
+      if (!is_array($status_row)) {
+        header('HTTP/1.1 503 Service Unavailable');
+        return;
+      }
+      $status = $status_row['orders_status'];
+      $order->info['orders_status'] = $status;
+      $order->info['orders_status_id'] = $status;
+      $comments = decode_htmlentities(constant($event_type));
+      $order_updated = false;
+      $email_preview = false;
+      $_POST['notify'] = ((MODULE_SHIPCLOUD_EMAIL == 'True' && MODULE_SHIPCLOUD_EMAIL_TYPE == 'Shop') ? 'on' : 'off');
+      $_POST['notify_comments'] = 'off';
+      $_POST['tracking_id'] = array((int)$orders['tracking_id']);
+      defined('_VALID_XTC') or define('_VALID_XTC', true);
+      include(DIR_FS_CATALOG.DIR_ADMIN.'includes/modules/orders_update.php');
+    } catch (Throwable $error) {
+      $shipcloud->LoggingManager->log('ERROR', 'callback', array('exception' => 'shipcloud order history or notification failed'));
+    } finally {
+      shipcloud_release_order_event();
+    }
+    if (empty($order_updated)) {
+      header('HTTP/1.1 503 Service Unavailable');
+    }
   }
 }

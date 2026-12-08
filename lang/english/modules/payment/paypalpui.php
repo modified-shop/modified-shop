@@ -36,6 +36,8 @@ $lang_array = array(
   'MODULE_PAYMENT_PAYPALPUI_PAYMENT_SOURCE_CANNOT_BE_USED' => 'It is not possible to use the selected payment method. This decision is based on automated data processing. You can find further information in the <a target="_blank" href="https://www.ratepay.com/legal-payment-dataprivacy">Ratepay Data Privacy Statement</a> or you can contact Ratepay using this <a target="_blank" href="https://www.ratepay.com/kontakt">contact form</a>.',
   'MODULE_PAYMENT_PAYPALPUI_BILLING_ADDRESS_INVALID' => 'Your billing address could not be validated.',
   'MODULE_PAYMENT_PAYPALPUI_SHIPPING_ADDRESS_INVALID' => 'Your shipping address could not be validated.',
+  'MODULE_PAYMENT_PAYPALPUI_PAYMENT_UNCONFIRMED' => 'We could not confirm whether PayPal accepted your purchase upon invoice. Your order has been kept, we will check it and get back to you. Please do not order again.',
+  'MODULE_PAYMENT_PAYPALPUI_PAYMENT_UNCONFIRMED_RETRY_ANSWER' => 'When the shop repeated your payment request automatically, Ratepay answered as follows. The request to try again does not apply while we check your existing order. Please wait for our reply.',
   'MODULE_PAYMENT_PAYPALPUI_MIN_MAX_AMOUNT' => 'The total amount is below the minimum or above the maximum amount for this payment method.',
 
   'MALFORMED_REQUEST_JSON' => 'It is not possible to use the selected payment method. This decision is based on automated data processing. You can find further information in the <a target="_blank" href="https://www.ratepay.com/legal-payment-dataprivacy">Ratepay Data Privacy Statement</a> or you can contact Ratepay using this <a target="_blank" href="https://www.ratepay.com/kontakt">contact form</a>.',

@@ -18,6 +18,21 @@
 
   function create_paypal_order() {
     global $order;
+
+    if (!paypal_valid_create_order_ajax_token()) {
+      return false;
+    }
+
+    $allowed_payment_methods = array('paypal', 'paypalexpress', 'paypalacdc', 'paypalcard', 'paypalsepa');
+    $payment_method = isset($_GET['payment_method']) ? $_GET['payment_method'] : (isset($_POST['payment_method']) ? $_POST['payment_method'] : 'paypal');
+    if (!in_array($payment_method, $allowed_payment_methods, true)) {
+      return false;
+    }
+
+    require_once (DIR_FS_INC.'xtc_checkout_payment_recovery.inc.php');
+    if (xtc_checkout_payment_recovery_pending()) {
+      return;
+    }
     
     if (!isset($_SESSION['cart'])
         || $_SESSION['cart']->count_contents() <= 0
@@ -26,7 +41,12 @@
       return;
     }
     
-    $paypal = new PayPalPaymentV2(isset($_REQUEST['payment_method']) ? $_REQUEST['payment_method'] : 'paypal');
+    if (isset($_SESSION['cart']) && STOCK_ALLOW_CHECKOUT != 'true' && $_SESSION['cart']->has_stock_shortage()) {
+      $_SESSION['any_out_of_stock'] = 1;
+      return;
+    }
+
+    $paypal = new PayPalPaymentV2($payment_method);
     $order = $paypal->set_order_object();
         
     $payment_source = array();
@@ -82,8 +102,12 @@
       'OrderID' => $paypal->CreateOrder($payment_source)
     );
 
-    if ($paypal->code != 'paypalexpress') {
-      $paypal->PatchOrder($_SESSION['paypal']['OrderID']);
+    if (empty($_SESSION['paypal']['OrderID'])
+        || ($paypal->code != 'paypalexpress' && $paypal->PatchOrder($_SESSION['paypal']['OrderID']) !== true)
+        )
+    {
+      unset($_SESSION['paypal']);
+      return;
     }
     
     return $_SESSION['paypal']['OrderID'];

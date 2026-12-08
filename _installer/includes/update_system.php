@@ -10,6 +10,50 @@
    Released under the GNU General Public License
    ---------------------------------------------------------------------------------------*/
 
+  require_once(DIR_FS_INSTALLER.'includes/update_security.php');
+  unset($_SESSION['visited']['system_updates'], $_SESSION['visited']['updatenow']);
+  installer_check_security_files();
+
+  $security_step = '';
+  $security_message = TEXT_UPDATE_SECURITY_SEQUENCE;
+  $security_detail = '';
+  try {
+    if (!installer_security_sql_ready()) {
+      throw new Exception();
+    }
+    $security_step = 'coupon_gv_customer.amount';
+    $security_message = TEXT_UPDATE_SECURITY_DATA_ERROR;
+    installer_widen_security_column('coupon_gv_customer', 'amount');
+    $security_step = 'orders_bookings.value';
+    installer_widen_security_column('orders_bookings', 'value');
+    $security_step = 'customers.password_request_key';
+    installer_widen_security_column('customers', 'password_request_key');
+
+    $security_step = 'configuration';
+    $security_modules = security_update_module_states(security_update_module_shop_version());
+    $security_message = TEXT_UPDATE_MODULE_SCHEMA_ERROR;
+    foreach ($security_modules as $security_module => $security_state) {
+      $security_step = strtoupper($security_module);
+      if ($security_state === 'unknown') {
+        $messageStack->add_session('update', sprintf(TEXT_UPDATE_MODULE_SCHEMA_UNKNOWN, $security_step), 'warning');
+      } elseif ($security_state === 'installed' && !security_update_module_schema($security_module, true, false, $security_detail)) {
+        throw new Exception($security_step);
+      }
+    }
+    if ($security_modules['paypal'] === 'installed'
+        || ($security_modules['paypal'] === 'unknown' && installer_has_paypal_config())) {
+      $security_step = 'PAYPAL_LINK_TOKEN_MIGRATION_TIMESTAMP';
+      $security_message = TEXT_UPDATE_SECURITY_DATA_ERROR;
+      installer_update_paypal_link_timestamp();
+    }
+  } catch (Exception $e) {
+    if ($security_step === 'PAYPAL_LINK_TOKEN_MIGRATION_TIMESTAMP' && $e->getMessage() === 'PAYPAL_VERSION') {
+      $security_step = 'PAYPAL_VERSION';
+    }
+    $messageStack->add_session('update', sprintf($security_message, $security_step).($security_detail !== '' ? ' '.htmlspecialchars($security_detail, ENT_QUOTES, 'UTF-8') : ''), 'error');
+    xtc_redirect(xtc_href_link(DIR_WS_INSTALLER.'update.php', '', $request_type));
+  }
+
   // downloads
   $downloads_query = xtc_db_query("SELECT opd.orders_id,
                                           opd.orders_products_id, 
@@ -23,7 +67,7 @@
                                     WHERE download_key = ''");
   if (xtc_db_num_rows($downloads_query) > 0) {
     while ($downloads = xtc_db_fetch_array($downloads_query)) {
-      $download_key = md5($downloads['orders_id'].$downloads['orders_products_id'].$downloads['customers_id'].$downloads['customers_email_address'].$downloads['orders_products_filename']);
+      $download_key = bin2hex(random_bytes(16));
       xtc_db_query("UPDATE ".TABLE_ORDERS_PRODUCTS_DOWNLOAD."
                        SET download_key = '".xtc_db_input($download_key)."'
                      WHERE orders_products_download_id = '".(int)$downloads['orders_products_download_id']."'");
@@ -512,3 +556,5 @@
       }
     }
   }
+
+  $_SESSION['visited']['system_updates'] = 'system_updates';

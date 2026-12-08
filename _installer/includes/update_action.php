@@ -11,6 +11,12 @@
    ---------------------------------------------------------------------------------------*/
   
   
+  if (empty($_SESSION['visited']['system_updates'])) {
+    unset($_SESSION['visited']['updatenow']);
+    $messageStack->add_session('update', TEXT_UPDATE_SECURITY_SEQUENCE, 'error');
+    xtc_redirect(xtc_href_link(DIR_WS_INSTALLER.'update.php', '', $request_type));
+  }
+
   include(DIR_FS_INSTALLER.'includes/update_data.php');
     
   if (isset($_SESSION['db_update'])) {
@@ -105,7 +111,10 @@
               $cnt = 0;
               foreach ($result_table as $key => $value) {
                 if (isset($table_exists[$key])) {
-                  if (isset($result_table[$key]['Type'])) {
+                  // The system update widens these fields without narrowing custom definitions.
+                  if (isset($result_table[$key]['Type'])
+                      && !in_array($key, isset($data['preserve_type']) ? $data['preserve_type'] : array(), true)
+                      ) {
                     $cnt ++;
                     xtc_db_query("ALTER TABLE `".$table."` MODIFY `".$key."` ".$table_check[$key]['Type'].(($table_check[$key]['Default'] != '') ? " DEFAULT '".$table_check[$key]['Default']."'" : "").((strtolower($table_check[$key]['Null']) == 'no') ? " NOT NULL" : "").(($table_check[$key]['Extra'] != '') ? " ".$table_check[$key]['Extra'] : ""));
                   }

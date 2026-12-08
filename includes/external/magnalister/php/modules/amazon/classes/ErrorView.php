@@ -166,7 +166,7 @@ class ErrorView {
 		if (!empty($this->errorLog)) {
 			foreach ($this->errorLog as &$item) {
                 $item['recommendation'] = fixHTMLUTF8Entities($item['recommendation']);
-				$item['additionaldata'] = @unserialize($item['additionaldata']);
+				$item['additionaldata'] = magnaSafeUnserialize($item['additionaldata']);
 			}
 		}
 	}
@@ -199,7 +199,7 @@ class ErrorView {
 				 WHERE special=\''.MagnaDB::gi()->escape($data['AmazonOrderID']).'\'
 			');
 			if ($o === false) return;
-			$o = @unserialize($o);
+			$o = magnaSafeUnserialize($o);
 			if (!is_array($o)) {
 				$o = array();
 			}

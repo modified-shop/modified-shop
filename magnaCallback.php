@@ -35,7 +35,7 @@ defined('MAGNA_DEBUG')         OR define('MAGNA_DEBUG', false);
 defined('MAGNA_SHOW_WARNINGS') OR define('MAGNA_SHOW_WARNINGS', false);
 defined('MAGNA_SHOW_FATAL')    OR define('MAGNA_SHOW_FATAL', false);
 
-defined('MAGNA_SERVICE_URL')   OR define('MAGNA_SERVICE_URL', 'http://api.magnalister.com/');
+defined('MAGNA_SERVICE_URL')   OR define('MAGNA_SERVICE_URL', 'https://api.magnalister.com/');
 define('MAGNA_API_SCRIPT', 'API/');
 define('MAGNA_PLUGIN_DIR', 'magnalister/');
 define('MAGNA_UPDATE_PATH', 'update/oscommerce/');
@@ -122,16 +122,110 @@ function magnaExecute($functionName, $arguments = array(), $includes = array(), 
 	) {
 		return false;
 	}
+	/* Only permit an explicit allow-list of callback function names. Checked
+	 * before the includes are loaded: some callback files run code at file
+	 * scope, so an unknown function name must not cause a require at all. */
+	if (   !is_string($functionName)
+	    || !in_array($functionName, magnaAllowedCallbackFunctions(), true)
+	) {
+		return false;
+	}
+
+	if (!is_array($includes)) {
+		return false;
+	}
 	if (!empty($includes)) {
+		foreach ($includes as $incl) {
+			/* Only permit known callback files. Reject anything containing path
+			 * separators or traversal sequences (basename() check) to prevent LFI. */
+			if (   !is_string($incl)
+			    || ($incl !== basename($incl))
+			    || !in_array($incl, magnaAllowedCallbackIncludes(), true)
+			    || !is_file(DIR_MAGNALISTER_FS_INCLUDES.'callback/'.$incl)
+			) {
+				return false;
+			}
+		}
 		foreach ($includes as $incl) {
 			require_once(DIR_MAGNALISTER_FS_INCLUDES.'callback/'.$incl);
 		}
 	}
 
-	if (function_exists($functionName) && is_string($functionName)) {
+	/* The function is only available once its include has been loaded. */
+	if (function_exists($functionName)) {
 		return $functionName($arguments);
 	}
 	return false;
+}
+
+/**
+ * Fixed allow-list of callback include files that may be loaded through
+ * magnaExecute(). Keep in sync with the files in php/callback/.
+ */
+function magnaAllowedCallbackIncludes() {
+	return array(
+		'callbackFunctions.php',
+		'orders_import.php',
+		'orders_update.php',
+		'order_details.php',
+		'inventoryUpdate.php',
+		'autosyncInventory.php',
+		'autosyncOrderStatus.php',
+		'autosyncEbayListingDetails.php',
+		'uploadInvoices.php',
+		'importCategories.php',
+		/* Deliberately NOT listed: updateVariationsTable.php runs
+		 * buildVariationsTable() at file scope, and update_amazon_orders.php /
+		 * update_ebay_orders.php only hold functions that are called in-process.
+		 * All three are required directly by callbackProcessor.php and
+		 * orders_update.php, never through magnaExecute(). */
+	);
+}
+
+/**
+ * Fixed allow-list of function names that may be dispatched through
+ * magnaExecute(). Add entries here only after confirming the magnalister
+ * API server legitimately invokes them.
+ */
+function magnaAllowedCallbackFunctions() {
+	return array(
+		/* magnaCallback.php / callbackFunctions.php */
+		'magnaCompartCheck',
+		'magnaGetClientVersion',
+		'magnaCollectStats',
+		'magnaGetInvolvedMarketplaces',
+		'magnaGetInvolvedMPIDs',
+		/* Order overview / order details rendering (shop backend) */
+		'magnaHasOrderDetails',
+		'magnaRenderOrderDetails',
+		'magnaRenderOrderStatusSync',
+		'magnaRenderOrderPlatformIcon',
+		'magnaSubmitOrderStatus',
+		/* Checkout hook: writes the marketplace order row (order_details.php) */
+		'magnaInsertOrderDetails',
+		/* Inventory / stock synchronisation (inventoryUpdate.php) */
+		'magnaInventoryUpdate',
+		'magnaInventoryUpdateByOrder',
+		'magnaInventoryUpdateByEdit',
+		'magnaGetCartContents', // called internally by magnaRenderOrderDetails
+		/* Order import / update (orders_import.php, orders_update.php) */
+		'magnaInitOrderImport',
+		'magnaImportAllOrders',
+		'magnaInitOrderUpdate',
+		'magnaUpdateAllOrders',
+		/* Autosync cronjobs */
+		'magnaAutosyncInventories',
+		'magnaAutosyncOrderStatus',
+		'magnaAutoEbaySyncListingDetails',
+		/* Misc. maintenance callbacks */
+		'magnaUploadInvoices',
+		'magnaImportCategories',
+		/* Deliberately NOT listed, they are called in-process with scalar
+		 * arguments and would fatal on the array magnaExecute() passes:
+		 * magnaUpdateAmazonOrders / magnaUpdateEbayOrders (orders_update.php),
+		 * magnaInventoryUpdateByOrderImport (2 required parameters) and
+		 * buildVariationsTable (callbackProcessor.php). */
+	);
 }
 
 function magnaEchoDiePage($title, $content, $style = '') {
@@ -148,7 +242,8 @@ body { font: 12px sans-serif; }
 	</head>
 	<body>
 		' . $content . '
-		<a href="' . $_SERVER['HTTP_REFERER'] . '" title="Back / Zur&uuml;ck">Back / Zur&uuml;ck</a>
+		<a href="' . (isset($_SERVER['HTTP_REFERER']) && preg_match('~^https?://~i', $_SERVER['HTTP_REFERER'])
+			? htmlspecialchars($_SERVER['HTTP_REFERER'], ENT_QUOTES, 'UTF-8') : '') . '" title="Back / Zur&uuml;ck">Back / Zur&uuml;ck</a>
 	</body>
 </html>';
 	exit();
@@ -296,106 +391,65 @@ function __ml_useCURL($bl = null) {
 }
 
 function fileGetContentsPHP($path, &$warnings = null, $timeout = 10) {
-        //echo __METHOD__."\n";
-        if ($timeout > 0) {
-                $context = stream_context_create(array(
-                        'http' => array('timeout' => $timeout)
-                ));
-        } else {
-                $context = null;
-        }
-        $timeout_ts = time() + $timeout;
-        $next_try = false;
-
-        ob_start();
-        do {
-                if ($next_try) usleep(rand(500000, 1500000));
-                $return = file_get_contents($path, false, $context);
-                $warnings = ob_get_contents();
-                $next_try = true;
-        } while ((false === $return) && (time() < $timeout_ts));
-        ob_end_clean();
-
-        return $return;
+	$scheme = parse_url($path, PHP_URL_SCHEME);
+	$options = array('follow_location' => 0, 'max_redirects' => 0);
+	if ($timeout > 0) {
+		$options['timeout'] = $timeout;
+	}
+	if ($scheme === null) {
+		return @file_get_contents($path);
+	}
+	if (strcasecmp($scheme, 'https') !== 0 || version_compare(PHP_VERSION, '5.6.0', '<')) {
+		$warnings = 'Verified HTTPS transport is unavailable';
+		return false;
+	}
+	$context = stream_context_create(array(
+		'http' => $options + array('ignore_errors' => true),
+		'ssl' => array('verify_peer' => true, 'verify_peer_name' => true, 'allow_self_signed' => false),
+	));
+	$result = @file_get_contents($path, false, $context);
+	if (!isset($http_response_header[0]) || !preg_match('/^HTTP\/\S+ 2[0-9]{2}(?: |$)/', $http_response_header[0])) {
+		$warnings = 'Verified HTTPS download failed';
+		return false;
+	}
+	return $result;
 }
 
-function fileGetContentsCURL($path, &$warnings = null, $timeout = 10, $forceSSLOff = false) {
-        $useCURL = __ml_useCURL();
-        if ($useCURL === false) {
-                $warnings = 'cURL disabled';
-                return false;
-        }
-
-        //echo __METHOD__."\n";
-        if (!function_exists('curl_init') || (strpos($path, 'http') !== 0)) {
-                return false;
-        }
-        $cURLVersion = curl_version();
-        if (!is_array($cURLVersion) || !array_key_exists('version', $cURLVersion)) {
-                return false;
-        }
-
-        $warnings = '';
-        $ch = curl_init();
-
-        $hasSSL = is_array($cURLVersion) && array_key_exists('protocols', $cURLVersion) && in_array('https', $cURLVersion['protocols']);
-        if ($hasSSL && !$forceSSLOff) {
-                $path = str_replace('http://', 'https://', $path);
-                curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, 0);
-                curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
-                if (defined('MAGNA_CURLOPT_SSLVERSION')) {
-                        curl_setopt($ch, CURLOPT_SSLVERSION, MAGNA_CURLOPT_SSLVERSION);
-                }
-        }
-
-        curl_setopt($ch, CURLOPT_URL, $path);
-        curl_setopt($ch, CURLOPT_HEADER, 0);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        if ($timeout > 0) {
-                curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
-                curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, $timeout);
-        }
-        //*
-        $timeout_ts = time() + $timeout;
-        $next_try = false;
-        $return = false;
-
-        do {
-                //break;
-                if ($next_try) usleep(rand(500000, 1500000));
-                $return = curl_exec($ch);
-                $next_try = true;
-        } while (curl_errno($ch) && (time() < $timeout_ts));
-        //*/
-        if (curl_errno($ch) == CURLE_OPERATION_TIMEOUTED) {
-                __ml_useCURL(false);
-                $return = false;
-        }
-
-        $warnings = curl_error($ch);
-        /*
-        __ml_useCURL(false);
-        $return = false;
-        $warnings = 'Timeout';
-        //*/
-
-        if (!empty($return)) {
-                __ml_useCURL('ForceCURL');
-        }
-
-        curl_close($ch);
-
-        return $return;
+function fileGetContentsCURL($path, &$warnings = null, $timeout = 10, $forceSSLOff = false, &$httpStatus = null) {
+	if (!__ml_useCURL() || !function_exists('curl_init') || stripos($path, 'https://') !== 0) {
+		return false;
+	}
+	$ch = curl_init($path);
+	curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+	curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
+	curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
+	curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+	if (defined('MAGNA_CURLOPT_SSLVERSION')) {
+		curl_setopt($ch, CURLOPT_SSLVERSION, MAGNA_CURLOPT_SSLVERSION);
+	}
+	if ($timeout > 0) {
+		curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
+		curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, $timeout);
+	}
+	$result = curl_exec($ch);
+	$httpStatus = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+	$warnings = curl_error($ch);
+	curl_close($ch);
+	return ($httpStatus >= 200 && $httpStatus < 300) ? $result : false;
 }
 
 function fileGetContents($path, &$warnings = null, $timeout = 10) {
-        if (!defined('Magna_CURL_NO_SSL') && ($contents = fileGetContentsCURL($path, $warnings, $timeout)) !== false) {
-                return $contents;
-        } elseif (($contents = fileGetContentsCURL($path, $warnings, $timeout, true)) !== false) {// no-ssl
-                defined('Magna_CURL_NO_SSL') or define('Magna_CURL_NO_SSL', true);
-                return $contents;
-        }
-        return fileGetContentsPHP($path, $warnings, $timeout);
+	if (stripos($path, 'http://') === 0) {
+		$path = 'https://'.substr($path, 7);
+	}
+	if (($contents = fileGetContentsCURL($path, $warnings, $timeout, false, $httpStatus)) !== false) {
+		__ml_useCURL('ForceCURL');
+		return $contents;
+	}
+	if ($httpStatus >= 300) {
+		return false;
+	}
+	return fileGetContentsPHP($path, $warnings, $timeout);
 }
 
 function defineMagnalisterDir() {
@@ -577,6 +631,52 @@ function magnaAuthed() {
 	return $_magnaIsAuthed;
 }
 
+function magnaCallbackSecretEquals($expected, $provided) {
+	if ($expected === '' || !is_string($provided)) {
+		return false;
+	}
+	if (function_exists('hash_equals')) {
+		return hash_equals($expected, $provided);
+	}
+	// BOF - constant-time comparison for PHP < 5.6.
+	$size = strlen($expected);
+	if ($size !== strlen($provided)) {
+		return false;
+	}
+	$difference = 0;
+	for ($i = 0; $i < $size; ++$i) {
+		$difference |= ord($expected[$i]) ^ ord($provided[$i]);
+	}
+	return $difference === 0;
+	// EOF - PHP < 5.6 compatible comparison.
+}
+
+/**
+ * Checks the auth GET parameter of a standalone callback request.
+ * Expected value: md5(ShopID . PassPhrase), as built by the magnalister service.
+ *
+ * @return bool
+ */
+function magnaCallbackAuthValid() {
+	if (!isset($_GET['auth']) || !is_string($_GET['auth']) || ($_GET['auth'] === '')) {
+		return false;
+	}
+	/* Computed here on purpose, not via magnaGetCallbackAuthHash() from
+	 * lib/magnaFunctionLib.php: this file lives in the shop root, is updated
+	 * separately and must not depend on functions a different plugin version
+	 * might not have. Keep both in sync. */
+	global $magnaConfig;
+	if (empty($magnaConfig['maranon']['ShopID'])) {
+		return false;
+	}
+	$passPhrase = (string)getDBConfigValue('general.passphrase', 0, '');
+	if ($passPhrase === '') {
+		return false;
+	}
+	$expected = md5($magnaConfig['maranon']['ShopID'].$passPhrase);
+	return magnaCallbackSecretEquals($expected, strtolower($_GET['auth']));
+}
+
 function refreshCurrentClientVersion() {
 	if (($currentClientVersion = fileGetContents(
 			MAGNA_UPDATE_FILEURL.'ClientVersion/'.LOCAL_CLIENT_VERSION.'/',
@@ -612,7 +712,7 @@ function refreshCurrentClientVersion() {
 function magnaDetermineCurrentClientVersion() {
 	#$_t = microtime(true);
 	$cCVDB = MagnaDB::gi()->fetchOne('SELECT value FROM '.TABLE_MAGNA_CONFIG.' WHERE mpID=0 AND mkey=\'CurrentClientVersion\'');
-	$cCVDB = @unserialize($cCVDB);
+	$cCVDB = magnaSafeUnserialize($cCVDB);
 	$cCV = array();
 	do {
 		if (    !is_array($cCVDB)
@@ -931,7 +1031,7 @@ function magnaCallbackRun() {
 	/* API-Artige Funktionalitaet */
 	if ((MAGNA_CALLBACK_MODE == 'STANDALONE') &&
 		array_key_exists('passphrase', $_POST) &&
-		($_POST['passphrase'] == getDBConfigValue('general.passphrase', 0)) &&
+		magnaCallbackSecretEquals((string)getDBConfigValue('general.passphrase', 0, ''), $_POST['passphrase']) &&
 		array_key_exists('function', $_POST)
 	) {
 		$arguments = array_key_exists('arguments', $_POST) ? magnaSafeUnserialize($_POST['arguments']) : array();
@@ -955,6 +1055,11 @@ function magnaCallbackRun() {
 	/* Nur im Standalone-Modus zeitintensive Prozesse verarbeiten. */
 	if (MAGNA_CALLBACK_MODE == 'STANDALONE') {
 		if (!defined('MAGNA_EXECUTE_INSTEAD')) {
+			if (isset($_GET['do']) && $_GET['do'] !== '' && !magnaCallbackAuthValid()) {
+				header('HTTP/1.1 403 Forbidden', true, 403);
+				echo 'Access denied';
+				return;
+			}
 			require_once(DIR_MAGNALISTER_FS_CALLBACK.'callbackProcessor.php');
 			magnaProcessCallbackRequest();
 		} else {

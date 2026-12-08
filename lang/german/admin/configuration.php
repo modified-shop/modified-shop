@@ -115,6 +115,8 @@ define('ENTRY_TELEPHONE_MIN_LENGTH_TITLE' , 'Telefon Nummer');
 define('ENTRY_TELEPHONE_MIN_LENGTH_DESC' , 'Minimum L&auml;nge der Telefonnummer');
 define('ENTRY_PASSWORD_MIN_LENGTH_TITLE' , 'Passwort');
 define('ENTRY_PASSWORD_MIN_LENGTH_DESC' , 'Minimum L&auml;nge des Passworts');
+define('ENTRY_PASSWORD_MAX_LENGTH_TITLE', 'Passwort (maximal)');
+define('ENTRY_PASSWORD_MAX_LENGTH_DESC', 'Maximale Passwortl&auml;nge in Zeichen (0 = automatisch).');
 
 define('REVIEW_TEXT_MIN_LENGTH_TITLE' , 'Rezensionen');
 define('REVIEW_TEXT_MIN_LENGTH_DESC' , 'Minimum L&auml;nge der Texteingabe bei Rezensionen');
@@ -389,6 +391,8 @@ define('SMTP_PORT_TITLE' , 'SMTP Port');
 define('SMTP_PORT_DESC' , 'Geben Sie den SMTP Port Ihres SMTP Servers ein (Standard: 25)?');
 define('SMTP_AUTO_TLS_TITLE' , 'SMTP Automatische TLS Verbindung');
 define('SMTP_AUTO_TLS_DESC' , 'Verbindung automatisch mit STARTTLS wenn SMTP SECURE deaktiviert ist?<br>Bei Sendeproblemen die automatische TLS-Verbindung deaktivieren!');
+define('SMTP_VERIFY_CERTIFICATE_TITLE' , 'SMTP-Zertifikat pr&uuml;fen');
+define('SMTP_VERIFY_CERTIFICATE_DESC' , 'Pr&uuml;ft bei jeder verschl&uuml;sselten SMTP-Verbindung das Zertifikat und den Namen des Servers, auch beim Backup-Server. Schl&auml;gt die Pr&uuml;fung fehl, sendet der Shop diesem Server keine Zugangsdaten und versucht den Versand &uuml;ber den Backup-Server, falls einer eingetragen ist.<br>Ob verschl&uuml;sselt wird, legen "SMTP SECURE" und "SMTP Automatische TLS Verbindung" fest. Bei einem Zertifikatsfehler Servernamen und Zertifikatskette pr&uuml;fen, Details zeigt "SMTP Debug Log-Level". Nur f&uuml;r interne Mailserver mit eigenem Zertifikat ausschalten. Ein Server auf localhost wird nicht gepr&uuml;ft.');
 define('SMTP_DEBUG_TITLE' , 'SMTP Debug Log-Level');
 define('SMTP_DEBUG_DESC' , '<b>0</b>: keine Ausgabe; <b>1</b>: nur Befehle; <b>2</b>: Daten und Befehle; <b>3</b>: wie 2 plus Verbindungsstatus; <b>4</b>: wie 3 plus weitere Angaben<br>Bei Sendeproblemen auf 2 stellen, es wird dann ein Protokoll im log-Verzeichnis erstellt.');
 define('CFG_TXT_DEFAULT', 'Default');
@@ -472,7 +476,7 @@ define('SESSION_CHECK_USER_AGENT_DESC' , '&Uuml;berpr&uuml;fen des Browser-Usera
 define('SESSION_CHECK_IP_ADDRESS_TITLE' , 'Checken der IP-Adresse');
 define('SESSION_CHECK_IP_ADDRESS_DESC' , '&Uuml;berpr&uuml;fen der IP-Adresse des Benutzers bei jedem Seitenaufruf. (Standard &quot;false&quot;)'.SESSION_WARNING);
 define('SESSION_RECREATE_TITLE' , 'Session erneuern');
-define('SESSION_RECREATE_DESC' , 'Erneuern der Session und Zuweisung einer neuen Session-ID sobald sich ein Benutzer einloggt oder registriert (PHP >=4.1 needed). (Standard &quot;false&quot;)'.SESSION_WARNING);
+define('SESSION_RECREATE_DESC' , 'Erneuere die Session-ID nach einer E-Mail- oder Passwort&auml;nderung, falls die Shopversion das unterst&uuml;tzt. Bei der Anmeldung gilt die Erneuerung unabh&auml;ngig von dieser Einstellung. Shops mit getrennten HTTP- und HTTPS-Domains behalten ihre Session-ID bei der Anmeldung.'.SESSION_WARNING);
 define('SESSION_DELETE_OLD_COOKIES_TITLE' , 'Session Cookie l&ouml;schen');
 define('SESSION_DELETE_OLD_COOKIES_DESC' , 'Sollen alte Session Cookies gel&ouml;scht werden? Nach einem Update von Shopversion <= 2.0.1.0 empfiehlt es sich diese Option zu aktivieren. (Standard &quot;false&quot;)'.SESSION_WARNING);
 

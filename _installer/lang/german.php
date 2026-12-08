@@ -28,6 +28,7 @@
   define('BUTTON_SYSTEM_UPDATES', '<i class="fas fa-arrow-alt-circle-right"></i>');
   define('BUTTON_DB_UPDATE', '<i class="fas fa-arrow-alt-circle-right"></i>');
   define('BUTTON_SQL_UPDATE', '<i class="fas fa-list"></i>');
+  define('BUTTON_SQL_UPDATE_RETRY', 'SQL-Anweisung wiederholen');
   define('BUTTON_SQL_MANUELL', '<i class="fas fa-code"></i>');
   define('BUTTON_DB_BACKUP', '<i class="fas fa-database"></i>');
   define('BUTTON_DB_RESTORE', '<i class="fas fa-database"></i>');
@@ -66,6 +67,12 @@
   define('TEXT_UPDATE_CONFIG', 'Konfiguration aktualisieren');
   define('TEXT_UPDATE_SYSTEM', 'System Updates');
   define('TEXT_UPDATE_SYSTEM_SUCCESS', 'System Updates wurden erfolgreich ausgef&uuml;hrt');
+  define('TEXT_UPDATE_MODULE_SCHEMA_ERROR', 'Das Datenbankupdate f&uuml;r %s ist fehlgeschlagen. Pr&uuml;fen Sie die Modultabellen und starten Sie das Systemupdate erneut.');
+  define('TEXT_UPDATE_MODULE_SCHEMA_UNKNOWN', 'Der Installer hat das Schema-Update f&uuml;r %s &uuml;bersprungen, weil die Modulregistrierung nicht eindeutig ist. Pr&uuml;fen Sie den Modulstatus und die Liste der installierten Module. F&uuml;hren Sie das Systemupdate nach der Korrektur erneut aus.');
+  define('TEXT_UPDATE_REOPEN_SHOP', 'Falls das automatische Update Ihren Shop offline geschaltet hat, pr&uuml;fen Sie zuerst den erfolgreichen Abschluss des Updates. Schalten Sie den Shop danach im Adminbereich wieder online.');
+  define('TEXT_UPDATE_SECURITY_SEQUENCE', 'Schlie&szlig;en Sie zuerst das SQL-Update ab. F&uuml;hren Sie danach das Systemupdate und das Datenbankstruktur-Update aus. Falls das SQL-Update abgebrochen wurde, setzen Sie es in derselben Installer-Sitzung fort. Falls der gespeicherte Fortschritt fehlt und der Fehler nach Abschluss aller fr&uuml;heren SQL-Dateien in update_3.3.0_to_3.3.1.sql auftrat, melden Sie sich in einem privaten Browserfenster am Installer an. Pr&uuml;fen Sie das Installer-Protokoll und f&uuml;hren Sie unter Manuelle SQL-Eingabe die verbleibenden Anweisungen dieser Datei ab der fehlgeschlagenen Anweisung aus. Andernfalls stellen Sie die Sicherung &uuml;ber die Datenbank Wiederherstellung im Installer wieder her und starten Sie das SQL-Update erneut. Nach einer Wiederherstellung au&szlig;erhalb des Installers starten Sie vor der Fortsetzung eine neue Installer-Sitzung. '.TEXT_UPDATE_REOPEN_SHOP);
+  define('TEXT_UPDATE_SECURITY_DATA_ERROR', 'Das Systemupdate wurde angehalten. Pr&uuml;fen Sie den Datenbestand f&uuml;r %s und starten Sie den Schritt erneut.');
+  define('TEXT_PAYMENT_INSTALL_ADMIN', 'Schlie&szlig;en Sie das Shopupdate ab. Pr&uuml;fen und installieren Sie das Zahlungsmodul anschlie&szlig;end in der Modulverwaltung.');
   define('TEXT_CHECK_UPDATE', 'Update pr&uuml;fen');
   define('TEXT_DO_UPDATE', 'Update ausf&uuml;hren');
   define('TEXT_DELETE_FILES', 'Alte Dateien l&ouml;schen');
@@ -94,11 +101,13 @@
   define('TEXT_DB_CONVERT_DESC', 'Sie k&ouml;nnen hier Ihre Datenbank kovertieren.<div class="errormessage">Es erfolgt keine Konvertierung der Inhalte. Es wird nur die Collation und die Charset der Tabellen ge&auml;ndert.</div>');
   define('TEXT_INFO_DO_CONVERT', 'Die Datenbank wird kovertiert!');
   define('TEXT_INFO_DO_CONVERT_OK', 'Die Datenbank wurde erfolgreich kovertiert!');
+  define('TEXT_INFO_DO_CONVERT_STOPPED', 'Die Konvertierung wurde angehalten: UTF-8 MB4 benötigt die Engine InnoDB. Bitte gehen Sie zurück und starten Sie die Konvertierung erneut.');
 
   define('TEXT_DB_RESTORE', 'Datenbank Wiederherstellung');
   define('TEXT_DB_RESTORE_DESC', 'Sie k&ouml;nnen hier Ihre Datenbank aus einem vorhandenen Backup wiederherstellen.');
   define('TEXT_INFO_DO_RESTORE', 'Die Datenbank wird wiederhergestellt!');
   define('TEXT_INFO_DO_RESTORE_OK', 'Die Datenbank wurde erfolgreich wiederhergestellt!');
+  define('TEXT_DB_RESTORE_FILE_ERROR', 'Die ausgew&auml;hlte Sicherung kann nicht gelesen werden. Es wurde nichts wiederhergestellt.');
   
   define('TEXT_UPDATER_ORDER', 'Update Schritte');
   define('TEXT_DB_BACKUP_OPTIONS', 'Datenbank Optionen');
@@ -224,10 +233,17 @@
   define('ERROR_DATABASE_ENGINE_NOT_VALID', 'Die angegebene Datenbank Engine ist nicht mit dem Zeichensatz kompatibel!');
   define('ERROR_MODULES_PAYMENT', 'Leider konnten wir diese Zahlart nicht finden...');
   define('ERROR_SQL_UPDATE_NO_FILE', 'Leider konnten wir keine SQL-Update-Datei finden...');
+  define('ERROR_SQL_UPDATE_FAILED', 'Eine SQL-Anweisung ist fehlgeschlagen. Pr&uuml;fen Sie das Installer-Protokoll unter log/%s. '.TEXT_UPDATE_REOPEN_SHOP);
+  define('ERROR_SQL_UPDATE_QUEUE_WRITE', 'Die Warteschlange des SQL-Updates konnte nicht geschrieben werden. Pr&uuml;fen Sie die Schreibrechte und den freien Speicherplatz im Update-Ordner des Installers und versuchen Sie es erneut.');
+  define('ERROR_SQL_UPDATE_QUEUE_READ', 'Die gespeicherte Warteschlange des SQL-Updates fehlt oder ist nicht lesbar. Kehren Sie zur Installer-&Uuml;bersicht zur&uuml;ck. '.TEXT_UPDATE_SECURITY_SEQUENCE);
+  define('ERROR_SQL_UPDATE_DATABASE_VERSION', 'Der Installer konnte die Datenbankversion nicht lesen. Pr&uuml;fen Sie die Verbindung zur Datenbank und das Fehlerprotokoll und versuchen Sie es erneut.');
+  define('ERROR_SQL_UPDATE_DATABASE_CHANGED', 'Der Datenbank-Versionseintrag wurde au&szlig;erhalb dieses SQL-Updates ge&auml;ndert. Der gespeicherte Fortschritt wurde verworfen. Falls Sie eine Sicherung wiederhergestellt haben, starten Sie das SQL-Update in einer neuen Installer-Sitzung. Andernfalls nutzen Sie zuerst die Datenbank Wiederherstellung im Installer. '.TEXT_UPDATE_REOPEN_SHOP);
+  define('ERROR_SQL_UPDATE_DATABASE_UNKNOWN', 'Der Installer konnte die Datenbankversion nach Ausf&uuml;hrung einer SQL-Anweisung nicht pr&uuml;fen. Das SQL-Update wurde angehalten. '.TEXT_UPDATE_SECURITY_SEQUENCE);
   define('ERROR_FTP_LOGIN_NOT_POSSIBLE', 'FTP-Zugangsdaten fehlerhaft, Host nicht erreichbar');
   define('ERROR_FTP_CHMOD_WAS_NOT_SUCCESSFUL', '&Auml;ndern der Verzeichnisrechte war nicht erfolgreich');
   define('ERROR_FILE_INTEGRITY', 'Es wurden %s Dateien im Vergleich zur orginalen Installation ver&auml;ndert (z.B. durch Modulupdates oder Bugfixes). Sie k&ouml;nnen diese Dateien als Backup herunterladen und das Update fortf&uuml;hren.<br><br><b>ACHTUNG:</b> Beim Update werden ALLE ge&auml;nderten Dateien &uuml;berschrieben!');
   define('ERROR_CREATE_TMP_DIR', 'Das tempor&auml;re Verzeichnis f&uuml;r das Update konnte nicht erstellt werden');
+  define('ERROR_CREATE_UPDATE_STAGE', 'Das tempor&auml;re Updateverzeichnis &quot;%s&quot; konnte im Shopverzeichnis nicht erstellt werden. Falls es aus einem fr&uuml;heren Lauf stammt, entfernen Sie es erst, wenn kein Update mehr l&auml;uft.');
   define('ERROR_INVALID_UPDATE_DOWNLOAD', 'Das Update Paket konnte nicht heruntergeladen werden');
   define('ERROR_WRITE_CONFIGURE', 'Die configure.php konnte nicht geschrieben werden.');
 
@@ -243,6 +259,8 @@
   define('ENTRY_POST_CODE_ERROR', 'Ihre Postleitzahl muss aus mindestens ' . ENTRY_POSTCODE_MIN_LENGTH . ' Zeichen bestehen.');
   define('ENTRY_CITY_ERROR', 'Ort muss aus mindestens ' . ENTRY_CITY_MIN_LENGTH . ' Zeichen bestehen.');
   define('ENTRY_PASSWORD_ERROR', 'Ihr Passwort muss aus mindestens ' . ENTRY_PASSWORD_MIN_LENGTH . ' Zeichen bestehen.');
+  define('ENTRY_PASSWORD_ERROR_MAX_LENGTH', 'Ihr Passwort darf aus h&ouml;chstens %s Zeichen bestehen.');
+  define('ENTRY_PASSWORD_ERROR_BCRYPT_LENGTH', 'Ihr Passwort &uuml;berschreitet die 72-Byte-Grenze von bcrypt.');
   define('ENTRY_PASSWORD_ERROR_MIN_LOWER', 'Ihr Passwort muss mindestens %s Kleinbuchstaben enthalten.');
   define('ENTRY_PASSWORD_ERROR_MIN_UPPER', 'Ihr Passwort muss mindestens %s Grossbuchstaben enthalten.');
   define('ENTRY_PASSWORD_ERROR_MIN_NUM', 'Ihr Passwort muss mindestens %s Zahl enthalten.');

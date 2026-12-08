@@ -1,4 +1,6 @@
 <?php
+  header('X-Frame-Options: SAMEORIGIN');
+  header('Referrer-Policy: same-origin');
 /* -----------------------------------------------------------------------------------------
    $Id$
 
@@ -133,6 +135,8 @@
     show_auth();
   }
   $_SESSION['auth'] = true;
+
+  installer_check_token();
   
   if (!isset($_SESSION['language']) || isset($_GET['language'])) {
     $_SESSION['language_charset'] = 'utf-8';

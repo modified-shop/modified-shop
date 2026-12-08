@@ -158,177 +158,129 @@ class MagnaConnector {
 	
 	protected function fwrite_stream($fp, $string) {
 		for ($written = 0, $len = strlen($string); $written < $len; $written += $fwrite) {
-			$fwrite = fwrite($fp, substr($string, $written));
-			if ($fwrite === false) {
+			$fwrite = @fwrite($fp, substr($string, $written));
+			if ($fwrite === false || $fwrite === 0) {
 				return $written;
 			}
 		}
 		return $written;
 	}
 
-	protected function file_post_contents($url, $request, $stripHeaders = true) {
-		$eol = "\r\n";
-
-		$url = parse_url($url);
-
-		if (!isset($url['port'])) {
-			if ($url['scheme'] == 'http') {
-				$url['port'] = 80;
-			} else if ($url['scheme'] == 'https') {
-				$url['port'] = 443;
-			}
+	protected function httpsUrl($url) {
+		if (stripos($url, 'http://') === 0) {
+			$url = 'https://'.substr($url, 7);
 		}
-		$url['query'] = isset($url['query']) ? $url['query'] : '';
-		$url['protocol'] = $url['scheme'].'://';
-
-		$login = isset($url['user']) ? $url['user'].(isset($url['pass']) ? ':'.$url['pass'] : '') : '';
-		$headers =
-			"POST ".$url['path']." HTTP/1.0".$eol.
-			"Host: ".$url['host'].$eol.
-			"Referer: ".MLShop::gi()->getBaseUrl().$eol.
-			"User-Agent: MagnaConnect NativeVersion".$eol.
-			(($login != '') ? "Authorization: Basic ".base64_encode($login).$eol : '').
-			"Content-Type: text/plain".$eol.
-			"Content-Length: ".strlen($request).$eol.$eol.
-			$request;
-		
-		//echo print_m($headers."\n\n");
-		
-		$result = '';
-		
-		$requestTime = microtime(true);
-		
-		$fp = false;
-		$errno = $errstr = null;
-		try {
-			$fp = @fsockopen($url['host'], $url['port'], $errno, $errstr, $this->timeoutsn);
-		} catch (Exception $e) { }
-			
-		if (!is_resource($fp)) {
-			$curRequestTime = microtime(true) - $requestTime;
-			$e = new MagnaException(ML_INTERNAL_API_TIMEOUT, MagnaException::TIMEOUT, $this->lastRequest, $result, $curRequestTime);
-			MagnaError::gi()->addMagnaException($e);
-			$this->timePerRequest[] = array (
-				'request' => $this->lastRequest,
-				'time' => $curRequestTime,
-				'status' => 'TIMEOUT (Send)',
-			);
-			throw $e;
-			return;
+		$parts = parse_url($url);
+		if (!is_array($parts) || empty($parts['host']) || empty($parts['scheme']) || strcasecmp($parts['scheme'], 'https') !== 0) {
+			$this->transportError('HTTPS transport unavailable');
 		}
-		#echo print_m($headers."\n\n", trim(var_dump_pre($fp, true)));
-		$this->fwrite_stream($fp, $headers);
-
-		stream_set_timeout($fp, $this->timeoutrc);
-		stream_set_blocking($fp, false);
-
-		$info = stream_get_meta_data($fp);
-		while ((!feof($fp)) && (!$info['timed_out'])) { 
-			$result .= fgets($fp, 4096);
-			$info = stream_get_meta_data($fp);
-		}
-		fclose($fp);
-
-		#echo print_m($result, '$result');
-		$curRequestTime = microtime(true) - $requestTime;
-		
-		if ($info['timed_out']) {
-			$e = new MagnaException(ML_INTERNAL_API_TIMEOUT, MagnaException::TIMEOUT, $this->lastRequest, $result, $curRequestTime);
-			MagnaError::gi()->addMagnaException($e);
-			$this->timePerRequest[] = array (
-				'request' => $this->lastRequest,
-				'time' => $curRequestTime,
-				'status' => 'TIMEOUT (Receive)',
-			);
-			throw $e;
-		}
-
-		if ($stripHeaders && (($nlpos = strpos($result, "\r\n\r\n")) !== false)) { // removes headers
-			$result = substr($result, $nlpos + 4);
-		}
-
-		$this->requestTime += microtime(true) - $requestTime;
-
-		return $result;
+		return $url;
 	}
-	
+
+	protected function transportError($status, $time = 0) {
+		$e = new MagnaException(ML_INTERNAL_API_TIMEOUT, MagnaException::TIMEOUT, $this->lastRequest, '', $time);
+		MagnaError::gi()->addMagnaException($e);
+		$this->timePerRequest[] = array('request' => $this->lastRequest, 'time' => $time, 'status' => $status);
+		throw $e;
+	}
+
+	protected function file_post_contents($url, $request, $stripHeaders = true) {
+		$url = $this->httpsUrl($url);
+		if (version_compare(PHP_VERSION, '5.6.0', '<')) {
+			$this->transportError('Verified HTTPS requires cURL on PHP < 5.6');
+		}
+		$parts = parse_url($url);
+		$host = $parts['host'];
+		$port = isset($parts['port']) ? $parts['port'] : 443;
+		$path = empty($parts['path']) ? '/' : $parts['path'];
+		if (isset($parts['query'])) {
+			$path .= '?'.$parts['query'];
+		}
+		$login = isset($parts['user']) ? rawurldecode($parts['user']).':'.(isset($parts['pass']) ? rawurldecode($parts['pass']) : '') : '';
+		$context = stream_context_create(array('ssl' => array(
+			'verify_peer' => true,
+			'verify_peer_name' => true,
+			'peer_name' => trim($host, '[]'),
+			'allow_self_signed' => false,
+		)));
+		$started = microtime(true);
+		$fp = @stream_socket_client('tls://'.$host.':'.$port, $errno, $errstr, $this->timeoutsn, STREAM_CLIENT_CONNECT, $context);
+		if (!is_resource($fp)) {
+			$this->transportError('Verified HTTPS connection failed', microtime(true) - $started);
+		}
+		stream_set_timeout($fp, $this->timeoutrc);
+		$headers = "POST ".$path." HTTP/1.0\r\n".
+			"Host: ".$host.($port === 443 ? '' : ':'.$port)."\r\n".
+			"Referer: ".MLShop::gi()->getBaseUrl()."\r\n".
+			"User-Agent: MagnaConnect NativeVersion (SSL)\r\n".
+			($login !== '' ? "Authorization: Basic ".base64_encode($login)."\r\n" : '').
+			"Content-Type: text/plain\r\nContent-Length: ".strlen($request)."\r\n\r\n";
+		$payload = $headers.$request;
+		if ($this->fwrite_stream($fp, $payload) !== strlen($payload)) {
+			fclose($fp);
+			$this->transportError('HTTPS request write failed', microtime(true) - $started);
+		}
+		$result = stream_get_contents($fp);
+		$info = stream_get_meta_data($fp);
+		fclose($fp);
+		$elapsed = microtime(true) - $started;
+		$this->requestTime += $elapsed;
+		if ($result === false || $info['timed_out']) {
+			$this->transportError('HTTPS response read failed', $elapsed);
+		}
+		$separator = strpos($result, "\r\n\r\n");
+		if ($separator === false || !preg_match('/^HTTP\/\S+ 2[0-9]{2}(?: |\r\n)/', $result)) {
+			$this->transportError('HTTPS response rejected', $elapsed);
+		}
+		return $stripHeaders ? substr($result, $separator + 4) : $result;
+	}
+
 	protected function curlRequest($url, $request, $useSSL = true) {
-		if (!$this->cURLStatus['use']) {
+		$url = $this->httpsUrl($url);
+		if (!$this->cURLStatus['use'] || !function_exists('curl_init')) {
 			return $this->file_post_contents($url, $request);
 		}
-		
-		$connection = curl_init();
 		$cURLVersion = curl_version();
-		
-		$hasSSL = $this->cURLStatus['ssl'] && $useSSL;
-		if ($hasSSL) {
-			$url = str_replace('http://', 'https://', $url);
-		} else {
-			$url = str_replace('https://', 'http://', $url);
+		if (!isset($cURLVersion['protocols']) || !in_array('https', $cURLVersion['protocols'], true)) {
+			return $this->file_post_contents($url, $request);
 		}
-		curl_setopt($connection, CURLOPT_URL, $url);
-		if ($hasSSL) {
-			curl_setopt($connection, CURLOPT_SSL_VERIFYPEER, 0);
-			curl_setopt($connection, CURLOPT_SSL_VERIFYHOST, 0);
-			if (defined('MAGNA_CURLOPT_SSLVERSION')) {
-				curl_setopt($connection, CURLOPT_SSLVERSION, MAGNA_CURLOPT_SSLVERSION);
-			}
+		$connection = curl_init($url);
+		curl_setopt($connection, CURLOPT_SSL_VERIFYPEER, true);
+		curl_setopt($connection, CURLOPT_SSL_VERIFYHOST, 2);
+		curl_setopt($connection, CURLOPT_FOLLOWLOCATION, false);
+		if (defined('MAGNA_CURLOPT_SSLVERSION')) {
+			curl_setopt($connection, CURLOPT_SSLVERSION, MAGNA_CURLOPT_SSLVERSION);
 		}
-		curl_setopt($connection, CURLOPT_USERAGENT, "MagnaConnect cURLVersion".($hasSSL ? ' (SSL)' : ''));
+		curl_setopt($connection, CURLOPT_USERAGENT, 'MagnaConnect cURLVersion (SSL)');
 		curl_setopt($connection, CURLOPT_FRESH_CONNECT, true);
 		curl_setopt($connection, CURLOPT_REFERER, MLShop::gi()->getBaseUrl());
 		curl_setopt($connection, CURLOPT_POST, true);
 		curl_setopt($connection, CURLOPT_POSTFIELDS, $request);
 		curl_setopt($connection, CURLOPT_TIMEOUT, $this->timeoutrc);
 		curl_setopt($connection, CURLOPT_CONNECTTIMEOUT, $this->timeoutsn);
-		curl_setopt($connection, CURLOPT_RETURNTRANSFER, 1);
-
-		$requestTime = microtime(true);
+		curl_setopt($connection, CURLOPT_RETURNTRANSFER, true);
+		$started = microtime(true);
 		$response = curl_exec($connection);
-		#echo var_dump_pre($response, 'response');
-		$curRequestTime = microtime(true) - $requestTime;
-		$this->requestTime += $curRequestTime;
-		#echo var_dump_pre(curl_error($connection), 'curl_error');
-		
-		if (curl_errno($connection) == CURLE_OPERATION_TIMEOUTED) {
-			
-			/* This detects a very seldom cURL bug, where cURL doesn't close the connection,
-			 * even though it received everything in time. The connection is closed just because of
-			 * of a timeout. If the respone is complete we can assume that this cURL version
-			 * has a bug and we can switch to the fsocket version.
-			 */
-			if (   is_string($response)
-			    && (strpos($response, '{#') !== false)
-			    && (strpos($response, '#}') !== false)
-			) {
-				curl_close($connection);
-				$this->cURLStatus['use'] = false;
-				$this->cURLStatusSave();
-				
-				return $response;
-			}
-			// dont throw exception here, sometimes there are timeout-problems with https, so retry curl without https and/or file_contents
+		$error = curl_errno($connection);
+		$status = curl_getinfo($connection, CURLINFO_HTTP_CODE);
+	$preTransfer = curl_getinfo($connection, CURLINFO_PRETRANSFER_TIME);
+	$uploaded = curl_getinfo($connection, CURLINFO_SIZE_UPLOAD);
+		$elapsed = microtime(true) - $started;
+		$this->requestTime += $elapsed;
+		curl_close($connection);
+
+		// Retry over verified HTTPS only if the connection failed before a request could be sent.
+		$failedBeforeTransfer = ($error === CURLE_COULDNT_CONNECT)
+			|| ($error === CURLE_OPERATION_TIMEOUTED && $preTransfer === 0.0 && $uploaded === 0.0);
+		if ($failedBeforeTransfer && version_compare(PHP_VERSION, '5.6.0', '>=')) {
+			return $this->file_post_contents($url, $request);
 		}
-		
-		if (curl_error($connection) != '') {
-			if ($hasSSL) {
-				$this->cURLStatus['ssl'] = false;
-				$this->cURLStatusSave();
-				
-				return $this->curlRequest($url, $request, false);
-			} else {
-				$this->cURLStatus['use'] = false;
-				$this->cURLStatusSave();
-				
-				return $this->file_post_contents($url, $request);
-			}
+		if ($response === false || $error !== 0 || $status < 200 || $status >= 300) {
+			$this->transportError('HTTPS request failed', $elapsed);
 		}
-		
+		$this->cURLStatus['ssl'] = true;
 		$this->cURLStatus['force'] = true;
 		$this->cURLStatusSave();
-		
-		curl_close($connection);
-		
 		return $response;
 	}
 

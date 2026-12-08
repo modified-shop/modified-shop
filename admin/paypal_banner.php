@@ -12,6 +12,8 @@
 
 
 require('includes/application_top.php');
+require_once(DIR_FS_INC.'admin_write_guard.inc.php');
+admin_write_guard('paypal_banner.php');
 
 
 // include needed classes
@@ -32,15 +34,16 @@ if (isset($_GET['action'])) {
       xtc_redirect(xtc_href_link(basename($PHP_SELF)));
       break;
       
-    case 'callback':    
+    case 'callback':
+      $onboarding = admin_write_paypal_return(basename($PHP_SELF));    
       $sql_data_array = array(
         array(
-          'config_key' => 'PAYPAL_MERCHANT_ID_'.strtoupper($_GET['mode']),
-          'config_value' => $_GET['merchantIdInPayPal']
+          'config_key' => 'PAYPAL_MERCHANT_ID_'.strtoupper($onboarding['mode']),
+          'config_value' => $onboarding['merchantIdInPayPal']
         ),
         array(
-          'config_key' => 'PAYPAL_MERCHANT_EMAIL_'.strtoupper($_GET['mode']),
-          'config_value' => $_GET['merchantId']
+          'config_key' => 'PAYPAL_MERCHANT_EMAIL_'.strtoupper($onboarding['mode']),
+          'config_value' => $onboarding['merchantId']
         ),
       );
       $paypal->save_config($sql_data_array);

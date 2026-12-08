@@ -21,10 +21,21 @@
       )
   {  
     $beginCode = '<script>';
+    $fb_consent_given = true;
     if (defined('MODULE_COOKIE_CONSENT_STATUS') && strtolower(MODULE_COOKIE_CONSENT_STATUS) == 'true' && (in_array(6, $_SESSION['tracking']['allowed']) || defined('COOKIE_CONSENT_NO_TRACKING'))) {
       $beginCode = '<script async data-type="text/javascript" type="as-oil" data-purposes="6" data-managed="as-oil">';
+      $fb_consent_given = (!defined('COOKIE_CONSENT_NO_TRACKING')
+                           && isset($_SESSION['tracking']['allow'][6])
+                           && $_SESSION['tracking']['allow'][6] === true
+                           );
     }
         
+    // shop data goes through json_encode, which needs UTF-8 also in ISO-8859-15 shops
+    $fb_json_flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE;
+    $fb_utf8 = function ($value) {
+      return encode_utf8((string)$value, get_language_charset(), true);
+    };
+
     $beginCode .= "
     !function (f, b, e, v, n, t, s) {
       if (f.fbq) return; n = f.fbq = function () {
@@ -43,6 +54,9 @@
 
     $endCode = '
   </script>
+  ';
+
+    $noscriptCode = '
   <noscript>
     <img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id='.MODULE_FACEBOOK_PIXEL_ID.'&amp;ev=PageView&amp;noscript=1"/>
     ';
@@ -60,8 +74,8 @@
       $products = xtc_db_fetch_array($products_query);
       $trackingCode .= '
       fbq(\'track\', \'AddToCart\', {
-        content_name: "'.$products['products_name'].'", 
-        content_ids: ["'.$products['products_model'].'"], 
+        content_name: '.json_encode($fb_utf8($products['products_name']), $fb_json_flags).', 
+        content_ids: '.json_encode(array($fb_utf8($products['products_model'])), $fb_json_flags).', 
         content_type: "product",
         currency: "'.$_SESSION['currency'].'", 
         value: '.$xtPrice->xtcGetPrice($products['products_id'], false, 1, $products['products_tax_class_id']).'
@@ -77,8 +91,8 @@
     {
       $trackingCode .= '
       fbq(\'track\', \'ViewContent\', {
-        content_name: "'.$product->data['products_name'].'", 
-        content_ids: ["'.$product->data['products_model'].'"], 
+        content_name: '.json_encode($fb_utf8($product->data['products_name']), $fb_json_flags).', 
+        content_ids: '.json_encode(array($fb_utf8($product->data['products_model'])), $fb_json_flags).', 
         content_type: "product",
         currency: "'.$_SESSION['currency'].'", 
         value: '.$xtPrice->xtcGetPrice($product->data['products_id'], false, 1, $product->data['products_tax_class_id']).'
@@ -110,25 +124,28 @@
                                    WHERE orders_id = '" . (int)$last_order . "'
                                 GROUP BY products_id");
       while ($item = xtc_db_fetch_array($item_query)) {
-        $items_array[] = '{id: "'.$item['products_model'].'", quantity: '.$item['products_quantity'].'}';
+        $items_array[] = array('id' => $fb_utf8($item['products_model']), 'quantity' => (int)$item['products_quantity']);
       }
 
       $trackingCode .= '
       fbq(\'track\', \'Purchase\', {
-        content: ['.implode(',', $items_array).'], 
+        content: '.json_encode($items_array, $fb_json_flags).', 
         content_type: "product",
         currency: "'.$orders['currency'].'", 
         value: '.$total.'
       });
     ';
 
-      $endCode .= '<img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id='.MODULE_FACEBOOK_PIXEL_ID.'&amp;ev=Purchase&amp;cd[value]='.number_format($total, 2, '.', '').'&amp;cd[currency]='.$orders['currency'].'&amp;noscript=1"/>
+      $noscriptCode .= '<img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id='.MODULE_FACEBOOK_PIXEL_ID.'&amp;ev=Purchase&amp;cd[value]='.number_format($total, 2, '.', '').'&amp;cd[currency]='.$orders['currency'].'&amp;noscript=1"/>
     ';
     }
     
-    $endCode .= '
+    // the consent tool only manages the script, not the noscript images
+    if ($fb_consent_given === true) {
+      $endCode .= $noscriptCode.'
   </noscript>
   ';
+    }
     
     $output = $beginCode . $trackingCode . $endCode;  
     

@@ -37,11 +37,11 @@
               <div class="ec_boxheading"><?php echo TEXT_TEAMBANK_TRANSACTION; ?></div>
               <dl class="ec_transaction">
                 <dt><?php echo TEXT_TEAMBANK_TRANSACTION_STATE; ?></dt>
-                <dd><?php echo $admin_info_data->getStatus(); ?></dd>
+                <dd><?php echo htmlspecialchars((string)($admin_info_data->getStatus()), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0), 'UTF-8'); ?></dd>
               </dl>
               <dl class="ec_transaction">
                 <dt><?php echo TEXT_TEAMBANK_TRANSACTION_CUSTOMER; ?></dt>
-                <dd><?php echo $admin_info_data->getCustomer()->getFirstName() . ' ' . $admin_info_data->getCustomer()->getLastName(); ?></dd>
+                <dd><?php echo htmlspecialchars((string)($admin_info_data->getCustomer()->getFirstName() . ' ' . $admin_info_data->getCustomer()->getLastName()), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0), 'UTF-8'); ?></dd>
               </dl>
               <dl class="ec_transaction">
                 <dt><?php echo TEXT_TEAMBANK_TRANSACTION_TOTAL; ?></dt>
@@ -63,7 +63,7 @@
               <?php } ?>
               <dl class="ec_transaction">
                 <dt><?php echo TEXT_TEAMBANK_TRANSACTION_ID; ?></dt>
-                <dd><?php echo $admin_info_data->getTransactionId(); ?></dd>
+                <dd><?php echo htmlspecialchars((string)($admin_info_data->getTransactionId()), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0), 'UTF-8'); ?></dd>
               </dl>
               <?php if (is_object($admin_info_data->getExpirationDateTime())) { ?>
               <dl class="ec_transaction">
@@ -87,7 +87,7 @@
                 ?>
                 <div class="ec_txstatus">
                   <div class="ec_txstatus_received ec_received_icon">
-                    <?php echo xtc_datetime_short($booking->getCreated()->format('Y-m-d H:i:s')) . ' ' . $booking->getType(); ?>
+                    <?php echo xtc_datetime_short($booking->getCreated()->format('Y-m-d H:i:s')) . ' ' . htmlspecialchars((string)($booking->getType()), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0), 'UTF-8'); ?>
                   </div>
                   <div class="ec_txstatus_data">
                     <?php
@@ -102,11 +102,11 @@
                     ?>
                     <dl class="ec_txstatus_data_list">
                       <dt><?php echo TEXT_TEAMBANK_TRANSACTIONS_STATE; ?></dt>
-                      <dd><?php echo $booking->getStatus(); ?></dd>
+                      <dd><?php echo htmlspecialchars((string)($booking->getStatus()), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0), 'UTF-8'); ?></dd>
                     </dl>
                     <dl class="ec_txstatus_data_list">
                       <dt><?php echo TEXT_TEAMBANK_TRANSACTIONS_ID; ?></dt>
-                      <dd><?php echo $booking->getUuid(); ?></dd>
+                      <dd><?php echo htmlspecialchars((string)($booking->getUuid()), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0), 'UTF-8'); ?></dd>
                     </dl>
                   </div>
                 </div>
@@ -149,7 +149,7 @@
                   foreach ($tracking_array as $tracking) {
                     echo '<div class="tracking_row">';
                     echo '<label for="track_'.$tracking['tracking_id'].'" style="width:100%">';
-                    echo xtc_datetime_short($tracking['date_added']) . ' ' . $tracking['parcel_id'] . xtc_draw_radio_field('tracking', $tracking['parcel_id'], ($i == 0) , 'style="float:right;" id="track_'.$tracking['tracking_id'].'"');
+                    echo xtc_datetime_short($tracking['date_added']) . ' ' . encode_htmlspecialchars((string)($tracking['parcel_id']), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0)) . xtc_draw_radio_field('tracking', $tracking['parcel_id'], ($i == 0) , 'style="float:right;" id="track_'.$tracking['tracking_id'].'"');
                     echo '</label>';     
                     echo '</div>';               
                     $i++;

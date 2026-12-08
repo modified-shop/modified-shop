@@ -17,6 +17,8 @@
 --------------------------------------------------------------*/
 
 require ('includes/application_top.php');
+require_once(DIR_FS_INC.'admin_action_token.inc.php');
+require_once(DIR_FS_INC.'filter_external_html.inc.php');
 
 // include needed functions
 require_once(DIR_FS_INC.'check_version_update.inc.php');
@@ -26,106 +28,168 @@ require_once(DIR_FS_CATALOG.'includes/classes/modified_api.php');
 
 $action = (isset($_GET['action']) ? $_GET['action'] : '');
 
-function rrmdir($dir) {    
-  $dir = rtrim($dir, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR;
-  if (is_dir(DIR_FS_CATALOG.$dir)) {
-    $files = new DirectoryIterator(DIR_FS_CATALOG.$dir);
-  
-    foreach ($files as $file) {
-      $filename = $file->getFilename();
 
-      if ($file->isDot() === false) {
-        if(is_dir(DIR_FS_CATALOG.$dir.$filename)) {
-          rrmdir($dir.$filename);
-        } else {
-          unlink(DIR_FS_CATALOG.$dir.$filename);
+  function rrmdir($dir) {
+    $path = DIR_FS_CATALOG.rtrim($dir, DIRECTORY_SEPARATOR);
+    if (is_link($path) || is_file($path)) {
+      unlink($path);
+    } elseif (is_dir($path)) {
+      foreach (new DirectoryIterator($path) as $file) {
+        if (!$file->isDot()) {
+          rrmdir($dir.DIRECTORY_SEPARATOR.$file->getFilename());
         }
       }
+      rmdir($path);
     }
-    rmdir(DIR_FS_CATALOG.$dir);
   }
+
+  function installer_package_url($url) {
+    return is_string($url)
+           && preg_match('~^https://(?:[A-Za-z0-9-]+\.)*modified-shop\.org(?:[/?][\x21-\x7E]*)?$~D', $url)
+           && strpos($url, '\\') === false;
+  }
+
+  function installer_package_name($name) {
+    return is_string($name) && preg_match('/^[A-Za-z0-9_][A-Za-z0-9._-]*\.zip$/D', $name);
+  }
+
+  function installer_package_fetch($url, $stream = null, $timeout = 10) {
+    for ($redirects = 0; $redirects <= 5 && installer_package_url($url); $redirects++) {
+      $handle = curl_init($url);
+      if ($handle === false) {
+        return false;
+      }
+
+      curl_setopt_array($handle, array(
+        CURLOPT_RETURNTRANSFER => $stream === null,
+        CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_TIMEOUT => $timeout,
+        CURLOPT_CONNECTTIMEOUT => 10,
+        CURLOPT_SSL_VERIFYHOST => 2,
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_USERAGENT => 'modified.eCommerce.Shopsoftware'
+      ));
+      if ($stream !== null) {
+        curl_setopt($handle, CURLOPT_FILE, $stream);
+      }
+      $result = curl_exec($handle);
+      $status = curl_getinfo($handle, CURLINFO_HTTP_CODE);
+      if ($result !== false && $status >= 200 && $status < 300) {
+        return $result;
+      }
+      if ($result === false || $status < 300 || $status >= 400 || !defined('CURLINFO_REDIRECT_URL')) {
+        return false;
+      }
+
+      $url = curl_getinfo($handle, CURLINFO_REDIRECT_URL);
+      if ($stream !== null && (!ftruncate($stream, 0) || !rewind($stream))) {
+        return false;
+      }
+    }
+
+    return false;
+  }
+
+  function installer_package_extract($archive, $directory) {
+    $zip = new ZipArchive();
+    if ($zip->open($archive, ZipArchive::CHECKCONS) !== true) {
+      return false;
+    }
+
+    for ($i = 0; $i < $zip->numFiles; $i++) {
+      $entry = $zip->getNameIndex($i);
+      if (!is_string($entry)
+          || $entry === ''
+          || strpbrk($entry, "\\:\x00") !== false
+          || $entry[0] === '/'
+          || preg_match('~(?:^|/)\.{1,2}(?:/|$)~', $entry)
+          ) {
+        $zip->close();
+        return false;
+      }
+
+      if (method_exists($zip, 'getExternalAttributesIndex')
+          && $zip->getExternalAttributesIndex($i, $system, $attributes)
+          && $system == 3
+          && (($attributes >> 16) & 0170000) == 0120000
+          ) {
+        $zip->close();
+        return false;
+      }
+    }
+
+    $extracted = $zip->extractTo($directory);
+    return $zip->close() && $extracted;
+  }
+
+function install_update_package($response) {
+  if (!isset($response['download'], $response['filename'])
+      || !installer_package_url($response['download'])
+      || !installer_package_name($response['filename'])
+      ) {
+    return defined('ERROR_UPDATE_NOT_POSSIBLE') ? ERROR_UPDATE_NOT_POSSIBLE : 'Automatic update is unavailable.';
+  }
+
+  $stage = 'download/installer-update';
+  if (!@mkdir(DIR_FS_CATALOG.$stage, 0700)) {
+    return defined('ERROR_CREATE_DIRECTORY') ? ERROR_CREATE_DIRECTORY : 'Could not create the update directory.';
+  }
+
+  $archive = DIR_FS_CATALOG.$stage.'/'.$response['filename'];
+  $stream = @fopen($archive, 'wb');
+  $downloaded = false;
+  if ($stream !== false) {
+    $downloaded = installer_package_fetch($response['download'], $stream);
+    fclose($stream);
+  }
+
+  $destination = DIR_FS_CATALOG.'_installer';
+  $previous = DIR_FS_CATALOG.$stage.'/previous';
+  $extracted = DIR_FS_CATALOG.$stage.'/install';
+  $replacement = $extracted.'/_installer';
+  $error = false;
+
+  if ($downloaded === false
+      || !installer_package_extract($archive, $extracted)
+      || !is_file($replacement.'/autoupdate.php')
+      || !is_file($replacement.'/includes/application_top.php')
+      ) {
+    $error = defined('ERROR_CORRUPTED_FILE') ? ERROR_CORRUPTED_FILE : 'The updater package could not be read.';
+  } elseif ((file_exists($destination) || is_link($destination)) && !rename($destination, $previous)) {
+    $error = 'Could not move the existing installer.';
+  } elseif (!rename($replacement, $destination)) {
+    if ((file_exists($previous) || is_link($previous)) && !rename($previous, $destination)) {
+      return 'Could not replace the installer. The previous installer is in download/installer-update/previous.';
+    }
+    $error = 'Could not install the updater package.';
+  }
+
+  rrmdir($stage);
+  return $error;
 }
 
-if (isset($_GET['action'])
-    && $_GET['action'] == 'autoupdate'
-    )
-{
-  if (class_exists('ZipArchive')) {
+if ($action === 'autoupdate') {
+  if (!isset($_SERVER['REQUEST_METHOD'], $_POST['autoupdate'], $_POST['admin_action_token'])
+      || $_SERVER['REQUEST_METHOD'] !== 'POST'
+      || !admin_action_token($_POST['admin_action_token'])) {
+    $messageStack->add_session((defined('ERROR_ADMIN_ACTION_TOKEN') ? ERROR_ADMIN_ACTION_TOKEN : 'The form has expired. Reload the page and try again.'), 'warning');
+    xtc_redirect(xtc_href_link(basename($PHP_SELF)));
+  }
+
+  $error = defined('ERROR_UPDATE_NOT_POSSIBLE') ? ERROR_UPDATE_NOT_POSSIBLE : 'Automatic update is unavailable.';
+  if (class_exists('ZipArchive') && function_exists('curl_init')) {
     modified_api::reset();
     $response = modified_api::request('modified/version/install/installer');
-    
-    if (is_array($response)
-        && isset($response['download'])
-        && isset($response['filename'])
-        )
-    {        
-      // cleanup
-      rrmdir('download/tmp');
-      rrmdir('_installer');
-
-      // download
-      if (mkdir(DIR_FS_CATALOG.'download/tmp', 0755)) {
-        // save install
-        $fp = fopen (DIR_FS_CATALOG.'download/tmp/'.$response['filename'], 'w+');
-        $ch = curl_init($response['download']);
-        curl_setopt($ch, CURLOPT_FILE, $fp); 
-        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-        curl_setopt($ch, CURLOPT_HEADER, false);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 10);
-        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-        curl_exec($ch);
-        curl_close($ch);
-        fclose($fp);
-
-        // extract install
-        $zip = new ZipArchive();
-        if ($zip->open(DIR_FS_CATALOG.'download/tmp/'.$response['filename']) === true) {
-          if (is_dir(DIR_FS_CATALOG.'download/tmp/install')) {
-            rrmdir('download/tmp/install');
-          }
-          mkdir(DIR_FS_CATALOG.'download/tmp/install', 0755, true);
-    
-          $zip->extractTo(DIR_FS_CATALOG.'download/tmp/install');
-          $zip->close();
-        } else {
-          $messageStack->add_session(ERROR_CORRUPTED_FILE);
-          xtc_redirect(xtc_href_link(basename($PHP_SELF)));
-        }
-    
-        // delete install
-        unlink(DIR_FS_CATALOG.'download/tmp/'.$response['filename']);
-
-        // process
-        $shoproot = DIR_FS_CATALOG.'download/tmp/install/_installer';
-        if (is_dir($shoproot)) {
-          foreach ((new RecursiveIteratorIterator(new RecursiveDirectoryIterator($shoproot, RecursiveDirectoryIterator::SKIP_DOTS))) as $file) {
-            $install_path = str_replace($shoproot, DIR_FS_CATALOG.'_installer', $file->getPath());
-            $install_path = rtrim($install_path, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR;
-            $install_path = str_replace(DIRECTORY_SEPARATOR.DIRECTORY_SEPARATOR, DIRECTORY_SEPARATOR, $install_path);
-                    
-            if (!is_dir($install_path)) {
-              mkdir($install_path, 0755, true);
-            }    
-            rename($file->getPathname(), $install_path.$file->getFilename());
-          }
-        }
-
-        // cleanup
-        rrmdir('download/tmp');
-  
-        // redirect
-        $_SESSION['auth'] = true;
-        xtc_redirect(xtc_href_link('../_installer/autoupdate.php'));
-      } else {
-        $messageStack->add_session(ERROR_CREATE_DIRECTORY);
-        xtc_redirect(xtc_href_link(basename($PHP_SELF)));
-      }
+    if (is_array($response)) {
+      $error = install_update_package($response);
     }
   }
 
-  $messageStack->add_session(ERROR_UPDATE_NOT_POSSIBLE);
+  if ($error === false) {
+    $_SESSION['auth'] = true;
+    xtc_redirect(xtc_href_link('../_installer/autoupdate.php'));
+  }
+  $messageStack->add_session($error);
   xtc_redirect(xtc_href_link(basename($PHP_SELF)));
 }
 
@@ -166,7 +230,7 @@ require (DIR_WS_INCLUDES.'head.php');
                   foreach ($content['details'] as $heading => $modules) {
                     ?>
                     <tr class="dataTableHeadingRow">
-                      <td class="dataTableHeadingContent"><?php echo $heading; ?></td>
+                      <td class="dataTableHeadingContent"><?php echo filter_external_text((string)$heading, $_SESSION['language_charset']); ?></td>
                       <td class="dataTableHeadingContent txta-c" style="width:10%;"><?php echo TEXT_HEADING_INSTALLED; ?></td>
                       <td class="dataTableHeadingContent txta-c" style="width:10%;"><?php echo TEXT_HEADING_STATUS; ?></td>
                       <td class="dataTableHeadingContent txta-r" style="width:15%;"><?php echo TEXT_HEADING_VERSION_INTEGRATED; ?></td>
@@ -175,6 +239,9 @@ require (DIR_WS_INCLUDES.'head.php');
                     </tr>
                     <?php
                     foreach ($modules as $module => $data) {
+                      if (!is_array($data) || !preg_match('/^[A-Za-z0-9_]+$/D', (string)$module)) {
+                        continue;
+                      }
                       if (!isset($data['path']) || is_file(DIR_FS_CATALOG.$data['path'])) {
                         $data['module'] = $module;
                 
@@ -188,7 +255,7 @@ require (DIR_WS_INCLUDES.'head.php');
                           echo '<tr class="dataTableRow" onmouseover="this.className=\'dataTableRowOver\';this.style.cursor=\'pointer\'" onmouseout="this.className=\'dataTableRow\'" onclick="document.location.href=\'' . xtc_href_link(basename($PHP_SELF), 'module=' . $data['module']) . '\'">' . "\n";
                         }
                         ?>
-                          <td class="dataTableContent"><?php echo $data['title']; ?></td>
+                          <td class="dataTableContent"><?php echo filter_external_text((string)$data['title'], $_SESSION['language_charset']); ?></td>
                           <td class="dataTableContent txta-c">
                             <?php 
                             if ($data['installed'] == '1') {
@@ -211,8 +278,8 @@ require (DIR_WS_INCLUDES.'head.php');
                             }
                             ?>
                           </td>
-                          <td class="dataTableContent txta-r"><?php echo $data['shop']; ?></td>
-                          <td class="dataTableContent txta-r"><?php echo $data['version']; ?></td> 
+                          <td class="dataTableContent txta-r"><?php echo filter_external_text((string)$data['shop'], $_SESSION['language_charset']); ?></td>
+                          <td class="dataTableContent txta-r"><?php echo filter_external_text((string)$data['version'], $_SESSION['language_charset']); ?></td> 
                           <td class="dataTableContent txta-r"><?php if (isset($mInfo) && is_object($mInfo) && ($data['module'] == $mInfo->module) ) { echo xtc_image(DIR_WS_IMAGES . 'icon_arrow_right.gif', ICON_ARROW_RIGHT); } else { echo '<a href="' . xtc_href_link(basename($PHP_SELF), 'module=' . $data['module']) . '">' . xtc_image(DIR_WS_IMAGES . 'icon_arrow_grey.gif', IMAGE_ICON_INFO) . '</a>'; } ?>&nbsp;</td>
                         </tr>
                         <?php
@@ -229,12 +296,18 @@ require (DIR_WS_INCLUDES.'head.php');
                 switch ($action) {
                   default:
                     if (isset($mInfo) && is_object($mInfo)) {
-                      $heading[] = array('text' => '<b>' . $mInfo->title . '</b>');
+                      $heading[] = array('text' => '<b>' . filter_external_text((string)$mInfo->title, $_SESSION['language_charset']) . '</b>');
+                      // the update link of the shop is built here, a module link has to lead to modified-shop.org
+                      if ($mInfo->module == 'shop') {
+                        $mInfo->link = (($mInfo->link != '') ? xtc_href_link(basename($PHP_SELF), 'action=autoupdate') : '');
+                      } else {
+                        $mInfo->link = filter_external_text(filter_external_url((string)$mInfo->link, array('https'), true));
+                      }
                       if ($mInfo->update) {
                         $contents[] = array('align' => 'center', 'text' => TEXT_INFO_UPDATE_NEEDED);
                         if ($mInfo->link != '') {
                           if ($mInfo->module == 'shop') {
-                            $contents[] = array('align' => 'center', 'text' => '<a class="button" onclick="this.blur();" href="' . $mInfo->link . '">' . BUTTON_AUTOUPDATER . '</a>');
+                            $contents[] = array('align' => 'center', 'text' => xtc_draw_form('autoupdate', basename($PHP_SELF), 'action=autoupdate') . xtc_draw_hidden_field('autoupdate', '1') . xtc_draw_hidden_field('admin_action_token', admin_action_token()) . '<input type="submit" class="button" value="' . BUTTON_AUTOUPDATER . '"/></form>');
                           } else {
                             $contents[] = array('align' => 'center', 'text' => '<a class="button" target="_blank" onclick="this.blur();" href="' . $mInfo->link . '">' . BUTTON_MODULE_DOWNLOAD . '</a>');
                           }

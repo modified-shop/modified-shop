@@ -20,6 +20,7 @@
 
     // include needed functions
     require_once (DIR_FS_INC.'xtc_get_countries.inc.php');
+    require_once (DIR_FS_INC.'xtc_checkout_payment_recovery.inc.php');
 
     $paypalscript = '';
     $paypal_user_token = false;
@@ -67,9 +68,10 @@
       }
     }
 
-    if ((basename($PHP_SELF) == FILENAME_SHOPPING_CART && $_SESSION['cart']->count_contents() > 0) 
+    if (((basename($PHP_SELF) == FILENAME_SHOPPING_CART && $_SESSION['cart']->count_contents() > 0) 
          || (strpos(basename($PHP_SELF), 'checkout') === false && $_SESSION['cart']->count_contents() > 0)
-         || basename($PHP_SELF) == FILENAME_PRODUCT_INFO 
+         || basename($PHP_SELF) == FILENAME_PRODUCT_INFO)
+        && !xtc_checkout_payment_recovery_pending()
         )
     {         
       $paypal = new PayPalPaymentV2('paypalexpress');
@@ -100,7 +102,8 @@
                 height: '.$paypal->get_config('PAYPAL_BUTTON_HEIGHT').'
               },
               createOrder: function(data, actions) {              
-                var formdata = '.((basename($PHP_SELF) == FILENAME_PRODUCT_INFO) ? '$("#cart_quantity").serializeArray()' : "''").'; 
+                var formdata = '.((basename($PHP_SELF) == FILENAME_PRODUCT_INFO) ? '$("#cart_quantity").serializeArray()' : '[]').';
+                formdata.push({name: "paypal_ajax_token", value: "'.paypal_create_order_ajax_token().'"}); 
 
                 return $.ajax({
                   type: "POST",
@@ -142,7 +145,8 @@
                 height: '.$paypal->get_config('PAYPAL_BUTTON_HEIGHT').'
               },
               createOrder: function(data, actions) {              
-                var formdata = '.((basename($PHP_SELF) == FILENAME_PRODUCT_INFO) ? '$("#cart_quantity").serializeArray()' : "''").'; 
+                var formdata = '.((basename($PHP_SELF) == FILENAME_PRODUCT_INFO) ? '$("#cart_quantity").serializeArray()' : '[]').';
+                formdata.push({name: "paypal_ajax_token", value: "'.paypal_create_order_ajax_token().'"}); 
 
                 return $.ajax({
                   type: "POST",
@@ -179,7 +183,8 @@
                 height: '.$paypal->get_config('PAYPAL_BUTTON_HEIGHT').'
               },
               createOrder: function(data, actions) {              
-                var formdata = \'\'; 
+                var formdata = [];
+                formdata.push({name: "paypal_ajax_token", value: "'.paypal_create_order_ajax_token().'"}); 
 
                 return $.ajax({
                   type: "POST",
@@ -216,7 +221,8 @@
                 height: '.$paypal->get_config('PAYPAL_BUTTON_HEIGHT').'
               },
               createOrder: function(data, actions) {              
-                var formdata = \'\'; 
+                var formdata = [];
+                formdata.push({name: "paypal_ajax_token", value: "'.paypal_create_order_ajax_token().'"}); 
 
                 return $.ajax({
                   type: "POST",
