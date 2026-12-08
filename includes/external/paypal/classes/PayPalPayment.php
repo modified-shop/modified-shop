@@ -674,14 +674,19 @@ class PayPalPayment extends PayPalPaymentBase {
         }
       }
       
+      $execute_error = null;
       try {
         // Execute the payment
         $payment->execute($execution, $apiContext);
         
       } catch (Exception $ex) {
         $this->LoggingManager->log('DEBUG', 'Execute', array('exception' => $ex));  
+        $execute_error = $ex;
+      }
 
-        $payment = $this->check_failed_execute($ex, $apiContext);
+      // an answer without the executed payment, e.g. an empty one, leaves the payment as it was read before
+      if ($execute_error !== null || $payment->getState() != 'approved') {
+        $payment = $this->check_failed_execute($execute_error, $apiContext);
         if ($payment === null) {
           $this->remove_order($insert_id);
           unset($_SESSION['paypal']);
@@ -743,7 +748,16 @@ class PayPalPayment extends PayPalPaymentBase {
     $check_query = xtc_db_query("SELECT * 
                                    FROM ".TABLE_PAYPAL_PAYMENT."
                                   WHERE payment_id = '".xtc_db_input($_SESSION['paypal']['paymentId'])."'");
-    if (xtc_db_num_rows($check_query) > 0) {
+    // a confirmed payment whose reference could not be saved is noted in the history of its order
+    $noted_query = xtc_db_query("SELECT orders_status_history_id
+                                   FROM ".TABLE_ORDERS_STATUS_HISTORY."
+                                  WHERE orders_id = '".(int)$insert_id."'
+                                    AND comments IN ('".xtc_db_input('Payment ID: '.$_SESSION['paypal']['paymentId'].self::MISSING_REFERENCE_NOTE)."',
+                                                     '".xtc_db_input('Payment ID: '.$_SESSION['paypal']['paymentId'].self::UNCLEAR_PAYMENT_NOTE)."')");
+    if (xtc_db_num_rows($check_query) > 0
+        || ($noted_query !== false && xtc_db_num_rows($noted_query) > 0)
+        )
+    {
         $status_id = $this->order_status_tmp;
         if ($status_id < 0) {
           $check_query = xtc_db_query("SELECT orders_status
@@ -923,14 +937,19 @@ class PayPalPayment extends PayPalPaymentBase {
     $execution = new PaymentExecution();
     $execution->setPayerId($_SESSION['paypal']['PayerID']);
 
+    $execute_error = null;
     try {
       // Execute the payment
       $payment->execute($execution, $apiContext);      
 
     } catch (Exception $ex) {
       $this->LoggingManager->log('DEBUG', 'Execute', array('exception' => $ex));
+      $execute_error = $ex;
+    }
 
-      $payment = $this->check_failed_execute($ex, $apiContext);
+    // an answer without the executed payment, e.g. an empty one, leaves the payment as it was read before
+    if ($execute_error !== null || $payment->getState() != 'approved') {
+      $payment = $this->check_failed_execute($execute_error, $apiContext);
       if ($payment === null) {
         $this->remove_order($insert_id);
         unset($_SESSION['paypal']);
@@ -978,9 +997,9 @@ class PayPalPayment extends PayPalPaymentBase {
   }
     
   
-  // PayPal decides after a failed execute: the executed payment, or null when PayPal did not execute it
+  // PayPal decides after a failed or unreadable execute: the executed payment, or null when PayPal did not execute it
   function check_failed_execute($exception, $apiContext) {
-    // a 4xx answer proves that PayPal refused the request, a timeout or a 5xx answer does not;
+    // a 4xx answer with an error name proves that PayPal refused the request, a timeout, a 5xx or an empty answer does not;
     // PAYMENT_ALREADY_DONE answers the repeat of a request PayPal has processed, only the payment itself can disprove that
     $refused = false;
     if ($exception instanceof \PayPal\Exception\PayPalConnectionException
@@ -989,7 +1008,12 @@ class PayPalPayment extends PayPalPaymentBase {
         )
     {
       $error = json_decode((string)$exception->getData(), true);
-      $refused = (!is_array($error) || !isset($error['name']) || $error['name'] !== 'PAYMENT_ALREADY_DONE');
+      $refused = (is_array($error)
+                  && isset($error['name'])
+                  && is_string($error['name'])
+                  && $error['name'] != ''
+                  && $error['name'] !== 'PAYMENT_ALREADY_DONE'
+                  );
     }
 
     $payment = $this->read_payment($apiContext);

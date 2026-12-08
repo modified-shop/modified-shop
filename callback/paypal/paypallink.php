@@ -76,16 +76,21 @@ if (isset($_GET['oID'])
         $redirect = $paypal->payment_redirect(false, true, true);
         xtc_redirect($redirect);
       } else {
+        // the cart page shows the notice without the account setting of the module and keeps the session with its cart
+        if ($payment_started && !$payment_done) {
+          $messageStack->add_session('shopping_cart', TEXT_PAYPAL_PAYMENT_UNCONFIRMED_ERROR);
+          xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, '', 'SSL'));
+        }
         if (isset($_SESSION['customer_id'])) {
           if ($payment_started) {
-            $messageStack->add_session('paypallink', (($payment_done) ? TEXT_PAYPAL_ERROR_ALREADY_PAID : TEXT_PAYPAL_PAYMENT_UNCONFIRMED_ERROR));          
+            $messageStack->add_session('paypallink', TEXT_PAYPAL_ERROR_ALREADY_PAID);          
           } else {
             $messageStack->add_session('paypallink', MODULE_PAYMENT_PAYPALLINK_TEXT_ERROR_MESSAGE);
           }
           xtc_redirect(xtc_href_link(FILENAME_ACCOUNT_HISTORY_INFO, 'order_id='.(int)$_GET['oID'], 'SSL'));
         } else {
           if ($payment_started) {
-            $messageStack->add_session('logoff', (($payment_done) ? TEXT_PAYPAL_ERROR_ALREADY_PAID : TEXT_PAYPAL_PAYMENT_UNCONFIRMED_ERROR));          
+            $messageStack->add_session('logoff', TEXT_PAYPAL_ERROR_ALREADY_PAID);          
           } else {
             $messageStack->add_session('logoff', MODULE_PAYMENT_PAYPALLINK_TEXT_ERROR_MESSAGE);
           }

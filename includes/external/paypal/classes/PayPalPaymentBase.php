@@ -1252,7 +1252,11 @@ class PayPalPaymentBase extends PayPalCommon {
                                    FROM ".TABLE_PAYPAL_PAYMENT."
                                   WHERE orders_id = '".(int)$orders_id."'");
   
-    if (xtc_db_num_rows($check_query) < 1) {
+    // the REST V1 class also knows a payment that is only noted in the order history
+    if (xtc_db_num_rows($check_query) < 1
+        && (!method_exists($this, 'has_payment_started') || $this->has_payment_started($orders_id) === false)
+        )
+    {
       require_once (DIR_WS_CLASSES . 'order.php');
       $order = new order($orders_id);
       $hash = $this->get_paypal_link_token($orders_id, $order->customer['email_address']);
