@@ -2403,8 +2403,13 @@ function OrderUpdate ()
   if ((isset($_POST['order_id'])) && (isset($_POST['status'])))
   {
     // Per Post übergebene Variablen
-    $oID = (int)$_POST['order_id'];
-    $status = (int)$_POST['status'];
+    $oID = cao_post_id('order_id');
+    $status = cao_post_id('status');
+    if ($oID <= 0 || $status === false || $status < 0)
+    {
+      print_xml_status (99, $_POST['action'], 'PARAMETER ERROR', '', '', '');
+      return;
+    }
     $comments = xtc_db_prepare_input($_POST['comments']);
 
     //Status überprüfen
