@@ -188,14 +188,28 @@
       }
 
       // the zone holds one rate per class: with several rows of a class the update or the removal
-      // reaches only one of them, the others stay in force
+      // reaches only one of them, and an assignment of the country makes all of them count
       $several_query = xtc_db_query("SELECT tax_class_id
                                        FROM ".TABLE_TAX_RATES."
                                       WHERE tax_zone_id = ".(int)$geo_zones_array[$iso_code_2]."
-                                        AND tax_class_id IN (".$classes_list.")
                                    GROUP BY tax_class_id
                                      HAVING COUNT(*) > 1");
       if ($several_query === false || xtc_db_num_rows($several_query) > 0) {
+        $success = false;
+        continue;
+      }
+
+      // rows of the zone that reach one address twice, a country wide row and a region row or two rows
+      // of one region, would add up every rate written here
+      $twice_query = xtc_db_query("SELECT z2gz.association_id
+                                     FROM ".TABLE_ZONES_TO_GEO_ZONES." z2gz
+                                     JOIN ".TABLE_ZONES_TO_GEO_ZONES." other
+                                          ON other.zone_country_id = z2gz.zone_country_id
+                                         AND other.geo_zone_id = z2gz.geo_zone_id
+                                         AND other.association_id <> z2gz.association_id
+                                         AND (z2gz.zone_id = 0 OR other.zone_id = 0 OR z2gz.zone_id = other.zone_id)
+                                    WHERE z2gz.geo_zone_id = ".(int)$geo_zones_array[$iso_code_2]);
+      if ($twice_query === false || xtc_db_num_rows($twice_query) > 0) {
         $success = false;
         continue;
       }
