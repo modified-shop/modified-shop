@@ -227,16 +227,11 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
     xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, '', 'SSL'));
   }
 } elseif ($checkout_nonce != '') {
+  // a stop is recorded in the checkout state of the order, without the state columns there is none to tell
   $check_query = xtc_db_query("SELECT o.orders_id,
                                       o.orders_status,
                                       o.orders_date_finished,
-                                      (SELECT COUNT(*)
-                                         FROM ".TABLE_ORDERS_PRODUCTS." op
-                                        WHERE op.orders_id = o.orders_id) AS orders_products,
-                                      (SELECT COUNT(*)
-                                         FROM ".TABLE_ORDERS_STATUS_HISTORY." osh
-                                        WHERE osh.orders_id = o.orders_id
-                                          AND osh.orders_status_id = '0') AS orders_stopped
+                                      ".((xtc_order_state_available() === true) ? "o.orders_checkout_state" : "'".ORDER_CHECKOUT_STATE_NONE."' AS orders_checkout_state")."
                                  FROM ".TABLE_ORDERS." o
                                 WHERE o.customers_id = '".(int)$_SESSION['customer_id']."'
                                   AND o.orders_ident_key = '".xtc_db_input($checkout_nonce)."'");
@@ -262,9 +257,9 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
     session_abort();
 
     if (!xtc_not_null($check['orders_date_finished'])) {
-      // a stopped attempt keeps its key, has no items and its stop noted at status 0, a new one starts on the payment
-      // page; a running order may stand at status 0 without items as well (PAYONE) until its bookings follow
-      if ($check['orders_status'] == '0' && $check['orders_products'] == '0' && $check['orders_stopped'] > 0) {
+      // only the recorded stop ends an attempt, a new one starts on the payment page; status, items and history of a
+      // running order can look like a stopped one until its bookings follow
+      if ((int)$check['orders_checkout_state'] === (int)ORDER_CHECKOUT_STATE_REVERTED) {
         xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=not_completed', 'SSL'));
       }
       xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=running', 'SSL'));
@@ -477,8 +472,10 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
                    WHERE orders_id = '".(int)$insert_id."'
                      AND customers_id = '".$customer_id."'
                      ".(($checkout_nonce != '') ? "AND orders_ident_key = '".xtc_db_input($checkout_nonce)."'" : ''), 'db_link', $stop_info);
-    // the payment module may have started the payment at its provider already, the note tells the shop
     if (is_array($stop_info) && $stop_info['success'] === true && $stop_info['affected_rows'] == 1) {
+      // the stop is recorded apart from any text, before the note that needs the language file
+      xtc_set_order_state($insert_id, array('checkout' => ORDER_CHECKOUT_STATE_CREATED), array('checkout' => ORDER_CHECKOUT_STATE_REVERTED), 'checkout', 'order lock');
+      // the payment module may have started the payment at its provider already, the note tells the shop
       $sql_data_array = array(
         'orders_id' => $insert_id,
         'orders_status_id' => 0,
