@@ -17,6 +17,7 @@
    --------------------------------------------------------------*/
 
 require ('includes/application_top.php');
+require_once(DIR_FS_INC.'filter_external_html.inc.php');
 require_once (DIR_FS_INC.'xtc_validate_vatid_status.inc.php');
 require_once (DIR_FS_INC.'xtc_get_geo_zone_code.inc.php');
 require_once (DIR_FS_INC.'xtc_encrypt_password.inc.php');
@@ -28,6 +29,11 @@ require_once (DIR_FS_CATALOG.DIR_WS_CLASSES.'modified_api.php');
 
 modified_api::reset();
 $response = modified_api::request('modified/start/'.$_SESSION['language_code']);
+
+$start_content = '';
+if (is_array($response) && isset($response['content'])) {
+  $start_content = filter_external_html($response['content'], 'UTF-8', false, '.admincol_right');
+}
 
 $currencies = new currencies();
 
@@ -162,7 +168,7 @@ require (DIR_WS_INCLUDES.'head.php');
       <td class="boxCenter" style="border:0;background:#fff;">
         <div class="admin_container cf">
  
-          <div class="<?php echo ((is_array($response) && isset($response['content'])) ? 'admincol_left' : 'admincol_full'); ?>">
+          <div class="<?php echo (($start_content != '') ? 'admincol_left' : 'admincol_full'); ?>">
             <div class="csstabs">
 
               <?php
@@ -192,7 +198,7 @@ require (DIR_WS_INCLUDES.'head.php');
                         ?>
                     <tr class="content_row">
                       <td><a href="<?php echo xtc_href_link(FILENAME_WHOS_ONLINE, 'info='.$whos_online['session_id']); ?>"><?php echo gmdate('H:i:s', $time_online); ?></a></td>
-                      <td><a href="<?php echo xtc_href_link(FILENAME_WHOS_ONLINE, 'info='.$whos_online['session_id']); ?>"><?php echo $whos_online['full_name']; ?></a></td>
+                      <td><a href="<?php echo xtc_href_link(FILENAME_WHOS_ONLINE, 'info='.$whos_online['session_id']); ?>"><?php echo encode_htmlspecialchars($whos_online['full_name']); ?></a></td>
                       <td><a href="<?php echo xtc_href_link(FILENAME_WHOS_ONLINE, 'info='.$whos_online['session_id']); ?>"><?php echo date('H:i:s', $whos_online['time_last_click']); ?></a></td>
                       <td><a href="<?php echo xtc_href_link(FILENAME_WHOS_ONLINE, 'info='.$whos_online['session_id']); ?>"><strong><?php echo TABLE_CELL_USERS_ONLINE_INFO; ?></strong></a></td>
                     </tr>
@@ -223,7 +229,7 @@ require (DIR_WS_INCLUDES.'head.php');
                       <tr class="content_row">
                         <td><?php echo $last_orders['orders_id']; ?></td>
                         <td><?php echo $last_orders['date_purchased']; ?></td>
-                        <td><?php echo $last_orders['customers_name']; ?></td>
+                        <td><?php echo encode_htmlspecialchars($last_orders['customers_name']); ?></td>
                         <td><a href="<?php echo xtc_href_link(FILENAME_ORDERS, 'page=1&oID='.$last_orders['orders_id'].'&action=edit'); ?>"><strong><?php echo TABLE_CELL_NEW_CUSTOMERS_EDIT; ?></strong></a></td>
                         <td><a href="<?php echo xtc_href_link(FILENAME_ORDERS, 'page=1&oID='.$last_orders['orders_id'].'&action=delete'); ?>"><strong><?php echo TABLE_CELL_NEW_CUSTOMERS_DELETE; ?></strong></a></td>
                       </tr>
@@ -255,8 +261,8 @@ require (DIR_WS_INCLUDES.'head.php');
                     while($last_customers = xtc_db_fetch_array($last_customers_query)) {
                       ?>
                       <tr class="content_row">
-                        <td><?php echo $last_customers['customers_lastname']; ?></td>
-                        <td><?php echo $last_customers['customers_firstname']; ?></td>
+                        <td><?php echo encode_htmlspecialchars($last_customers['customers_lastname']); ?></td>
+                        <td><?php echo encode_htmlspecialchars($last_customers['customers_firstname']); ?></td>
                         <td><?php echo $last_customers['customers_date_added']; ?></td>
                         <td><a href="<?php echo xtc_href_link(FILENAME_CUSTOMERS, 'page=1&cID='.$last_customers['customers_id'].'&action=edit'); ?>"><strong><?php echo TABLE_CELL_NEW_CUSTOMERS_EDIT; ?></strong></a></td>
                         <td><a href="<?php echo xtc_href_link(FILENAME_ORDERS, 'cID='.$last_customers['customers_id']); ?>"><strong><?php echo TABLE_CELL_NEW_CUSTOMERS_ORDERS; ?></strong></a></td>
@@ -382,16 +388,22 @@ require (DIR_WS_INCLUDES.'head.php');
                   if (xtc_db_num_rows($news_query) > 0) {
                     $i = 0;
                     while ($news = xtc_db_fetch_array($news_query)) {
+                      $news['news_text'] = (string)$news['news_text'];
                       $pagebreak = strpos($news['news_text'], '<tt class="bbc_tt"></tt>');
-                      $news['news_text'] = str_replace('src="http://', 'src="https://', $news['news_text']);
+                      if ($pagebreak !== false) {
+                        $news['news_text'] = substr($news['news_text'], 0, $pagebreak);
+                      }
+                      $news_link = filter_external_url((string)$news['news_link'], array('http', 'https'), true);
                       ?>
                       <div class="blog_title">
-                        <div class="blog_header"><?php echo $news['news_title']; ?></div>
-                        <div class="blog_date"><?php echo date('d.m.Y', $news['news_date']); ?></div>                                      
+                        <div class="blog_header"><?php echo filter_external_text($news['news_title'], $_SESSION['language_charset'], false); ?></div>
+                        <div class="blog_date"><?php echo date('d.m.Y', (int)$news['news_date']); ?></div>                                      
                       </div>                          
                       <div class="blogentry" style="display:none;">
-                        <div class="blog_desc"><?php echo (($pagebreak !== false) ? substr($news['news_text'], 0, $pagebreak) : $news['news_text']); ?></div>
-                        <div class="blog_read_more"><a target="_blank" href="<?php echo $news['news_link']; ?>">weiterlesen &raquo;</a></div>
+                        <div class="blog_desc" style="overflow:hidden;"><?php echo filter_external_html((string)$news['news_text'], $_SESSION['language_charset']); ?></div>
+                        <?php if ($news_link != '') { ?>
+                        <div class="blog_read_more"><a target="_blank" rel="noopener noreferrer" href="<?php echo filter_external_text($news_link); ?>">weiterlesen &raquo;</a></div>
+                        <?php } ?>
                       </div>
                       <?php
                       $i ++;
@@ -412,8 +424,9 @@ require (DIR_WS_INCLUDES.'head.php');
           </div>
           
           <?php 
-            if (is_array($response) && isset($response['content'])) {
-              echo '<div class="admincol_right">'.$response['content'].'</div>';
+            if ($start_content != '') {
+              // the delivered style rules only apply inside this box, the inner box keeps the content from widening or leaving it
+              echo '<div class="admincol_right"><div style="width:0;min-width:100%;position:relative;overflow:hidden;">'.$start_content.'</div></div>';
             }
           ?>
                     

@@ -158,7 +158,8 @@ class paypalacdc extends PayPalPaymentV2 {
 
         paypal.HostedFields.render({
           createOrder: function () {
-            var formdata = $('#checkout_confirmation').serializeArray(); 
+            var formdata = $('#checkout_confirmation').serializeArray();
+            formdata.push({name: 'paypal_ajax_token', value: '".paypal_create_order_ajax_token()."'});
             return $.ajax({
               type: 'POST',
               url: '".$order_url."',
@@ -286,17 +287,55 @@ class paypalacdc extends PayPalPaymentV2 {
   }
   
   
-	function payment_action() {
+  function payment_action() {
     global $insert_id;
 
-    $result = $this->FinishOrder($insert_id);
-    if ($result->status == 'COMPLETED' && $result->transaction_status == 'COMPLETED') {
+    if ($this->FinishOrder($insert_id) !== false) {
       xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PROCESS, '', 'SSL'));
     }
+  }
 
-    // cancel pp order
-    $this->remove_order($_SESSION['tmp_oID']);
-    xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
+
+  // Check card fields and vault cards immediately before requesting payment.
+  protected function capture_allowed($OrderID) {
+    $order = $this->GetOrder($OrderID, 'fields=payment_source');
+    if (!isset($order->id, $order->payment_source->card) || $order->id !== $OrderID) {
+      return false;
+    }
+
+    $card = $order->payment_source->card;
+    $extended_cards = ($this->get_config('MODULE_PAYMENT_PAYPALACDC_EXTEND_CARDS') == '1');
+    if (!isset($card->authentication_result)) {
+      return $extended_cards;
+    }
+    $authentication = $card->authentication_result;
+    if (!isset($authentication->liability_shift, $authentication->three_d_secure->enrollment_status)) {
+      return false;
+    }
+    $three_d_secure = $authentication->three_d_secure;
+    if ($authentication->liability_shift === 'POSSIBLE'
+        && $three_d_secure->enrollment_status === 'Y'
+        && isset($three_d_secure->authentication_status)
+        && in_array($three_d_secure->authentication_status, array('Y', 'A'), true)
+        )
+    {
+      return true;
+    }
+
+    return $extended_cards && $authentication->liability_shift === 'NO'
+           && in_array($three_d_secure->enrollment_status, array('N', 'U', 'B'), true);
+  }
+
+
+  // A checkout returning to its existing order skips payment_action().
+  function before_send_order() {
+    global $insert_id;
+
+    if (isset($_SESSION['paypal']['OrderID'])) {
+      $this->FinishOrder($insert_id);
+    }
+
+    return false;
   }
 
 

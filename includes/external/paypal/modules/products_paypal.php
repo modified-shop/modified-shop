@@ -60,7 +60,18 @@ if (isset($_GET['pID']) && $_GET['pID'] != '') {
       <?php
         $show_error = 0;
         if (isset($_SESSION['pp_error']) && $_SESSION['pp_error'] != '') {
-          echo '<div id="pp_error"><p class="message">'.$_SESSION['pp_error'].'</p></div>';
+          $paypal_error = $_SESSION['pp_error'];
+          if (is_array($paypal_error)) {
+            $paypal_error = implode('<br/>', array_map(function ($message) {
+              return mb_encode_numericentity(htmlspecialchars((string)($message), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0), 'UTF-8'), array(0x80, 0x10FFFF, 0, 0x1FFFFF), 'UTF-8');
+            }, $paypal_error));
+          } else {
+            if ((!defined('TEXT_PAYPAL_ERROR_AMOUNT') || $paypal_error !== TEXT_PAYPAL_ERROR_AMOUNT)
+                && (!defined('TEXT_PAYPAL_ERROR_CANCEL') || $paypal_error !== TEXT_PAYPAL_ERROR_CANCEL)) {
+              $paypal_error = mb_encode_numericentity(htmlspecialchars((string)($paypal_error), ENT_QUOTES | (defined('ENT_SUBSTITUTE') ? ENT_SUBSTITUTE : 0), 'UTF-8'), array(0x80, 0x10FFFF, 0, 0x1FFFFF), 'UTF-8');
+            }
+          }
+          echo '<div id="pp_error"><p class="message">'.$paypal_error.'</p></div>';
           unset($_SESSION['pp_error']);
           $show_error = 1;
         } 

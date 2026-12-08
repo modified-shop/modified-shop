@@ -126,6 +126,16 @@ $post = $_POST;
 define ('_VALID_XTC',false);
 
 require('../includes/application_top_export.php');
+require_once(dirname(__FILE__).'/cao_xtc_compat.php');
+$cao_previous_language = (int)$LangID;
+$cao_language = cao_find_language($LangID, $Lang_folder);
+if (is_array($cao_language)) {
+  $LangID = (int)$cao_language['languages_id'];
+  if (defined('DIR_WS_LANGUAGES') && is_file(DIR_WS_LANGUAGES.$cao_language['directory'].'/admin/'.$cao_language['directory'].'.php')) {
+    $Lang_folder = $cao_language['directory'];
+  }
+}
+
 
 define('SET_TIME_LIMIT',1);   // use set_time_limit(0);
 define('CHARSET', (defined('DB_SERVER_CHARSET') && strpos(DB_SERVER_CHARSET, 'utf8') !== false) ? 'utf-8' : 'iso-8859-15'); // iso-8859-1 or utf-8
@@ -148,26 +158,41 @@ $debug_login = (defined('CAO_DEBUG_LOGIN') && CAO_DEBUG_LOGIN == 'true' ? true :
 
 // Kundengruppen ID für Neukunden (default "neue Kunden einstellungen in XTC")
 define('STANDARD_GROUP',DEFAULT_CUSTOMERS_STATUS_ID);
+require_once(DIR_FS_DOCUMENT_ROOT.(defined('DIR_ADMIN') ? DIR_ADMIN : 'admin/').'includes/upload_types.php');
 
-include(DIR_FS_DOCUMENT_ROOT.(defined('DIR_ADMIN') ? DIR_ADMIN : 'admin/').'includes/classes/'.IMAGE_MANIPULATOR);
+require_once (DIR_FS_INC.'get_image_manipulator_file.inc.php');
+include(DIR_FS_DOCUMENT_ROOT.(defined('DIR_ADMIN') ? DIR_ADMIN : 'admin/').'includes/classes/'.get_image_manipulator_file(defined('IMAGE_MANIPULATOR') ? IMAGE_MANIPULATOR : ''));
 
+if ($LangID !== $cao_previous_language) {
+  foreach ($_POST as $key => $value) {
+    if (is_array($value) && isset($value[$cao_previous_language]) && !isset($value[$LangID])) {
+      $_POST[$key][$LangID] = $value[$cao_previous_language];
+    }
+  }
+}
+$cao_method = isset($_SERVER['REQUEST_METHOD']) ? $_SERVER['REQUEST_METHOD'] : '';
+if ($cao_method !== 'POST' && $cao_method !== 'GET') {
+  exit;
+}
+$cao_request = ($cao_method === 'POST') ? $_POST : $_GET;
+$cao_action = (isset($cao_request['action']) && is_string($cao_request['action'])) ? $cao_request['action'] : '';
 $user = $password = '';
-if (isset($_POST['user']) && isset($_POST['password'])) {
-   $user = $_POST['user'];
-   $password = $_POST['password'];
-} elseif (isset($_GET['user']) && isset($_GET['password'])) {
-   $user = $_GET['user'];
-   $password = $_GET['password'];
+if (isset($_POST['user'], $_POST['password'])) {
+  $user = $_POST['user'];
+  $password = $_POST['password'];
+} elseif (isset($_GET['user'], $_GET['password'])) {
+  $user = $_GET['user'];
+  $password = $_GET['password'];
 }
 
-if ($user == '' || $password == '') {
+if (!is_string($user) || !is_string($password) || $user === '' || $password === '') {
 ?>
 <html><head><title></title></head><body>
 <h3><a href="http://www.cao-faktura.de">CAO-Faktura - modified eCommerce Shopsoftware Anbindung</a></h3>
 <h4>Mehr dazu im <a href="http://www.cao-faktura.de/index.php?option=com_forum&Itemid=44">Forum</a></h4>
 <h4>Version <?php echo $version_nr; ?> Stand : <?php echo $version_datum; ?></h4>
 <br><br>
-Aufruf des Scriptes mit <br><b><?php echo $PHP_SELF; ?>?user=<font color="red">ADMIN-EMAIL</font>&password=<font color="red">ADMIN-PASSWORD-ALS-MD5</font>
+Aufruf des Scriptes mit <br><b><?php echo encode_htmlspecialchars($PHP_SELF, ENT_QUOTES); ?>?user=<font color="red">CAO-EMAIL</font>&password=<font color="red">CAO-PASSWORT-ALS-MD5</font>
 </b>
 </body></html>
 <?php
@@ -179,35 +204,29 @@ Aufruf des Scriptes mit <br><b><?php echo $PHP_SELF; ?>?user=<font color="red">A
   
   // security  1.check if admin user with this mailadress exits, and got access to xml-export
   //           2.check if pasword = true
-  if (column_exists ('admin_access','xml_export')==false) {
-     xtc_db_query('ALTER TABLE admin_access ADD xml_export INT(1)  DEFAULT "0";');
-     xtc_db_query('UPDATE admin_access SET xml_export= 1 WHERE customers_id=\'1\';');
-  }
  
-  if (!defined('MODULE_CAO_FAKTURA_STATUS') || MODULE_CAO_FAKTURA_STATUS == 'false') {
+
+  if (!defined('MODULE_CAO_FAKTURA_STATUS') || MODULE_CAO_FAKTURA_STATUS !== 'true'
+      || !defined('MODULE_CAO_FAKTURA_EMAIL') || MODULE_CAO_FAKTURA_EMAIL === ''
+      || !defined('MODULE_CAO_FAKTURA_PASSWORD') || MODULE_CAO_FAKTURA_PASSWORD === ''
+      || !cao_equals(MODULE_CAO_FAKTURA_EMAIL, $user)) {
     if (!$debug_login) exit;
-    SendXMLHeader ();
-    print_xml_status (105, $_POST['action'], 'WRONG LOGIN', '', '', '');	 
-    exit; 
-  } else {
-    if ($user != MODULE_CAO_FAKTURA_EMAIL) {
-      if (!$debug_login) exit;
-      SendXMLHeader ();
-      print_xml_status (105, $_POST['action'], 'WRONG LOGIN', '', '', '');	  	
-      exit;
-    }
-    if ($password != MODULE_CAO_FAKTURA_PASSWORD) {
-      if (!$debug_login) exit;
-      SendXMLHeader ();
-      print_xml_status (108, $_POST['action'], 'WRONG PASSWORD', '', '', '');	  	
-      exit;
-    }
+    SendXMLHeader();
+    print_xml_status(105, $cao_action, 'WRONG LOGIN', '', '', '');
+    exit;
   }
+  if (!cao_equals(MODULE_CAO_FAKTURA_PASSWORD, $password)) {
+    if (!$debug_login) exit;
+    SendXMLHeader();
+    print_xml_status(108, $cao_action, 'WRONG PASSWORD', '', '', '');
+    exit;
+  }
+  LogRequest($user, $cao_method, $cao_action);
 }
 
 
 if ($_SERVER['REQUEST_METHOD'] == 'GET') {
-  switch ($_GET['action']) 
+  switch ($cao_action) 
   {
      case 'version':        // Ausgabe Scriptversion
        SendXMLHeader ();
@@ -260,7 +279,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'GET') {
    } // End Case  
    
 } elseif ($_SERVER['REQUEST_METHOD'] == 'POST') {
-    switch ($_POST['action']) 
+    switch ($cao_action) 
     {
       case 'manufacturers_image_upload':
         SendXMLHeader ();

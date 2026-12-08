@@ -272,95 +272,113 @@ class paypalpui extends PayPalPaymentV2 {
       }
     }
 
-    $result = $this->CreateOrder($payment_source, true);
-
-    if (is_array($result)) {
-      $disable = false;
-      if (isset($result['details'])
-          && is_array($result['details'])
-          && isset($result['details'][0])
-          )
-      {
-        if (!in_array($result['details'][0]['issue'], array('PAYMENT_SOURCE_INFO_CANNOT_BE_VERIFIED', 'BILLING_ADDRESS_INVALID', 'SHIPPING_ADDRESS_INVALID'))) {
-          $disable = true;
-        }
-        $messageStack->add_session('paypalerror', (defined('MODULE_PAYMENT_PAYPALPUI_'.$result['details'][0]['issue']) ? constant('MODULE_PAYMENT_PAYPALPUI_'.$result['details'][0]['issue']) : MODULE_PAYMENT_PAYPALPUI_TEXT_ERROR_MESSAGE));
-      }
-    } else {
-      $_SESSION['paypal']['OrderID'] = $result;
+    $previous_payment = isset($_SESSION['paypal']['OrderID']) ? $_SESSION['paypal']['OrderID'] : '';
+    if (!$this->paypal_checkout_available($_SESSION['tmp_oID'], $previous_payment)) {
+      $this->stop_paypal_checkout($_SESSION['tmp_oID'], $previous_payment);
+    }
+    if ($previous_payment !== '') {
+      $this->stop_paypal_checkout($_SESSION['tmp_oID'], $previous_payment);
     }
 
-    if ($_SESSION['paypal']['OrderID'] == '') {
-      if ($disable === true) {
-        $_SESSION['paypal_payment_forbidden'][] = $this->code;
+    $orders_id = $_SESSION['tmp_oID'];
+    $reference = 'PayPal-Request-Id: '.$this->get_order_request_id().', Invoice ID: '.$this->get_pui_invoice_id();
+    $retry_refusal = array();
+    $result = $this->CreateOrder($payment_source, true, $retry_refusal);
+
+    if ($result === null) {
+      if (isset($retry_refusal['details'][0]['issue'])
+          && in_array($retry_refusal['details'][0]['issue'], array('PAYMENT_SOURCE_INFO_CANNOT_BE_VERIFIED', 'PAYMENT_SOURCE_DECLINED_BY_PROCESSOR', 'PAYMENT_SOURCE_CANNOT_BE_USED'), true)
+          && defined('MODULE_PAYMENT_PAYPALPUI_'.$retry_refusal['details'][0]['issue'])
+          )
+      {
+        $issue = $retry_refusal['details'][0]['issue'];
+        if ($issue == 'PAYMENT_SOURCE_INFO_CANNOT_BE_VERIFIED') {
+          $messageStack->add_session('global', MODULE_PAYMENT_PAYPALPUI_PAYMENT_UNCONFIRMED_RETRY_ANSWER);
+        }
+        $messageStack->add_session('global', constant('MODULE_PAYMENT_PAYPALPUI_'.$issue));
       }
-      $this->remove_order($_SESSION['tmp_oID']);
+
+      $_SESSION['paypal_payment_forbidden'][] = $this->code;
+      $this->keep_unconfirmed_order('', $orders_id, $reference.' - order creation not confirmed, please check this order in PayPal', MODULE_PAYMENT_PAYPALPUI_PAYMENT_UNCONFIRMED, true);
+    }
+
+    if (is_array($result)) {
+      if (isset($result['details'][0]['issue']) && is_string($result['details'][0]['issue'])) {
+        $issue = $result['details'][0]['issue'];
+        if (!in_array($issue, array('PAYMENT_SOURCE_INFO_CANNOT_BE_VERIFIED', 'BILLING_ADDRESS_INVALID', 'SHIPPING_ADDRESS_INVALID'), true)) {
+          $_SESSION['paypal_payment_forbidden'][] = $this->code;
+        }
+        $messageStack->add_session('paypalerror', (defined('MODULE_PAYMENT_PAYPALPUI_'.$issue) ? constant('MODULE_PAYMENT_PAYPALPUI_'.$issue) : MODULE_PAYMENT_PAYPALPUI_TEXT_ERROR_MESSAGE));
+      }
+      $this->remove_order($orders_id);
       xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
     }
 
+    $_SESSION['paypal']['OrderID'] = $result;
     $wait = 0;
     for ($i = 0; $i <= 10; $i ++) {
       $wait += $i * 0.5;
-      sleep($wait);
+      sleep((int)$wait);
 
-      $PayPalOrder = $this->GetOrder($_SESSION['paypal']['OrderID']);
-      if ($PayPalOrder->status == 'COMPLETED' || $PayPalOrder->status == 'PENDING_APPROVAL') {
+      $PayPalOrder = $this->GetOrder($result);
+      if (!isset($PayPalOrder->id, $PayPalOrder->status) || $PayPalOrder->id !== $result) {
+        continue;
+      }
 
-        if ($PayPalOrder->status == 'COMPLETED') {
-          $this->FinishOrderPui($_SESSION['tmp_oID'], $PayPalOrder);
-        }
-
+      if (in_array($PayPalOrder->status, array('COMPLETED', 'PENDING_APPROVAL'), true)) {
+        $_SESSION['paypal_payment_forbidden'][] = $this->code;
         xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PROCESS, '', 'SSL'));
-      } elseif (in_array($PayPalOrder->status, array('DENIED', 'REVERSED'))) {
-        break;
+      }
+
+      if (in_array($PayPalOrder->status, array('DENIED', 'REVERSED', 'VOIDED'), true)) {
+        $_SESSION['paypal_payment_forbidden'][] = $this->code;
+        $this->remove_order($orders_id);
+        xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
       }
     }
 
-    // cancel pp order
     $_SESSION['paypal_payment_forbidden'][] = $this->code;
-    $this->remove_order($_SESSION['tmp_oID']);
-    xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
+    $this->keep_unconfirmed_order($result, $orders_id, 'Order ID: '.$result.', '.$reference.' - payment not confirmed, please check this order in PayPal', MODULE_PAYMENT_PAYPALPUI_PAYMENT_UNCONFIRMED, true);
   }
 
 
-  function before_send_order() {    
-    $_SESSION['paypal']['send'] = 1;
-    return true;
+  function before_send_order() {
+    global $insert_id;
+
+    $OrderID = isset($_SESSION['paypal']['OrderID']) ? $_SESSION['paypal']['OrderID'] : '';
+    $PayPalOrder = ($OrderID !== '') ? $this->GetOrder($OrderID) : null;
+    if (!isset($PayPalOrder->id, $PayPalOrder->status)
+        || $PayPalOrder->id !== $OrderID
+        || !in_array($PayPalOrder->status, array('COMPLETED', 'PENDING_APPROVAL'), true)
+        )
+    {
+      $this->stop_paypal_checkout($insert_id, $OrderID);
+    }
+
+    $send = true;
+    $data = array(
+      'orders_id' => $insert_id,
+      'payment_id' => $OrderID,
+      'payer_id' => isset($PayPalOrder->payer->payer_id) ? $PayPalOrder->payer->payer_id : '',
+      'transaction_id' => isset($PayPalOrder->purchase_units[0]->payments->captures[0]->id)
+                          ? $PayPalOrder->purchase_units[0]->payments->captures[0]->id : '',
+      'send_order' => $send ? 1 : 0,
+    );
+    if (!$this->save_paypal_mapping($data)
+        || ($PayPalOrder->status === 'COMPLETED' && $this->FinishOrderPui($insert_id, $PayPalOrder) === false)
+        )
+    {
+      $this->stop_paypal_checkout($insert_id, $OrderID);
+    }
+
+    $status_id = ($PayPalOrder->status === 'COMPLETED') ? $this->order_status_success : $this->order_status_pending;
+    $this->update_order('Order ID: '.$OrderID, $status_id, $insert_id);
+
+    return $send;
   }
 
 
   function after_process() {
-    global $insert_id;
-
-    $PayPalOrder = $this->GetOrder($_SESSION['paypal']['OrderID']);
-
-    $transaction_id = '';
-    $status_id = $this->order_status_pending;
-    
-    if (is_object($PayPalOrder)) {
-      if ($PayPalOrder->status == 'COMPLETED') {
-        $status_id = $this->order_status_success;
-      }
-
-      if (isset($PayPalOrder->purchase_units[0]->payments)) {
-        $transaction_id = $PayPalOrder->purchase_units[0]->payments->captures[0]->id;
-      }
-
-      if (isset($PayPalOrder->payer->payer_id)) {
-        $_SESSION['paypal']['PayerID'] = $PayPalOrder->payer->payer_id;
-      }
-    }
-    
-    $sql_data_array = array(
-      'orders_id' => $insert_id,
-      'payment_id' => $_SESSION['paypal']['OrderID'],
-      'payer_id' => $_SESSION['paypal']['PayerID'],
-      'transaction_id' => $transaction_id,
-      'send_order' => $_SESSION['paypal']['send'],
-    );
-    xtc_db_perform(TABLE_PAYPAL_PAYMENT, $sql_data_array);
-
-    $this->update_order('Order ID: '.$_SESSION['paypal']['OrderID'], $status_id, $insert_id);
     unset($_SESSION['paypal']);
     unset($_SESSION['paypal_payment_forbidden']);
   }

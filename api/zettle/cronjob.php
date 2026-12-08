@@ -31,12 +31,22 @@
       && MODULE_CATEGORIES_ZETTLE_CATEGORIES_STATUS == 'true'
       )
   {
+    // the URL is public: one run at a time and one start in a minute
+    require_once(DIR_FS_INC.'xtc_batch_start.inc.php');
+    if (xtc_batch_start('MODULE_CATEGORIES_ZETTLE_CATEGORIES_CRON_START', 60) !== true) {
+      die();
+    }
+
     $lng = new language(MODULE_CATEGORIES_ZETTLE_CATEGORIES_LANGUAGE);
     $language_id = $lng->language['languages_id'];
     
     $PayPalZettle = new PayPalZettle();
-    
-    
+    // every writing request of this run asks first whether the run still holds its lock
+    $PayPalZettle->write_guard = function () {
+      return xtc_batch_running('MODULE_CATEGORIES_ZETTLE_CATEGORIES_CRON_START');
+    };
+
+
     // import
     $products_query = xtc_db_query("SELECT *
                                       FROM ".TABLE_PAYPAL_ZETTLE_TO_PRODUCTS." pz2p
@@ -62,19 +72,31 @@
         
         $data = $PayPalZettle->get_product_scheme($products, true);
         
-        $where = '';
-        if ($products['stock'] != 1) {
-          $where = ",bulk = 0";
+        // Upload only rows reserved by this run and left unchanged since the read.
+        $where = $products['stock'] != 1 ? ', bulk = 0' : '';
+        $reserve = xtc_db_query("UPDATE ".TABLE_PAYPAL_ZETTLE_TO_PRODUCTS."
+                                  SET products_uuid = '".xtc_db_input($data['uuid'])."'".$where."
+                                WHERE zettle_id = '".(int)$products['zettle_id']."'
+                                  AND products_uuid = ''
+                                  AND bulk > 0", 'db_link', $result);
+        if ($reserve === false || !is_array($result) || $result['success'] !== true) {
+          die();
         }
-        xtc_db_query("UPDATE ".TABLE_PAYPAL_ZETTLE_TO_PRODUCTS."
-                         SET products_uuid = '".xtc_db_input($data['uuid'])."'
-                             ".$where ."
-                       WHERE zettle_id = '".(int)$products['zettle_id']."'");
-  
+        if ($result['affected_rows'] != 1) {
+          continue;
+        }
+
         $products_array['products'][] = $data;
       }
       
+      if (!count($products_array['products'])
+          || xtc_batch_running('MODULE_CATEGORIES_ZETTLE_CATEGORIES_CRON_START') !== true) {
+        die();
+      }
       $response = $PayPalZettle->setImport($products_array);
+      if (!is_array($response) || empty($response['uuid']) || !is_string($response['uuid'])) {
+        die();
+      }
       
       $sql_data_array = array(
         'import_uuid' => $response['uuid']
@@ -113,6 +135,9 @@
                                      LIMIT 50");
     if (xtc_db_num_rows($products_query) > 0) {
       while ($products = xtc_db_fetch_array($products_query)) {
+        if (xtc_batch_running('MODULE_CATEGORIES_ZETTLE_CATEGORIES_CRON_START') !== true) {
+          die();
+        }
         $response = $PayPalZettle->deleteProduct($products['products_uuid']);
         if ($products['products_uuid'] == '' 
             || ($response['status'] > 200 && $response['status'] < 300)
@@ -147,6 +172,9 @@
         $products['products_price'] = $xtPrice->xtcGetPrice($products['products_id'], false, 1, $products['products_tax_class_id'], $products['products_price']);
         $products['products_price'] *= 100;
         
+        if (xtc_batch_running('MODULE_CATEGORIES_ZETTLE_CATEGORIES_CRON_START') !== true) {
+          die();
+        }
         $PayPalZettle->updateProduct($products_uuid, $products);
         
         if ($products['stock'] == 1) {
@@ -155,6 +183,9 @@
           $PayPalZettle->deleteInventory($products_uuid);
         }
   
+        if (xtc_batch_running('MODULE_CATEGORIES_ZETTLE_CATEGORIES_CRON_START') !== true) {
+          die();
+        }
         xtc_db_query("UPDATE ".TABLE_PAYPAL_ZETTLE_TO_PRODUCTS."
                          SET bulk = 0
                        WHERE zettle_id = '".(int)$products['zettle_id']."'");

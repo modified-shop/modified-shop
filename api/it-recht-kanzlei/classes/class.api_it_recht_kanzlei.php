@@ -142,6 +142,7 @@ class api_it_recht_kanzlei {
       }
       if (!isset($xml->rechtstext_pdf_filenamebase_suggestion) 
           || $xml->rechtstext_pdf_filenamebase_suggestion == ''
+          || preg_match('/[\/\\\\\x00-\x1F\x7F]|^\./', (string)$xml->rechtstext_pdf_filenamebase_suggestion)
           )
       {
         $this->return_error('19');

@@ -316,6 +316,10 @@ class PayPalAdmin extends PayPalPayment {
 
     try {
       $WebhookList = $webhook->create($apiContext);
+      $webhook_id = $WebhookList->getId();
+      if (is_string($webhook_id) && $webhook_id !== '') {
+        $this->save_webhook_id($webhook_id);
+      }
     } catch (Exception $ex) {
       $this->LoggingManager->log('DEBUG', 'Webhook', array('exception' => $ex));
     }    
@@ -468,7 +472,9 @@ class PayPalAdmin extends PayPalPayment {
 
     if ($valid === true) {      
       try {
-        $WebhookList->delete($apiContext);
+        if ($WebhookList->delete($apiContext) === true) {
+          $this->delete_webhook_id($WebhookList->getId());
+        }
       } catch (Exception $ex) {
         $this->LoggingManager->log('DEBUG', 'Webhook', array('exception' => $ex));
       }

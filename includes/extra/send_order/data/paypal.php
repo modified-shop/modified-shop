@@ -80,7 +80,8 @@ if (is_object($order) && in_array($order->info['payment_method'], $paypal_paymen
   
 }
 
-if (isset($_SESSION['paypal_express_new_customer']) 
+if (!isset($paypal_webhook_mail_customer_only)
+    && isset($_SESSION['paypal_express_new_customer']) 
     && $_SESSION['paypal_express_new_customer'] == 'true'
     && !isset($send_by_admin)
     && is_object($order)
@@ -88,10 +89,10 @@ if (isset($_SESSION['paypal_express_new_customer'])
 {
   require_once (DIR_FS_INC.'xtc_random_charcode.inc.php');
   
-  $vlcode = xtc_random_charcode(32);
+  $vlcode = bin2hex(random_bytes(16));
   $link = xtc_href_link(FILENAME_PASSWORD_DOUBLE_OPT, 'action=verified&customers_id='.$order->customer['ID'].'&key='.$vlcode, 'SSL', false);
 
-  $sql_data_array = array('password_request_key' => $vlcode);
+  $sql_data_array = array('password_request_key' => hash('sha256', $vlcode));
   xtc_db_perform(TABLE_CUSTOMERS, $sql_data_array, 'update', "customers_id = '" . $order->customer['ID'] . "'");
   
   $smarty->assign('NEW_PASSWORD', $link);
