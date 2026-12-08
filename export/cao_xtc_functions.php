@@ -2405,11 +2405,16 @@ function OrderUpdate ()
     // Per Post übergebene Variablen
     $oID = cao_post_id('order_id');
     $status = cao_post_id('status');
-    // cao_post_id() trims NUL bytes, and the status columns are signed INT: the range is checked on the digits,
-    // the cast of a longer number would already be clamped or 0
-    $status_digits = (is_string($_POST['status']) ? ltrim(trim($_POST['status']), '0') : '');
-    if ($oID <= 0 || $status === false || $status < 0
-        || strlen($status_digits) > 10 || (strlen($status_digits) == 10 && strcmp($status_digits, '2147483647') > 0)
+    // cao_post_id() trims NUL bytes, and the order and status columns are signed INT: the range is checked on the
+    // posted digits without sign and leading zeros, the cast of a longer number would already be clamped or 0
+    $out_of_range = false;
+    foreach (array('order_id', 'status') as $key) {
+      $digits = ((isset($_POST[$key]) && is_string($_POST[$key])) ? ltrim(trim($_POST[$key]), '-0') : '');
+      if (strlen($digits) > 10 || (strlen($digits) == 10 && strcmp($digits, '2147483647') > 0)) {
+        $out_of_range = true;
+      }
+    }
+    if ($oID <= 0 || $status === false || $status < 0 || $out_of_range
         || strpos($_POST['order_id'], "\0") !== false || strpos($_POST['status'], "\0") !== false)
     {
       print_xml_status (99, $_POST['action'], 'PARAMETER ERROR', '', '', '');
