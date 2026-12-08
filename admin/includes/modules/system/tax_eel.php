@@ -129,7 +129,12 @@ class tax_eel {
       $check_query = xtc_db_query("SELECT tax_class_id
                                      FROM ".TABLE_TAX_CLASS."
                                     WHERE tax_class_id = ".$tax_class_id);
-      if ($check_query === false || xtc_db_num_rows($check_query) == 0) {
+      if ($check_query === false) {
+        $messageStack->add_session(MODULE_TAX_EEL_ERROR_API);
+
+        return false;
+      }
+      if (xtc_db_num_rows($check_query) == 0) {
         $messageStack->add_session(MODULE_TAX_EEL_ERROR_CLASS);
 
         return false;
