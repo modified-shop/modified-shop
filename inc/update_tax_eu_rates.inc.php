@@ -265,7 +265,8 @@
 
       // a zone without countries taxes nobody yet: a rate of a class the answer does not name may be left
       // from a run whose removal failed, and the first assignment would make it count unconfirmed.
-      // a row left from a deleted country or region does not count, the zone is then treated as not in effect
+      // a row left from a deleted country or region does not count, the zone is then treated as not in effect;
+      // a deleted region still taxes a saved address that refers to it, the checkout reads its zone id from the address
       $unconfirmed_query = xtc_db_query("SELECT tr.tax_rates_id
                                            FROM ".TABLE_TAX_RATES." tr
                                           WHERE tr.tax_zone_id = ".(int)$geo_zones_array[$iso_code_2]."
@@ -281,6 +282,11 @@
                                                                                 WHERE z.zone_id = z2gz.zone_id
                                                                                   AND z.zone_country_id = z2gz.zone_country_id
                                                                               )
+                                                                    OR EXISTS (SELECT 1
+                                                                                 FROM ".TABLE_ADDRESS_BOOK." ab
+                                                                                WHERE ab.entry_zone_id = z2gz.zone_id
+                                                                                  AND ab.entry_country_id = z2gz.zone_country_id
+                                                                              )
                                                                    )
                                                            )");
       if ($unconfirmed_query === false || xtc_db_num_rows($unconfirmed_query) > 0) {
@@ -290,7 +296,12 @@
 
       foreach ($country_data['countries'] as $zone_country_id) {
         $check_query = xtc_db_query("SELECT z2gz.zone_id,
-                                            z.zone_id AS region_id
+                                            z.zone_id AS region_id,
+                                            (SELECT 1
+                                               FROM ".TABLE_ADDRESS_BOOK." ab
+                                              WHERE ab.entry_zone_id = z2gz.zone_id
+                                                AND ab.entry_country_id = z2gz.zone_country_id
+                                              LIMIT 1) AS address_ref
                                        FROM ".TABLE_ZONES_TO_GEO_ZONES." z2gz
                                   LEFT JOIN ".TABLE_ZONES." z
                                             ON z.zone_id = z2gz.zone_id
@@ -303,10 +314,10 @@
         }
 
         if (xtc_db_num_rows($check_query) > 0) {
-          // rows of deleted regions only tax no address that can be chosen, the update does not decide for them
+          // rows of deleted regions tax only the saved addresses that still refer to them, without one the update does not decide for them
           $assigned = false;
           while ($check = xtc_db_fetch_array($check_query)) {
-            if ((int)$check['zone_id'] == 0 || $check['region_id'] !== null) {
+            if ((int)$check['zone_id'] == 0 || $check['region_id'] !== null || $check['address_ref'] !== null) {
               $assigned = true;
             }
           }
@@ -385,7 +396,7 @@
             continue;
           }
 
-          // rows of deleted regions only tax no address that can be chosen, moved alone they would not tax the country either
+          // rows of deleted regions tax only the saved addresses that still refer to them, without one they would not tax the country either
           $live_query = xtc_db_query("SELECT mv.association_id
                                         FROM ".TABLE_ZONES_TO_GEO_ZONES." mv
                                    LEFT JOIN ".TABLE_ZONES." z
@@ -393,7 +404,14 @@
                                             AND z.zone_country_id = mv.zone_country_id
                                        WHERE mv.zone_country_id = ".(int)$zone_country_id."
                                          AND mv.geo_zone_id = ".$source_zone_id."
-                                         AND (mv.zone_id = 0 OR z.zone_id IS NOT NULL)");
+                                         AND (mv.zone_id = 0
+                                              OR z.zone_id IS NOT NULL
+                                              OR EXISTS (SELECT 1
+                                                           FROM ".TABLE_ADDRESS_BOOK." ab
+                                                          WHERE ab.entry_zone_id = mv.zone_id
+                                                            AND ab.entry_country_id = mv.zone_country_id
+                                                        )
+                                             )");
           if ($live_query === false || xtc_db_num_rows($live_query) < 1) {
             $success = false;
             continue;
