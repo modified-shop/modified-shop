@@ -15,7 +15,7 @@ define('PROJECT_MAJOR_VERSION', '3');
 define('PROJECT_MINOR_VERSION', '3.1');
 define('PROJECT_REVISION', '16825'); // ToDo before release!
 define('PROJECT_SERVICEPACK_VERSION', ''); // currently not in use since new version numbers
-define('PROJECT_RELEASE_DATE', '2026-12-07'); // ToDo before release!
+define('PROJECT_RELEASE_DATE', '2026-12-08'); // ToDo before release!
 define('MINIMUM_DB_VERSION', '200'); // currently not in use
 
 // Define the project version
