@@ -707,6 +707,13 @@ class PayPalPayment extends PayPalPaymentBase {
         'payment_id' => $_SESSION['paypal']['paymentId'],
         'payer_id' => $_SESSION['paypal']['PayerID'],
       );
+      // the sale of the execute answer stays when the read below fails, the webhook does not add it later
+      if ($this->transaction_type == 'sale') {
+        $executed = $this->get_orders_status($payment);
+        if (is_array($executed) && $executed['transaction_id'] != '') {
+          $sql_data_array['transaction_id'] = $executed['transaction_id'];
+        }
+      }
       if (xtc_db_perform(TABLE_PAYPAL_PAYMENT, $sql_data_array) === false) {
         // PayPal confirmed the payment, so the order goes on; the history keeps the reference for the merchant and the payment link
         $this->add_order_history('Payment ID: '.$_SESSION['paypal']['paymentId'].self::MISSING_REFERENCE_NOTE, $insert_id);
@@ -748,20 +755,29 @@ class PayPalPayment extends PayPalPaymentBase {
     $check_query = xtc_db_query("SELECT * 
                                    FROM ".TABLE_PAYPAL_PAYMENT."
                                   WHERE payment_id = '".xtc_db_input($_SESSION['paypal']['paymentId'])."'");
-    // a confirmed payment whose reference could not be saved is noted in the history of its order
-    $noted_query = xtc_db_query("SELECT orders_status_history_id
-                                   FROM ".TABLE_ORDERS_STATUS_HISTORY."
-                                  WHERE orders_id = '".(int)$insert_id."'
-                                    AND comments IN ('".xtc_db_input('Payment ID: '.$_SESSION['paypal']['paymentId'].self::MISSING_REFERENCE_NOTE)."',
-                                                     '".xtc_db_input('Payment ID: '.$_SESSION['paypal']['paymentId'].self::UNCLEAR_PAYMENT_NOTE)."')");
+    // a confirmed payment whose reference could not be saved is noted in the history of its order;
+    // the order comment of the customer goes to the same history, a note with its text is not one of the module
+    $noted_query = xtc_db_query("SELECT osh.comments AS note,
+                                        o.comments AS order_comment
+                                   FROM ".TABLE_ORDERS_STATUS_HISTORY." osh
+                                   JOIN ".TABLE_ORDERS." o
+                                        ON o.orders_id = osh.orders_id
+                                  WHERE osh.orders_id = '".(int)$insert_id."'
+                                    AND osh.comments IN ('".xtc_db_input('Payment ID: '.$_SESSION['paypal']['paymentId'].self::MISSING_REFERENCE_NOTE)."',
+                                                         '".xtc_db_input('Payment ID: '.$_SESSION['paypal']['paymentId'].self::UNCLEAR_PAYMENT_NOTE)."')");
+    $payment_noted = ($check_query !== false && xtc_db_num_rows($check_query) > 0);
+    if ($noted_query !== false) {
+      while ($noted = xtc_db_fetch_array($noted_query)) {
+        if ((string)$noted['note'] !== (string)$noted['order_comment']) {
+          $payment_noted = true;
+        }
+      }
+    }
     // without the answer of the check the payment may be executed already, a PATCH would fail and remove the order
-    if ($check_query === false || $noted_query === false) {
+    if ($payment_noted === false && ($check_query === false || $noted_query === false)) {
       $this->keep_unclear_payment($_SESSION['paypal']['paymentId']);
     }
-    if (xtc_db_num_rows($check_query) > 0
-        || xtc_db_num_rows($noted_query) > 0
-        )
-    {
+    if ($payment_noted === true) {
         $status_id = $this->order_status_tmp;
         if ($status_id < 0) {
           $check_query = xtc_db_query("SELECT orders_status
@@ -975,6 +991,13 @@ class PayPalPayment extends PayPalPaymentBase {
       'payment_id' => $_SESSION['paypal']['paymentId'],
       'payer_id' => $_SESSION['paypal']['PayerID'],
     );
+    // the sale of the execute answer stays when the read below fails, the webhook does not add it later
+    if ($this->transaction_type == 'sale') {
+      $executed = $this->get_orders_status($payment);
+      if (is_array($executed) && $executed['transaction_id'] != '') {
+        $sql_data_array['transaction_id'] = $executed['transaction_id'];
+      }
+    }
     if (xtc_db_perform(TABLE_PAYPAL_PAYMENT, $sql_data_array) === false) {
       // PayPal confirmed the payment, so the order goes on; the history keeps the reference for the merchant and the payment link
       $this->add_order_history('Payment ID: '.$_SESSION['paypal']['paymentId'].self::MISSING_REFERENCE_NOTE, $insert_id);
@@ -1106,7 +1129,8 @@ class PayPalPayment extends PayPalPaymentBase {
       $check_query = xtc_db_query("SELECT paypal_id
                                      FROM ".TABLE_PAYPAL_PAYMENT."
                                     WHERE payment_id = '".xtc_db_input($payment_id)."'");
-      if ($check_query !== false && xtc_db_num_rows($check_query) < 1) {
+      // payment_id is unique, so a failed read only costs a refused INSERT when the row exists
+      if ($check_query === false || xtc_db_num_rows($check_query) < 1) {
         $sql_data_array = array(
           'orders_id' => (int)$insert_id,
           'payment_id' => $payment_id,
@@ -1150,8 +1174,15 @@ class PayPalPayment extends PayPalPaymentBase {
       if (is_object($order_total_modules)) {
         $order_total_modules->clear_posts();
       }
+      unset($_SESSION['paypal']);
+    } else {
+      // the session may hold the PayPal data of another checkout, only the payment of the link goes
+      unset($_SESSION['paypal']['paymentId']);
+      unset($_SESSION['paypal']['PayerID']);
+      if (empty($_SESSION['paypal'])) {
+        unset($_SESSION['paypal']);
+      }
     }
-    unset($_SESSION['paypal']);
     $this->unset_tmp_order($insert_id);
 
     // the notice goes in the link, so the shopping cart shows it also when the return came without the session cookie
@@ -1436,6 +1467,7 @@ class PayPalPayment extends PayPalPaymentBase {
       'intent' => $payment->getIntent(),
       'state' => $payment->getState(),
       'address' => $customer_data['plain'],
+      'total' => 0,
       'transactions' => array(),
     );
 
