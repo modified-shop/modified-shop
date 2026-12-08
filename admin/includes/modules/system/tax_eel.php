@@ -124,6 +124,16 @@ class tax_eel {
       }
     } else {
       $tax_class_id = (int)MODULE_TAX_EEL_TAX_CLASS_ID;
+
+      // tax_classes.php does not check the use of a class, a deleted one must not receive rates
+      $check_query = xtc_db_query("SELECT tax_class_id
+                                     FROM ".TABLE_TAX_CLASS."
+                                    WHERE tax_class_id = ".$tax_class_id);
+      if ($check_query === false || xtc_db_num_rows($check_query) == 0) {
+        $messageStack->add_session(MODULE_TAX_EEL_ERROR_CLASS);
+
+        return false;
+      }
     }
 
     $geo_zone_ids_array = array();
