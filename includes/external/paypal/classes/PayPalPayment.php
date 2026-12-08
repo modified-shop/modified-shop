@@ -649,6 +649,12 @@ class PayPalPayment extends PayPalPaymentBase {
       } catch (Exception $ex) {
         $this->LoggingManager->log('DEBUG', 'Payment', array('exception' => $ex));
       }
+
+      // a read for another payment or without id is used neither for the address nor for the execute call, which goes to this payment
+      if ($payment->getId() !== $_SESSION['paypal']['paymentId']) {
+        $payment = new Payment();
+        $payment->setId($_SESSION['paypal']['paymentId']);
+      }
     
       // payer
       $_SESSION['paypal']['PayerID'] = $_GET['PayerID'];
@@ -665,8 +671,12 @@ class PayPalPayment extends PayPalPaymentBase {
         // customer details    
         $sql_data_array = $this->get_customer_data($payment);
     
-        // a read without a shipping address, e.g. an empty answer, leaves the address of the order
-        if (count($sql_data_array) > 0) {
+        // a read without a shipping address, e.g. an empty answer or an empty address, leaves the address of the order
+        if (isset($sql_data_array['plain'])
+            && is_string($sql_data_array['plain']['street_address']) && trim($sql_data_array['plain']['street_address']) != ''
+            && (int)$sql_data_array['plain']['country_id'] > 0
+            )
+        {
           $sql_data_array['delivery']['delivery_country'] = $sql_data_array['delivery']['delivery_country']['title'];
           unset($sql_data_array['delivery']['delivery_country_id']);
           unset($sql_data_array['delivery']['delivery_zone_id']);
@@ -677,8 +687,6 @@ class PayPalPayment extends PayPalPaymentBase {
       
       $execute_error = null;
       $execute_unreadable = false;
-      // the execute call goes to the payment of this checkout, also when the read after the PATCH returned another id or none
-      $payment->setId($_SESSION['paypal']['paymentId']);
       // the SDK refuses a payment without its id before it sends the request, PayPal has not answered then
       $execute_sent = ((is_string($payment->getId())) ? (trim($payment->getId()) != '') : ($payment->getId() !== null));
       try {
@@ -985,8 +993,11 @@ class PayPalPayment extends PayPalPaymentBase {
 
     $execute_error = null;
     $execute_unreadable = false;
-    // the execute call goes to the payment of this checkout, also when the read after the PATCH returned another id or none
-    $payment->setId($_SESSION['paypal']['paymentId']);
+    // a read for another payment or without id is not used, the execute call goes to this payment
+    if ($payment->getId() !== $_SESSION['paypal']['paymentId']) {
+      $payment = new Payment();
+      $payment->setId($_SESSION['paypal']['paymentId']);
+    }
     // the SDK refuses a payment without its id before it sends the request, PayPal has not answered then
     $execute_sent = ((is_string($payment->getId())) ? (trim($payment->getId()) != '') : ($payment->getId() !== null));
     try {
@@ -1130,6 +1141,12 @@ class PayPalPayment extends PayPalPaymentBase {
     }
 
     return $payment;
+  }
+
+
+  // PayPal gives a transaction id in letters, digits, hyphens and underscores, any other value is no id the shop can use
+  function is_transaction_id($id) {
+    return (is_string($id) && preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]*$/D', $id) === 1);
   }
 
 
@@ -1373,7 +1390,7 @@ class PayPalPayment extends PayPalPaymentBase {
         if ($relatedResource->__isset('authorization')) {
           $resource = $relatedResource->getAuthorization($relatedResource);
         }
-        if (is_object($resource) && is_string($resource->getId()) && trim($resource->getId()) != '') {
+        if (is_object($resource) && $this->is_transaction_id($resource->getId())) {
           break;
         }
         $resource = null;
@@ -1606,7 +1623,7 @@ class PayPalPayment extends PayPalPaymentBase {
           $resource = $relatedResource->getRefund($relatedResource);
         }
         // the read needs a text id, the SDK keeps the JSON type of the field
-        if (!is_object($resource) || !is_string($resource->getId()) || $resource->getId() == '') {
+        if (!is_object($resource) || !$this->is_transaction_id($resource->getId())) {
           continue;
         }
 
