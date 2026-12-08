@@ -47,4 +47,5 @@ define('TEXT_REDEEM_COUPON_SUBJECT', 'Gift Voucher Purchase');
 define('TEXT_INFO_DELETE_INTRO', 'Delete this Gift Voucher?');
 define('TEXT_INFO_REDEEM_INTRO', 'Redeem this Gift Voucher?');
 define('ERROR_GV_QUEUE_RELEASE_FAILED', 'The balance for this gift voucher could not be credited. The gift voucher stays in the queue.');
+define('ERROR_GV_QUEUE_RELEASE_INCOMPLETE', 'The release of this gift voucher was not booked completely. The gift voucher is already marked as released. Please check the balance of the customer.');
 ?>

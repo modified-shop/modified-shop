@@ -60,6 +60,10 @@
                                   FROM " . TABLE_COUPON_GV_QUEUE . " 
                                  WHERE unique_id='".(int)$_GET['gid']."'
                                    AND release_flag = 'N'");
+      if ($gv_query === false) {
+        $messageStack->add_session(ERROR_GV_QUEUE_RELEASE_FAILED, 'error');
+        xtc_redirect(xtc_href_link('gv_queue.php', xtc_get_all_get_params(array('action', 'gid'))));
+      }
       if (xtc_db_num_rows($gv_query) > 0) {
         $gv = xtc_db_fetch_array($gv_query);
                 
@@ -68,6 +72,7 @@
         // the joined update needs the balance row; adding nothing changes no balance
         require_once(DIR_FS_INC . 'xtc_gv_account_credit.inc.php');
         $released = false;
+        $message = ERROR_GV_QUEUE_RELEASE_FAILED;
         if (xtc_gv_account_credit($gv['customer_id'], 0) === true) {
           // one statement releases the entry and credits it, so an interrupted request leaves both unchanged; only the
           // request that switches the flag releases it, a second click or administrator finds it released
@@ -79,9 +84,19 @@
                          WHERE q.unique_id = '" . (int)$gv['unique_id'] . "'
                            AND q.release_flag = 'N'", 'db_link', $query_info);
           $released = (is_array($query_info) && $query_info['success'] === true);
+          if ($released !== true) {
+            // MyISAM keeps what a failed statement wrote before the error, a released entry may lack its credit
+            $flag_query = xtc_db_query("SELECT release_flag
+                                          FROM " . TABLE_COUPON_GV_QUEUE . "
+                                         WHERE unique_id = '" . (int)$gv['unique_id'] . "'");
+            $flag = (($flag_query !== false) ? xtc_db_fetch_array($flag_query) : false);
+            if (!is_array($flag) || $flag['release_flag'] != 'N') {
+              $message = ERROR_GV_QUEUE_RELEASE_INCOMPLETE;
+            }
+          }
         }
         if ($released !== true) {
-          $messageStack->add_session(ERROR_GV_QUEUE_RELEASE_FAILED, 'error');
+          $messageStack->add_session($message, 'error');
           xtc_redirect(xtc_href_link('gv_queue.php', xtc_get_all_get_params(array('action', 'gid'))));
         }
         if ($query_info['affected_rows'] < 1) {

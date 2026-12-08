@@ -47,4 +47,5 @@ define('TEXT_REDEEM_COUPON_SUBJECT', 'Gutschein kaufen');
 define('TEXT_INFO_DELETE_INTRO', 'Soll der Gutschein gel&ouml;scht werden?');
 define('TEXT_INFO_REDEEM_INTRO', 'Soll der Gutschein eingel&ouml;st werden?');
 define('ERROR_GV_QUEUE_RELEASE_FAILED', 'Das Guthaben f&uuml;r diesen Gutschein konnte nicht gebucht werden. Der Gutschein bleibt in der Warteschlange.');
+define('ERROR_GV_QUEUE_RELEASE_INCOMPLETE', 'Die Freigabe dieses Gutscheins wurde nicht vollst&auml;ndig gebucht. Der Gutschein ist bereits als freigegeben markiert. Bitte pr&uuml;fen Sie das Guthaben des Kunden.');
 ?>
