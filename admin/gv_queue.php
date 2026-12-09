@@ -94,17 +94,13 @@
         $smarty->assign('FIRSTNAME', $mail['customers_firstname']);
         $smarty->assign('LASTNAME', $mail['customers_lastname']);
 
-        // Smarty 3 and 4 throw on a missing or broken template, Smarty 2 returns nothing
-        try {
-          $html_mail = $smarty->fetch(CURRENT_TEMPLATE . '/admin/mail/'.$_SESSION['language'].'/gift_accepted.html');
-        } catch (Throwable $e) {
-          $html_mail = '';
-        }
-        try {
-          $txt_mail = $smarty->fetch(CURRENT_TEMPLATE . '/admin/mail/'.$_SESSION['language'].'/gift_accepted.txt');
-        } catch (Throwable $e) {
-          $txt_mail = '';
-        }
+        require_once(DIR_FS_INC . 'xtc_template_render.inc.php');
+        $html_mail = (string)xtc_template_render(function () use ($smarty) {
+          return $smarty->fetch(CURRENT_TEMPLATE . '/admin/mail/'.$_SESSION['language'].'/gift_accepted.html');
+        });
+        $txt_mail = (string)xtc_template_render(function () use ($smarty) {
+          return $smarty->fetch(CURRENT_TEMPLATE . '/admin/mail/'.$_SESSION['language'].'/gift_accepted.txt');
+        });
 
         // create subject
         $order_subject = str_replace('{$nr}', $gv['order_id'], EMAIL_BILLING_SUBJECT_ORDER);
@@ -126,14 +122,14 @@
                            $txt_mail);
 
         // the text is the body or the alternative of every mail, the html body counts only for html mails; the mail
-        // function renders the signature and the withdrawal of the template too, so it prepares the mail once without sending
-        try {
-          $mail_ready = (($txt_mail != '' && (EMAIL_USE_HTML != 'true' || $html_mail != ''))
-                         && call_user_func_array('xtc_php_mail', array_merge($mail_args, array(5, null, true))) === true);
-        } catch (Throwable $e) {
-          $mail_ready = false;
+        // function adds the signature and the withdrawal of the template, the send after the credit uses this result
+        $mail_prepared = false;
+        if ($txt_mail != '' && (EMAIL_USE_HTML != 'true' || $html_mail != '')) {
+          $mail_prepared = xtc_template_render(function () use ($mail_args) {
+            return call_user_func_array('xtc_php_mail', array_merge($mail_args, array(5, null, true)));
+          });
         }
-        if ($mail_ready !== true) {
+        if (!is_array($mail_prepared)) {
           $messageStack->add_session(ERROR_GV_QUEUE_RELEASE_MAIL, 'error');
           xtc_redirect(xtc_href_link('gv_queue.php', xtc_get_all_get_params(array('action', 'gid'))));
         }
@@ -171,7 +167,7 @@
           xtc_redirect(xtc_href_link('gv_queue.php', xtc_get_all_get_params(array('action', 'gid'))));
         }
 
-        call_user_func_array('xtc_php_mail', $mail_args);
+        call_user_func_array('xtc_php_mail', array_merge($mail_args, array(5, null, $mail_prepared)));
       }
       xtc_redirect(xtc_href_link('gv_queue.php', xtc_get_all_get_params(array('action', 'gid'))));
       break;
