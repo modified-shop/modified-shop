@@ -236,6 +236,10 @@
         if ($checksum_missing === true) {
           $error = true;
           $messageStack->add('update', ERROR_CHECKSUM_VERSION);
+          if (isset($_SESSION['offline']) && $_SESSION['offline'] == 2) {
+            // only the regular end of the update switches the shop on again
+            $messageStack->add('update', sprintf(ERROR_CHECKSUM_VERSION_OFFLINE, xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), 'uaction=update', $request_type)));
+          }
         } else {
           $checksum_array = get_integrity();
         }

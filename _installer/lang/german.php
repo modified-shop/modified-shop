@@ -156,6 +156,7 @@
   define('TEXT_BACKUP_DIFF', 'Backup Diff');
   define('TEXT_BACKUP_DIFF_UNZIP', 'Hinweis: Sollte sich das ZIP-Archiv unter Windows nicht mit dem integrierten Entpacker &ouml;ffnen lassen, verwenden Sie bitte ein Programm wie 7-Zip.');
   define('ERROR_CHECKSUM_VERSION', 'Die Pr&uuml;fsummen der Shopversion konnten nicht vom Update-Server geladen werden. Ohne sie lassen sich ge&auml;nderte Dateien nicht erkennen und sichern. Das Update wurde abgebrochen. Bitte versuchen Sie es sp&auml;ter erneut.');
+  define('ERROR_CHECKSUM_VERSION_OFFLINE', 'Der Installer hat den Shop f&uuml;r das Update offline geschaltet. Der Shop bleibt offline, bis das Update abgeschlossen ist. <a href="%s">Pr&uuml;fung wiederholen</a>. Wenn Sie das Update verschieben oder der Shop nach dem Update noch offline ist, schalten Sie ihn im Adminbereich unter Erw. Konfiguration &gt; Shop online/offline wieder online.');
   define('ERROR_BACKUP_DIFF', 'Das Backup der ge&auml;nderten Dateien konnte nicht erstellt werden. Das Update wurde abgebrochen. Bitte pr&uuml;fen Sie die Schreibrechte des Backup-Verzeichnisses und versuchen Sie es erneut.');
   define('TEXT_BACKUP_SIZE', 'Gr&ouml;&szlig;e');
   define('TEXT_BACKUP_DATE', 'Datum');

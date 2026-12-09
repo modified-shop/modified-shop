@@ -156,6 +156,7 @@
   define('TEXT_BACKUP_DIFF', 'Backup Diff');
   define('TEXT_BACKUP_DIFF_UNZIP', 'Note: If the ZIP archive cannot be opened with the integrated Windows extraction tool, please use a program such as 7-Zip.');
   define('ERROR_CHECKSUM_VERSION', 'The checksums of the shop version could not be loaded from the update server. Without them, changed files cannot be detected and backed up. The update was stopped. Please try again later.');
+  define('ERROR_CHECKSUM_VERSION_OFFLINE', 'The installer switched the shop offline for the update. The shop stays offline until the update is completed. <a href="%s">Repeat the check</a>. If you postpone the update, or the shop is still offline after the update, switch it online again in the admin under Adv. Configuration &gt; Shop online/offline.');
   define('ERROR_BACKUP_DIFF', 'The backup of modified files could not be created. The update was stopped. Please check the write permissions for the backup directory and try again.');
   define('TEXT_BACKUP_SIZE', 'Size');
   define('TEXT_BACKUP_DATE', 'Date');
