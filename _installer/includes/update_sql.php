@@ -10,59 +10,196 @@
    Released under the GNU General Public License
    ---------------------------------------------------------------------------------------*/
 
-  if (isset($_SESSION['db_update'])) {
-    $db_update = $_SESSION['db_update'];
-  }
-
-  if ($action == 'processnow') {
-    $db_update = array();
-    unset($_SESSION['db_update']);
-    
-    $db_update['starttime'] = time();
-    $db_update['num_tables'] = ((isset($sql_data_array) && is_array($sql_data_array)) ? count($sql_data_array) : 0);
-    $db_update['ready'] = 0;
-    $db_update['step'] = 1;
-    $db_update['start'] = 0;
-    
-    if (isset($sql_data_array) && is_array($sql_data_array)) {
-      $sql_data_array = array_map('base64_encode', $sql_data_array);
-      file_put_contents(DIR_FS_INSTALLER.'update/complete.sql', json_encode($sql_data_array, JSON_PRETTY_PRINT));
+  function installer_sql_database_version() {
+    // Older versions have no date_added field and one migration temporarily empties the table.
+    $query = xtc_db_query("SELECT * FROM ".TABLE_DATABASE_VERSION." ORDER BY id DESC LIMIT 1");
+    if ($query === false) {
+      return null;
     }
-
-    $_SESSION['db_update'] = $db_update;
+    $row = xtc_db_fetch_array($query);
+    return $row ? array($row['id'], $row['version'], $row['date_added'] ?? null) : array();
   }
 
-  if ($action == 'sql_update_process'
-      && $db_update['num_tables'] > $db_update['start']
-      )
-  {
-    // update table
-    for ($j=$db_update['start']; $j<($db_update['start'] + $db_update['step']); $j++) {
-      if (isset($sql_data_array)
-          && is_array($sql_data_array)
-          )
-      {
-        $sql_array = array_slice($sql_data_array, $j, $db_update['step']);
-                  
-        foreach ($sql_array as $sql) {
-          execute_sql($sql);
-        }
+
+  function installer_sql_queue_path($plan) {
+    return DIR_FS_INSTALLER.'update/modified-sql-'.$plan.'.php';
+  }
+
+
+  function installer_discard_sql_plan($keep_pending = false) {
+    $plan = $_SESSION['installer_sql_update']['sql_plan'] ?? '';
+    if (preg_match('/^[a-f0-9]{32}$/D', $plan)) {
+      $path = installer_sql_queue_path($plan);
+      if (is_file($path) && !is_link($path)) {
+        @unlink($path);
       }
     }
+    unset($_SESSION['installer_sql_update'], $_SESSION['visited']['system_updates'], $_SESSION['visited']['updatenow']);
+    if ($keep_pending) {
+      $_SESSION['visited']['sql_update'] = 'pending';
+    } else {
+      unset($_SESSION['visited']['sql_update']);
+    }
+  }
 
-    $db_update['start'] ++;
-    $_SESSION['db_update'] = $db_update;
 
-    $sec = time() - $db_update['starttime']; 
-    $time = sprintf('%d:%02d Min.', floor($sec/60), $sec % 60);
+  function installer_prepare_sql_plan($sql_data_array) {
+    if (empty($sql_data_array)) {
+      return ERROR_SQL_UPDATE_NO_FILE;
+    }
+    if (($_SESSION['visited']['sql_update'] ?? '') === 'pending') {
+      return ERROR_SQL_UPDATE_QUEUE_READ;
+    }
 
-    $json_output = array();
-    $json_output['aufruf'] = $db_update['start'];
-    $json_output['nr'] = $db_update['start'];
-    $json_output['num_tables'] = $db_update['num_tables'];
-    $json_output['time'] = $time;
+    $version = installer_sql_database_version();
+    if (empty($version)) {
+      return ERROR_SQL_UPDATE_DATABASE_VERSION;
+    }
+    $queue = json_encode($sql_data_array, JSON_PRETTY_PRINT);
+    if ($queue === false) {
+      return ERROR_SQL_UPDATE_QUEUE_WRITE;
+    }
 
-    $json_output = json_encode($json_output);
-    echo $json_output;
-    exit();
+    try {
+      $plan = bin2hex(random_bytes(16));
+      $sql_update = array(
+        'starttime' => time(),
+        'num_tables' => count($sql_data_array),
+        'start' => 0,
+        'sql_plan' => $plan,
+        'sql_database_version' => $version,
+      );
+      $encrypted = false;
+      if (function_exists('openssl_get_cipher_methods') && function_exists('openssl_encrypt')
+          && function_exists('openssl_decrypt') && in_array('aes-256-gcm', openssl_get_cipher_methods(), true)) {
+        $key = random_bytes(32);
+        $iv = random_bytes(12);
+        $encrypted = openssl_encrypt($queue, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag, '', 16);
+      }
+    } catch (Exception $e) {
+      return ERROR_SQL_UPDATE_QUEUE_WRITE;
+    }
+
+    if ($encrypted !== false) {
+      // A PHP request returns 404. A static server can only return authenticated ciphertext.
+      $queue = '<?php http_response_code(404); exit; // '.base64_encode($iv.$tag.$encrypted);
+      $path = installer_sql_queue_path($plan);
+      if (!is_dir(dirname($path)) || !is_readable(dirname($path)) || !is_writable(dirname($path))) {
+        return ERROR_SQL_UPDATE_QUEUE_WRITE;
+      }
+      $previous_umask = umask(0077);
+      try {
+        $file = @fopen($path, 'xb');
+      } finally {
+        umask($previous_umask);
+      }
+      if ($file === false) {
+        return ERROR_SQL_UPDATE_QUEUE_WRITE;
+      }
+      $bytes = @fwrite($file, $queue);
+      $closed = @fclose($file);
+      if ($bytes !== strlen($queue) || !$closed) {
+        @unlink($path);
+        return ERROR_SQL_UPDATE_QUEUE_WRITE;
+      }
+      $sql_update['sql_key'] = $key;
+    } else {
+      // When OpenSSL is unavailable, the configured PHP session stores the queue privately.
+      $sql_update['sql_data'] = $queue;
+    }
+    $sql_update['sql_hash'] = hash('sha256', $queue);
+    $_SESSION['installer_sql_update'] = $sql_update;
+    unset($_SESSION['visited']['system_updates'], $_SESSION['visited']['updatenow']);
+    $_SESSION['visited']['sql_update'] = 'pending';
+    return null;
+  }
+
+
+  function installer_read_sql_plan($sql_update) {
+    if (isset($sql_update['sql_key'])) {
+      $path = installer_sql_queue_path($sql_update['sql_plan']);
+      $queue = (!is_link($path) && is_file($path)) ? @file_get_contents($path) : false;
+    } else {
+      $queue = $sql_update['sql_data'] ?? false;
+    }
+    if (!is_string($queue) || !hash_equals($sql_update['sql_hash'], hash('sha256', $queue))) {
+      return null;
+    }
+    if (isset($sql_update['sql_key'])) {
+      $prefix = '<?php http_response_code(404); exit; // ';
+      $data = base64_decode(substr($queue, strlen($prefix)), true);
+      if ($data === false || strlen($data) <= 28 || !function_exists('openssl_decrypt')) {
+        return null;
+      }
+      $queue = openssl_decrypt(substr($data, 28), 'aes-256-gcm', $sql_update['sql_key'], OPENSSL_RAW_DATA,
+                               substr($data, 0, 12), substr($data, 12, 16));
+    }
+    return is_string($queue) ? json_decode($queue, true) : null;
+  }
+
+
+  function installer_process_sql_plan($plan) {
+    $sql_update = $_SESSION['installer_sql_update'] ?? array();
+    if (!isset($sql_update['start'], $sql_update['num_tables'], $sql_update['sql_plan'], $sql_update['sql_hash'])
+        || !is_string($plan) || !hash_equals($sql_update['sql_plan'], $plan)) {
+      return array('error' => ERROR_SQL_UPDATE_QUEUE_READ);
+    }
+
+    if ($sql_update['start'] < $sql_update['num_tables']) {
+      $version = installer_sql_database_version();
+      if (!is_array($version)) {
+        return array('error' => ERROR_SQL_UPDATE_DATABASE_VERSION, 'retry' => true);
+      }
+      if (!isset($sql_update['sql_database_version'])) {
+        return array('error' => ERROR_SQL_UPDATE_QUEUE_READ);
+      }
+      if ($sql_update['sql_database_version'] !== $version) {
+        installer_discard_sql_plan();
+        return array('error' => ERROR_SQL_UPDATE_DATABASE_CHANGED);
+      }
+
+      $queue = installer_read_sql_plan($sql_update);
+      $entry = $queue[$sql_update['start']] ?? null;
+      if (!isset($entry['source'], $entry['sql']) || !is_string($entry['source']) || !is_string($entry['sql'])) {
+        return array('error' => ERROR_SQL_UPDATE_QUEUE_READ);
+      }
+      $sql = base64_decode($entry['sql'], true);
+      if ($sql === false) {
+        return array('error' => ERROR_SQL_UPDATE_QUEUE_READ);
+      }
+
+      $executed = execute_sql($sql);
+      if ($executed === false) {
+        $log_filename = installer_log('FAILED SQL ('.$entry['source'].'): '.$sql);
+      }
+      $updated_version = installer_sql_database_version();
+      if (!is_array($updated_version) || ($executed === false && $updated_version !== $version)) {
+        // A statement may already have changed the database. Do not retry at an uncertain position.
+        installer_discard_sql_plan(true);
+        return array('error' => ERROR_SQL_UPDATE_DATABASE_UNKNOWN);
+      }
+      // Files from 3.3.0 on stop at a failed statement. Older files expect some statements to fail.
+      if ($executed === false
+          && preg_match('/^update_([0-9]+(?:\.[0-9]+)+)_to_/', $entry['source'], $source_version)
+          && version_compare($source_version[1], '3.3.0', '>=')) {
+        return array('error' => sprintf(ERROR_SQL_UPDATE_FAILED, $log_filename), 'retry' => true);
+      }
+
+      $sql_update['sql_database_version'] = $updated_version;
+      $sql_update['start'] ++;
+      if ($sql_update['start'] == $sql_update['num_tables']) {
+        installer_discard_sql_plan();
+        unset($sql_update['sql_key'], $sql_update['sql_data']);
+        $_SESSION['visited']['sql_update'] = 'sql_update';
+      }
+      $_SESSION['installer_sql_update'] = $sql_update;
+    }
+
+    $sec = time() - $sql_update['starttime'];
+    return array(
+      'aufruf' => $sql_update['start'],
+      'nr' => $sql_update['start'],
+      'num_tables' => $sql_update['num_tables'],
+      'time' => sprintf('%d:%02d Min.', floor($sec/60), $sec % 60),
+    );
   }
