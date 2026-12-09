@@ -226,8 +226,14 @@
         
         // check integrity
         $checksum_array = get_integrity();
-        // without the checksums of the service no changed file is found and backed up
-        $checksum_missing = (count(get_checksum_version()) < 1);
+        // without the checksums of the service no changed file is found and backed up; an answer without them, e.g. an error, counts as missing
+        $checksum_missing = true;
+        foreach (get_checksum_version() as $checksum_file => $checksum_data) {
+          if (substr($checksum_file, 0, 1) == '/' && is_array($checksum_data) && isset($checksum_data['checkSum']) && is_string($checksum_data['checkSum']) && $checksum_data['checkSum'] != '') {
+            $checksum_missing = false;
+            break;
+          }
+        }
         if ($checksum_missing === true) {
           $error = true;
           $messageStack->add('update', ERROR_CHECKSUM_VERSION);
