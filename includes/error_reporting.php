@@ -237,8 +237,9 @@ function mod_error_url() {
     
     require_once(DIR_FS_CATALOG.'inc/get_session_name.inc.php');
     // also MODsid, the cookie of another shop on the parent domain carries a session id under that name
-    if (isset($params_array['MODsid'])) unset($params_array['MODsid']);
-    if (isset($params_array[get_session_name()])) unset($params_array[get_session_name()]);
+    foreach (get_session_names() as $session_name) {
+      if (isset($params_array[$session_name])) unset($params_array[$session_name]);
+    }
     if (isset($params_array['sec'])) unset($params_array['sec']);
     // the access value of reset, confirmation and download links
     if (isset($params_array['key'])) unset($params_array['key']);

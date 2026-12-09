@@ -19,8 +19,8 @@
 
     if (!is_array($exclude_array)) $exclude_array = array();
     
-    $exclude_array[] = xtc_session_name();
-    $exclude_array[] = 'MODsid';
+    require_once(DIR_FS_INC.'get_session_name.inc.php');
+    $exclude_array = array_merge($exclude_array, get_session_names());
     $exclude_array[] = 'XTCsid';
     $exclude_array[] = 'error';
     $exclude_array[] = 'checkout_error';

@@ -177,7 +177,7 @@
 
                 // last_page_url
                 // every occurrence, an older entry can carry both names, also with an encoded letter the write path removes today
-                $last_page_url = preg_replace('/(?:' . implode('|', get_session_names()) . ')=[a-z,0-9]+[&]*/i', '', strip_session_id_from_url($whos_online['last_page_url']));
+                $last_page_url = preg_replace('/(?:' . implode('|', array_map(function($name) { return preg_quote($name, '/'); }, get_session_names())) . ')=[a-z,0-9]+[&]*/i', '', strip_session_id_from_url($whos_online['last_page_url']));
                 ?>
                 <td class="dataTableContent txta-c"><?php echo gmdate('H:i:s', $time_online); ?></td>
                 <td class="dataTableContent txta-c"><?php echo $whos_online['customer_id']; ?></td>

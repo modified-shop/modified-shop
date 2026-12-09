@@ -28,7 +28,7 @@
   // The running name too, an extension can rename the session in the hook of set_session_and_cookie_parameters.php
   function get_session_names() {
     $names = array(get_session_name(), 'MODsid');
-    if (function_exists('xtc_session_name') && preg_match('/\A[a-zA-Z]+\z/', (string)xtc_session_name())) {
+    if (function_exists('xtc_session_name') && is_string(xtc_session_name()) && xtc_session_name() != '') {
       $names[] = xtc_session_name();
     }
 

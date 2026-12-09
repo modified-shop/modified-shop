@@ -733,11 +733,8 @@
       require_once(DIR_FS_INC.'get_session_name.inc.php');
       // MODsid as well, a link a module adds to the trail may still carry it; compared decoded, as PHP reads %4DODsid as MODsid
       $names = array_map('strtolower', get_session_names());
-      // PHP splits at every character of arg_separator.input, a session id behind a ; would stay otherwise
-      $separators = (string)ini_get('arg_separator.input');
-      if ($separators == '') {
-        $separators = '&';
-      }
+      // the shop links with &, PHP also splits at every character of arg_separator.input, e.g. ;
+      $separators = '&'.str_replace('&', '', (string)ini_get('arg_separator.input'));
       $pairs = preg_split('/(['.preg_quote($separators, '/').'])/', $parts[1], -1, PREG_SPLIT_DELIM_CAPTURE);
       $query = '';
       $removed = false;
