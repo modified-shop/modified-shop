@@ -16,10 +16,12 @@
     if (($pos = strpos($url, '?')) === false && ($pos = strpos($url, '&')) === false) {
       return $url;
     }
+    // &amp; counts as &, the product redirect writes it into the Location header
+    $lead = ((substr($url, $pos, 5) == '&amp;') ? '&amp;' : $url[$pos]);
 
     // the shop links with &, PHP also splits at every character of arg_separator.input, e.g. ;
     $separators = '&'.str_replace('&', '', (string)ini_get('arg_separator.input'));
-    $parts = preg_split('/(['.preg_quote($separators, '/').'])/', substr($url, $pos + 1), -1, PREG_SPLIT_DELIM_CAPTURE);
+    $parts = preg_split('/(&amp;|['.preg_quote($separators, '/').'])/', substr($url, $pos + strlen($lead)), -1, PREG_SPLIT_DELIM_CAPTURE);
 
     // ajax.php?speed loads no session functions, the names come from the configuration.
     // MODsid as well, another shop on the parent domain uses it for its session id
@@ -41,5 +43,5 @@
       $kept ++;
     }
 
-    return substr($url, 0, $pos).(($kept > 0) ? $url[$pos].$query : '');
+    return substr($url, 0, $pos).(($kept > 0) ? $lead.$query : '');
   }

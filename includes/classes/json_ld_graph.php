@@ -725,7 +725,9 @@
      * @return string
      */
     static function stripSession($path) {
-      $parts = explode('?', $path, 2);
+      // an anchor stays behind the query
+      $fragment = strstr($path, '#');
+      $parts = explode('?', (($fragment !== false) ? substr($path, 0, -strlen($fragment)) : $path), 2);
       if (count($parts) < 2) {
         return $path;
       }
@@ -752,7 +754,7 @@
         return $path;
       }
 
-      return $parts[0].(($query != '') ? '?'.$query : '');
+      return $parts[0].(($query != '') ? '?'.$query : '').(($fragment !== false) ? $fragment : '');
     }
 
     /**
