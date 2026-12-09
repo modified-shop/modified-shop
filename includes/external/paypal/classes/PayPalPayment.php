@@ -756,20 +756,23 @@ class PayPalPayment extends PayPalPaymentBase {
 
       $executed_payment = $payment;
       $payment = $this->read_payment($apiContext);
-      if ($payment === null) {
-        // the instructions of PayPal Plus in the confirmed payment stay, the webhook does not add them later;
-        // without its transactions no resource is read while PayPal does not answer
-        if (is_object($executed_payment->getPaymentInstruction())) {
-          $instructed = new Payment();
-          $instructed->setId($executed_payment->getId())
-                     ->setPaymentInstruction($executed_payment->getPaymentInstruction());
-          try {
-            $this->save_payment_instructions($insert_id, $instructed);
-          } catch (Throwable $ex) {
-            // an instruction the SDK cannot map ends in an Error of PHP, the order is kept all the same
-            $this->LoggingManager->log('DEBUG', 'Payment', array('exception' => $ex));
-          }
+      // the instructions of PayPal Plus in the confirmed payment stay when the read fails or has none, the webhook does not add them later;
+      // without its transactions no resource is read while PayPal does not answer
+      if (is_object($executed_payment->getPaymentInstruction())
+          && ($payment === null || !is_object($payment->getPaymentInstruction()))
+          )
+      {
+        $instructed = new Payment();
+        $instructed->setId($executed_payment->getId())
+                   ->setPaymentInstruction($executed_payment->getPaymentInstruction());
+        try {
+          $this->save_payment_instructions($insert_id, $instructed);
+        } catch (Throwable $ex) {
+          // an instruction the SDK cannot map ends in an Error of PHP, the order is kept all the same
+          $this->LoggingManager->log('DEBUG', 'Payment', array('exception' => $ex));
         }
+      }
+      if ($payment === null) {
         $this->keep_unclear_payment($_SESSION['paypal']['paymentId'], ((isset($sql_data_array['transaction_id'])) ? $sql_data_array['transaction_id'] : ''));
       }
       
@@ -1362,8 +1365,11 @@ class PayPalPayment extends PayPalPaymentBase {
     try {
       // get transaction
       $transactions = $payment->getTransactions();
-      $transaction = $transactions[0];
-      $relatedResources = $transaction->getRelatedResources();
+      $relatedResources = ((is_array($transactions) && isset($transactions[0]) && is_object($transactions[0])) ? $transactions[0]->getRelatedResources() : null);
+      // an approved payment PayPal lists without its resources yet has nothing to capture, the checkout still saves its reference
+      if (!is_array($relatedResources)) {
+        $relatedResources = array();
+      }
       
       $resource = null;
       for ($i=0, $n=count($relatedResources); $i<$n; $i++) {
