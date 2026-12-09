@@ -255,7 +255,7 @@ class PayonePayment {
 	}
 
   function _credit_risk_check() {
-    global $smarty, $breadcrumb, $request_type, $shop_is_offline;
+    global $smarty, $breadcrumb, $request_type, $shop_is_offline, $PHP_SELF;
     
     $active_genre = $this->_getActiveGenreIdentifier();
         
