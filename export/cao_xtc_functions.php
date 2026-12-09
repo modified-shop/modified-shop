@@ -2969,26 +2969,54 @@ function SendLog ()
     }
 
     // a description goes to a TEXT column of 65535 bytes and may grow where the cleaner closes a tag left open,
-    // names, headings, numbers and the unit CAO looks up by name never get more characters than sent
+    // names, headings, numbers and the unit CAO looks up by name never get more characters than sent;
+    // the first try has no limit, the filter counts the references it rewrites in its own spelling
     $bytes = in_array($key, array('products_description', 'products_short_description', 'categories_description'));
-    $limit = (($bytes) ? 0 : true);
+    $limit = 0;
     $removed = false;
     if (!is_string($value)) {
       // no text, e.g. an array: cleaned piece by piece as before
       return xtc_remove_active_content_keep($value, $removed);
     }
-    do {
+    $charset = xtc_remove_active_content_charset($value);
+    $length = (($bytes) ? max(65535, strlen($value)) : xtc_remove_active_content_length($value, $charset));
+    $filter = function ($limit) use ($key, $value, &$removed) {
       if ($key == 'products_model' || $key == 'products_ean') {
         // like the admin: numbers keep their spelling
-        $clean = xtc_remove_active_content_number($value, $removed, $limit);
-      } else {
-        $clean = xtc_remove_active_content_keep($value, $removed, $limit);
+        return xtc_remove_active_content_number($value, $removed, $limit);
       }
-      $clean = cao_remove_active_content_references($value, $clean);
-      $over = (($bytes) ? strlen($clean) - max(65535, strlen($value)) : xtc_remove_active_content_length($clean) - xtc_remove_active_content_length($value));
-      // the filter counts characters: fewer of them until it fits, rather without the tags than cut off at the end
-      $limit = (($limit === 0) ? true : (($limit === true) ? xtc_remove_active_content_length($value) : $limit) - $over);
+      return xtc_remove_active_content_keep($value, $removed, $limit);
+    };
+    $size = function ($text) use ($bytes, $charset) {
+      return (($bytes) ? strlen($text) : xtc_remove_active_content_length($text, $charset));
+    };
+    do {
+      $used = $limit;
+      $filtered = $filter($limit);
+      if ($limit === 0) {
+        $first = xtc_remove_active_content_length($filtered, $charset);
+      }
+      $clean = cao_remove_active_content_references($value, $filtered);
+      $over = $size($clean) - $length;
+      // the next try gets the characters of this one, as the filter counts them, less the excess:
+      // fewer until it fits, rather without the tags than cut off at the end
+      $limit = xtc_remove_active_content_length($filtered, $charset) - $over;
     } while ($over > 0 && $limit > 0);
+    if ($over < 0 && $used > 0) {
+      // a limited try that left room: once more with it, where the shorter spelling of the filter fits after the rewrite;
+      // below the first result, which the filter would return again
+      $retry = cao_remove_active_content_references($value, $filter(min($used - $over, $first - 1)));
+      if ($size($retry) <= $length) {
+        $clean = $retry;
+      }
+    } elseif ($over > 0) {
+      // longer in every spelling the filter offers: the text without tags, cut as the filter would
+      $clean = preg_replace('/<\/?[a-z][^>]*>/i', '', $clean);
+      $over = $size($clean) - $length;
+      if ($over > 0) {
+        $clean = xtc_remove_active_content_cut($clean, max(0, xtc_remove_active_content_length($clean, $charset) - $over), $charset);
+      }
+    }
 
     // trimmed after the cleaning as in the admin, CAO looks a unit up by its trimmed name
     if (is_string($clean)) {
@@ -3006,27 +3034,69 @@ function SendLog ()
   }
 
 
-  // a character that the cleaner wrote for a reference, e.g. in a title, as a reference again, unless CAO sent it as
-  // the character itself: the export and a later update guess the charset of a text from its characters,
-  // and a utf8mb3 table cannot store one outside the basic plane
+  // a reference or a character that the cleaner wrote for a reference CAO sent, e.g. in a title, in the shortest of
+  // the sent spelling, the one of the cleaner and the numeric reference, the sent one first: a character CAO did not
+  // send changes the charset that the export and a later update guess for the text, a utf8mb3 table cannot store
+  // one outside the basic plane, and a longer spelling would count as growth against the sent length
   function cao_remove_active_content_references($value, $clean) {
-    if (!is_string($clean) || $clean === $value || xtc_remove_active_content_charset($clean) != 'UTF-8') {
+    if (!is_string($clean) || $clean === $value) {
       return $clean;
     }
-    $sent = array();
-    $references = preg_replace_callback('/[\xC2-\xDF][\x80-\xBF]|[\xE0-\xEF][\x80-\xBF]{2}|[\xF0-\xF4][\x80-\xBF]{3}/', function ($match) use ($value, &$sent) {
-      $char = $match[0];
-      if (!isset($sent[$char])) {
-        $sent[$char] = (strpos($value, $char) !== false);
+    $reference = '&(?:#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);';
+    $spelled = array();
+    if (preg_match_all('/'.$reference.'/', $value, $sent)) {
+      foreach ($sent[0] as $spelling) {
+        // read as the filter reads them, an html5 only spelling stays text
+        $char = html_entity_decode($spelling, ENT_QUOTES | ENT_HTML401, 'UTF-8');
+        if ($char !== $spelling && (!isset($spelled[$char]) || strlen($spelling) < strlen($spelled[$char]))) {
+          $spelled[$char] = $spelling;
+        }
       }
-      if ($sent[$char]) {
-        return $char;
+    }
+    // characters only in a utf-8 text, a latin1 text keeps the characters of its charset
+    $pattern = '/'.$reference.((xtc_remove_active_content_charset($value) == 'UTF-8') ? '|[\xC2-\xDF][\x80-\xBF]|[\xE0-\xEF][\x80-\xBF]{2}|[\xF0-\xF4][\x80-\xBF]{3}' : '').'/';
+    $done = array();
+    $references = preg_replace_callback($pattern, function ($match) use ($value, $spelled, &$done) {
+      $token = $match[0];
+      if (isset($done[$token])) {
+        return $done[$token];
       }
-      $code = ord($char[0]) & (0xFF >> (strlen($char) + 1));
-      for ($i = 1, $n = strlen($char); $i < $n; $i++) {
-        $code = ($code << 6) | (ord($char[$i]) & 0x3F);
+      $done[$token] = $token;
+      $typed = (strpos($value, $token) !== false);
+      if ($typed && $token[0] != '&') {
+        // a character sent as itself
+        return $token;
       }
-      return '&#'.$code.';';
+      // a reference sent this way only takes a shorter spelling of its character that CAO sent elsewhere
+      $char = (($token[0] == '&') ? html_entity_decode($token, ENT_QUOTES | ENT_HTML401, 'UTF-8') : $token);
+      $spellings = array();
+      if ($typed) {
+        $spellings[] = $token;
+      }
+      if (isset($spelled[$char])) {
+        $spellings[] = $spelled[$char];
+      }
+      if ($token[0] == '&' && !$typed) {
+        $spellings[] = $token;
+      }
+      if (!$typed && preg_match('/^(?:[\xC2-\xDF][\x80-\xBF]|[\xE0-\xEF][\x80-\xBF]{2}|[\xF0-\xF4][\x80-\xBF]{3})$/', $char)) {
+        $code = ord($char[0]) & (0xFF >> (strlen($char) + 1));
+        for ($i = 1, $n = strlen($char); $i < $n; $i++) {
+          $code = ($code << 6) | (ord($char[$i]) & 0x3F);
+        }
+        $spellings[] = '&#'.$code.';';
+      }
+      // the first of the shortest
+      $shortest = '';
+      foreach ($spellings as $spelling) {
+        if ($shortest === '' || strlen($spelling) < strlen($shortest)) {
+          $shortest = $spelling;
+        }
+      }
+      if ($shortest !== '') {
+        $done[$token] = $shortest;
+      }
+      return $done[$token];
     }, $clean);
 
     return ((is_string($references)) ? $references : $clean);
