@@ -35,6 +35,8 @@ class micropayment_helper
     function generateBillingUrl($order)
     {
         global $insert_id;
+        // the configured name, a name set in the session hook could hit a billing field such as amount
+        require_once(DIR_FS_INC.'get_session_name.inc.php');
         $params = array(
             //'shop_version' => $this->getShopSignatur(),
             'currency'     => $order->info['currency'],
@@ -43,7 +45,7 @@ class micropayment_helper
             'orderid'      => $insert_id,
             'paytext'      => str_replace('#ORDER#',$insert_id,MODULE_PAYMENT_MCP_SERVICE_PAYTEXT),
             'theme'        => MODULE_PAYMENT_MCP_SERVICE_THEME,
-            xtc_session_name() => xtc_session_id(),
+            get_session_name() => xtc_session_id(),
             'producttype'  => 'cart',
             'testmode'     => (bool)json_decode(strtolower(MODULE_PAYMENT_MCP_SERVICE_TESTMODE)),
 
