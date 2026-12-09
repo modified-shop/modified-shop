@@ -27,7 +27,7 @@ class haendlerbund_importer
             "haendlerbund_batteriegesetz|Hinweise zur Batterieentsorgung" => "134CBB4D101"
         );
         if (isset($_POST["config_save"]) && $_POST["config_save"] == 1) {
-            $this->saveConfiguration($data);
+            $this->saveConfiguration();
         }
 
         if ((isset($_POST["agb_import"]) && $_POST['agb_import'] == 1) || $api_config == 1) {
