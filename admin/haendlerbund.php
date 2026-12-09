@@ -17,12 +17,12 @@
 
 $modulVersion = "1.0";
 require('includes/application_top.php');
-require_once(DIR_FS_INC.'admin_form_posted.inc.php');
+require_once(DIR_FS_INC.'admin_action_token.inc.php');
 require('includes/haendlerbund/haendlerbund_importer.php');
 
 if(isset($_GET['api_konfiguration']) && $_GET["api_konfiguration"] == 1) {
-  // the check stores which texts exist, so it only runs for the posted form
-  if (admin_form_posted()) {
+  // the check stores which texts exist, so it needs the admin token, also with CSRF_TOKEN_SYSTEM off
+  if (isset($_POST['admin_action_token']) && admin_action_token($_POST['admin_action_token'])) {
     $contentimporter = new haendlerbund_importer();
     echo $contentimporter->process(1);
   } else {
@@ -44,10 +44,10 @@ if(isset($_GET['api_konfiguration']) && $_GET["api_konfiguration"] == 1) {
 ?>
 <script type="text/javascript" src="includes/haendlerbund/jquery.smartWizard.min.js"></script>
 <?php
-// custom.js posts the API check with the form token
-$haendlerbund_token = '';
+// custom.js posts the API check with the tokens of the admin session
+$haendlerbund_token = 'admin_action_token='.admin_action_token();
 if (defined('CSRF_TOKEN_SYSTEM') && CSRF_TOKEN_SYSTEM == 'true' && isset($_SESSION['CSRFName']) && isset($_SESSION['CSRFToken'])) {
-  $haendlerbund_token = rawurlencode((string)$_SESSION['CSRFName']).'='.rawurlencode((string)$_SESSION['CSRFToken']);
+  $haendlerbund_token .= '&'.rawurlencode((string)$_SESSION['CSRFName']).'='.rawurlencode((string)$_SESSION['CSRFToken']);
 }
 ?>
 <script type="text/javascript">var haendlerbund_token = <?php echo json_encode($haendlerbund_token); ?>;</script>
