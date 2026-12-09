@@ -814,7 +814,9 @@ class PayPalPayment extends PayPalPaymentBase {
           || ($payment->getState() !== 'created' && $payment->getState() !== 'approved')
           )
       {
-        $this->keep_unclear_payment($_SESSION['paypal']['paymentId']);
+        // a sale the read already lists stays with the kept order
+        $listed = ((is_object($payment) && $this->transaction_type == 'sale') ? $this->get_orders_status($payment) : null);
+        $this->keep_unclear_payment($_SESSION['paypal']['paymentId'], ((is_array($listed)) ? $listed['transaction_id'] : ''));
       }
       $payment_noted = ($payment->getState() === 'approved');
     }
