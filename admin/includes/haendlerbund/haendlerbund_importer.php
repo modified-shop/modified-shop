@@ -133,7 +133,7 @@ class haendlerbund_importer
             }
 
             if (strtolower($_SESSION['language_charset']) != "utf-8") {
-                $return = utf8_encode($return);
+                $return = mb_convert_encoding($return, 'UTF-8', 'ISO-8859-1');
             }
 
             return $return;
