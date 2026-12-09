@@ -177,7 +177,8 @@
     
     if (!isset($_SESSION['offline'])) {
       $_SESSION['offline'] = 1;
-      $shop_is_offline = get_shop_offline_status();
+      // the setting itself: an admin or an allowed customer sees an offline shop online
+      $shop_is_offline = (xtc_get_shop_conf('SHOP_OFFLINE') == 'checked');
       if (!$shop_is_offline) {
         $_SESSION['offline'] = 2;
         xtc_db_query("UPDATE shop_configuration
