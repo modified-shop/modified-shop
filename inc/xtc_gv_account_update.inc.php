@@ -33,24 +33,11 @@
                                        FROM " . TABLE_COUPONS . " 
                                       WHERE coupon_id = '" . (int)$coupon_id . "'");
     $coupon = xtc_db_fetch_array($coupon_query);
-    
-    $customer_gv_query = xtc_db_query("SELECT amount 
-                                         FROM " . TABLE_COUPON_GV_CUSTOMER . " 
-                                        WHERE customer_id = '" . (int)$customer_id . "'");
-    
-    if (xtc_db_num_rows($customer_gv_query) > 0) {
-      $customer_gv = xtc_db_fetch_array($customer_gv_query);
-      $new_gv_amount = $customer_gv['amount'] + $coupon['coupon_amount'];
-
-      $gv_query = xtc_db_query("UPDATE " . TABLE_COUPON_GV_CUSTOMER . " 
-                                   SET amount = '" . $new_gv_amount . "' 
-                                 WHERE customer_id = '" . (int)$customer_id . "'");
-    } else {
-      $sql_data_array = array(
-         'customer_id' => (int)$customer_id,
-         'amount' => $coupon['coupon_amount']
-      );
-      xtc_db_perform(TABLE_COUPON_GV_CUSTOMER, $sql_data_array);
+    if (!is_array($coupon)) {
+      return;
     }
+
+    require_once(DIR_FS_INC . 'xtc_gv_account_credit.inc.php');
+    xtc_gv_account_credit($customer_id, $coupon['coupon_amount']);
   }
 ?>

@@ -60,11 +60,16 @@
                                   FROM " . TABLE_COUPON_GV_QUEUE . " 
                                  WHERE unique_id='".(int)$_GET['gid']."'
                                    AND release_flag = 'N'");
+      if ($gv_query === false) {
+        $messageStack->add_session(ERROR_GV_QUEUE_RELEASE_FAILED, 'error');
+        xtc_redirect(xtc_href_link('gv_queue.php', xtc_get_all_get_params(array('action', 'gid'))));
+      }
       if (xtc_db_num_rows($gv_query) > 0) {
         $gv = xtc_db_fetch_array($gv_query);
                 
         $gv_amount = $gv['amount'];
         
+        // the mail is ready before anything is booked, so a template error leaves the entry in the queue
         //Let's build a message object using the email class
         $mail_query = xtc_db_query("SELECT *
                                       FROM " . TABLE_CUSTOMERS . " 
@@ -89,8 +94,13 @@
         $smarty->assign('FIRSTNAME', encode_htmlspecialchars($mail['customers_firstname'], ENT_NOQUOTES));
         $smarty->assign('LASTNAME', encode_htmlspecialchars($mail['customers_lastname'], ENT_NOQUOTES));
 
-        $html_mail = $smarty->fetch(CURRENT_TEMPLATE . '/admin/mail/'.$_SESSION['language'].'/gift_accepted.html');
-        $txt_mail = $smarty->fetch(CURRENT_TEMPLATE . '/admin/mail/'.$_SESSION['language'].'/gift_accepted.txt');
+        require_once(DIR_FS_INC . 'xtc_template_render.inc.php');
+        $html_mail = (string)xtc_template_render(function () use ($smarty) {
+          return $smarty->fetch(CURRENT_TEMPLATE . '/admin/mail/'.$_SESSION['language'].'/gift_accepted.html');
+        });
+        $txt_mail = (string)xtc_template_render(function () use ($smarty) {
+          return $smarty->fetch(CURRENT_TEMPLATE . '/admin/mail/'.$_SESSION['language'].'/gift_accepted.txt');
+        });
 
         // create subject
         $order_subject = str_replace('{$nr}', $gv['order_id'], EMAIL_BILLING_SUBJECT_ORDER);
@@ -98,40 +108,66 @@
         $order_subject = str_replace('{$lastname}', $mail['customers_lastname'], $order_subject);
         $order_subject = str_replace('{$firstname}', $mail['customers_firstname'], $order_subject);
 
-        xtc_php_mail(EMAIL_BILLING_ADDRESS,
-                     EMAIL_BILLING_NAME,
-                     $mail['customers_email_address'], 
-                     $mail['customers_firstname'] . ' ' . $mail['customers_lastname'], 
-                     '', 
-                     EMAIL_BILLING_REPLY_ADDRESS, 
-                     EMAIL_BILLING_REPLY_ADDRESS_NAME, 
-                     '', 
-                     '', 
-                     $order_subject, 
-                     $html_mail, 
-                     $txt_mail);
+        $mail_args = array(EMAIL_BILLING_ADDRESS,
+                           EMAIL_BILLING_NAME,
+                           $mail['customers_email_address'],
+                           $mail['customers_firstname'] . ' ' . $mail['customers_lastname'],
+                           '',
+                           EMAIL_BILLING_REPLY_ADDRESS,
+                           EMAIL_BILLING_REPLY_ADDRESS_NAME,
+                           '',
+                           '',
+                           $order_subject,
+                           $html_mail,
+                           $txt_mail);
 
-        
-        $check_query = xtc_db_query("SELECT amount 
-                                       FROM " . TABLE_COUPON_GV_CUSTOMER . " 
-                                      WHERE customer_id = '".$gv['customer_id']."'");
-        if (xtc_db_num_rows($check_query) > 0) {
-          $check = xtc_db_fetch_array($check_query);
-          $gv_amount += $check['amount'];
-          xtc_db_query("UPDATE " . TABLE_COUPON_GV_CUSTOMER . " 
-                           SET amount = '".$gv_amount."' 
-                         WHERE customer_id = '".$gv['customer_id']."'");
-        } else {
-          $sql_data_array = array(
-            'customer_id' => $gv['customer_id'],
-            'amount' => $gv_amount
-          );
-          xtc_db_perform(TABLE_COUPON_GV_CUSTOMER, $sql_data_array);
+        // the text is the body or the alternative of every mail, the html body counts only for html mails; the mail
+        // function adds the signature and the withdrawal of the template, the send after the credit uses this result
+        $mail_prepared = false;
+        if ($txt_mail != '' && (EMAIL_USE_HTML != 'true' || $html_mail != '')) {
+          $mail_prepared = xtc_template_render(function () use ($mail_args) {
+            return call_user_func_array('xtc_php_mail', array_merge($mail_args, array(5, null, true)));
+          });
         }
-        
-        xtc_db_query("UPDATE " . TABLE_COUPON_GV_QUEUE . " 
-                         SET release_flag='Y' 
-                       WHERE unique_id='".(int)$_GET['gid']."'");
+        if (!is_array($mail_prepared)) {
+          $messageStack->add_session(ERROR_GV_QUEUE_RELEASE_MAIL, 'error');
+          xtc_redirect(xtc_href_link('gv_queue.php', xtc_get_all_get_params(array('action', 'gid'))));
+        }
+
+        // the joined update needs the balance row; adding nothing changes no balance
+        require_once(DIR_FS_INC . 'xtc_gv_account_credit.inc.php');
+        if (xtc_gv_account_credit($gv['customer_id'], 0) !== true) {
+          $messageStack->add_session(ERROR_GV_QUEUE_RELEASE_FAILED, 'error');
+          xtc_redirect(xtc_href_link('gv_queue.php', xtc_get_all_get_params(array('action', 'gid'))));
+        }
+        // one statement releases the entry and credits the amount the mail names, on InnoDB an interrupted request leaves
+        // both unchanged; only the request that switches the flag releases it, a second click or administrator finds it released
+        xtc_db_query("UPDATE " . TABLE_COUPON_GV_QUEUE . " q
+                        JOIN " . TABLE_COUPON_GV_CUSTOMER . " gv
+                             ON gv.customer_id = q.customer_id
+                         SET q.release_flag = 'Y',
+                             gv.amount = gv.amount + q.amount
+                       WHERE q.unique_id = '" . (int)$gv['unique_id'] . "'
+                         AND q.release_flag = 'N'
+                         AND q.amount = '" . xtc_db_input($gv_amount) . "'", 'db_link', $query_info);
+        if (!is_array($query_info) || $query_info['success'] !== true) {
+          // MyISAM keeps what a failed statement wrote before the error, in either table and in no fixed order
+          $messageStack->add_session(sprintf(ERROR_GV_QUEUE_RELEASE_UNKNOWN, $gv['order_id'], $currencies->format($gv_amount), $gv['unique_id']), 'error');
+          xtc_redirect(xtc_href_link('gv_queue.php', xtc_get_all_get_params(array('action', 'gid'))));
+        }
+        if ($query_info['affected_rows'] < 1) {
+          // released by another request, or changed since it was read (a cancellation of the order sets the amount to 0)
+          $check_query = xtc_db_query("SELECT release_flag
+                                         FROM " . TABLE_COUPON_GV_QUEUE . "
+                                        WHERE unique_id = '" . (int)$gv['unique_id'] . "'");
+          $check = (($check_query !== false) ? xtc_db_fetch_array($check_query) : false);
+          if ($check_query === false || (is_array($check) && $check['release_flag'] == 'N')) {
+            $messageStack->add_session(sprintf(ERROR_GV_QUEUE_RELEASE_CHANGED, $gv['order_id'], $gv['unique_id']), 'error');
+          }
+          xtc_redirect(xtc_href_link('gv_queue.php', xtc_get_all_get_params(array('action', 'gid'))));
+        }
+
+        call_user_func_array('xtc_php_mail', array_merge($mail_args, array(5, null, $mail_prepared)));
       }
       xtc_redirect(xtc_href_link('gv_queue.php', xtc_get_all_get_params(array('action', 'gid'))));
       break;

@@ -25,7 +25,7 @@ function xtc_php_mail($from_email_address, $from_email_name,
                       $reply_address, $reply_address_name,
                       $path_to_attachments, $path_to_more_attachments,
                       $email_subject, $message_body_html, $message_body_plain,
-                      $send_priority = 5, $mail_priority = null
+                      $send_priority = 5, $mail_priority = null, $prepared = false
                      )
 {
   global $order, $main;
@@ -96,24 +96,31 @@ function xtc_php_mail($from_email_address, $from_email_name,
   // load the signatures only, if the appropriate file(s) exists
   $html_signatur = '';
   $txt_signatur = '';
-  if (EMAIL_SIGNATURE_ID != '') {
+  // a preparation renders only the parts the mail uses: the configured format and the placeholders of its bodies; a
+  // prepared mail renders none
+  $render_txt = !is_array($prepared);
+  $render_html = ($render_txt && ($prepared !== true || EMAIL_USE_HTML == 'true'));
+  $render_signatur = ($prepared !== true || strpos($message_body_html, '[NOSIGNATUR]') === false);
+  $render_widerruf_html = ($render_html && ($prepared !== true || strpos($message_body_html, '[WIDERRUF]') !== false));
+  $render_widerruf_txt = ($render_txt && ($prepared !== true || strpos($message_body_plain, '[WIDERRUF]') !== false));
+  if ($render_txt && EMAIL_SIGNATURE_ID != '') {
     $shop_content_data = $main->getContentData(EMAIL_SIGNATURE_ID, $lang_data['languages_id'], ((isset($customers_status)) ? $customers_status : DEFAULT_CUSTOMERS_STATUS_ID_GUEST));    
     $mailsmarty->assign('SIGNATURE_HTML', $shop_content_data['content_text']);
     $mailsmarty->assign('SIGNATURE_TXT', $shop_content_data['content_text']);
   }
-  if (file_exists(DIR_FS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/mail/'.$lang_data['directory'].'/signatur.html')) {
+  if ($render_html && $render_signatur && file_exists(DIR_FS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/mail/'.$lang_data['directory'].'/signatur.html')) {
     $html_signatur = $mailsmarty->fetch(DIR_FS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/mail/'.$lang_data['directory'].'/signatur.html'); 
   }
-  if (file_exists(DIR_FS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/mail/'.$lang_data['directory'].'/signatur.txt')) {
+  if ($render_txt && $render_signatur && file_exists(DIR_FS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/mail/'.$lang_data['directory'].'/signatur.txt')) {
     $txt_signatur = $mailsmarty->fetch(DIR_FS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/mail/'.$lang_data['directory'].'/signatur.txt'); 
   }
 
   $html_widerruf = '';
   $txt_widerruf = '';
-  if (file_exists(DIR_FS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/mail/'.$lang_data['directory'].'/widerruf.html')) {
+  if ($render_widerruf_html && file_exists(DIR_FS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/mail/'.$lang_data['directory'].'/widerruf.html')) {
     $html_widerruf = $mailsmarty->fetch(DIR_FS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/mail/'.$lang_data['directory'].'/widerruf.html'); 
   }
-  if (file_exists(DIR_FS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/mail/'.$lang_data['directory'].'/widerruf.txt')) {
+  if ($render_widerruf_txt && file_exists(DIR_FS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/mail/'.$lang_data['directory'].'/widerruf.txt')) {
     $txt_widerruf = $mailsmarty->fetch(DIR_FS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/mail/'.$lang_data['directory'].'/widerruf.txt'); 
   }  
 
@@ -159,6 +166,17 @@ function xtc_php_mail($from_email_address, $from_email_name,
   // remove html tags
   $message_body_plain = strip_tags($message_body_plain);
   $message_body_plain = html_entity_decode($message_body_plain, ENT_NOQUOTES, $lang_data['language_charset']);
+
+  // true prepares the mail: it gives the finished bodies and sends nothing, no hook runs; the bodies of a prepared
+  // mail are sent as they are, without rendering the signature and the withdrawal again
+  if ($prepared === true) {
+    return array('html' => $message_body_html.$html_signatur, 'plain' => $message_body_plain);
+  }
+  if (is_array($prepared)) {
+    $message_body_html = $prepared['html'];
+    $message_body_plain = $prepared['plain'];
+    $html_signatur = '';
+  }
 
   require_once (DIR_FS_EXTERNAL.'phpmailer/PHPMailer.php');
   require_once (DIR_FS_EXTERNAL.'phpmailer/Exception.php');

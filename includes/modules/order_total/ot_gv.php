@@ -159,21 +159,12 @@ class ot_gv {
       if ($this->credit_tax == 'true') {
         $gv_order_amount = $gv_order_amount * (100 + $order->products[$i]['tax']) / 100;
       }
+      // the cart prices are in the currency of the order, the balance and the queue keep the default currency
+      $gv_order_amount = $this->to_default_currency($gv_order_amount);
       if (MODULE_ORDER_TOTAL_GV_QUEUE == 'false') {
         // GV_QUEUE is false so release amount to account immediately
-        $gv_query = xtc_db_query("select amount from ".TABLE_COUPON_GV_CUSTOMER." where customer_id = '".$_SESSION['customer_id']."'");
-        $customer_gv = false;
-        $total_gv_amount = 0;
-        if ($gv_result = xtc_db_fetch_array($gv_query)) {
-          $total_gv_amount = $gv_result['amount'];
-          $customer_gv = true;
-        }
-        $total_gv_amount = $total_gv_amount + $gv_order_amount;
-        if ($customer_gv) {
-          $gv_update = xtc_db_query("update ".TABLE_COUPON_GV_CUSTOMER." set amount = '".$total_gv_amount."' where customer_id = '".$_SESSION['customer_id']."'");
-        } else {
-          $gv_insert = xtc_db_query("INSERT INTO ".TABLE_COUPON_GV_CUSTOMER." (customer_id, amount) values ('".$_SESSION['customer_id']."', '".$total_gv_amount."')");
-        }
+        require_once(DIR_FS_INC.'xtc_gv_account_credit.inc.php');
+        xtc_gv_account_credit($_SESSION['customer_id'], $gv_order_amount);
       } else {
         // GV_QUEUE is true - so queue the gv for release by store owner
         $gv_insert = xtc_db_query("INSERT INTO ".TABLE_COUPON_GV_QUEUE." (customer_id, order_id, amount, date_created, ipaddr) values ('".$_SESSION['customer_id']."', '".$insert_id."', '".$gv_order_amount."', NOW(), '".$REMOTE_ADDR."')");

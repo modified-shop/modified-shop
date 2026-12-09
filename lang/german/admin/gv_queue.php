@@ -46,4 +46,8 @@ define('TEXT_REDEEM_COUPON_MESSAGE_FOOTER', '');
 define('TEXT_REDEEM_COUPON_SUBJECT', 'Gutschein kaufen');
 define('TEXT_INFO_DELETE_INTRO', 'Soll der Gutschein gel&ouml;scht werden?');
 define('TEXT_INFO_REDEEM_INTRO', 'Soll der Gutschein eingel&ouml;st werden?');
+define('ERROR_GV_QUEUE_RELEASE_FAILED', 'Das Guthaben f&uuml;r diesen Gutschein konnte nicht gebucht werden. Der Gutschein bleibt in der Warteschlange.');
+define('ERROR_GV_QUEUE_RELEASE_UNKNOWN', 'Die Freigabe des Gutscheins aus Bestellung %s &uuml;ber %s (Eintrag %s in der Warteschlange) ist fehlgeschlagen. Der Stand ist unbekannt: Der Gutschein kann bereits als freigegeben markiert oder das Guthaben bereits gebucht sein. Bitte pr&uuml;fen Sie die Warteschlange und das Guthaben des Kunden, bevor Sie den Gutschein erneut freigeben.');
+define('ERROR_GV_QUEUE_RELEASE_CHANGED', 'Der Gutschein aus Bestellung %s (Eintrag %s in der Warteschlange) hat sich w&auml;hrend der Freigabe ge&auml;ndert, zum Beispiel durch ein Storno der Bestellung. Diese Freigabe hat nichts gebucht. Bitte pr&uuml;fen Sie den Eintrag in der Warteschlange.');
+define('ERROR_GV_QUEUE_RELEASE_MAIL', 'Die E-Mail an den Kunden zu diesem Gutschein konnte nicht erstellt werden. Der Gutschein bleibt in der Warteschlange. Bitte pr&uuml;fen Sie die E-Mail-Vorlage gift_accepted des Templates.');
 ?>
