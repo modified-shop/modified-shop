@@ -634,11 +634,9 @@
       $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
       $response = (($status >= 200 && $status < 300 && is_string($result)) ? json_decode($result, true) : null);
       if (is_array($response)) {
-        // as the client does, scripts and frames are taken out of the answer
+        // as the client does, scripts and frames are taken out of the answer and every value becomes a text
         array_walk_recursive($response, function (&$value) {
-          if (is_string($value)) {
-            $value = preg_replace(array('/<script(.*?)>(.*?)<\/script>/is', '/<iframe(.*?)>(.*?)<\/iframe>/is'), '', $value);
-          }
+          $value = preg_replace(array('/<script(.*?)>(.*?)<\/script>/is', '/<iframe(.*?)>(.*?)<\/iframe>/is'), '', (string)$value);
         });
       }
     }
