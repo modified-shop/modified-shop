@@ -174,9 +174,9 @@ function api_load() {
   document.getElementById("text").innerHTML = '<strong id="text"><center><br /><br /><img src="includes/haendlerbund/images/loading.gif" /><br /><br />Einen Moment bitte, es wird geladen!</center></strong>';
 
   with (new Ajax()) {
-    url = "haendlerbund.php";
-    method = "GET";
-    params = "api_konfiguration=1&api_key=" + api_key;
+    url = "haendlerbund.php?api_konfiguration=1";
+    method = "POST";
+    params = "api_key=" + encodeURIComponent(api_key) + (typeof haendlerbund_token !== 'undefined' && haendlerbund_token ? "&" + haendlerbund_token : "");
     onSuccess = successHandler;
     onError = errorHandler;
     doRequest();
