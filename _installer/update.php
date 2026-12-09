@@ -50,8 +50,7 @@
       && $_GET['action'] == 'request'
       )
   {
-    modified_api::reset();
-    $response = get_update_request(modified_api::request('modified/support/'.$_SESSION['language_code']));
+    $response = get_update_request(installer_api_request('modified/support/'.$_SESSION['language_code']));
     
     if ($response === false) {
       $messageStack->add_session('update', TEXT_AUTOUPDATER_SUPPORT_ALTERNATIVE);

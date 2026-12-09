@@ -17,11 +17,17 @@
 
 $modulVersion = "1.0";
 require('includes/application_top.php');
+require_once(DIR_FS_INC.'admin_action_token.inc.php');
 require('includes/haendlerbund/haendlerbund_importer.php');
 
 if(isset($_GET['api_konfiguration']) && $_GET["api_konfiguration"] == 1) {
-  $contentimporter = new haendlerbund_importer();
-  echo $contentimporter->process(1);
+  // the check sends the posted key to the provider, so it needs the admin token, also with CSRF_TOKEN_SYSTEM off
+  if (isset($_POST['admin_action_token']) && admin_action_token($_POST['admin_action_token'])) {
+    $contentimporter = new haendlerbund_importer();
+    echo $contentimporter->process(1);
+  } else {
+    echo "<br /><p align='center' style='color:red'>Die Pr&uuml;fung wurde nicht ausgef&uuml;hrt. <br />Bitte laden Sie die Seite neu und versuchen Sie es erneut.<input type='hidden' name='api_check_ok' id='api_check_ok' value='0' data-retry='1' /></p>";
+  }
 } else {
   require (DIR_WS_INCLUDES.'head.php');
 ?>
@@ -37,6 +43,14 @@ if(isset($_GET['api_konfiguration']) && $_GET["api_konfiguration"] == 1) {
 // EOF - Tomcraft - 2014-08-13 - jquery-1.8.3.min.js already global available via "/admin/includes/head.php"
 ?>
 <script type="text/javascript" src="includes/haendlerbund/jquery.smartWizard.min.js"></script>
+<?php
+// custom.js posts the API check with the tokens of the admin session
+$haendlerbund_token = 'admin_action_token='.admin_action_token();
+if (defined('CSRF_TOKEN_SYSTEM') && CSRF_TOKEN_SYSTEM == 'true' && isset($_SESSION['CSRFName']) && isset($_SESSION['CSRFToken'])) {
+  $haendlerbund_token .= '&'.rawurlencode((string)$_SESSION['CSRFName']).'='.rawurlencode((string)$_SESSION['CSRFToken']);
+}
+?>
+<script type="text/javascript">var haendlerbund_token = <?php echo json_encode($haendlerbund_token); ?>;</script>
 <script type="text/javascript" src="includes/haendlerbund/custom.js"></script>
 
 </head>

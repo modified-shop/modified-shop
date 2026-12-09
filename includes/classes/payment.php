@@ -139,55 +139,7 @@
           }
         }
         
-        // unallowed modules
-        $unallowed_modules_string = $_SESSION['customers_status']['customers_status_payment_unallowed'];
-
-        // unallowed modules/Download
-        if (isset($order) && is_object($order)) {        
-          if (isset($order->customer['payment_unallowed']) && trim($order->customer['payment_unallowed']) != '') {
-            $unallowed_modules_string .= (($unallowed_modules_string != '') ? ',' : '').$order->customer['payment_unallowed'];
-          }
-          if ($order->content_type == 'virtual' 
-              || $order->content_type == 'virtual_weight' 
-              || $order->content_type == 'mixed'
-              )
-          {
-            $unallowed_modules_string .= (($unallowed_modules_string != '') ? ',' : '').DOWNLOAD_UNALLOWED_PAYMENT;
-          }
-          if ($_SESSION['cart']->count_contents_virtual() != $_SESSION['cart']->count_contents()
-              && defined('MODULE_ORDER_TOTAL_GV_UNALLOWED_PAYMENT') 
-              && MODULE_ORDER_TOTAL_GV_UNALLOWED_PAYMENT != ''
-              ) 
-          {
-            $unallowed_modules_string .= (($unallowed_modules_string != '') ? ',' : '').MODULE_ORDER_TOTAL_GV_UNALLOWED_PAYMENT;
-          }
-        }
-
-        // unallowed payment / shipping
-        if (defined('MODULE_EXCLUDE_PAYMENT_STATUS')
-            && MODULE_EXCLUDE_PAYMENT_STATUS == 'True'
-            )
-        {
-          for ($i=1; $i<=MODULE_EXCLUDE_PAYMENT_NUMBER; $i++) {
-            $shipping_exclude = explode(',', constant('MODULE_EXCLUDE_PAYMENT_SHIPPING_'.$i));
-            if (isset($_SESSION['shipping']) 
-                && is_array($_SESSION['shipping'])
-                && array_key_exists('id', $_SESSION['shipping']) 
-                && in_array(substr($_SESSION['shipping']['id'], 0, (strpos($_SESSION['shipping']['id'], '_'))), $shipping_exclude) !== false
-                )
-            {
-              $unallowed_modules_string .= (($unallowed_modules_string != '') ? ',' : '').constant('MODULE_EXCLUDE_PAYMENT_PAYMENT_'.$i);
-            }
-          }
-        }
-
-        // unallowed modules as array
-        $unallowed_modules_string = preg_replace("'[\r\n\s]+'",'',$unallowed_modules_string);
-        $unallowed_modules = explode(',', $unallowed_modules_string);
-
-        //new module support
-        $unallowed_modules = $this->checkoutModules->unallowed_payment_modules($unallowed_modules);
-        $unallowed_modules = array_filter($unallowed_modules);
+        $unallowed_modules = $this->get_unallowed_modules();
         
         for ($i = 0, $n = sizeof($include_modules); $i < $n; $i++) {
           if (!in_array($include_modules[$i]['class'], $unallowed_modules)) {
@@ -267,10 +219,14 @@
         // checkout_confirmation.php the $payment variable is being assigned the
         // $HTTP_POST_VARS['payment'] value which will be empty (no radio button selection possible)
         // Do not preselect a payment method -> user interaction shall be required!
-        if (xtc_count_payment_modules() == 1 
+        // only the payment page preselects, a page that loads the module of a stored order must not choose it
+        if ($module == ''
+            && xtc_count_payment_modules() == 1
             && (!isset($_SESSION['payment']) 
                 || !is_object($_SESSION['payment'])
                 )
+            // an order the credit or a coupon covers keeps its choice without payment, the checkout checks it
+            && (!isset($_SESSION['payment']) || $_SESSION['payment'] !== 'no_payment')
             )
         {
           $_SESSION['payment'] = $include_modules[0]['class'];
@@ -284,6 +240,73 @@
           $this->form_action_url = $GLOBALS[$module]->form_action_url;
         }
       }
+    }
+
+    // the payment modules the customer, the order and the shipping method exclude; the restrictions of the order
+    // apply only once the order exists
+    function get_unallowed_modules() {
+      global $order;
+
+      // unallowed modules
+      $unallowed_modules_string = $_SESSION['customers_status']['customers_status_payment_unallowed'];
+
+      // unallowed modules/Download
+      if (isset($order) && is_object($order)) {
+        if (isset($order->customer['payment_unallowed']) && trim($order->customer['payment_unallowed']) != '') {
+          $unallowed_modules_string .= (($unallowed_modules_string != '') ? ',' : '').$order->customer['payment_unallowed'];
+        }
+        if ($order->content_type == 'virtual'
+            || $order->content_type == 'virtual_weight'
+            || $order->content_type == 'mixed'
+            )
+        {
+          $unallowed_modules_string .= (($unallowed_modules_string != '') ? ',' : '').DOWNLOAD_UNALLOWED_PAYMENT;
+        }
+        if ($_SESSION['cart']->count_contents_virtual() != $_SESSION['cart']->count_contents()
+            && defined('MODULE_ORDER_TOTAL_GV_UNALLOWED_PAYMENT')
+            && MODULE_ORDER_TOTAL_GV_UNALLOWED_PAYMENT != ''
+            )
+        {
+          $unallowed_modules_string .= (($unallowed_modules_string != '') ? ',' : '').MODULE_ORDER_TOTAL_GV_UNALLOWED_PAYMENT;
+        }
+      }
+
+      // unallowed payment / shipping
+      if (defined('MODULE_EXCLUDE_PAYMENT_STATUS')
+          && MODULE_EXCLUDE_PAYMENT_STATUS == 'True'
+          )
+      {
+        for ($i=1; $i<=MODULE_EXCLUDE_PAYMENT_NUMBER; $i++) {
+          $shipping_exclude = explode(',', constant('MODULE_EXCLUDE_PAYMENT_SHIPPING_'.$i));
+          if (isset($_SESSION['shipping'])
+              && is_array($_SESSION['shipping'])
+              && array_key_exists('id', $_SESSION['shipping'])
+              && in_array(substr($_SESSION['shipping']['id'], 0, (strpos($_SESSION['shipping']['id'], '_'))), $shipping_exclude) !== false
+              )
+          {
+            $unallowed_modules_string .= (($unallowed_modules_string != '') ? ',' : '').constant('MODULE_EXCLUDE_PAYMENT_PAYMENT_'.$i);
+          }
+        }
+      }
+
+      // unallowed modules as array
+      $unallowed_modules_string = preg_replace("'[\r\n\s]+'",'',$unallowed_modules_string);
+      $unallowed_modules = explode(',', $unallowed_modules_string);
+
+      //new module support
+      $unallowed_modules = $this->checkoutModules->unallowed_payment_modules($unallowed_modules);
+      $unallowed_modules = array_filter($unallowed_modules);
+
+      return $unallowed_modules;
+    }
+
+    // the pages that build the order after this class check the chosen module once it exists; no_payment stands
+    // for an order the credit covers, the voucher modules decide that, a restriction never did
+    function is_allowed($module) {
+      if ($module == 'no_payment') {
+        return true;
+      }
+      return !in_array($module, $this->get_unallowed_modules());
     }
 
     /* The following method is needed in the checkout_confirmation.php page
@@ -349,7 +372,8 @@
                '    if (document.getElementById("cot-cot_gv")) {' . "\n" .
                '      cot_value = parseFloat(document.getElementById("cot-cot_gv").value);' . "\n" .
                '    }' . "\n" .
-               '    if (document.getElementById("rd-cot_gv").checked) {' . "\n" .
+               // only a credit the page marks as covering the order replaces the payment method
+               '    if (document.getElementById("rd-cot_gv").checked && document.getElementById("cot-cot_gv")) {' . "\n" .
                '      if (gv_value >= cot_value) {' . "\n" .
                '        payment_value = "use_gv";' . "\n" .
                '        error = 0;' . "\n" .

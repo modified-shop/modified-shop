@@ -134,7 +134,10 @@ class ot_gv {
       $od_amount = $this->calculate_credit($order_total);
 
       if ($this->calculate_tax != "None") {
+        // a forecast only, process() deducts the tax from the order once; the confirmation runs both
+        $order_info = $order->info;
         $od_amount += $this->calculate_tax_deduction($order_total, $od_amount, $this->calculate_tax);
+        $order->info = $order_info;
       }
     }
     

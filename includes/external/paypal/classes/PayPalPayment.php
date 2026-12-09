@@ -1368,6 +1368,7 @@ class PayPalPayment extends PayPalPaymentBase {
         'currency' => $amount->getCurrency(),
       ),
       'date' => xtc_date_short($instruction->getPaymentDueDate()),
+      'due_date' => $instruction->getPaymentDueDate(),
       'note' => $instruction->getNote(),
       'bank' => array(
         'name' => $banking->getBankName(),

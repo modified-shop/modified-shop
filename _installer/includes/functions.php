@@ -679,14 +679,34 @@
     if (!function_exists('curl_init')) {
       return array();
     }
-    // During the first update step the shop can still use its older API client.
+    // the first update step still runs on the old core, whose API client switches the certificate check off
     modified_api::reset();
-    modified_api::setOptions(array(
-      CURLOPT_SSL_VERIFYHOST => 2,
-      CURLOPT_SSL_VERIFYPEER => true,
-      CURLOPT_FOLLOWLOCATION => false,
-    ));
-    $response = modified_api::request($path);
+    if (method_exists('modified_api', 'setOptions')) {
+      modified_api::setOptions(array(
+        CURLOPT_SSL_VERIFYHOST => 2,
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_FOLLOWLOCATION => false,
+      ));
+      $response = modified_api::request($path);
+    } else {
+      // the client of 2.0.5.0 takes no options and follows every redirect, so the request is sent here
+      $ch = curl_init('https://api.modified-shop.org/'.ltrim($path, '/'));
+      curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+      curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
+      curl_setopt($ch, CURLOPT_TIMEOUT, 5);
+      curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
+      curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
+      curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+      $result = curl_exec($ch);
+      $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+      $response = (($status >= 200 && $status < 300 && is_string($result)) ? json_decode($result, true) : null);
+      if (is_array($response)) {
+        // as the client does, scripts and frames are taken out of the answer and every value becomes a text
+        array_walk_recursive($response, function (&$value) {
+          $value = preg_replace(array('/<script(.*?)>(.*?)<\/script>/is', '/<iframe(.*?)>(.*?)<\/iframe>/is'), '', (string)$value);
+        });
+      }
+    }
     return is_array($response) ? $response : array();
   }
 
@@ -893,8 +913,7 @@
       if ($version == '') {
         $version = get_shop_version();
       }
-      modified_api::reset();
-      $files_array = modified_api::request('modified/version/check/'.$version);
+      $files_array = installer_api_request('modified/version/check/'.$version);
 
       unset($files_array['/admin/images/graphs/banner_infobox-1.png']);
       unset($files_array['/images/banner/modified_banner_mobile.jpg']);
@@ -1046,8 +1065,7 @@
   function update_shop() {
     global $messageStack;
     
-    modified_api::reset();
-    $response = modified_api::request('modified/version/install/');
+    $response = installer_api_request('modified/version/install/');
 
     // the package comes from modified-shop.org and is stored under its plain file name
     if (!is_array($response)

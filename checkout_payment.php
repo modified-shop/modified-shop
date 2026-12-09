@@ -41,6 +41,8 @@ defined('CHECK_FIRST_PAYMENT_MODUL') or define('CHECK_FIRST_PAYMENT_MODUL', 'fal
 // include needed functions
 require_once (DIR_FS_INC . 'xtc_address_label.inc.php');
 require_once (DIR_FS_INC . 'xtc_get_address_format_id.inc.php');
+require_once (DIR_FS_INC . 'xtc_order_payable.inc.php');
+require_once (DIR_FS_INC . 'xtc_order_payable_forecast.inc.php');
 
 // create smarty elements
 $smarty = new Smarty();
@@ -139,7 +141,8 @@ if ($order->content_type == 'virtual' || ($order->content_type == 'virtual_weigh
 }
 $smarty->assign('FORM_END', '</form>');
 
-$total = $xtPrice->xtcFormat($order->info['total'], false);
+// what is left to pay decides, as on the confirmation and in the checkout; with net prices it holds the tax
+$total = $xtPrice->xtcFormat(xtc_order_payable($order), false);
 $module_smarty = new Smarty();
 
 // a payment module may remove a cancelled order of this session and give back its voucher debit, so the modules run before the balance is read
@@ -178,13 +181,27 @@ if (ACTIVATE_GIFT_SYSTEM == 'true'
     $credit_amount = ((isset($GLOBALS[$credit_selection[$i]['id']]) && method_exists($GLOBALS[$credit_selection[$i]['id']], 'credit_in_order_currency')) ? $GLOBALS[$credit_selection[$i]['id']]->credit_in_order_currency($credit_selection[$i]['credit_amount'], $total) : $xtPrice->xtcCalculateCurr($credit_selection[$i]['credit_amount']));
     $credit_order_total = $xtPrice->xtcFormat($credit_selection[$i]['credit_order_total'], false);
     $credit_selection[$i]['selection'] = xtc_draw_checkbox_field('c'.$credit_selection[$i]['id'], $xtPrice->xtcFormat($credit_amount, false), true, 'id="rd-'.'c'.$credit_selection[$i]['id'].'"');
-    $credit_selection[$i]['selection'] .= '<input type="hidden" name="credit_order_total"  id="cot-'.'c'.$credit_selection[$i]['id'].'" value="'.$total.'">';
+    // the balance covers the order if the confirmation leaves nothing to pay with it and without a payment method,
+    // the tax the voucher takes off in its Standard mode included; the credit then replaces the method
+    $credit_covers_order = ($credit_selection[$i]['id'] == 'ot_gv'
+                            && $credit_amount > 0
+                            && xtc_order_payable_forecast('no_payment', $xtPrice->xtcFormat($credit_amount, false)) <= 0);
+    // the voucher decides as the confirmation, a method whose prices the coverage needs stays to be chosen; another
+    // credit covers the order where the amount it is taken from reaches what is left to pay, net prices without tax in
+    // the total leave the tax to a payment method
+    $credit_reaches_total = (($credit_selection[$i]['id'] == 'ot_gv') ? $credit_covers_order : round((float)$credit_order_total, 4) >= round((float)$total, 4));
+    if ($credit_reaches_total) {
+      $credit_selection[$i]['selection'] .= '<input type="hidden" name="credit_order_total"  id="cot-'.'c'.$credit_selection[$i]['id'].'" value="'.(($credit_covers_order) ? $xtPrice->xtcFormat($credit_amount, false) : $total).'">';
+    }
     $credit_selection[$i]['credit_amount'] = $xtPrice->xtcFormat($credit_amount, true);
     
     $credit_amount_payment_info = GV_ADD_PAYMENT_INFO;
-    if ($credit_amount >= $total 
-        && (MODULE_ORDER_TOTAL_GV_INC_TAX == 'true' || $order->info['tax'] == 0)
-        && (MODULE_ORDER_TOTAL_GV_INC_SHIPPING == 'true' || $order->info['shipping_cost'] == 0)
+    if ($credit_covers_order
+        || ($credit_amount >= $total
+            && $credit_reaches_total
+            && (MODULE_ORDER_TOTAL_GV_INC_TAX == 'true' || $order->info['tax'] == 0)
+            && (MODULE_ORDER_TOTAL_GV_INC_SHIPPING == 'true' || $order->info['shipping_cost'] == 0)
+            )
         )
     {
       $credit_amount_payment_info = GV_NO_PAYMENT_INFO;

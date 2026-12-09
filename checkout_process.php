@@ -41,6 +41,7 @@ defined('CHECKOUT_LOCK_TIMEOUT') or define('CHECKOUT_LOCK_TIMEOUT', 30);
 
 // include needed functions
 require_once (DIR_FS_INC.'xtc_address_label.inc.php');
+require_once (DIR_FS_INC.'xtc_order_payable.inc.php');
 require_once (DIR_FS_INC.'ip_clearing.inc.php');
 require_once (DIR_FS_INC.'xtc_get_vpe_name.inc.php');
 require_once (DIR_FS_INC.'xtc_update_products_ordered_count.inc.php');
@@ -91,6 +92,8 @@ require (DIR_WS_INCLUDES.'checkout_requirements.php');
 
 // load selected payment module
 require_once(DIR_WS_CLASSES.'payment.php');
+// the confirmed selection, the constructor puts the only active module into the session
+$confirmed_payment = ((isset($_SESSION['payment'])) ? $_SESSION['payment'] : '');
 $payment_modules = new payment($_SESSION['payment']);
 
 // only the module of a returning order checks its payment, without it loaded and active nothing would
@@ -137,6 +140,23 @@ if (isset($payment_modules->selected_module)
   xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, '', 'SSL'));
 }
 
+// a selection the constructor did not load has no payment step either, a rejected confirmation leaves it in the
+// session; only no selection and no_payment get by without a module
+$selected_payment = (isset($_SESSION['payment']) ? $_SESSION['payment'] : '');
+if (!in_array($selected_payment, array('', 'no_payment'), true)
+    && (!is_string($selected_payment)
+        || !isset($payment_modules->selected_module)
+        || $payment_modules->selected_module !== $selected_payment
+        || !isset($GLOBALS[$selected_payment])
+        || !is_object($GLOBALS[$selected_payment])
+        )
+    )
+{
+  unset($_SESSION['payment']);
+  $messageStack->add_session('checkout_payment', ERROR_NO_PAYMENT_MODULE_SELECTED);
+  xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, '', 'SSL'));
+}
+
 // if no shipping method has been selected, redirect the customer to the shipping page
 if (!isset($_SESSION['shipping'])) {
   xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_SHIPPING, '', 'SSL'));
@@ -148,6 +168,24 @@ $shipping_modules = new shipping($_SESSION['shipping']);
 
 require_once(DIR_WS_CLASSES.'order.php');
 $order = new order();
+
+// the payment class was built before the order, a new order needs a payment method its restrictions allow; only
+// a return whose order and payment method were confirmed above keeps the method of its order
+if ($return_payment == ''
+    && isset($_SESSION['payment'])
+    && is_string($_SESSION['payment'])
+    && !$payment_modules->is_allowed($_SESSION['payment'])
+    )
+{
+  // the same cleanup as for an invalid wallet payment above
+  if ($wallet_express_checkout) {
+    unset($_SESSION['paypal']);
+    unset($_SESSION['payment_nonce']);
+  }
+  unset($_SESSION['payment']);
+  $messageStack->add_session('checkout_payment', ERROR_NO_PAYMENT_MODULE_SELECTED);
+  xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, '', 'SSL'));
+}
 
 // one checkout attempt may only ever result in one order, and one order is
 // only ever completed once: a return lines up behind the lock of its order,
@@ -290,11 +328,30 @@ require_once(DIR_WS_CLASSES.'order_total.php');
 $order_total_modules = new order_total();
 $order_totals = $order_total_modules->process();
 
+// a new order without payment needs nothing left to pay; the credit or coupon that covered it on the confirmation
+// may have shrunk since; the amount is the one the payment page and the confirmation decide with, at the precision
+// the order stores
+if ($return_payment == ''
+    && ($confirmed_payment === 'no_payment' || $order->info['payment_method'] == 'no_payment')
+    && round(xtc_order_payable($order), 4) > 0
+    )
+{
+  unset($_SESSION['payment']);
+  unset($_SESSION['credit_covers']);
+  $messageStack->add_session('checkout_payment', ERROR_NO_PAYMENT_MODULE_SELECTED);
+  xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, '', 'SSL'));
+}
+
 // check if tmp order id exists
 if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
   $tmp = false;
   $insert_id = $_SESSION['tmp_oID'];
 } else {
+  // a return confirmed above whose order left the session on the way was not checked as a new order
+  if ($return_payment != '') {
+    xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=not_completed', 'SSL'));
+  }
+
   // check if tmp order need to be created
   if (isset(${$_SESSION['payment']}->form_action_url) && ${$_SESSION['payment']}->tmpOrders) {
     $tmp = true;

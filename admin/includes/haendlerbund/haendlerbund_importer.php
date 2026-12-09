@@ -27,18 +27,19 @@ class haendlerbund_importer
             "haendlerbund_batteriegesetz|Hinweise zur Batterieentsorgung" => "134CBB4D101"
         );
         if (isset($_POST["config_save"]) && $_POST["config_save"] == 1) {
-            $this->saveConfiguration($data);
+            $this->saveConfiguration();
         }
 
         if ((isset($_POST["agb_import"]) && $_POST['agb_import'] == 1) || $api_config == 1) {
             if ($api_config == 1) {
-                $apikey = $_GET["api_key"];
+                $apikey = (isset($_POST["api_key"]) && is_string($_POST["api_key"])) ? $_POST["api_key"] : '';
             } else {
                 $apikey = $this->getConfigurationValue("haendlerbund_key");
             }
 
             $check_array = array();
             $imported = array();
+            $answered = 0;
             $return = "";
             $error = "";
             $_SESSION["import_message"] = "";
@@ -67,24 +68,22 @@ class haendlerbund_importer
                 ) {
                     continue;
                 }
+                $answered++;
 
                 $result = str_replace("€", "&euro;", $result);
                 $result = strip_tags($result, "<p><a><br /><br>\n<strong><b>");
 
                 if ($api_config == 1) {
+                    // the form saves the availability with the key, the check alone changes nothing
                     if (!preg_match("/DOCUMENT_NOT_AVAILABLE/i", $result) && !preg_match(
                             "/SHOP_NOT_FOUND/i",
                             $result
                         )) {
                         $check_array[] = $agb;
                         $return .= $this->getContentIDSelect($agb_name, $agb, $agb);
-                        xtc_db_query(
-                            "UPDATE configuration SET configuration_value='1' WHERE configuration_key='" . xtc_db_input(strtoupper($agb . '_hbon')) . "'"
-                        );
+                        $return .= "<input type='hidden' name='" . $agb . "_hbon' value='1' />";
                     } else {
-                        xtc_db_query(
-                            "UPDATE configuration SET configuration_value='0' WHERE configuration_key='" . xtc_db_input(strtoupper($agb . '_hbon')) . "'"
-                        );
+                        $return .= "<input type='hidden' name='" . $agb . "_hbon' value='0' />";
                     }
                 }
 
@@ -126,14 +125,17 @@ class haendlerbund_importer
                 }
             }
 
-            if (count($check_array) == 0 && $api_config == 1) {
+            if ($answered == 0 && $api_config == 1) {
+                // no request got an answer, that says nothing about the key
+                $return .= "<br /><p align='center' style='color:red'>Der H&auml;ndlerbund hat auf die Pr&uuml;fung nicht geantwortet. <br />Bitte versuchen Sie es sp&auml;ter erneut.<input type='hidden' name='api_check_ok' id='api_check_ok' value='0' data-retry='1' /></p>";
+            } elseif (count($check_array) == 0 && $api_config == 1) {
                 $return .= "<br /><p align='center' style='color:red'>Es konnten keine Rechtstexte gefunden werden. <br />Bitte &uuml;berpr&uuml;fen Sie Ihren API-Key oder wenden Sie sich an den Support.<input type='hidden' name='api_check_ok' id='api_check_ok' value='0' /></p>";
             } else {
                 $return .= "<input type='hidden' name='api_check_ok' id='api_check_ok' value='1' />";
             }
 
             if (strtolower($_SESSION['language_charset']) != "utf-8") {
-                $return = utf8_encode($return);
+                $return = mb_convert_encoding($return, 'UTF-8', 'ISO-8859-1');
             }
 
             return $return;
@@ -188,6 +190,10 @@ class haendlerbund_importer
                       xtc_db_query(
                           "UPDATE configuration SET configuration_value='true' WHERE configuration_key='HAENDLERBUND_STATUS' LIMIT 1"
                       );
+                    }
+                    // the availability of a document is a flag
+                    if (strtolower(substr($configuration_key, -5)) == '_hbon') {
+                        $configuration_value = ($configuration_value == '1') ? '1' : '0';
                     }
                     
                     xtc_db_query(

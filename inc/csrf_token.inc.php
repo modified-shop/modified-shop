@@ -46,7 +46,6 @@ if (defined('RUN_MODE_ADMIN')) {
   );
   $optional = array(
     'bill',
-    'haendlerbund',
     'magnalister',
   );
   if (isset($user_exclusions) && is_array($user_exclusions)) {

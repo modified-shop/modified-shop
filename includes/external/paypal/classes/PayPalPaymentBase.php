@@ -1083,7 +1083,8 @@ class PayPalPaymentBase extends PayPalCommon {
         'amount' => $payment['instruction']['amount']['total'],
         'currency' => $payment['instruction']['amount']['currency'],
         'reference' => $payment['instruction']['reference'],
-        'date' => date('Y-m-d', strtotime($payment['instruction']['date'])),
+        // the shown date follows DATE_FORMAT, which strtotime() reads as month/day in English
+        'date' => date('Y-m-d', strtotime((isset($payment['instruction']['due_date']) ? $payment['instruction']['due_date'] : $payment['instruction']['date']))),
         'name' => $payment['instruction']['bank']['name'],
         'holder' => $payment['instruction']['bank']['holder'],
         'iban' => $payment['instruction']['bank']['iban'],

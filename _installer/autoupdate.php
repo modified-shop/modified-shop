@@ -52,8 +52,7 @@
       && $_GET['action'] == 'request'
       )
   {
-    modified_api::reset();
-    $response = get_update_request(modified_api::request('modified/support/'.$_SESSION['language_code']));
+    $response = get_update_request(installer_api_request('modified/support/'.$_SESSION['language_code']));
     
     if ($response === false) {
       $messageStack->add_session('update', TEXT_AUTOUPDATER_SUPPORT_ALTERNATIVE);
@@ -183,7 +182,8 @@
     
     if (!isset($_SESSION['offline'])) {
       $_SESSION['offline'] = 1;
-      $shop_is_offline = get_shop_offline_status();
+      // the setting itself: an admin or an allowed customer sees an offline shop online
+      $shop_is_offline = (xtc_get_shop_conf('SHOP_OFFLINE') == 'checked');
       if (!$shop_is_offline) {
         $_SESSION['offline'] = 2;
         xtc_db_query("UPDATE shop_configuration
@@ -229,8 +229,25 @@
           $integrity_error = true;
         }
         
-        // check integrity
-        $checksum_array = get_integrity();
+        // check integrity; without usable checksums of the service no changed file is found and backed up, so an answer with an entry that is no checksum, e.g. an error, counts as missing
+        $checksum_missing = (count(get_checksum_version()) < 1);
+        foreach (get_checksum_version() as $checksum_file => $checksum_data) {
+          if (substr($checksum_file, 0, 1) != '/' || !is_array($checksum_data) || !isset($checksum_data['checkSum']) || !is_string($checksum_data['checkSum']) || $checksum_data['checkSum'] == '') {
+            $checksum_missing = true;
+            break;
+          }
+        }
+        $checksum_array = array();
+        if ($checksum_missing === true) {
+          $error = true;
+          $messageStack->add('update', ERROR_CHECKSUM_VERSION);
+          if (isset($_SESSION['offline']) && $_SESSION['offline'] == 2) {
+            // only the regular end of the update switches the shop on again
+            $messageStack->add('update', sprintf(ERROR_CHECKSUM_VERSION_OFFLINE, xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), 'uaction=update', $request_type)));
+          }
+        } else {
+          $checksum_array = get_integrity();
+        }
         if (count($checksum_array) > 0) {
           $integrity_error = true;
           $backup_content = create_backup($checksum_array);
@@ -244,7 +261,7 @@
           'version' => '',
           'version_min' => '',
           'version_max' => '',
-          'status' => (count($checksum_array) == 0)
+          'status' => (count($checksum_array) == 0 && $checksum_missing === false)
         );
         
         if ($error === true || $integrity_error === true) {
@@ -441,8 +458,7 @@
         $smarty->assign('BUTTON_BACK', '<a href="'.xtc_href_link(DIR_WS_INSTALLER, 'action=shop', $request_type).'">'.BUTTON_SHOP.'</a>');
         $smarty->assign('FINISH_INFO', TEXT_AUTOUPDATER_FINISH_INFO);
 
-        modified_api::reset();
-        $notes = modified_api::request('modified/version/notes/'.$_SESSION['dbversion']);
+        $notes = installer_api_request('modified/version/notes/'.$_SESSION['dbversion']);
         if (is_array($notes) && count($notes) > 0) {
           require_once(DIR_FS_INC.'filter_external_html.inc.php');
           $smarty->assign('NOTES', array_filter(array_map('filter_external_html', $notes), 'strlen'));
