@@ -94,7 +94,7 @@
         return false;
       }
 
-      send_email_verify_mail($customers_id, $check_customer['customers_email_address'], $email_token, $valid_time);
-      return true;
+      // false when the mailer refused the mail; a helper without a result counts as sent
+      return (send_email_verify_mail($customers_id, $check_customer['customers_email_address'], $email_token, $valid_time) !== false);
     }
   }
