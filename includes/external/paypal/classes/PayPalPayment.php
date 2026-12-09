@@ -844,7 +844,8 @@ class PayPalPayment extends PayPalPaymentBase {
     
     try {
       // Get the payment Object by passing paymentId
-      $payment = Payment::get($_SESSION['paypal']['paymentId'], $apiContext);
+      // the payment a failed duplicate check has read in the state created is used as it is
+      $payment = ((isset($payment) && is_object($payment)) ? $payment : Payment::get($_SESSION['paypal']['paymentId'], $apiContext));
       
     } catch (Exception $ex) {
       $this->LoggingManager->log('DEBUG', 'Payment', array('exception' => $ex));
@@ -1690,8 +1691,11 @@ class PayPalPayment extends PayPalPaymentBase {
         if ($relatedResource->__isset('refund')) {
           $resource = $relatedResource->getRefund($relatedResource);
         }
-        // the read needs a text id, the SDK keeps the JSON type of the field
-        if (!is_object($resource) || !$this->is_transaction_id($resource->getId())) {
+        // the read needs a text id, the SDK keeps the JSON type of the field; a resource of another payment is not shown with this one
+        if (!is_object($resource) || !$this->is_transaction_id($resource->getId())
+            || ($resource->getParentPayment() !== null && $resource->getParentPayment() !== $payment->getId())
+            )
+        {
           continue;
         }
 
