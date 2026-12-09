@@ -69,14 +69,16 @@
     }
 
 
-    // idempotent, the unique handle is random and never the customer id
+    // idempotent, the unique handle is random and never the customer id; a failed insert throws like a failed read
     public static function ensure($customers_id) {
       $customers_id = (int)$customers_id;
       if ($customers_id < 1) {
         return self::defaults($customers_id);
       }
 
-      self::insert_row($customers_id);
+      if (!self::insert_row($customers_id)) {
+        throw new RuntimeException('customers_auth: the account '.$customers_id.' could not be created');
+      }
       return self::get($customers_id);
     }
 

@@ -179,14 +179,17 @@
             return self::fail('user_handle');
           }
 
-          $email = (string)$customer['customers_email_address'];
-          $display = trim($customer['customers_firstname'].' '.$customer['customers_lastname']);
+          $email = self::utf8($customer['customers_email_address']);
+          $display = self::utf8(trim($customer['customers_firstname'].' '.$customer['customers_lastname']));
           $args = $web->getCreateArgs($handle, $email, ($display !== '' ? $display : $email), self::TIMEOUT, 'required', 'required', null, array());
           $public_key = $args->publicKey;
           $public_key->pubKeyCredParams = self::cred_params();
           // the library adds a made-up extension member
           unset($public_key->extensions);
-          $options = json_decode(json_encode($public_key), true);
+          $options = self::to_array($public_key);
+          if ($options === false) {
+            return self::fail('options');
+          }
           // in a recovery the old passkeys go away, the same authenticator may create a new one
           $recovery = (isset($_SESSION['customers_auth']['mode']) && $_SESSION['customers_auth']['mode'] == 'recovery');
           $options['excludeCredentials'] = ($recovery ? array() : self::descriptors($passkeys));
@@ -199,7 +202,10 @@
             return self::fail('account');
           }
           $args = $web->getGetArgs(array(), self::TIMEOUT, true, true, true, true, true, 'required');
-          $options = json_decode(json_encode($args->publicKey), true);
+          $options = self::to_array($args->publicKey);
+          if ($options === false) {
+            return self::fail('options');
+          }
           if (count($passkeys) > 0) {
             $options['allowCredentials'] = self::descriptors($passkeys);
           }
@@ -378,7 +384,7 @@
       $challenge = self::take_challenge($mode, $customers_id);
 
       try {
-        if (function_exists('xtc_get_ip_address') && CustomersAuthLimit::blocked('login', 'ip', xtc_get_ip_address())) {
+        if (function_exists('xtc_get_ip_address') && CustomersAuthLimit::ip_blocked()) {
           return self::fail('blocked');
         }
         if ($challenge === false || ($mode == 'confirm' && $customers_id < 1)) {
@@ -529,6 +535,27 @@
     }
 
 
+    // the options as an array; false when json_encode() refuses them, a later key would hide that
+    private static function to_array($public_key) {
+      $json = json_encode($public_key);
+      if ($json === false) {
+        return false;
+      }
+      $options = json_decode($json, true);
+      return (is_array($options) ? $options : false);
+    }
+
+
+    // the options leave as JSON, which takes UTF-8 only; a name from a database in Latin-1 is converted
+    private static function utf8($text) {
+      $text = (string)$text;
+      if ($text === '' || mb_check_encoding($text, 'UTF-8')) {
+        return $text;
+      }
+      return (function_exists('encode_utf8') ? encode_utf8($text, '', true) : mb_convert_encoding($text, 'UTF-8', 'ISO-8859-15'));
+    }
+
+
     // passkeys of the account for other domains: they set the level of the account but do not work at this address
     public static function listing_other($customers_id) {
       $list = array();
@@ -551,6 +578,10 @@
           'backup_eligible' => (int)$row['backup_eligible'],
           'rp_id' => (string)$row['rp_id'],
         );
+      }
+      // the end gives null, a failed read false; a short list would hide passkeys of other domains
+      if ($row === false) {
+        throw new RuntimeException('customers_auth: the passkeys of the account '.(int)$customers_id.' could not be read');
       }
       return $list;
     }
@@ -600,6 +631,9 @@
         if ((string)$row['rp_id'] !== '') {
           $hosts[] = (string)$row['rp_id'];
         }
+      }
+      if ($row === false) {
+        throw new RuntimeException('customers_auth: the passkey domains of the account '.(int)$customers_id.' could not be read');
       }
       return $hosts;
     }
@@ -711,7 +745,7 @@
 
     // WebAuthn server of the library: only attestation none and only the origin of the shop
     private static function web() {
-      $name = (defined('STORE_NAME') && is_string(STORE_NAME) ? trim(html_entity_decode(STORE_NAME, ENT_QUOTES, 'UTF-8')) : '');
+      $name = (defined('STORE_NAME') && is_string(STORE_NAME) ? trim(html_entity_decode(self::utf8(STORE_NAME), ENT_QUOTES, 'UTF-8')) : '');
       $web = new \lbuchs\WebAuthn\WebAuthn(($name !== '' ? $name : self::rp_id()), self::rp_id(), array('none'), true);
       $web->setAllowedOrigins(array(self::origin()));
       return $web;

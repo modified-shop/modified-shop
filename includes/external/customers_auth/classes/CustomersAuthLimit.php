@@ -55,16 +55,40 @@
     }
 
 
-    public static function blocked($action, $scope, $value) {
-      $limit_query = xtc_db_query("SELECT blocked_until
+    // with $max, a full count of the window whose pause write failed starts the pause now
+    public static function blocked($action, $scope, $value, $max = 0, $window = 0, $pause = 0) {
+      $key = self::key($action, $scope, $value);
+      $limit_query = xtc_db_query("SELECT fail_count, first_time, blocked_until
                                      FROM ".TABLE_CUSTOMERS_AUTH_LIMITS."
-                                    WHERE limit_key = '".self::key($action, $scope, $value)."'");
+                                    WHERE limit_key = '".$key."'");
       // a failed read counts as a running pause: no row gives null, a failure false
       $limit = xtc_db_fetch_array($limit_query);
       if ($limit === false) {
         return true;
       }
-      return (is_array($limit) && CustomersAuthTime::unix($limit['blocked_until']) > time());
+      if (!is_array($limit)) {
+        return false;
+      }
+      $now = time();
+      if (CustomersAuthTime::unix($limit['blocked_until']) > $now) {
+        return true;
+      }
+      if ($max > 0
+          && $limit['blocked_until'] === null
+          && (int)$limit['fail_count'] >= (int)$max
+          && CustomersAuthTime::unix($limit['first_time']) >= $now - (int)$window
+          )
+      {
+        self::start_pause($key, $max, $now, $pause);
+        return true;
+      }
+      return false;
+    }
+
+
+    // the sign-in pause of the current IP; fail() counts it
+    public static function ip_blocked() {
+      return self::blocked('login', 'ip', xtc_get_ip_address(), self::IP_MAX, self::IP_WINDOW, self::IP_PAUSE);
     }
 
 
@@ -82,7 +106,7 @@
         return true;
       }
 
-      // a finished window or a finished pause starts over
+      // a finished window or a finished pause starts over; without it the failures of the old window would count
       xtc_db_query("UPDATE ".TABLE_CUSTOMERS_AUTH_LIMITS."
                        SET fail_count = 0,
                            first_time = ".$now_sql.",
@@ -91,7 +115,10 @@
                        AND (blocked_until IS NULL OR blocked_until <= ".$now_sql.")
                        AND (first_time IS NULL
                             OR first_time < ".CustomersAuthTime::sql($now - (int)$window)."
-                            OR blocked_until IS NOT NULL)");
+                            OR blocked_until IS NOT NULL)", 'db_link', $query_info);
+      if ($query_info['success'] !== true) {
+        return true;
+      }
 
       xtc_db_query("UPDATE ".TABLE_CUSTOMERS_AUTH_LIMITS."
                        SET fail_count = fail_count + 1
@@ -218,6 +245,7 @@
 
     // counts a pause that has started and returns the number of pauses in a row;
     // the row counts for $lifetime seconds after its last pause, a success resets it with reset()
+    // false when the row cannot be prepared; the pause is not counted then
     public static function count_pause($action, $scope, $value, $lifetime) {
       $key = self::key($action.'_pauses', $scope, $value);
       $now = time();
@@ -226,14 +254,20 @@
       xtc_db_query("INSERT IGNORE INTO ".TABLE_CUSTOMERS_AUTH_LIMITS."
                       (limit_key, fail_count, first_time, blocked_until)
                     VALUES
-                      ('".$key."', 0, ".$now_sql.", NULL)");
+                      ('".$key."', 0, ".$now_sql.", NULL)", 'db_link', $query_info);
+      if ($query_info['success'] !== true) {
+        return false;
+      }
 
-      // a row that no longer counts starts over
+      // a row that no longer counts starts over; without it an old row would grow the next pause
       xtc_db_query("UPDATE ".TABLE_CUSTOMERS_AUTH_LIMITS."
                        SET fail_count = 0,
                            first_time = ".$now_sql."
                      WHERE limit_key = '".$key."'
-                       AND (blocked_until IS NULL OR blocked_until <= ".$now_sql.")");
+                       AND (blocked_until IS NULL OR blocked_until <= ".$now_sql.")", 'db_link', $query_info);
+      if ($query_info['success'] !== true) {
+        return false;
+      }
 
       // the count stays far below the size of the column, the pause has reached its maximum long before
       xtc_db_query("UPDATE ".TABLE_CUSTOMERS_AUTH_LIMITS."

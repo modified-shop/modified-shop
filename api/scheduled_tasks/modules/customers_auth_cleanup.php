@@ -11,7 +11,8 @@
    ---------------------------------------------------------------------------------------*/
 
   // rows of deleted customers: a reused ID would inherit passkeys, TOTP and codes; the support log is kept
-  // Works in small batches and stops at the deadline, the next run goes on. False when a read or a delete fails.
+  // Works in small batches and stops at the deadline, the next run goes on. Every table gets one batch per run,
+  // so a slow first table does not hold up the others. False when a read or a delete fails.
   function customers_auth_cleanup_orphans($deadline) {
     $tables = array('TABLE_CUSTOMERS_AUTH', 'TABLE_CUSTOMERS_AUTH_PASSKEYS', 'TABLE_CUSTOMERS_AUTH_RECOVERY_CODES', 'TABLE_CUSTOMERS_AUTH_REQUESTS');
 
@@ -21,7 +22,7 @@
       // a support link with an expiry waits for its log entry, after it the next run removes the row
       $keep = (($name == 'TABLE_CUSTOMERS_AUTH_REQUESTS') ? " AND (".$table.".request_type != 'support_link' OR ".$table.".expires IS NULL)" : '');
 
-      while (microtime(true) < $deadline) {
+      do {
         $orphan_query = xtc_db_query("SELECT DISTINCT ".$table.".customers_id
                                         FROM ".$table."
                                    LEFT JOIN ".TABLE_CUSTOMERS." c
@@ -54,7 +55,7 @@
         if ($query_info['affected_rows'] < 1) {
           break;
         }
-      }
+      } while (microtime(true) < $deadline);
     }
     return $ok;
   }

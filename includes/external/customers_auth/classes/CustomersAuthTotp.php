@@ -268,6 +268,14 @@
       if ($secret === false || self::base32_decode($secret) === false) {
         return false;
       }
+      // a repeat of finish() finds the secret in force: written again, a step used since then would count again
+      $account = CustomersAuthAccount::get($customers_id);
+      if (CustomersAuthAccount::has_totp($account)
+          && CustomersAuthCrypto::decrypt((string)$account['totp_secret'], (string)$customers_id) === $secret
+          )
+      {
+        return true;
+      }
       $stored = CustomersAuthCrypto::encrypt($secret, (string)$customers_id);
       if ($stored === false) {
         return false;
@@ -329,7 +337,7 @@
     // the IP pause is only read, the attempt of the account is taken before the check
     private static function reserve($customers_id) {
       self::$last_attempt = false;
-      if (CustomersAuthLimit::blocked('login', 'ip', xtc_get_ip_address())) {
+      if (CustomersAuthLimit::ip_blocked()) {
         return false;
       }
       $pause = CustomersAuthLimit::grown_pause('totp', 'account', $customers_id, self::ACCOUNT_PAUSE, self::ACCOUNT_PAUSE_MAX);

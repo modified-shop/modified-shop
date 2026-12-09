@@ -384,7 +384,7 @@
 
       $code = self::clean_code($code);
       $customer = ($customers_id > 0 ? CustomersAuthPolicy::customer($customers_id) : false);
-      $row = false;
+      $row = null;
       $permitted = false;
       if (is_array($customer)) {
         $account = CustomersAuthAccount::get($customers_id);
@@ -397,7 +397,12 @@
                                       AND request_type = '".$type."'
                                       AND code_hash != ''
                                       AND expires >= ".CustomersAuthTime::sql(time()));
+        // a failed read is no wrong code: counted against the request it could end a right one
         $row = xtc_db_fetch_array($row_query);
+        if ($row === false) {
+          self::$error = 'store';
+          return $invalid;
+        }
       }
 
       // the compare runs in every case
@@ -425,6 +430,10 @@
                        AND request_type = '".$type."'
                        AND code_hash = '".$expected."'
                        AND expires >= ".CustomersAuthTime::sql(time()), 'db_link', $query_info);
+      if ($query_info['success'] !== true) {
+        self::$error = 'store';
+        return $invalid;
+      }
       if ($query_info['affected_rows'] !== 1) {
         self::$error = 'code';
         return self::code_failed($scope, $customers_id, $invalid, $type);
@@ -662,7 +671,7 @@
 
     // requests count against email_request, link and code attempts against login
     private static function ip_blocked($limit = 'login') {
-      return CustomersAuthLimit::blocked($limit, 'ip', xtc_get_ip_address());
+      return (($limit === 'login') ? CustomersAuthLimit::ip_blocked() : CustomersAuthLimit::blocked($limit, 'ip', xtc_get_ip_address()));
     }
 
 

@@ -249,6 +249,6 @@
   defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_WAYS') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_WAYS', 'With this setup you could not sign in or confirm a change afterwards. Please add a passkey as well.');
   defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_WAYS_PASSWORD') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_WAYS_PASSWORD', 'With this setup you could not sign in or confirm a change afterwards. Set a new password or add a passkey as well.');
   defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_FINISH') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_FINISH', 'The recovery could not be finished. Part of the new access may already be in force. Please finish the recovery again right away.');
-  defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_EXPIRED') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_EXPIRED', 'The recovery has expired. Everything new was discarded and your previous ways to sign in still apply. Please start again.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_EXPIRED') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_EXPIRED', 'The recovery has expired. Please start again. If you did not try to finish it, everything new was discarded and your previous ways to sign in still apply. If finishing failed, part of the new access may already be in force.');
   defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_DONE') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_DONE', 'The recovery is finished. Please sign in again.');
 ?>

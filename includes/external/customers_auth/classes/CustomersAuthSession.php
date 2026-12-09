@@ -581,7 +581,7 @@
     // a right password ends the count at once, whatever a second factor says afterwards
     public static function check_password($customers_id, $password, $hash) {
       $customers_id = (int)$customers_id;
-      if (CustomersAuthLimit::blocked('login', 'ip', xtc_get_ip_address())
+      if (CustomersAuthLimit::ip_blocked()
           || !CustomersAuthLimit::reserve('password', 'account', $customers_id, CustomersAuthLimit::PASSWORD_MAX, CustomersAuthLimit::PASSWORD_WINDOW, CustomersAuthLimit::PASSWORD_PAUSE)
           )
       {

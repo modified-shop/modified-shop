@@ -211,7 +211,7 @@
       self::$customer = false;
       try {
         $customers_id = (int)$customers_id;
-        if (CustomersAuthLimit::blocked('login', 'ip', xtc_get_ip_address())) {
+        if (CustomersAuthLimit::ip_blocked()) {
           return self::fail('blocked');
         }
 
@@ -608,7 +608,7 @@
     }
 
 
-    // the language of the last order of the customer, else the language of the session
+    // the language of the last order of the customer while the shop still has it, else the language of the session
     private static function mail_language($customers_id) {
       $language = ((isset($_SESSION['language']) && is_string($_SESSION['language'])) ? $_SESSION['language'] : 'english');
       if (defined('TABLE_ORDERS')) {
@@ -618,7 +618,8 @@
                                    ORDER BY orders_id DESC
                                       LIMIT 1");
         $order = xtc_db_fetch_array($order_query);
-        if (is_array($order) && preg_match('/^[a-z0-9_]+$/D', (string)$order['language']) === 1) {
+        // a language removed from the shop would stop every new link; a pack without the texts is not covered
+        if (is_array($order) && self::language_dir((string)$order['language'])) {
           $language = (string)$order['language'];
         }
       }
@@ -628,13 +629,22 @@
 
     // the admin does not load the extra language files of the shop
     private static function load_language($language) {
-      if (!is_string($language) || preg_match('/^[a-z0-9_]+$/D', $language) !== 1 || !defined('DIR_FS_CATALOG')) {
+      if (!self::language_dir($language)) {
         return;
       }
       $file = DIR_FS_CATALOG.'lang/'.$language.'/extra/customers_auth_mail.php';
       if (is_file($file)) {
         require_once($file);
       }
+    }
+
+
+    private static function language_dir($language) {
+      return (is_string($language)
+              && preg_match('/^[a-z0-9_]+$/D', $language) === 1
+              && defined('DIR_FS_CATALOG')
+              && is_dir(DIR_FS_CATALOG.'lang/'.$language)
+              );
     }
 
 

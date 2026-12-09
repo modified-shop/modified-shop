@@ -56,8 +56,9 @@
     // new hashes first, then the old codes go: the account never ends up without codes
     // false keeps the old set; new rows that cannot be removed again go with the next set
     private static function replace_codes($customers_id, $hashes, $confirmed) {
-      // a repeat of finish() finds its set stored: written again, a code used in between would be unused again
-      if ($confirmed && self::set_stored($customers_id, $hashes)) {
+      // rows of the set from an earlier call stay as they are: written again, a code used in between would be unused again
+      $stored = ($confirmed ? self::stored_hashes($customers_id, $hashes) : array());
+      if ($confirmed && count($hashes) > 0 && count($stored) === count($hashes)) {
         // old codes whose delete failed go now
         xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS_AUTH_RECOVERY_CODES."
                             WHERE customers_id = '".$customers_id."'
@@ -75,6 +76,9 @@
 
       $ids = array();
       foreach ($hashes as $hash) {
+        if (in_array($hash, $stored, true)) {
+          continue;
+        }
         xtc_db_query("INSERT INTO ".TABLE_CUSTOMERS_AUTH_RECOVERY_CODES."
                         (customers_id, code_hash, used_time)
                       VALUES
@@ -91,7 +95,8 @@
 
       xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS_AUTH_RECOVERY_CODES."
                           WHERE customers_id = '".$customers_id."'
-                            AND code_id < ".min($ids), 'db_link', $query_info);
+                            AND code_id < ".min($ids)."
+                            AND code_hash NOT IN (".self::hash_list($hashes).")", 'db_link', $query_info);
       if ($query_info['success'] !== true) {
         self::drop_codes($customers_id, $ids);
         return false;
@@ -106,20 +111,24 @@
     }
 
 
-    // true when every hash of the set is stored for the account; a failed read throws
-    private static function set_stored($customers_id, $hashes) {
+    // the hashes of the set that are stored for the account; a failed read throws
+    private static function stored_hashes($customers_id, $hashes) {
       if (count($hashes) < 1) {
-        return false;
+        return array();
       }
-      $count_query = xtc_db_query("SELECT COUNT(*) AS total
-                                     FROM ".TABLE_CUSTOMERS_AUTH_RECOVERY_CODES."
-                                    WHERE customers_id = '".(int)$customers_id."'
-                                      AND code_hash IN (".self::hash_list($hashes).")");
-      $count = xtc_db_fetch_array($count_query);
-      if (!is_array($count)) {
-        throw new RuntimeException('customers_auth: the recovery codes of the account '.(int)$customers_id.' could not be counted');
+      $stored = array();
+      $code_query = xtc_db_query("SELECT code_hash
+                                    FROM ".TABLE_CUSTOMERS_AUTH_RECOVERY_CODES."
+                                   WHERE customers_id = '".(int)$customers_id."'
+                                     AND code_hash IN (".self::hash_list($hashes).")");
+      while ($code = xtc_db_fetch_array($code_query)) {
+        $stored[] = (string)$code['code_hash'];
       }
-      return ((int)$count['total'] === count($hashes));
+      // the end gives null, a failed read false
+      if ($code === false) {
+        throw new RuntimeException('customers_auth: the recovery codes of the account '.(int)$customers_id.' could not be read');
+      }
+      return array_values(array_unique($stored));
     }
 
 
@@ -168,7 +177,7 @@
     public static function check($customers_id, $input) {
       $customers_id = (int)$customers_id;
       // the attempt of the account is taken before the check, so parallel requests cannot exceed the limit
-      if (CustomersAuthLimit::blocked('login', 'ip', xtc_get_ip_address())
+      if (CustomersAuthLimit::ip_blocked()
           || !CustomersAuthLimit::reserve('recovery', 'account', $customers_id, self::ACCOUNT_MAX, self::ACCOUNT_WINDOW, self::ACCOUNT_PAUSE)
           ) {
         return 'blocked';
