@@ -30,6 +30,15 @@ $(function () {
 
   function onFinishCallback() {
     var api_ok = document.getElementById('api_check_ok');
+
+    if (haendlerbund_check_running) {
+      alert('Ihr API Key wird noch gepr\u00fcft. Bitte warten Sie einen Moment.');
+      return;
+    }
+    if (!api_ok || api_ok.getAttribute('data-retry')) {
+      alert('Ihr API Key wurde nicht gepr\u00fcft. Bitte laden Sie die Seite neu und versuchen Sie es erneut.');
+      return;
+    }
     api_ready = api_ok.value;
 
     if (api_ready == 0) {
@@ -169,8 +178,14 @@ function getXMLHttpRequest() {
   return false;
 }
 
+// number of the API check without an answer, 0 when none is running
+var haendlerbund_check_running = 0;
+var haendlerbund_check_count = 0;
+
 function api_load() {
   var api_key = document.getElementById('haendlerbund_key').value;
+  var check_number = ++haendlerbund_check_count;
+  haendlerbund_check_running = check_number;
   document.getElementById("text").innerHTML = '<strong id="text"><center><br /><br /><img src="includes/haendlerbund/images/loading.gif" /><br /><br />Einen Moment bitte, es wird geladen!</center></strong>';
 
   with (new Ajax()) {
@@ -185,11 +200,20 @@ function api_load() {
 
 //Den Text in die Seite einfuegen
   function successHandler(txt, xml) {
+    // a newer check is running, its answer counts
+    if (check_number != haendlerbund_check_running) {
+      return;
+    }
+    haendlerbund_check_running = 0;
     document.getElementById("text").innerHTML = txt;
   }
 
 //Fehler
   function errorHandler(msg) {
+    if (check_number != haendlerbund_check_running) {
+      return;
+    }
+    haendlerbund_check_running = 0;
     document.getElementById("text").innerHTML = msg;
   }
 }
