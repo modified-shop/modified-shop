@@ -1713,6 +1713,11 @@ class PayPalPayment extends PayPalPaymentBase {
           $valid = false;
         }
 
+        // the read can name another payment where the embedded entry named none
+        if ($valid === true && $object->getParentPayment() !== null && $object->getParentPayment() !== $payment->getId()) {
+          $valid = false;
+        }
+
         if ($valid === true) {
           // set amount
           $amount = $object->getAmount();
