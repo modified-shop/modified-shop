@@ -24,7 +24,7 @@
     // ajax.php?speed loads no session functions, the names come from the configuration.
     // MODsid as well, another shop on the parent domain uses it for its session id
     require_once(DIR_FS_INC.'get_session_name.inc.php');
-    $strip = array_merge((array)$params, get_session_names());
+    $strip = array_map('strtolower', array_merge((array)$params, get_session_names()));
     $query = '';
     $kept = 0;
     foreach ($parts as $i => $part) {
@@ -34,8 +34,9 @@
       // parse_str() decodes the name exactly like the request does
       $param = array();
       parse_str($part, $param);
-      // a link with &amp;, e.g. from the Location header of the product redirect, brings amp;MODsid, also encoded
-      if (count(array_intersect(preg_replace('/^(amp;)+/', '', array_keys($param)), $strip)) > 0) {
+      // a link with &amp;, e.g. from the Location header of the product redirect, brings amp;MODsid, also encoded;
+      // compared without case, the redirect of older versions wrote amp%3Bmodsid
+      if (count(array_intersect(preg_replace('/^(amp;)+/', '', array_map('strtolower', array_keys($param))), $strip)) > 0) {
         continue;
       }
       $query .= (($kept > 0) ? $parts[$i - 1] : '').$part;
