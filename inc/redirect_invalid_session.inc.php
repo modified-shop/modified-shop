@@ -18,7 +18,9 @@ function redirect_invalid_session() {
   $uri = parse_url($uri);
   $params = '';
   if (isset($uri['query'])) {
-    $sid_keys = array('modsid','xtcsid');
+    require_once(DIR_FS_INC.'get_session_name.inc.php');
+    // without the configured name the redirect would point to the same address again
+    $sid_keys = array_values(array_unique(array('modsid','xtcsid',strtolower(get_session_name()))));
     $uri['query'] = str_ireplace($sid_keys, $sid_keys, $uri['query']);
     parse_str($uri['query'],$params);
     foreach($sid_keys as $key) {

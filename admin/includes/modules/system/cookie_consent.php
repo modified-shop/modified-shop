@@ -242,7 +242,7 @@ if (!class_exists('cookie_consent')) {
             1 => 'A session cookie stores information that assigns online activities to a single browser session. The session cookie is usually deleted when the browser is closed.',
             2 => 'Ein Session Cookie speichert Informationen, die Onlineaktivitäten einer einzelnen Browser-Sitzung zuordnen. Der Session Cookie wird in der Regel beim Schließen des Browsers wieder gelöscht.'
           ),
-          'cookies'   => 'MODsid,PHPSESSID',
+          'cookies'   => xtc_session_name().',PHPSESSID',
           'sort_order'=> 1,
           'status'    => 1,
           'fixed'     => 1

@@ -43,7 +43,7 @@ class micropayment_helper
             'orderid'      => $insert_id,
             'paytext'      => str_replace('#ORDER#',$insert_id,MODULE_PAYMENT_MCP_SERVICE_PAYTEXT),
             'theme'        => MODULE_PAYMENT_MCP_SERVICE_THEME,
-            'MODsid'       => xtc_session_id(),
+            xtc_session_name() => xtc_session_id(),
             'producttype'  => 'cart',
             'testmode'     => (bool)json_decode(strtolower(MODULE_PAYMENT_MCP_SERVICE_TESTMODE)),
 

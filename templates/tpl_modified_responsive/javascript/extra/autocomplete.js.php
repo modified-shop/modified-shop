@@ -25,7 +25,7 @@
     $.ajax({
       dataType: "json",
       type: 'post',
-      url: '<?php echo DIR_WS_BASE; ?>ajax.php?ext=get_autocomplete&MODsid='+session_id,
+      url: '<?php echo DIR_WS_BASE; ?>ajax.php?ext=get_autocomplete&<?php echo xtc_session_name(); ?>='+session_id,
       data: post_params,
       cache: false,
       async: true,

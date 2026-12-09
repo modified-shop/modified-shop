@@ -25,6 +25,8 @@
   $use_ssl = ((ENABLE_SSL == true) ? 'true' : 'false');
   $session = get_session_handler();
   $password_hmac = ((defined('PASSWORD_HMAC')) ? PASSWORD_HMAC : '');
+  require_once(DIR_FS_INC.'get_session_name.inc.php');
+  $session_name = get_session_name();
   
   //create  includes/configure.php
   include (DIR_FS_INSTALLER.'templates/configure.php');

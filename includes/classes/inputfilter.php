@@ -188,6 +188,9 @@ class Inputfilter {
     
     private function inputValidate()
     {
+        require_once(DIR_FS_CATALOG.'inc/get_session_name.inc.php');
+        $session_name = get_session_name();
+
         if (is_array($this->params)) {
             foreach($this->params as $key => $value ) {
                 switch($key) {
@@ -236,6 +239,7 @@ class Inputfilter {
                       break;
                   case 'info':
                   case 'MODsid':
+                  case $session_name:
                       $this->params[$key] = $this->validateSessionID($value);
                       break;
                   default:

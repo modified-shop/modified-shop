@@ -14,9 +14,10 @@
 require_once(DIR_FS_INC.'xtc_setcookie.inc.php');
 require_once(DIR_FS_INC.'set_session_cookie.inc.php');
 require_once(DIR_FS_INC.'redirect_invalid_session.inc.php');
+require_once(DIR_FS_INC.'get_session_name.inc.php');
 
 // set the session name and save path
-xtc_session_name('MODsid');
+xtc_session_name(get_session_name());
 if (STORE_SESSIONS == 'files') {
   xtc_session_save_path(SESSION_WRITE_DIRECTORY);
 }

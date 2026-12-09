@@ -102,6 +102,13 @@
     xtc_session_save_path(SESSION_WRITE_DIRECTORY);
   }
 
+  // the configuration of the shop, before the session starts under the name it gives
+  if (file_exists(DIR_FS_CATALOG.'/includes/local/configure.php')) {
+    include(DIR_FS_CATALOG.'/includes/local/configure.php');
+  } else {
+    include(DIR_FS_CATALOG.'/includes/configure.php');
+  }
+
   // set the session name and save path
   // set the session cookie parameters
   // set the session ID if it exists
@@ -124,12 +131,6 @@
   define('DIR_WS_BASE', xtc_href_link(DIR_WS_INSTALLER, '', $request_type, false, false));
 
   // auth
-  if (file_exists(DIR_FS_CATALOG.'/includes/local/configure.php')) {
-    include(DIR_FS_CATALOG.'/includes/local/configure.php');
-  } else {
-    include(DIR_FS_CATALOG.'/includes/configure.php');
-  }
-
   require ('includes/auth.php');
   $upgrade = check_db();
   if ($upgrade === true && check_auth() === false) {
