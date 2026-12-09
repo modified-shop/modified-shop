@@ -201,10 +201,15 @@
         $sql_files_array = array();
         if (!$sql_pending) {
           $dbversion = get_database_version_installer();
-          $sql_files_array = get_update_sql_files($dbversion['plain']);
-          // a database that needs an update without a complete file chain is no finished update
-          if (count($sql_files_array) < 1 && installer_sql_update_needed($dbversion['plain'])) {
-            $messageStack->add('update', ERROR_SQL_UPDATE_NO_FILE, 'error');
+          $sql_update_needed = installer_sql_update_needed($dbversion['plain']);
+          if ($sql_update_needed === null) {
+            $messageStack->add('update', ERROR_SQL_UPDATE_DATABASE_VERSION, 'error');
+          } else {
+            $sql_files_array = get_update_sql_files($dbversion['plain']);
+            // a database that needs an update without a complete file chain is no finished update
+            if (count($sql_files_array) < 1 && $sql_update_needed) {
+              $messageStack->add('update', ERROR_SQL_UPDATE_NO_FILE, 'error');
+            }
           }
         } elseif ($sql_plan === null) {
           $messageStack->add('update', ERROR_SQL_UPDATE_QUEUE_READ, 'error');

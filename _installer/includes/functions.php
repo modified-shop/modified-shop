@@ -685,45 +685,46 @@
   // The version row is the first statement of update_3.3.0_to_3.3.1.sql. A stopped run leaves the
   // database on 3.3.1 without the changes of that file, so these checks follow its changes.
   // Each check is one that a complete run of the file meets, else the file would be offered again and again.
+  // true: complete, false: changes missing, null: the database could not be read
   function installer_update_3_3_1_complete() {
-    // CREATE TABLE IF NOT EXISTS only ensures the table
-    $check_query = xtc_db_query("SELECT COUNT(*) AS n
-                                   FROM information_schema.TABLES
-                                  WHERE TABLE_SCHEMA = DATABASE()
-                                    AND TABLE_NAME = 'orders_bookings'");
-    $check = ($check_query !== false) ? xtc_db_fetch_array($check_query) : false;
-    if (!$check || (int)$check['n'] !== 1) {
-      return false;
+    // one answer per request, so all callers act on the same state
+    static $checked = false, $complete = null;
+    if ($checked) {
+      return $complete;
     }
+    $checked = true;
 
+    // expected count => query; CREATE TABLE IF NOT EXISTS only ensures the table
+    $checks = array(
+      array(1, "SELECT COUNT(*) AS n
+                  FROM information_schema.TABLES
+                 WHERE TABLE_SCHEMA = DATABASE()
+                   AND TABLE_NAME = 'orders_bookings'"),
+    );
     $required = array(
       'customers' => array('password_request_count'),
       'orders_products_download' => array('download_check_count', 'download_check_time'),
       'specials' => array('specials_sold_out'),
     );
     foreach ($required as $table => $fields) {
-      $check_query = xtc_db_query("SELECT COUNT(*) AS n
-                                     FROM information_schema.COLUMNS
-                                    WHERE TABLE_SCHEMA = DATABASE()
-                                      AND TABLE_NAME = '".xtc_db_input($table)."'
-                                      AND COLUMN_NAME IN ('".implode("', '", array_map('xtc_db_input', $fields))."')");
-      $check = ($check_query !== false) ? xtc_db_fetch_array($check_query) : false;
-      if (!$check || (int)$check['n'] !== count($fields)) {
-        return false;
-      }
+      $checks[] = array(count($fields), "SELECT COUNT(*) AS n
+                                           FROM information_schema.COLUMNS
+                                          WHERE TABLE_SCHEMA = DATABASE()
+                                            AND TABLE_NAME = '".xtc_db_input($table)."'
+                                            AND COLUMN_NAME IN ('".implode("', '", array_map('xtc_db_input', $fields))."')");
     }
+    // older shops may hold a key twice, the file leaves such rows in place
+    $checks[] = array(2, "SELECT COUNT(DISTINCT configuration_key) AS n
+                            FROM ".TABLE_CONFIGURATION."
+                           WHERE configuration_key IN ('SMTP_VERIFY_CERTIFICATE', 'ENTRY_PASSWORD_MAX_LENGTH')");
+    // the file corrects a password limit of 0 to 72 in every row
+    $checks[] = array(0, "SELECT COUNT(*) AS n
+                            FROM ".TABLE_CONFIGURATION."
+                           WHERE configuration_key = 'ENTRY_PASSWORD_MAX_LENGTH'
+                             AND configuration_value REGEXP '^0+$'");
 
-    // the file also corrects a password limit of 0 to 72
-    $check_query = xtc_db_query("SELECT COUNT(*) AS n
-                                   FROM ".TABLE_CONFIGURATION."
-                                  WHERE configuration_key IN ('SMTP_VERIFY_CERTIFICATE', 'ENTRY_PASSWORD_MAX_LENGTH')
-                                    AND NOT (configuration_key = 'ENTRY_PASSWORD_MAX_LENGTH' AND configuration_value REGEXP '^0+$')");
-    $check = ($check_query !== false) ? xtc_db_fetch_array($check_query) : false;
-    if (!$check || (int)$check['n'] !== 2) {
-      return false;
-    }
-
-    // the last statements of the file remove the worldpay leftovers
+    // the last statements of the file remove the worldpay leftovers;
+    // an installed module entry counts only while the update statement of the file would still change it
     $obsolete = array();
     foreach (array('JUNIOR_STATUS', 'JUNIOR_ALLOWED', 'JUNIOR_INSTALLATION_ID', 'JUNIOR_CALLBACK_PASSWORD', 'JUNIOR_MD5_PASSWORD',
                    'JUNIOR_TRANSACTION_METHOD', 'JUNIOR_TESTMODE', 'JUNIOR_ZONE', 'JUNIOR_PREPARE_ORDER_STATUS_ID',
@@ -731,22 +732,41 @@
                    'USEPREAUTH', 'PREAUTH', 'ZONE', 'SORT_ORDER', 'ORDER_STATUS_ID') as $suffix) {
       $obsolete[] = "'MODULE_PAYMENT_WORLDPAY_".$suffix."'";
     }
-    $check_query = xtc_db_query("SELECT 1
-                                   FROM ".TABLE_CONFIGURATION."
-                                  WHERE configuration_key IN (".implode(', ', $obsolete).")
-                                     OR (configuration_key = 'MODULE_PAYMENT_INSTALLED'
-                                         AND (FIND_IN_SET('worldpay_junior.php', REPLACE(configuration_value, ';', ','))
-                                              OR FIND_IN_SET('worldpay.php', REPLACE(configuration_value, ';', ','))))
-                                  LIMIT 1");
-    return ($check_query !== false && xtc_db_num_rows($check_query) < 1);
+    $checks[] = array(0, "SELECT COUNT(*) AS n
+                            FROM ".TABLE_CONFIGURATION."
+                           WHERE configuration_key IN (".implode(', ', $obsolete).")
+                              OR (configuration_key = 'MODULE_PAYMENT_INSTALLED'
+                                  AND (FIND_IN_SET('worldpay_junior.php', REPLACE(configuration_value, ';', ',')) > 0
+                                       OR FIND_IN_SET('worldpay.php', REPLACE(configuration_value, ';', ',')) > 0)
+                                  AND configuration_value <> TRIM(BOTH ';' FROM REPLACE(REPLACE(CONCAT(';', configuration_value, ';'), ';worldpay_junior.php;', ';'), ';worldpay.php;', ';')))");
+
+    foreach ($checks as $check) {
+      $check_query = xtc_db_query($check[1]);
+      $row = ($check_query !== false) ? xtc_db_fetch_array($check_query) : false;
+      if (!is_array($row) || !isset($row['n'])) {
+        return $complete = null;
+      }
+      if ((int)$row['n'] !== $check[0]) {
+        return $complete = false;
+      }
+    }
+    return $complete = true;
   }
 
 
-  // the database is behind the shop or update_3.3.0_to_3.3.1.sql did not finish
+  // the database is behind the shop or update_3.3.0_to_3.3.1.sql did not finish; null if that cannot be read
   function installer_sql_update_needed($database_version) {
+    if (!is_string($database_version) || !preg_match('/^[0-9]+(?:\.[0-9]+)+$/D', $database_version)) {
+      return null;
+    }
     $shop_version = get_shop_version();
-    return (version_compare($database_version, $shop_version, '<')
-            || ($database_version === '3.3.1' && version_compare($shop_version, '3.3.1', '>=') && !installer_update_3_3_1_complete()));
+    if ($database_version === '3.3.1' && version_compare($shop_version, '3.3.1', '>=')) {
+      $complete = installer_update_3_3_1_complete();
+      if ($complete !== true) {
+        return ($complete === null) ? null : true;
+      }
+    }
+    return version_compare($database_version, $shop_version, '<');
   }
 
 
@@ -758,8 +778,14 @@
 
     // an unfinished update_3.3.0_to_3.3.1.sql is offered again, together with the later files
     $start_version = $database_version;
-    if ($database_version === '3.3.1' && !installer_update_3_3_1_complete()) {
-      $start_version = '3.3.0';
+    if ($database_version === '3.3.1') {
+      $complete = installer_update_3_3_1_complete();
+      if ($complete === null) {
+        return array();
+      }
+      if ($complete === false) {
+        $start_version = '3.3.0';
+      }
     }
     if (version_compare($start_version, $shop_version, '>=')) {
       return array();

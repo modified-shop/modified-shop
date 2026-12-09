@@ -341,11 +341,16 @@
           $sql_error = ERROR_SQL_UPDATE_QUEUE_READ;
         } elseif (!$sql_pending) {
           $dbversion = get_database_version_installer();
+          $sql_update_needed = installer_sql_update_needed($dbversion['plain']);
           // an unfinished update_3.3.0_to_3.3.1.sql is offered again although both versions are equal
-          if ($dbversion['plain'] === get_shop_version() && !installer_sql_update_needed($dbversion['plain'])) {
+          if ($sql_update_needed === false && $dbversion['plain'] === get_shop_version()) {
             break;
           }
-          $sql_error = installer_prepare_sql_plan(installer_load_update_sql(get_update_sql_files($dbversion['plain'])));
+          if ($sql_update_needed === null) {
+            $sql_error = ERROR_SQL_UPDATE_DATABASE_VERSION;
+          } else {
+            $sql_error = installer_prepare_sql_plan(installer_load_update_sql(get_update_sql_files($dbversion['plain'])));
+          }
           $sql_plan = $_SESSION['installer_sql_update']['sql_plan'] ?? null;
         }
         if ($sql_error !== null) {
@@ -379,7 +384,8 @@
         $smarty->assign('JAVASCRIPT', $javascript);
 
         $smarty->assign('PROCESSING', 'db_update');
-        $smarty->assign('BUTTON_BACK', $sql_back);
+        // no way out while statements run, the script fills it on an error
+        $smarty->assign('BUTTON_BACK', '<span id="button_back"></span>');
         $smarty->clear_assign('FORM_ACTION');
         break;
 
