@@ -540,10 +540,10 @@
             $_GET['file'] = $_SESSION['restore']['restore_file'];
           }
 
-          // Replace the previous database's update state only when the checked restore starts importing.
+          // Replace the previous database's update state when the restore starts importing. Older shop files also import a linked backup.
           if ($action === 'restoredb' && ($_SESSION['restore']['aufruf'] ?? null) === 0
               && isset($_SESSION['restore']['file']) && is_file($_SESSION['restore']['file'])
-              && is_readable($_SESSION['restore']['file']) && !is_link($_SESSION['restore']['file'])) {
+              && is_readable($_SESSION['restore']['file'])) {
             installer_discard_sql_plan();
             unset($_SESSION['db_update']);
           }
