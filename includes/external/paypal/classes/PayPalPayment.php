@@ -722,11 +722,12 @@ class PayPalPayment extends PayPalPaymentBase {
       }
 
       // capture
+      $captured_id = '';
       if (($this->transaction_type == 'order'
           || $this->transaction_type == 'authorize'
           ) && $this->get_config('PAYPAL_CAPTURE_MANUELL') == '0')
       {
-        $this->capture_payment($payment);
+        $captured_id = $this->capture_payment($payment);
       }
   
       $sql_data_array = array(
@@ -743,6 +744,10 @@ class PayPalPayment extends PayPalPaymentBase {
           // a check that confirms the payment without its sale keeps the one of the execute answer
           $sql_data_array['transaction_id'] = $executed_sale_id;
         }
+      }
+      // the capture of an authorization or an order stays the same way
+      if (is_string($captured_id) && $captured_id != '') {
+        $sql_data_array['transaction_id'] = $captured_id;
       }
       if (xtc_db_perform(TABLE_PAYPAL_PAYMENT, $sql_data_array) === false) {
         // PayPal confirmed the payment, so the order goes on; the history keeps the reference for the merchant and the payment link
@@ -1039,11 +1044,12 @@ class PayPalPayment extends PayPalPaymentBase {
     }
 
     // capture
+    $captured_id = '';
     if (($this->transaction_type == 'order'
         || $this->transaction_type == 'authorize'
         ) && $this->get_config('PAYPAL_CAPTURE_MANUELL') == '0')
     {
-      $this->capture_payment($payment);
+      $captured_id = $this->capture_payment($payment);
     }
 
     $sql_data_array = array(
@@ -1060,6 +1066,10 @@ class PayPalPayment extends PayPalPaymentBase {
         // a check that confirms the payment without its sale keeps the one of the execute answer
         $sql_data_array['transaction_id'] = $executed_sale_id;
       }
+    }
+    // the capture of an authorization or an order stays the same way
+    if (is_string($captured_id) && $captured_id != '') {
+      $sql_data_array['transaction_id'] = $captured_id;
     }
     if (xtc_db_perform(TABLE_PAYPAL_PAYMENT, $sql_data_array) === false) {
       // PayPal confirmed the payment, so the order goes on; the history keeps the reference for the merchant and the payment link
@@ -1309,6 +1319,9 @@ class PayPalPayment extends PayPalPaymentBase {
   function capture_payment($payment, $order_id = '', $total = '', $final = true) {    
     global $insert_id;
     
+    // the id of the capture, the checkout keeps it when the read of the payment fails afterwards
+    $capture_id = '';
+
     if ($order_id == '') {
       $order_id = $insert_id;
     }
@@ -1353,8 +1366,11 @@ class PayPalPayment extends PayPalPaymentBase {
 
         try {
           // capture
-          $resource->capture($capture, $apiContext);
+          $captured = $resource->capture($capture, $apiContext);
           $success = true;
+          if (is_object($captured) && $this->is_transaction_id($captured->getId())) {
+            $capture_id = $captured->getId();
+          }
         } catch (Exception $ex) {
           $this->LoggingManager->log('DEBUG', 'Capture', array('exception' => $ex));
           $success = false;
@@ -1381,6 +1397,8 @@ class PayPalPayment extends PayPalPaymentBase {
     } catch (Exception $ex) {
       $this->LoggingManager->log('DEBUG', 'Capture', array('exception' => $ex));
     }
+
+    return $capture_id;
   }
 
 

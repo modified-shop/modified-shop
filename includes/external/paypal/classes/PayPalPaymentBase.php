@@ -1073,8 +1073,12 @@ class PayPalPaymentBase extends PayPalCommon {
 
 
   function save_payment_instructions($orders_id, $payment = null) {
-    // a payment the checkout has read does not depend on its saved reference
-    $payment = ((is_object($payment)) ? $this->get_payment_details($payment) : $this->get_order_details($orders_id));
+    // a payment the checkout has read does not depend on its saved reference; one without instructions needs no details
+    if (is_object($payment)) {
+      $payment = ((is_object($payment->getPaymentInstruction())) ? $this->get_payment_details($payment) : array());
+    } else {
+      $payment = $this->get_order_details($orders_id);
+    }
   
     if (isset($payment['instruction'])) {
       
