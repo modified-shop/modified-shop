@@ -100,7 +100,7 @@
         if ($token === false) {
           return self::fail('store');
         }
-        return (self::send_mail($customer, $token) ? true : self::fail('mail'));
+        return (self::send_mail($customer, $token) ? true : self::discard($customers_id, $token));
       } catch (Throwable $e) {
         return self::fail('exception');
       } finally {
@@ -158,7 +158,7 @@
         if ($token === false) {
           return self::fail('store');
         }
-        return (self::send_mail($customer, $token) ? true : self::fail('mail'));
+        return (self::send_mail($customer, $token) ? true : self::discard($customers_id, $token));
       } catch (Throwable $e) {
         return self::fail('exception');
       } finally {
@@ -232,6 +232,10 @@
                          AND token_hash = '".$token_hash."'
                          AND target_email = '".xtc_db_input(self::address_key($customer['customers_email_address']))."'
                          AND expires >= ".CustomersAuthTime::sql(time()), 'db_link', $query_info);
+        // a failed write is no wrong link, the IP is not counted
+        if ($query_info['success'] !== true) {
+          return self::fail('store');
+        }
         if ($query_info['affected_rows'] !== 1) {
           return self::fail_link();
         }
@@ -353,6 +357,10 @@
       while ($row = xtc_db_fetch_array($entries_query)) {
         $row['date_added'] = CustomersAuthTime::unix($row['date_added']);
         $entries[] = $row;
+      }
+      // the end gives null, a failure false: a short history must not look complete
+      if ($row === false) {
+        throw new RuntimeException('customers_auth: the support log of the account '.(int)$customers_id.' could not be read');
       }
       return $entries;
     }
@@ -660,6 +668,20 @@
     // stored and compared in lower case, like the other requests
     private static function address_key($email_address) {
       return strtolower(trim((string)$email_address));
+    }
+
+
+    // a link whose mail did not go out is void, so a copy of the mail opens nothing; always false
+    private static function discard($customers_id, $token) {
+      xtc_db_query("UPDATE ".TABLE_CUSTOMERS_AUTH_REQUESTS."
+                       SET token_hash = '',
+                           expires = NULL
+                     WHERE customers_id = '".(int)$customers_id."'
+                       AND request_type = '".self::TYPE_LINK."'
+                       AND token_hash = '".hash('sha256', $token)."'", 'db_link', $query_info);
+      trigger_error('customers_auth: the support link of the account '.(int)$customers_id.' was not sent, '
+                    .($query_info['success'] === true ? 'the link was dropped' : 'the link could not be dropped and holds until it expires'), E_USER_WARNING);
+      return self::fail('mail');
     }
 
 

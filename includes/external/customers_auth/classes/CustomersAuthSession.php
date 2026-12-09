@@ -530,7 +530,8 @@
 
     // $strong is true after password plus code and after a passkey
     public static function admin_unlock($strong) {
-      if (!self::admin_lock_applies()) {
+      // the lock holds on a failed read of the account type, the unlock does not go on; the type is read first
+      if (self::account_type() === false || !self::admin_lock_applies()) {
         return false;
       }
       $_SESSION[self::KEY]['admin_activity'] = time();
@@ -544,7 +545,7 @@
     // result: ok, password, code, blocked or way; failures count for the limits of the login
     public static function admin_unlock_password($customers_id, $password, $code) {
       $customers_id = (int)$customers_id;
-      if (!self::admin_lock_applies() || (int)$_SESSION[self::KEY]['customers_id'] !== $customers_id) {
+      if (self::account_type() === false || !self::admin_lock_applies() || (int)$_SESSION[self::KEY]['customers_id'] !== $customers_id) {
         return 'way';
       }
       try {
@@ -581,8 +582,7 @@
         }
       }
 
-      self::admin_unlock($ways['password_totp']);
-      return 'ok';
+      return (self::admin_unlock($ways['password_totp']) ? 'ok' : 'way');
     }
 
 

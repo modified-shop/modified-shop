@@ -174,7 +174,9 @@
 
         if ($mode == 'register') {
           $account = CustomersAuthAccount::ensure($customers_id);
-          $handle = self::user_handle($account);
+          // in a recovery the new passkeys get the handle of the recovery, so the same authenticator keeps the old one
+          $recovery = (isset($_SESSION['customers_auth']['mode']) && $_SESSION['customers_auth']['mode'] == 'recovery');
+          $handle = ($recovery ? CustomersAuthRecovery::user_handle($customers_id) : self::user_handle($account));
           if ($handle === false) {
             return self::fail('user_handle');
           }
@@ -191,7 +193,6 @@
             return self::fail('options');
           }
           // in a recovery the old passkeys go away, the same authenticator may create a new one
-          $recovery = (isset($_SESSION['customers_auth']['mode']) && $_SESSION['customers_auth']['mode'] == 'recovery');
           $options['excludeCredentials'] = ($recovery ? array() : self::descriptors($passkeys));
         } else {
           if ($customers_id > 0 && count($passkeys) < 1) {
@@ -477,6 +478,10 @@
                                last_used = ".CustomersAuthTime::sql(time())."
                          WHERE passkey_id = '".(int)$passkey['passkey_id']."'
                            AND sign_count < ".$sign_count, 'db_link', $query_info);
+          // a failed write is no wrong answer and does not count for the IP
+          if ($query_info['success'] !== true) {
+            return self::fail('store');
+          }
           if ($query_info['affected_rows'] !== 1) {
             return self::failed('counter');
           }
@@ -485,13 +490,17 @@
                            SET last_used = ".CustomersAuthTime::sql(time())."
                          WHERE passkey_id = '".(int)$passkey['passkey_id']."'", 'db_link', $query_info);
           if ($query_info['success'] !== true) {
-            return self::failed('store');
+            return self::fail('store');
           }
           // an unchanged last_used gives no affected row, so a removal in the meantime is looked up
           $exists_query = xtc_db_query("SELECT passkey_id
                                           FROM ".TABLE_CUSTOMERS_AUTH_PASSKEYS."
                                          WHERE passkey_id = '".(int)$passkey['passkey_id']."'");
-          if (!is_array(xtc_db_fetch_array($exists_query))) {
+          $exists = xtc_db_fetch_array($exists_query);
+          if ($exists === false) {
+            return self::fail('store');
+          }
+          if (!is_array($exists)) {
             return self::failed('removed');
           }
         }
@@ -501,7 +510,10 @@
         return (int)$passkey['customers_id'];
       } catch (Throwable $e) {
         self::fail_exception($e);
-        self::count_failure();
+        // a failed read of the classes is no wrong answer; the library throws WebAuthnException
+        if (!($e instanceof RuntimeException)) {
+          self::count_failure();
+        }
         return false;
       }
     }

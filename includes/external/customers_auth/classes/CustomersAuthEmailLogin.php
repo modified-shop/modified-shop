@@ -124,7 +124,12 @@
         return false;
       }
 
-      return self::link_matches($customers_id, $token_hash, $customer);
+      try {
+        return self::link_matches($customers_id, $token_hash, $customer);
+      } catch (Throwable $e) {
+        self::$error = 'exception';
+        return false;
+      }
     }
 
 
@@ -163,6 +168,11 @@
                          AND token_hash = '".$token_hash."'
                          AND target_email = '".xtc_db_input(self::address_key($customer['customers_email_address']))."'
                          AND expires >= ".CustomersAuthTime::sql(time()), 'db_link', $query_info);
+        // a failed write is no wrong link, the IP is not counted
+        if ($query_info['success'] !== true) {
+          self::$error = 'store';
+          return false;
+        }
         if ($query_info['affected_rows'] !== 1) {
           return self::fail_link('invalid');
         }
@@ -559,7 +569,11 @@
                                    FROM ".TABLE_CUSTOMERS_AUTH_REQUESTS."
                                   WHERE customers_id = '".(int)$customers_id."'
                                     AND request_type = '".$type."'");
+      // no row gives null, a failure false; a failed read is no wrong link
       $row = xtc_db_fetch_array($row_query);
+      if ($row === false) {
+        throw new RuntimeException('customers_auth: the request of the account '.(int)$customers_id.' could not be read');
+      }
       return (is_array($row) ? $row : false);
     }
 

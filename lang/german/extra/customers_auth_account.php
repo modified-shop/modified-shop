@@ -150,7 +150,7 @@
   defined('CUSTOMERS_AUTH_ACCOUNT_SUBLINE_TOTP_SETUP') OR define('CUSTOMERS_AUTH_ACCOUNT_SUBLINE_TOTP_SETUP', 'App verbinden');
   defined('CUSTOMERS_AUTH_ACCOUNT_CONFIRM_PASSKEY_INTRO') OR define('CUSTOMERS_AUTH_ACCOUNT_CONFIRM_PASSKEY_INTRO', 'Oder best&auml;tigen Sie mit Ihrem Passkey.');
   defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_UNAVAILABLE') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_UNAVAILABLE', 'Passkeys sind hier nicht verf&uuml;gbar.');
-  defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_NAME') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_NAME', 'Bitte geben Sie einen Namen mit 1 bis 64 Zeichen ein.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_NAME') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_NAME', 'Bitte geben Sie einen Namen mit 1 bis 64 Zeichen ein. Umlaute und andere Sonderzeichen z&auml;hlen dabei mehrfach.');
   defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_NOT_FOUND') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_NOT_FOUND', 'Dieser Passkey wurde nicht gefunden.');
   defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_ADD') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_ADD', 'Der Passkey konnte nicht hinzugef&uuml;gt werden.');
   defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_CONFIRM') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_CONFIRM', 'Die Best&auml;tigung mit dem Passkey ist fehlgeschlagen.');

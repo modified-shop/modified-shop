@@ -203,6 +203,10 @@
                            WHERE code_id = '".(int)$row['code_id']."'
                              AND customers_id = '".$customers_id."'
                              AND used_time IS NULL", 'db_link', $query_info);
+            // a failed write is no wrong code, the IP is not counted
+            if ($query_info['success'] !== true) {
+              return 'invalid';
+            }
             if ($query_info['affected_rows'] === 1) {
               CustomersAuthLimit::reset('recovery', 'account', $customers_id);
               return 'ok';
@@ -275,6 +279,8 @@
         'code_hashes' => array(),
         'codes_confirmed' => false,
         'password' => '',
+        // new passkeys get their own handle, so they do not replace an old passkey on the same authenticator
+        'user_handle' => bin2hex(random_bytes(32)),
       );
       unset($_SESSION[CustomersAuthTotp::SETUP_KEY], $_SESSION[self::CODES_KEY]);
 
@@ -317,7 +323,18 @@
       $state['code_hashes'] = $hashes;
       $state['codes_confirmed'] = (!empty($state['codes_confirmed']) && count($hashes) === self::COUNT);
       $state['password'] = ((isset($state['password']) && is_string($state['password'])) ? $state['password'] : '');
+      $state['user_handle'] = ((isset($state['user_handle']) && is_string($state['user_handle']) && preg_match('/^[0-9a-f]{64}$/D', $state['user_handle']) === 1) ? $state['user_handle'] : '');
       return $state;
+    }
+
+
+    // the user handle of the new passkeys of this recovery, binary, or false
+    public static function user_handle($customers_id) {
+      $state = self::state();
+      if ($state === false || (int)$state['customers_id'] !== (int)$customers_id || $state['user_handle'] === '') {
+        return false;
+      }
+      return hex2bin($state['user_handle']);
     }
 
 
@@ -514,6 +531,13 @@
                             WHERE customers_id = '".$customers_id."'".(!empty($keep) ? "
                               AND passkey_id NOT IN (".implode(', ', $keep).")" : ''), 'db_link', $query_info);
         if ($query_info['success'] !== true) {
+          return self::fail('passkey');
+        }
+        // the old passkeys are gone, the handle of the new ones becomes the handle of the account
+        if (count($use_passkeys) > 0
+            && ($state['user_handle'] === '' || CustomersAuthAccount::update($customers_id, array('user_handle' => $state['user_handle'])) !== true)
+            )
+        {
           return self::fail('passkey');
         }
 

@@ -86,6 +86,19 @@
     }
 
 
+    // a mark of hold(): true while it runs, false without it, null when it cannot be read
+    public static function held($action, $scope, $value) {
+      $limit_query = xtc_db_query("SELECT blocked_until
+                                     FROM ".TABLE_CUSTOMERS_AUTH_LIMITS."
+                                    WHERE limit_key = '".self::key($action, $scope, $value)."'");
+      $limit = xtc_db_fetch_array($limit_query);
+      if ($limit === false) {
+        return null;
+      }
+      return (is_array($limit) && CustomersAuthTime::unix($limit['blocked_until']) > time());
+    }
+
+
     // the sign-in pause of the current IP; fail() counts it
     public static function ip_blocked() {
       return self::blocked('login', 'ip', xtc_get_ip_address(), self::IP_MAX, self::IP_WINDOW, self::IP_PAUSE);

@@ -157,11 +157,14 @@
       } catch (Throwable $e) {
         return 'invalid';
       }
-      $secret = (CustomersAuthAccount::has_totp($account) && empty($account['state'])
-                 ? CustomersAuthCrypto::decrypt($account['totp_secret'], (string)$customers_id)
-                 : false);
-      if ($secret === false) {
+      if (!CustomersAuthAccount::has_totp($account) || !empty($account['state'])) {
         return self::failed($customers_id);
+      }
+      // a secret that cannot be decrypted is no wrong code: no pause, no notice, no IP count
+      $secret = CustomersAuthCrypto::decrypt($account['totp_secret'], (string)$customers_id);
+      if ($secret === false) {
+        self::$last_attempt = false;
+        return 'invalid';
       }
 
       $step = self::match($secret, $code, $account['totp_last_step']);
@@ -372,9 +375,11 @@
         CustomersAuthLimit::count_pause('totp', 'account', $customers_id, self::PAUSES_LIFETIME);
         // the owner hears of it once per row of pauses: whoever got this far has the first factor of the account.
         // A notice that could not be sent, e.g. on the repair page, goes out with the next pause.
-        // The mark lives as long as the row, so a row that lasts longer sends no second notice
-        if (CustomersAuthLimit::blocked('totp_notice', 'account', $customers_id)
-            || CustomersAuthNotify::send($customers_id, 'totp_blocked') === true
+        // The mark lives as long as the row, so a row that lasts longer sends no second notice.
+        // A mark that cannot be read sends and sets nothing, the next pause asks again
+        $noticed = CustomersAuthLimit::held('totp_notice', 'account', $customers_id);
+        if ($noticed === true
+            || ($noticed === false && CustomersAuthNotify::send($customers_id, 'totp_blocked') === true)
             )
         {
           CustomersAuthLimit::hold('totp_notice', 'account', $customers_id, self::PAUSES_LIFETIME);

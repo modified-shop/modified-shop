@@ -150,7 +150,7 @@
   defined('CUSTOMERS_AUTH_ACCOUNT_SUBLINE_TOTP_SETUP') OR define('CUSTOMERS_AUTH_ACCOUNT_SUBLINE_TOTP_SETUP', 'Connect the app');
   defined('CUSTOMERS_AUTH_ACCOUNT_CONFIRM_PASSKEY_INTRO') OR define('CUSTOMERS_AUTH_ACCOUNT_CONFIRM_PASSKEY_INTRO', 'Or confirm with your passkey.');
   defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_UNAVAILABLE') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_UNAVAILABLE', 'Passkeys are not available here.');
-  defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_NAME') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_NAME', 'Please enter a name with 1 to 64 characters.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_NAME') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_NAME', 'Please enter a name with 1 to 64 characters. Umlauts and other special characters count more than once.');
   defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_NOT_FOUND') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_NOT_FOUND', 'This passkey was not found.');
   defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_ADD') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_ADD', 'The passkey could not be added.');
   defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_CONFIRM') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_CONFIRM', 'The confirmation with the passkey failed.');
