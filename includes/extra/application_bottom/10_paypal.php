@@ -12,6 +12,7 @@
 
   if (defined('MODULE_PAYMENT_PAYPAL_SECRET')
       && MODULE_PAYMENT_PAYPAL_SECRET != ''
+      && $shop_is_offline === false
       )
   {
     // include needed classes
