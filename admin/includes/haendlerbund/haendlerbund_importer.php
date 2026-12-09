@@ -74,19 +74,16 @@ class haendlerbund_importer
                 $result = strip_tags($result, "<p><a><br /><br>\n<strong><b>");
 
                 if ($api_config == 1) {
+                    // the form saves the availability with the key, the check alone changes nothing
                     if (!preg_match("/DOCUMENT_NOT_AVAILABLE/i", $result) && !preg_match(
                             "/SHOP_NOT_FOUND/i",
                             $result
                         )) {
                         $check_array[] = $agb;
                         $return .= $this->getContentIDSelect($agb_name, $agb, $agb);
-                        xtc_db_query(
-                            "UPDATE configuration SET configuration_value='1' WHERE configuration_key='" . xtc_db_input(strtoupper($agb . '_hbon')) . "'"
-                        );
+                        $return .= "<input type='hidden' name='" . $agb . "_hbon' value='1' />";
                     } else {
-                        xtc_db_query(
-                            "UPDATE configuration SET configuration_value='0' WHERE configuration_key='" . xtc_db_input(strtoupper($agb . '_hbon')) . "'"
-                        );
+                        $return .= "<input type='hidden' name='" . $agb . "_hbon' value='0' />";
                     }
                 }
 
@@ -193,6 +190,10 @@ class haendlerbund_importer
                       xtc_db_query(
                           "UPDATE configuration SET configuration_value='true' WHERE configuration_key='HAENDLERBUND_STATUS' LIMIT 1"
                       );
+                    }
+                    // the availability of a document is a flag
+                    if (strtolower(substr($configuration_key, -5)) == '_hbon') {
+                        $configuration_value = ($configuration_value == '1') ? '1' : '0';
                     }
                     
                     xtc_db_query(
