@@ -536,7 +536,7 @@
           return self::fail('totp');
         }
 
-        // 3. the handle of the new passkeys becomes the handle of the account before the old passkeys go:
+        // 3. the handle of the new passkeys becomes the handle of the account long before the old passkeys go:
         // a failure leaves either the old passkeys or the new ones in use, never none
         if (count($use_passkeys) > 0
             && ($state['user_handle'] === '' || CustomersAuthAccount::update($customers_id, array('user_handle' => $state['user_handle'])) !== true)
@@ -544,20 +544,13 @@
         {
           return self::fail('passkey');
         }
-        // 4. old passkeys, in every rp_id
-        xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS_AUTH_PASSKEYS."
-                            WHERE customers_id = '".$customers_id."'".(!empty($keep) ? "
-                              AND passkey_id NOT IN (".implode(', ', $keep).")" : ''), 'db_link', $query_info);
-        if ($query_info['success'] !== true) {
-          return self::fail('passkey');
-        }
 
-        // 5. codes of the session replace the old ones
+        // 4. codes of the session replace the old ones
         if (!self::replace_codes($customers_id, $state['code_hashes'], 1)) {
           return self::fail('codes');
         }
 
-        // 6. password: it stays when it was part of the proof, otherwise the new one or an unknown hash replaces it
+        // 5. password: it stays when it was part of the proof, otherwise the new one or an unknown hash replaces it
         if ($new_password !== '') {
           xtc_db_query("UPDATE ".TABLE_CUSTOMERS."
                            SET customers_password = '".xtc_db_input($new_password)."'
@@ -575,6 +568,14 @@
           if ($query_info['success'] !== true || CustomersAuthAccount::update($customers_id, array('password_removed' => 1)) !== true) {
             return self::fail('password');
           }
+        }
+
+        // 6. old passkeys, in every rp_id: only now, so the last one still signs in while codes or password fail
+        xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS_AUTH_PASSKEYS."
+                            WHERE customers_id = '".$customers_id."'".(!empty($keep) ? "
+                              AND passkey_id NOT IN (".implode(', ', $keep).")" : ''), 'db_link', $query_info);
+        if ($query_info['success'] !== true) {
+          return self::fail('passkey');
         }
 
         // 7. password version: every other session ends, a pending address change and a reset link end with them

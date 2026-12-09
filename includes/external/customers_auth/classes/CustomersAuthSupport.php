@@ -100,7 +100,7 @@
         if ($token === false) {
           return self::fail('store');
         }
-        return (self::send_mail($customer, $token) ? true : self::discard($customers_id, $token));
+        return self::mail_link($customers_id, $customer, $token);
       } catch (Throwable $e) {
         return self::fail('exception');
       } finally {
@@ -158,7 +158,7 @@
         if ($token === false) {
           return self::fail('store');
         }
-        return (self::send_mail($customer, $token) ? true : self::discard($customers_id, $token));
+        return self::mail_link($customers_id, $customer, $token);
       } catch (Throwable $e) {
         return self::fail('exception');
       } finally {
@@ -668,6 +668,17 @@
     // stored and compared in lower case, like the other requests
     private static function address_key($email_address) {
       return strtolower(trim((string)$email_address));
+    }
+
+
+    // the link is stored already: an exception while the mail is built counts as a mail that did not go out
+    private static function mail_link($customers_id, $customer, $token) {
+      try {
+        $sent = self::send_mail($customer, $token);
+      } catch (Throwable $e) {
+        $sent = false;
+      }
+      return ($sent ? true : self::discard($customers_id, $token));
     }
 
 

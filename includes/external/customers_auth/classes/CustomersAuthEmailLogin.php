@@ -295,11 +295,17 @@
         return false;
       }
 
-      $page = (defined('FILENAME_LOGIN_AUTH') ? FILENAME_LOGIN_AUTH : 'login_auth.php');
-      if (!self::send_mail('customers_auth_email_login', 'EMAIL_LOGIN', $customer, array(
-            'LINK' => ($link_ok ? self::href($page, 'action=email_link&id='.$customers_id.'&key='.$token) : ''),
-            'CODE' => ($code_ok ? $code : ''),
-          ))) {
+      // the request is stored already: an exception while the mail is built counts as a mail that did not go out
+      try {
+        $page = (defined('FILENAME_LOGIN_AUTH') ? FILENAME_LOGIN_AUTH : 'login_auth.php');
+        $sent = self::send_mail('customers_auth_email_login', 'EMAIL_LOGIN', $customer, array(
+                  'LINK' => ($link_ok ? self::href($page, 'action=email_link&id='.$customers_id.'&key='.$token) : ''),
+                  'CODE' => ($code_ok ? $code : ''),
+                ));
+      } catch (Throwable $e) {
+        $sent = false;
+      }
+      if (!$sent) {
         self::$error = 'mail';
         self::discard($customers_id, self::TYPE_LOGIN, ($link_ok ? $token_hash : ''), ($code_ok ? $code_hash : ''));
       }
@@ -352,10 +358,15 @@
         return false;
       }
 
-      if (!self::send_mail('customers_auth_recovery_proof', 'RECOVERY_PROOF', $customer, array(
-            'LINK' => '',
-            'CODE' => $code,
-          ))) {
+      try {
+        $sent = self::send_mail('customers_auth_recovery_proof', 'RECOVERY_PROOF', $customer, array(
+                  'LINK' => '',
+                  'CODE' => $code,
+                ));
+      } catch (Throwable $e) {
+        $sent = false;
+      }
+      if (!$sent) {
         self::$error = 'mail';
         self::discard($customers_id, self::TYPE_RECOVERY, '', $code_hash);
       }

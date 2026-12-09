@@ -132,16 +132,16 @@
     }
 
 
-    // lost key: discards every TOTP setup, then creates a new key file;
+    // lost key: discards every TOTP setup and the recovery codes it leaves without a strong method, then creates a new key file;
     // each step stands on its own, no transaction
     // returns array('status' => ok|failed|<reason of replace_blocked()>, 'discarded' => number of setups)
     public static function replace_lost_key() {
       $result = array('status' => self::replace_blocked(), 'discarded' => 0);
-      // a repeat after a failed write of the file finds no secrets any more, only the missing key
+      // a repeat after a failed step finds no secrets any more, only the missing key
       if ($result['status'] === 'not_lost' && !self::constant_declared()) {
         $keys = self::load_keys();
         if ($keys['source'] === 'none') {
-          $result['status'] = (self::create_key_file() ? 'ok' : 'failed');
+          $result['status'] = ((self::clear_void_codes() && self::create_key_file()) ? 'ok' : 'failed');
         }
         return $result;
       }
@@ -161,8 +161,28 @@
       }
       $result['discarded'] = $query_info['affected_rows'];
 
-      $result['status'] = (self::create_key_file() ? 'ok' : 'failed');
+      $result['status'] = ((self::clear_void_codes() && self::create_key_file()) ? 'ok' : 'failed');
       return $result;
+    }
+
+
+    // codes only stand in for a strong method: without a key no account has an app, so one without a passkey has none
+    private static function clear_void_codes() {
+      xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS_AUTH_RECOVERY_CODES."
+                          WHERE NOT EXISTS (SELECT 1
+                                              FROM ".TABLE_CUSTOMERS_AUTH_PASSKEYS." p
+                                             WHERE p.customers_id = ".TABLE_CUSTOMERS_AUTH_RECOVERY_CODES.".customers_id)", 'db_link', $query_info);
+      if ($query_info['success'] !== true) {
+        return false;
+      }
+      xtc_db_query("UPDATE ".TABLE_CUSTOMERS_AUTH."
+                       SET recovery_time = NULL,
+                           recovery_confirmed = 0
+                     WHERE (recovery_time IS NOT NULL OR recovery_confirmed != 0)
+                       AND NOT EXISTS (SELECT 1
+                                         FROM ".TABLE_CUSTOMERS_AUTH_PASSKEYS." p
+                                        WHERE p.customers_id = ".TABLE_CUSTOMERS_AUTH.".customers_id)", 'db_link', $query_info);
+      return ($query_info['success'] === true);
     }
 
 

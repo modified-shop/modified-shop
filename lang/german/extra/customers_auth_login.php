@@ -40,7 +40,7 @@
   defined('CUSTOMERS_AUTH_LOGIN_EMAIL_ERROR_ADDRESS') OR define('CUSTOMERS_AUTH_LOGIN_EMAIL_ERROR_ADDRESS', 'Bitte geben Sie eine g&uuml;ltige E-Mail-Adresse ein.');
   defined('CUSTOMERS_AUTH_LOGIN_EMAIL_SENT') OR define('CUSTOMERS_AUTH_LOGIN_EMAIL_SENT', 'Wenn ein passendes Konto existiert, haben wir eine E-Mail geschickt.');
   defined('CUSTOMERS_AUTH_LOGIN_EMAIL_CODE_TITLE') OR define('CUSTOMERS_AUTH_LOGIN_EMAIL_CODE_TITLE', 'Code aus der E-Mail');
-  defined('CUSTOMERS_AUTH_LOGIN_EMAIL_CODE_TEXT') OR define('CUSTOMERS_AUTH_LOGIN_EMAIL_CODE_TEXT', 'Geben Sie den 8-stelligen Code aus der E-Mail ein. Alternativ &ouml;ffnen Sie den Link in der E-Mail. Der Code gilt nur in diesem Browser.');
+  defined('CUSTOMERS_AUTH_LOGIN_EMAIL_CODE_TEXT') OR define('CUSTOMERS_AUTH_LOGIN_EMAIL_CODE_TEXT', 'Geben Sie den 8-stelligen Code aus der E-Mail ein. Enth&auml;lt die E-Mail auch einen Link, k&ouml;nnen Sie stattdessen diesen &ouml;ffnen. Der Code gilt nur in diesem Browser.');
   defined('CUSTOMERS_AUTH_LOGIN_EMAIL_CODE_LABEL') OR define('CUSTOMERS_AUTH_LOGIN_EMAIL_CODE_LABEL', 'Code');
   defined('CUSTOMERS_AUTH_LOGIN_EMAIL_ERROR_CODE') OR define('CUSTOMERS_AUTH_LOGIN_EMAIL_ERROR_CODE', 'Der Code ist ung&uuml;ltig oder abgelaufen.');
   defined('CUSTOMERS_AUTH_LOGIN_EMAIL_LINK_NEW') OR define('CUSTOMERS_AUTH_LOGIN_EMAIL_LINK_NEW', 'Neue E-Mail anfordern');
