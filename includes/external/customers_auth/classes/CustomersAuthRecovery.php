@@ -328,6 +328,16 @@
     }
 
 
+    // the new passkeys this recovery holds, for the exclude list of the next registration
+    public static function pending_passkeys($customers_id) {
+      $state = self::state();
+      if ($state === false || (int)$state['customers_id'] !== (int)$customers_id) {
+        return array();
+      }
+      return $state['passkeys'];
+    }
+
+
     // the user handle of the new passkeys of this recovery, binary, or false
     public static function user_handle($customers_id) {
       $state = self::state();
@@ -526,27 +536,28 @@
           return self::fail('totp');
         }
 
-        // 3. old passkeys, in every rp_id
-        xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS_AUTH_PASSKEYS."
-                            WHERE customers_id = '".$customers_id."'".(!empty($keep) ? "
-                              AND passkey_id NOT IN (".implode(', ', $keep).")" : ''), 'db_link', $query_info);
-        if ($query_info['success'] !== true) {
-          return self::fail('passkey');
-        }
-        // the old passkeys are gone, the handle of the new ones becomes the handle of the account
+        // 3. the handle of the new passkeys becomes the handle of the account before the old passkeys go:
+        // a failure leaves either the old passkeys or the new ones in use, never none
         if (count($use_passkeys) > 0
             && ($state['user_handle'] === '' || CustomersAuthAccount::update($customers_id, array('user_handle' => $state['user_handle'])) !== true)
             )
         {
           return self::fail('passkey');
         }
+        // 4. old passkeys, in every rp_id
+        xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS_AUTH_PASSKEYS."
+                            WHERE customers_id = '".$customers_id."'".(!empty($keep) ? "
+                              AND passkey_id NOT IN (".implode(', ', $keep).")" : ''), 'db_link', $query_info);
+        if ($query_info['success'] !== true) {
+          return self::fail('passkey');
+        }
 
-        // 4. codes of the session replace the old ones
+        // 5. codes of the session replace the old ones
         if (!self::replace_codes($customers_id, $state['code_hashes'], 1)) {
           return self::fail('codes');
         }
 
-        // 5. password: it stays when it was part of the proof, otherwise the new one or an unknown hash replaces it
+        // 6. password: it stays when it was part of the proof, otherwise the new one or an unknown hash replaces it
         if ($new_password !== '') {
           xtc_db_query("UPDATE ".TABLE_CUSTOMERS."
                            SET customers_password = '".xtc_db_input($new_password)."'
@@ -566,7 +577,7 @@
           }
         }
 
-        // 6. password version: every other session ends, a pending address change and a reset link end with them
+        // 7. password version: every other session ends, a pending address change and a reset link end with them
         if (!function_exists('xtc_password_time_update')) {
           require_once(DIR_FS_INC.'xtc_password_time_update.inc.php');
         }
@@ -581,11 +592,11 @@
         if ($version === false) {
           return self::fail('version');
         }
-        // this session keeps the new version only while step 7 can fail, so the customer can repeat it
+        // this session keeps the new version only while step 8 can fail, so the customer can repeat it
         $session_time = $_SESSION['customer_time'];
         $_SESSION['customer_time'] = $version;
 
-        // 7. support recovery: only now the account is open again and the log gets 'completed'
+        // 8. support recovery: only now the account is open again and the log gets 'completed'
         // a repeat after this step finds the account open and logs nothing twice
         if ((string)$state['proof'] === 'support' && !empty($account['state'])) {
           CustomersAuthSupport::complete($customers_id);
@@ -600,7 +611,7 @@
 
         unset($_SESSION[self::SESSION_KEY], $_SESSION[self::CODES_KEY], $_SESSION[CustomersAuthTotp::SETUP_KEY]);
 
-        // 8. one notice for the whole recovery
+        // 9. one notice for the whole recovery
         CustomersAuthNotify::send($customers_id, 'recovery_done');
         return true;
       } catch (Throwable $e) {

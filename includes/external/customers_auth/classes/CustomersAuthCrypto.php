@@ -137,6 +137,14 @@
     // returns array('status' => ok|failed|<reason of replace_blocked()>, 'discarded' => number of setups)
     public static function replace_lost_key() {
       $result = array('status' => self::replace_blocked(), 'discarded' => 0);
+      // a repeat after a failed write of the file finds no secrets any more, only the missing key
+      if ($result['status'] === 'not_lost' && !self::constant_declared()) {
+        $keys = self::load_keys();
+        if ($keys['source'] === 'none') {
+          $result['status'] = (self::create_key_file() ? 'ok' : 'failed');
+        }
+        return $result;
+      }
       if ($result['status'] !== '') {
         return $result;
       }

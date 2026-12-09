@@ -456,12 +456,13 @@
 
 
     // the lock applies to a marked, regular admin session; the recovery session has no admin access at all
-    public static function admin_lock_applies() {
+    // $type: the account type read by the caller, so an unlock reads it only once
+    public static function admin_lock_applies($type = null) {
       return (self::active()
               && self::marked()
               && !self::recovery()
               // a failed read counts as a regular account
-              && in_array(self::account_type(), array('0', 0, false), true)
+              && in_array(($type === null ? self::account_type() : $type), array('0', 0, false), true)
               && isset($_SESSION['customers_status']['customers_status']) && $_SESSION['customers_status']['customers_status'] == '0'
               );
     }
@@ -530,8 +531,9 @@
 
     // $strong is true after password plus code and after a passkey
     public static function admin_unlock($strong) {
-      // the lock holds on a failed read of the account type, the unlock does not go on; the type is read first
-      if (self::account_type() === false || !self::admin_lock_applies()) {
+      // the lock holds on a failed read of the account type, the unlock does not go on; the type is read once
+      $type = self::account_type();
+      if ($type === false || !self::admin_lock_applies($type)) {
         return false;
       }
       $_SESSION[self::KEY]['admin_activity'] = time();
@@ -545,7 +547,8 @@
     // result: ok, password, code, blocked or way; failures count for the limits of the login
     public static function admin_unlock_password($customers_id, $password, $code) {
       $customers_id = (int)$customers_id;
-      if (self::account_type() === false || !self::admin_lock_applies() || (int)$_SESSION[self::KEY]['customers_id'] !== $customers_id) {
+      $type = self::account_type();
+      if ($type === false || !self::admin_lock_applies($type) || (int)$_SESSION[self::KEY]['customers_id'] !== $customers_id) {
         return 'way';
       }
       try {

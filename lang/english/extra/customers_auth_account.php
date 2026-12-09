@@ -82,7 +82,7 @@
 
   // removal of the authenticator app
   defined('CUSTOMERS_AUTH_ACCOUNT_REMOVE_TITLE') OR define('CUSTOMERS_AUTH_ACCOUNT_REMOVE_TITLE', 'Remove the authenticator app');
-  defined('CUSTOMERS_AUTH_ACCOUNT_REMOVE_INTRO') OR define('CUSTOMERS_AUTH_ACCOUNT_REMOVE_INTRO', 'Afterwards you sign in with your password only. All other sessions are ended.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_REMOVE_INTRO') OR define('CUSTOMERS_AUTH_ACCOUNT_REMOVE_INTRO', 'Afterwards you sign in with your passkey or, if you have no passkey, with your password only. All other sessions are ended.');
   defined('CUSTOMERS_AUTH_ACCOUNT_REMOVE_DONE') OR define('CUSTOMERS_AUTH_ACCOUNT_REMOVE_DONE', 'The authenticator app is removed. All other sessions are ended.');
 
   // recovery codes

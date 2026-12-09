@@ -192,8 +192,9 @@
           if ($options === false) {
             return self::fail('options');
           }
-          // in a recovery the old passkeys go away, the same authenticator may create a new one
-          $options['excludeCredentials'] = ($recovery ? array() : self::descriptors($passkeys));
+          // in a recovery the old passkeys go away, the same authenticator may create a new one;
+          // the passkeys this recovery holds already are excluded, a second one must not replace them
+          $options['excludeCredentials'] = self::descriptors($recovery ? CustomersAuthRecovery::pending_passkeys($customers_id) : $passkeys);
         } else {
           if ($customers_id > 0 && count($passkeys) < 1) {
             return self::fail('no_passkey');
@@ -510,8 +511,12 @@
         return (int)$passkey['customers_id'];
       } catch (Throwable $e) {
         self::fail_exception($e);
-        // a failed read of the classes is no wrong answer; the library throws WebAuthnException
-        if (!($e instanceof RuntimeException)) {
+        // only a wrong answer counts: the library throws WebAuthnException for it. A stored key it cannot read
+        // (the only 'public key invalid'), a failed read of the classes and a PHP error are no wrong answer
+        if ($e instanceof \lbuchs\WebAuthn\WebAuthnException
+            && !($e->getCode() === \lbuchs\WebAuthn\WebAuthnException::INVALID_PUBLIC_KEY && $e->getMessage() === 'public key invalid')
+            )
+        {
           self::count_failure();
         }
         return false;
