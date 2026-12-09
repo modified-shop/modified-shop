@@ -97,13 +97,13 @@
         // Smarty 3 and 4 throw on a missing or broken template, Smarty 2 returns nothing
         try {
           $html_mail = $smarty->fetch(CURRENT_TEMPLATE . '/admin/mail/'.$_SESSION['language'].'/gift_accepted.html');
+        } catch (Throwable $e) {
+          $html_mail = '';
+        }
+        try {
           $txt_mail = $smarty->fetch(CURRENT_TEMPLATE . '/admin/mail/'.$_SESSION['language'].'/gift_accepted.txt');
         } catch (Throwable $e) {
-          $html_mail = $txt_mail = '';
-        }
-        if ($html_mail == '' || $txt_mail == '') {
-          $messageStack->add_session(ERROR_GV_QUEUE_RELEASE_MAIL, 'error');
-          xtc_redirect(xtc_href_link('gv_queue.php', xtc_get_all_get_params(array('action', 'gid'))));
+          $txt_mail = '';
         }
 
         // create subject
@@ -111,6 +111,32 @@
         $order_subject = str_replace('{$date}', xtc_date_long($gv['date_created']), $order_subject);
         $order_subject = str_replace('{$lastname}', $mail['customers_lastname'], $order_subject);
         $order_subject = str_replace('{$firstname}', $mail['customers_firstname'], $order_subject);
+
+        $mail_args = array(EMAIL_BILLING_ADDRESS,
+                           EMAIL_BILLING_NAME,
+                           $mail['customers_email_address'],
+                           $mail['customers_firstname'] . ' ' . $mail['customers_lastname'],
+                           '',
+                           EMAIL_BILLING_REPLY_ADDRESS,
+                           EMAIL_BILLING_REPLY_ADDRESS_NAME,
+                           '',
+                           '',
+                           $order_subject,
+                           $html_mail,
+                           $txt_mail);
+
+        // the text is the body or the alternative of every mail, the html body counts only for html mails; the mail
+        // function renders the signature and the withdrawal of the template too, so it prepares the mail once without sending
+        try {
+          $mail_ready = (($txt_mail != '' && (EMAIL_USE_HTML != 'true' || $html_mail != ''))
+                         && call_user_func_array('xtc_php_mail', array_merge($mail_args, array(5, null, true))) === true);
+        } catch (Throwable $e) {
+          $mail_ready = false;
+        }
+        if ($mail_ready !== true) {
+          $messageStack->add_session(ERROR_GV_QUEUE_RELEASE_MAIL, 'error');
+          xtc_redirect(xtc_href_link('gv_queue.php', xtc_get_all_get_params(array('action', 'gid'))));
+        }
 
         // the joined update needs the balance row; adding nothing changes no balance
         require_once(DIR_FS_INC . 'xtc_gv_account_credit.inc.php');
@@ -145,18 +171,7 @@
           xtc_redirect(xtc_href_link('gv_queue.php', xtc_get_all_get_params(array('action', 'gid'))));
         }
 
-        xtc_php_mail(EMAIL_BILLING_ADDRESS,
-                     EMAIL_BILLING_NAME,
-                     $mail['customers_email_address'], 
-                     $mail['customers_firstname'] . ' ' . $mail['customers_lastname'], 
-                     '', 
-                     EMAIL_BILLING_REPLY_ADDRESS, 
-                     EMAIL_BILLING_REPLY_ADDRESS_NAME, 
-                     '', 
-                     '', 
-                     $order_subject, 
-                     $html_mail, 
-                     $txt_mail);
+        call_user_func_array('xtc_php_mail', $mail_args);
       }
       xtc_redirect(xtc_href_link('gv_queue.php', xtc_get_all_get_params(array('action', 'gid'))));
       break;

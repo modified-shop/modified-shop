@@ -25,7 +25,7 @@ function xtc_php_mail($from_email_address, $from_email_name,
                       $reply_address, $reply_address_name,
                       $path_to_attachments, $path_to_more_attachments,
                       $email_subject, $message_body_html, $message_body_plain,
-                      $send_priority = 5, $mail_priority = null
+                      $send_priority = 5, $mail_priority = null, $prepare_only = false
                      )
 {
   global $order, $main;
@@ -159,6 +159,11 @@ function xtc_php_mail($from_email_address, $from_email_name,
   // remove html tags
   $message_body_plain = strip_tags($message_body_plain);
   $message_body_plain = html_entity_decode($message_body_plain, ENT_NOQUOTES, $lang_data['language_charset']);
+
+  // a caller that books before it sends finds a template error here first; nothing is sent and no hook runs
+  if ($prepare_only === true) {
+    return true;
+  }
 
   require_once (DIR_FS_EXTERNAL.'phpmailer/PHPMailer.php');
   require_once (DIR_FS_EXTERNAL.'phpmailer/Exception.php');
