@@ -160,6 +160,9 @@ if ($total > 0) {
   
   //get payment modules
   $selection = $payment_modules->selection();
+} else {
+  // the selection gives each attempt its own key, without it a stopped attempt would block the next one
+  $_SESSION['payment_nonce'] = md5(uniqid((string)rand(), true));
 }
 
 $credit_amount = 0;

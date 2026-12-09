@@ -312,6 +312,8 @@ if (xtc_not_null($action) && basename($PHP_SELF) != FILENAME_COOKIE_USAGE) {
       if (defined('MODULE_PAYMENT_PAYPALCART_STATUS')
           && MODULE_PAYMENT_PAYPALCART_STATUS == 'True')
       {
+        // a new payment is a new attempt and leads past the payment page, the key of a stopped attempt would find its row
+        $_SESSION['payment_nonce'] = md5(uniqid((string)rand(), true));
         require_once(DIR_FS_EXTERNAL.'paypal/classes/PayPalPayment.php');
         $paypal_cart = new PayPalPayment('paypalcart');
         $paypal_cart->payment_redirect(true);

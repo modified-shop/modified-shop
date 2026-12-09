@@ -426,10 +426,10 @@
     }
     
     function keep_db_alive() {
-      // the polling may outlast wait_timeout, the bookings follow it and the checkout lock must hold
+      // the polling may outlast wait_timeout, the bookings follow it and the order lock must hold
       static $reconnected = false;
 
-      foreach (array('db_link', 'checkout_lock_link') as $link) {
+      foreach (array('db_link', 'order_lock_link') as $link) {
         if (!isset($GLOBALS[$link]) || !is_object($GLOBALS[$link])) {
           continue;
         }

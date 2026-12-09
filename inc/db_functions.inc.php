@@ -33,10 +33,13 @@
   }
   
 
-  function xtc_db_perform($table, $data, $action = 'insert', $parameters = '', $link = 'db_link') {
+  // $query_info, when passed, as xtc_db_query() fills it
+  function xtc_db_perform($table, $data, $action = 'insert', $parameters = '', $link = 'db_link', &$query_info = null) {
     global ${$link};
     
     if (!is_array($data) || count($data) < 1) {
+      // as for a failed query, a reused variable keeps nothing of an earlier statement
+      $query_info = array('success' => false, 'affected_rows' => -1, 'insert_id' => 0);
       return false;
     }
         
@@ -68,6 +71,11 @@
       if ($parameters != '') {
         $query .= ' WHERE ' . $parameters;
       }   
+    }
+
+    // xtc_db_query() reads the query info only when it is passed
+    if (func_num_args() > 5) {
+      return xtc_db_query($query, $link, $query_info);
     }
 
     return xtc_db_query($query, $link);
