@@ -59,6 +59,15 @@
     if ($queue === false) {
       return ERROR_SQL_UPDATE_QUEUE_WRITE;
     }
+    // The plan this session just finished, offered again at the version it ended on: stop once, a new start runs it.
+    $repeat = hash('sha256', $queue);
+    $finished = $_SESSION['installer_sql_update'] ?? array();
+    if (isset($finished['sql_repeat'], $finished['start'], $finished['num_tables'], $finished['sql_database_version'])
+        && $finished['start'] == $finished['num_tables'] && $finished['sql_database_version'] === $version
+        && hash_equals($finished['sql_repeat'], $repeat)) {
+      unset($_SESSION['installer_sql_update'], $_SESSION['visited']['sql_update'], $_SESSION['visited']['system_updates'], $_SESSION['visited']['updatenow']);
+      return sprintf(ERROR_SQL_UPDATE_INCOMPLETE, installer_log('SQL UPDATE PLAN REPEATS THE FINISHED PLAN AT '.$version[1]));
+    }
 
     try {
       $plan = bin2hex(random_bytes(16));
@@ -68,6 +77,7 @@
         'start' => 0,
         'sql_plan' => $plan,
         'sql_database_version' => $version,
+        'sql_repeat' => $repeat,
       );
       $encrypted = false;
       if (function_exists('openssl_get_cipher_methods') && function_exists('openssl_encrypt')
@@ -216,15 +226,20 @@
       if ($sql_update['start'] == $sql_update['num_tables']) {
         installer_discard_sql_plan();
         unset($sql_update['sql_key'], $sql_update['sql_data']);
-        $_SESSION['visited']['sql_update'] = 'sql_update';
-        // A finished plan that leaves an update open stops here; the next page would build the same plan again.
-        if (installer_sql_update_needed(preg_replace('/[^0-9\.]/', '', $updated_version[1] ?? '')) === true) {
+        // The plan ends at the version of its last file; below it the next page would build the same plan again.
+        if (preg_match('/_to_([0-9]+(?:\.[0-9]+)+)\.sql$/', $entry['source'], $target)
+            && version_compare(preg_replace('/[^0-9\.]/', '', $updated_version[1] ?? ''), $target[1], '<')) {
+          $sql_update['sql_error'] = sprintf(ERROR_SQL_UPDATE_INCOMPLETE, installer_log('SQL UPDATE ENDED AT '.($updated_version[1] ?? '').' BELOW '.$target[1]));
+          // the error was shown, so a new start runs the plan without the repeat stop
+          unset($sql_update['sql_repeat']);
           $_SESSION['installer_sql_update'] = $sql_update;
-          $log_filename = installer_log('SQL UPDATE ENDED BELOW THE SHOP VERSION: '.($updated_version[1] ?? ''));
-          return array('error' => sprintf(ERROR_SQL_UPDATE_INCOMPLETE, $log_filename));
+          return array('error' => $sql_update['sql_error']);
         }
+        $_SESSION['visited']['sql_update'] = 'sql_update';
       }
       $_SESSION['installer_sql_update'] = $sql_update;
+    } elseif (isset($sql_update['sql_error'])) {
+      return array('error' => $sql_update['sql_error']);
     }
 
     $sec = time() - $sql_update['starttime'];

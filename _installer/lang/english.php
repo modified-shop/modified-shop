@@ -230,7 +230,7 @@
   define('ERROR_MODULES_PAYMENT', 'Unfortunately we could not find this type of payment...');
   define('ERROR_SQL_UPDATE_NO_FILE', 'Unfortunately we could not find any SQL update file...');
   define('ERROR_SQL_UPDATE_FAILED', 'An SQL statement failed. Check the installer log at log/%s. '.TEXT_UPDATE_REOPEN_SHOP);
-  define('ERROR_SQL_UPDATE_INCOMPLETE', 'The SQL update ran to the end, but the database did not reach the shop version. Check the installer log at log/%s. '.TEXT_UPDATE_REOPEN_SHOP);
+  define('ERROR_SQL_UPDATE_INCOMPLETE', 'The last SQL update ran to the end but did not bring the database to the expected state. Without a correction a new run would only repeat the same statements. Check the installer log at log/%s, correct the cause and then start the SQL update again. '.TEXT_UPDATE_REOPEN_SHOP);
   define('ERROR_SQL_UPDATE_QUEUE_WRITE', 'The SQL update queue could not be written. Check the permissions and available disk space in the installer update directory, then try again.');
   define('ERROR_SQL_UPDATE_QUEUE_READ', 'The saved SQL update queue is missing or unreadable. Return to the installer overview for recovery. '.TEXT_UPDATE_SECURITY_SEQUENCE);
   define('ERROR_SQL_UPDATE_DATABASE_VERSION', 'The installer could not read the database version. Check the database connection and error log, then try again.');

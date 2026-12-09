@@ -230,7 +230,7 @@
   define('ERROR_MODULES_PAYMENT', 'Leider konnten wir diese Zahlart nicht finden...');
   define('ERROR_SQL_UPDATE_NO_FILE', 'Leider konnten wir keine SQL-Update-Datei finden...');
   define('ERROR_SQL_UPDATE_FAILED', 'Eine SQL-Anweisung ist fehlgeschlagen. Pr&uuml;fen Sie das Installer-Protokoll unter log/%s. '.TEXT_UPDATE_REOPEN_SHOP);
-  define('ERROR_SQL_UPDATE_INCOMPLETE', 'Das SQL-Update ist durchgelaufen, die Datenbank hat die Version des Shops aber nicht erreicht. Pr&uuml;fen Sie das Installer-Protokoll unter log/%s. '.TEXT_UPDATE_REOPEN_SHOP);
+  define('ERROR_SQL_UPDATE_INCOMPLETE', 'Das letzte SQL-Update ist durchgelaufen, hat die Datenbank aber nicht auf den erwarteten Stand gebracht. Ohne Korrektur w&uuml;rde ein neuer Lauf dieselben Anweisungen nur wiederholen. Pr&uuml;fen Sie das Installer-Protokoll unter log/%s, beheben Sie die Ursache und starten Sie das SQL-Update danach erneut. '.TEXT_UPDATE_REOPEN_SHOP);
   define('ERROR_SQL_UPDATE_QUEUE_WRITE', 'Die Warteschlange des SQL-Updates konnte nicht geschrieben werden. Pr&uuml;fen Sie die Schreibrechte und den freien Speicherplatz im Update-Ordner des Installers und versuchen Sie es erneut.');
   define('ERROR_SQL_UPDATE_QUEUE_READ', 'Die gespeicherte Warteschlange des SQL-Updates fehlt oder ist nicht lesbar. Kehren Sie zur Installer-&Uuml;bersicht zur&uuml;ck. '.TEXT_UPDATE_SECURITY_SEQUENCE);
   define('ERROR_SQL_UPDATE_DATABASE_VERSION', 'Der Installer konnte die Datenbankversion nicht lesen. Pr&uuml;fen Sie die Verbindung zur Datenbank und das Fehlerprotokoll und versuchen Sie es erneut.');
