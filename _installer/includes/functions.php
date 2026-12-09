@@ -286,7 +286,7 @@
   }
   
   
-  function sql_update($file, $plain = false) {    
+  function sql_update($file, $plain = false, $encode = true) {
     if ($plain === false) {
       $sql_file = @file_get_contents($file);
       if ($sql_file === false) {
@@ -299,7 +299,7 @@
     
     $sql_data_array = array();
     foreach ($sql_array as $sql) {
-      if (strpos(DB_SERVER_CHARSET, 'utf8') !== false) {
+      if ($encode === true && strpos(DB_SERVER_CHARSET, 'utf8') !== false) {
         $sql = encode_utf8($sql, 'ISO-8859-1', true);
       }
       $sql_data_array[] = trim($sql);
@@ -316,7 +316,8 @@
       if (!is_file($path) || is_link($path) || !is_readable($path)) {
         return array();
       }
-      $sql_data = sql_update($path);
+      // as in the file: the runner encodes a statement for the connection when it runs it
+      $sql_data = sql_update($path, false, false);
       if (empty($sql_data)) {
         return array();
       }

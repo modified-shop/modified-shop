@@ -78,6 +78,8 @@
         'sql_plan' => $plan,
         'sql_database_version' => $version,
         'sql_repeat' => $repeat,
+        // the statements stay in the encoding of the update files until they run
+        'sql_charset' => 'ISO-8859-1',
       );
       $encrypted = false;
       if (function_exists('openssl_get_cipher_methods') && function_exists('openssl_encrypt')
@@ -178,6 +180,10 @@
       $sql = base64_decode($entry['sql'], true);
       if ($sql === false) {
         return array('error' => ERROR_SQL_UPDATE_QUEUE_READ);
+      }
+      // A database conversion can change the connection charset while the plan waits.
+      if (isset($sql_update['sql_charset']) && strpos(DB_SERVER_CHARSET, 'utf8') !== false) {
+        $sql = encode_utf8($sql, $sql_update['sql_charset'], true);
       }
 
       $executed = null;
