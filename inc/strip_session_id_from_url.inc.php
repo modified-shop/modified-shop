@@ -22,12 +22,10 @@
     }
     $parts = preg_split('/(['.preg_quote($separators, '/').'])/', substr($url, $pos + 1), -1, PREG_SPLIT_DELIM_CAPTURE);
 
-    // ajax.php?speed loads no session functions, the name comes from the configuration.
+    // ajax.php?speed loads no session functions, the names come from the configuration.
     // MODsid as well, another shop on the parent domain uses it for its session id
     require_once(DIR_FS_INC.'get_session_name.inc.php');
-    $strip = (array)$params;
-    $strip[] = 'MODsid';
-    $strip[] = get_session_name();
+    $strip = array_merge((array)$params, get_session_names());
     $query = '';
     $kept = 0;
     foreach ($parts as $i => $part) {

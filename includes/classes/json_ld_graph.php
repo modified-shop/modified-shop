@@ -733,20 +733,29 @@
       require_once(DIR_FS_INC.'get_session_name.inc.php');
       // MODsid as well, a link a module adds to the trail may still carry it; compared decoded, as PHP reads %4DODsid as MODsid
       $names = array_map('strtolower', get_session_names());
-      $query = array();
+      // PHP splits at every character of arg_separator.input, a session id behind a ; would stay otherwise
+      $separators = (string)ini_get('arg_separator.input');
+      if ($separators == '') {
+        $separators = '&';
+      }
+      $pairs = preg_split('/(['.preg_quote($separators, '/').'])/', $parts[1], -1, PREG_SPLIT_DELIM_CAPTURE);
+      $query = '';
       $removed = false;
-      foreach (explode('&', $parts[1]) as $pair) {
+      foreach ($pairs as $i => $pair) {
+        if ($i % 2 == 1) {
+          continue;
+        }
         if (in_array(strtolower(ltrim(urldecode(substr($pair, 0, strcspn($pair, '=['))), ' ')), $names)) {
           $removed = true;
         } elseif ($pair !== '') {
-          $query[] = $pair;
+          $query .= (($query != '') ? $pairs[$i - 1] : '').$pair;
         }
       }
       if ($removed === false) {
         return $path;
       }
 
-      return $parts[0].((count($query) > 0) ? '?'.implode('&', $query) : '');
+      return $parts[0].(($query != '') ? '?'.$query : '');
     }
 
     /**

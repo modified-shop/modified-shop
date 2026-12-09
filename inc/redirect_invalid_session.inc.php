@@ -21,8 +21,8 @@ function parse_session_request_uri() {
   $removed = false;
   if (isset($uri['query'])) {
     require_once(DIR_FS_INC.'get_session_name.inc.php');
-    // without the configured name the redirect would point to the same address again
-    $sid_keys = array('modsid','xtcsid',strtolower(get_session_name()));
+    // without the names in use the redirect would point to the same address again
+    $sid_keys = array_map('strtolower', array_merge(get_session_names(), array('xtcsid')));
     parse_str($uri['query'],$params);
     // compare the decoded names, a percent-encoded letter would hide the name in the raw query
     foreach(array_keys($params) as $key) {

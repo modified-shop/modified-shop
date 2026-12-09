@@ -24,7 +24,13 @@
     return 'MODsid';
   }
 
-  // MODsid is removed from addresses as well, an old link or the shop on the parent domain brings it along
+  // MODsid is removed from addresses as well, an old link or the shop on the parent domain brings it along.
+  // The running name too, an extension can rename the session in the hook of set_session_and_cookie_parameters.php
   function get_session_names() {
-    return array_values(array_unique(array(get_session_name(), 'MODsid')));
+    $names = array(get_session_name(), 'MODsid');
+    if (function_exists('xtc_session_name') && preg_match('/\A[a-zA-Z]+\z/', (string)xtc_session_name())) {
+      $names[] = xtc_session_name();
+    }
+
+    return array_values(array_unique($names));
   }
