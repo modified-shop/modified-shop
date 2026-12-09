@@ -14,6 +14,7 @@
       && MODULE_SEMKNOX_SYSTEM_STATUS == 'true'
       && defined('MODULE_SEMKNOX_SYSTEM_PROJECT_'.$_SESSION['languages_id'])
       && constant('MODULE_SEMKNOX_SYSTEM_PROJECT_'.$_SESSION['languages_id']) != ''
+      && $shop_is_offline === false
       )
   {
     $module_smarty = new Smarty();
