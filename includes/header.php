@@ -152,18 +152,10 @@ foreach(auto_include(DIR_FS_CATALOG.'includes/extra/header/header_head/','php') 
 if ($shop_is_offline) {
   $smarty->assign('language', $_SESSION['language']);
   $smarty->assign('shop_offline_msg', xtc_get_shop_conf('SHOP_OFFLINE_MSG'));	
-  // only the title, getContentData() would run an assigned content file; same filters as popup_content.php
+  // same check as the offline exception for popup_content.php in 25_shopoffline.php
   foreach (array('imprint_link' => 4, 'privacy_link' => 2) as $offline_link => $offline_coID) {
-    $offline_content_query = xtc_db_query("SELECT content_title
-                                             FROM ".TABLE_CONTENT_MANAGER."
-                                            WHERE content_group = '".(int)$offline_coID."'
-                                                  ".((GROUP_CHECK == 'true') ? "AND group_ids LIKE '%c_".(int)$_SESSION['customers_status']['customers_status_id']."_group%'" : '')."
-                                              AND content_active = '1'
-                                              AND trim(content_title) != ''
-                                              AND languages_id = '".(int)$_SESSION['languages_id']."'
-                                            LIMIT 1");
-    $offline_content = xtc_db_fetch_array($offline_content_query);
-    $smarty->assign($offline_link, ((is_array($offline_content)) ? $main->getContentLink($offline_coID, $offline_content['content_title'], $request_type, false) : ''));
+    $offline_content_title = get_shop_offline_content_title($offline_coID);
+    $smarty->assign($offline_link, (($offline_content_title !== false) ? $main->getContentLink($offline_coID, $offline_content_title, $request_type, false) : ''));
   }
   $smarty->display(CURRENT_TEMPLATE.'/offline.html');	
   include ('includes/application_bottom.php');

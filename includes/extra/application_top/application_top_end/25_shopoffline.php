@@ -24,6 +24,7 @@
            && isset($_GET['coID'])
            && in_array((int)$_GET['coID'], array(2, 4))
            && !isset($_GET['preview'])
+           && get_shop_offline_content_title((int)$_GET['coID']) !== false
            )
       )
   {
