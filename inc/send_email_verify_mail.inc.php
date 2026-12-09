@@ -10,7 +10,7 @@
    Released under the GNU General Public License
    ---------------------------------------------------------------------------------------*/
 
-  // returns the result of xtc_php_mail(): false when the mail was not sent
+  // returns the result of xtc_php_mail() for the caller to check
   function send_email_verify_mail($customers_id, $email_address, $token, $valid_time) {
     $smarty = new Smarty();
     $smarty->assign('language', $_SESSION['language']);
