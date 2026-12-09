@@ -21,7 +21,7 @@ require_once(DIR_FS_INC.'admin_action_token.inc.php');
 require('includes/haendlerbund/haendlerbund_importer.php');
 
 if(isset($_GET['api_konfiguration']) && $_GET["api_konfiguration"] == 1) {
-  // the check stores which texts exist, so it needs the admin token, also with CSRF_TOKEN_SYSTEM off
+  // the check sends the posted key to the provider, so it needs the admin token, also with CSRF_TOKEN_SYSTEM off
   if (isset($_POST['admin_action_token']) && admin_action_token($_POST['admin_action_token'])) {
     $contentimporter = new haendlerbund_importer();
     echo $contentimporter->process(1);
