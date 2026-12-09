@@ -69,30 +69,7 @@
                 
         $gv_amount = $gv['amount'];
         
-        // the joined update needs the balance row; adding nothing changes no balance
-        require_once(DIR_FS_INC . 'xtc_gv_account_credit.inc.php');
-        if (xtc_gv_account_credit($gv['customer_id'], 0) !== true) {
-          $messageStack->add_session(ERROR_GV_QUEUE_RELEASE_FAILED, 'error');
-          xtc_redirect(xtc_href_link('gv_queue.php', xtc_get_all_get_params(array('action', 'gid'))));
-        }
-        // one statement releases the entry and credits it, so an interrupted request leaves both unchanged; only the
-        // request that switches the flag releases it, a second click or administrator finds it released
-        xtc_db_query("UPDATE " . TABLE_COUPON_GV_QUEUE . " q
-                        JOIN " . TABLE_COUPON_GV_CUSTOMER . " gv
-                             ON gv.customer_id = q.customer_id
-                         SET q.release_flag = 'Y',
-                             gv.amount = gv.amount + q.amount
-                       WHERE q.unique_id = '" . (int)$gv['unique_id'] . "'
-                         AND q.release_flag = 'N'", 'db_link', $query_info);
-        if (!is_array($query_info) || $query_info['success'] !== true) {
-          // MyISAM keeps what a failed statement wrote before the error, in either table and in no fixed order
-          $messageStack->add_session(sprintf(ERROR_GV_QUEUE_RELEASE_UNKNOWN, $gv['order_id'], $currencies->format($gv_amount), $gv['unique_id']), 'error');
-          xtc_redirect(xtc_href_link('gv_queue.php', xtc_get_all_get_params(array('action', 'gid'))));
-        }
-        if ($query_info['affected_rows'] < 1) {
-          xtc_redirect(xtc_href_link('gv_queue.php', xtc_get_all_get_params(array('action', 'gid'))));
-        }
-
+        // the mail is ready before anything is booked, so a template error leaves the entry in the queue
         //Let's build a message object using the email class
         $mail_query = xtc_db_query("SELECT *
                                       FROM " . TABLE_CUSTOMERS . " 
@@ -117,14 +94,56 @@
         $smarty->assign('FIRSTNAME', $mail['customers_firstname']);
         $smarty->assign('LASTNAME', $mail['customers_lastname']);
 
-        $html_mail = $smarty->fetch(CURRENT_TEMPLATE . '/admin/mail/'.$_SESSION['language'].'/gift_accepted.html');
-        $txt_mail = $smarty->fetch(CURRENT_TEMPLATE . '/admin/mail/'.$_SESSION['language'].'/gift_accepted.txt');
+        // Smarty 3 and 4 throw on a missing or broken template, Smarty 2 returns nothing
+        try {
+          $html_mail = $smarty->fetch(CURRENT_TEMPLATE . '/admin/mail/'.$_SESSION['language'].'/gift_accepted.html');
+          $txt_mail = $smarty->fetch(CURRENT_TEMPLATE . '/admin/mail/'.$_SESSION['language'].'/gift_accepted.txt');
+        } catch (Throwable $e) {
+          $html_mail = $txt_mail = '';
+        }
+        if ($html_mail == '' || $txt_mail == '') {
+          $messageStack->add_session(ERROR_GV_QUEUE_RELEASE_MAIL, 'error');
+          xtc_redirect(xtc_href_link('gv_queue.php', xtc_get_all_get_params(array('action', 'gid'))));
+        }
 
         // create subject
         $order_subject = str_replace('{$nr}', $gv['order_id'], EMAIL_BILLING_SUBJECT_ORDER);
         $order_subject = str_replace('{$date}', xtc_date_long($gv['date_created']), $order_subject);
         $order_subject = str_replace('{$lastname}', $mail['customers_lastname'], $order_subject);
         $order_subject = str_replace('{$firstname}', $mail['customers_firstname'], $order_subject);
+
+        // the joined update needs the balance row; adding nothing changes no balance
+        require_once(DIR_FS_INC . 'xtc_gv_account_credit.inc.php');
+        if (xtc_gv_account_credit($gv['customer_id'], 0) !== true) {
+          $messageStack->add_session(ERROR_GV_QUEUE_RELEASE_FAILED, 'error');
+          xtc_redirect(xtc_href_link('gv_queue.php', xtc_get_all_get_params(array('action', 'gid'))));
+        }
+        // one statement releases the entry and credits the amount the mail names, on InnoDB an interrupted request leaves
+        // both unchanged; only the request that switches the flag releases it, a second click or administrator finds it released
+        xtc_db_query("UPDATE " . TABLE_COUPON_GV_QUEUE . " q
+                        JOIN " . TABLE_COUPON_GV_CUSTOMER . " gv
+                             ON gv.customer_id = q.customer_id
+                         SET q.release_flag = 'Y',
+                             gv.amount = gv.amount + q.amount
+                       WHERE q.unique_id = '" . (int)$gv['unique_id'] . "'
+                         AND q.release_flag = 'N'
+                         AND q.amount = '" . xtc_db_input($gv_amount) . "'", 'db_link', $query_info);
+        if (!is_array($query_info) || $query_info['success'] !== true) {
+          // MyISAM keeps what a failed statement wrote before the error, in either table and in no fixed order
+          $messageStack->add_session(sprintf(ERROR_GV_QUEUE_RELEASE_UNKNOWN, $gv['order_id'], $currencies->format($gv_amount), $gv['unique_id']), 'error');
+          xtc_redirect(xtc_href_link('gv_queue.php', xtc_get_all_get_params(array('action', 'gid'))));
+        }
+        if ($query_info['affected_rows'] < 1) {
+          // released by another request, or changed since it was read (a cancellation of the order sets the amount to 0)
+          $check_query = xtc_db_query("SELECT release_flag
+                                         FROM " . TABLE_COUPON_GV_QUEUE . "
+                                        WHERE unique_id = '" . (int)$gv['unique_id'] . "'");
+          $check = (($check_query !== false) ? xtc_db_fetch_array($check_query) : false);
+          if ($check_query === false || (is_array($check) && $check['release_flag'] == 'N')) {
+            $messageStack->add_session(sprintf(ERROR_GV_QUEUE_RELEASE_CHANGED, $gv['order_id'], $gv['unique_id']), 'error');
+          }
+          xtc_redirect(xtc_href_link('gv_queue.php', xtc_get_all_get_params(array('action', 'gid'))));
+        }
 
         xtc_php_mail(EMAIL_BILLING_ADDRESS,
                      EMAIL_BILLING_NAME,
