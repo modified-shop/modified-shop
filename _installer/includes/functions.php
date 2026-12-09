@@ -608,6 +608,24 @@
   }
 
 
+  function installer_api_request($path) {
+    if (!function_exists('curl_init')) {
+      return array();
+    }
+    // the first update step still runs on the old core, whose API client switches the certificate check off
+    modified_api::reset();
+    if (method_exists('modified_api', 'setOptions')) {
+      modified_api::setOptions(array(
+        CURLOPT_SSL_VERIFYHOST => 2,
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_FOLLOWLOCATION => false,
+      ));
+    }
+    $response = modified_api::request($path);
+    return is_array($response) ? $response : array();
+  }
+
+
   function get_database_version_installer() {
     $check_query = xtc_db_query("SHOW COLUMNS FROM ".TABLE_DATABASE_VERSION." LIKE 'id'");
     if (xtc_db_num_rows($check_query) < 1) {
@@ -656,8 +674,7 @@
       if ($version == '') {
         $version = get_shop_version();
       }
-      modified_api::reset();
-      $files_array = modified_api::request('modified/version/check/'.$version);
+      $files_array = installer_api_request('modified/version/check/'.$version);
 
       unset($files_array['/admin/images/graphs/banner_infobox-1.png']);
       unset($files_array['/images/banner/modified_banner_mobile.jpg']);
@@ -809,8 +826,7 @@
   function update_shop() {
     global $messageStack;
     
-    modified_api::reset();
-    $response = modified_api::request('modified/version/install/');
+    $response = installer_api_request('modified/version/install/');
 
     // the package comes from modified-shop.org and is stored under its plain file name
     if (!is_array($response)

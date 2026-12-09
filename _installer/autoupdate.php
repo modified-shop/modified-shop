@@ -51,8 +51,7 @@
       && $_GET['action'] == 'request'
       )
   {
-    modified_api::reset();
-    $response = get_update_request(modified_api::request('modified/support/'.$_SESSION['language_code']));
+    $response = get_update_request(installer_api_request('modified/support/'.$_SESSION['language_code']));
     
     if ($response === false) {
       $messageStack->add_session('update', TEXT_AUTOUPDATER_SUPPORT_ALTERNATIVE);
@@ -328,8 +327,7 @@
         $modulelist[$step - 1]['BUTTON'] = '<i class="fas fa-clock fa-spin"></i>';
         
         if (!isset($_SESSION['sql_files'])) {
-          modified_api::reset();
-          $_SESSION['sql_files'] = modified_api::request('modified/version/update/'.$_SESSION['dbversion']);
+          $_SESSION['sql_files'] = installer_api_request('modified/version/update/'.$_SESSION['dbversion']);
         }
         
         if ((isset($_GET['action']) && $_GET['action'] == 'processnow') 
@@ -433,8 +431,7 @@
         $smarty->assign('BUTTON_BACK', '<a href="'.xtc_href_link(DIR_WS_INSTALLER, 'action=shop', $request_type).'">'.BUTTON_SHOP.'</a>');
         $smarty->assign('FINISH_INFO', TEXT_AUTOUPDATER_FINISH_INFO);
 
-        modified_api::reset();
-        $notes = modified_api::request('modified/version/notes/'.$_SESSION['dbversion']);
+        $notes = installer_api_request('modified/version/notes/'.$_SESSION['dbversion']);
         if (is_array($notes) && count($notes) > 0) {
           require_once(DIR_FS_INC.'filter_external_html.inc.php');
           $smarty->assign('NOTES', array_filter(array_map('filter_external_html', $notes), 'strlen'));
