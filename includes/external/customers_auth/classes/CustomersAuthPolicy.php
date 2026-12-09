@@ -29,11 +29,11 @@
                                              customers_password_time
                                         FROM ".TABLE_CUSTOMERS."
                                        WHERE customers_id = '".(int)$customers_id."'");
-      // a failed read is no missing account
-      if ($customer_query === false) {
+      // a failed read is no missing account: no row gives null, a failure false
+      $customer = xtc_db_fetch_array($customer_query);
+      if ($customer === false) {
         throw new RuntimeException('customers_auth: the customer '.(int)$customers_id.' could not be read');
       }
-      $customer = xtc_db_fetch_array($customer_query);
       return (is_array($customer) ? $customer : false);
     }
 
@@ -131,7 +131,12 @@
 
       // a passkey of another domain is no way here; the last passkey of all may be the only way of the account there
       if (!$listed) {
-        return ($local + $other > 1 || self::keeps_ways($customer, $account, array('passkeys' => 0, 'passkeys_other' => 0)));
+        if ($local + $other > 1) {
+          return true;
+        }
+        // the last passkey of all: as below, a duty keeps it while the app is missing
+        return (self::keeps_ways($customer, $account, array('passkeys' => 0, 'passkeys_other' => 0))
+                && !(self::duty($customer) && !CustomersAuthAccount::has_totp($account)));
       }
 
       // other passkeys of this address remain: no restriction

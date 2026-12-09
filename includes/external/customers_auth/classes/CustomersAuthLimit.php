@@ -59,11 +59,11 @@
       $limit_query = xtc_db_query("SELECT blocked_until
                                      FROM ".TABLE_CUSTOMERS_AUTH_LIMITS."
                                     WHERE limit_key = '".self::key($action, $scope, $value)."'");
-      // a failed read counts as a running pause
-      if ($limit_query === false) {
+      // a failed read counts as a running pause: no row gives null, a failure false
+      $limit = xtc_db_fetch_array($limit_query);
+      if ($limit === false) {
         return true;
       }
-      $limit = xtc_db_fetch_array($limit_query);
       return (is_array($limit) && CustomersAuthTime::unix($limit['blocked_until']) > time());
     }
 
@@ -171,26 +171,29 @@
 
 
     // pauses in a row of an action whose pause grows. They live in a row of their own under the action
-    // '<action>_pauses': fail_count is the number, blocked_until the time until the row counts
+    // '<action>_pauses': fail_count is the number, blocked_until the time until the row counts; false when it cannot be read
     public static function pauses($action, $scope, $value) {
       $pauses_query = xtc_db_query("SELECT fail_count
                                       FROM ".TABLE_CUSTOMERS_AUTH_LIMITS."
                                      WHERE limit_key = '".self::key($action.'_pauses', $scope, $value)."'
                                        AND blocked_until > ".CustomersAuthTime::sql(time()));
-      // a failed read gives the longest pause
-      if ($pauses_query === false) {
-        return 100;
-      }
+      // no row gives null, a failure false
       $pauses = xtc_db_fetch_array($pauses_query);
+      if ($pauses === false) {
+        return false;
+      }
       return (is_array($pauses) ? (int)$pauses['fail_count'] : 0);
     }
 
 
-    // the pause for the next lock: $pause doubled for every pause in a row, at most $pause_max
+    // the pause for the next lock: $pause doubled for every pause in a row, at most $pause_max; false when the pauses cannot be read
     public static function grown_pause($action, $scope, $value, $pause, $pause_max) {
       $pause = max(1, (int)$pause);
       $pause_max = max($pause, (int)$pause_max);
       $pauses = self::pauses($action, $scope, $value);
+      if ($pauses === false) {
+        return false;
+      }
       while ($pauses > 0 && $pause < $pause_max) {
         $pause *= 2;
         $pauses--;

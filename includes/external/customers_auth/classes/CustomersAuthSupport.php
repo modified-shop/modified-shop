@@ -82,26 +82,25 @@
           return self::fail('state');
         }
 
-        // 1. lock first: from here on no way except the support link works
+        // the entry comes first: no lock without it, a lock that fails afterwards leaves the entry of the attempt
+        if (!self::log($customers_id, $admin_id, 'release', $reason, self::address_key($customer['customers_email_address']))) {
+          return self::fail('log');
+        }
+        // 1. lock: from here on no way except the support link works
         if (CustomersAuthAccount::update($customers_id, array('state' => 1)) !== true) {
           return self::fail('state');
         }
-        // 2.-5. every access except the link goes; after a failure the resend repeats it, the lock is logged already
+        // 2.-5. every access except the link goes; after a failure the resend repeats it
         if (!self::harden($customers_id)) {
-          self::log($customers_id, $admin_id, 'release', $reason, self::address_key($customer['customers_email_address']));
           return self::fail('harden');
         }
 
         // 6. the link, 7. the mail
         $token = self::new_link($customers_id, $customer);
-        $sent = ($token !== false && self::send_mail($customer, $token));
-        $error = ($token === false ? 'store' : ($sent ? '' : 'mail'));
-
-        // 8. the log; also written when the mail failed, because the account is locked now
-        if (!self::log($customers_id, $admin_id, 'release', $reason, self::address_key($customer['customers_email_address'])) && $error === '') {
-          $error = 'log';
+        if ($token === false) {
+          return self::fail('store');
         }
-        return ($error === '' ? true : self::fail($error));
+        return (self::send_mail($customer, $token) ? true : self::fail('mail'));
       } catch (Throwable $e) {
         return self::fail('exception');
       } finally {
@@ -137,6 +136,10 @@
           return self::fail('state');
         }
 
+        // an expired link the cleanup has not logged yet gets its entry before the hardening or the new link removes it
+        if (!self::log_expired(time(), $customers_id)) {
+          return self::fail('log');
+        }
         // a release that stopped half way left accesses behind; the repeat is harmless
         if (self::needs_hardening($customers_id, $account) && !self::harden($customers_id)) {
           return self::fail('harden');
@@ -235,6 +238,87 @@
       } catch (Throwable $e) {
         return self::fail('exception');
       }
+    }
+
+
+    // an expired support link is logged once and its token is cleared; the account stays in state 1
+    // false when a link is not logged yet: it keeps its expiry and the next call tries again
+    // $customers_id 0 for every account (the cleanup task), otherwise the link of this account
+    public static function log_expired($now, $customers_id = 0) {
+      $link_query = xtc_db_query("SELECT customers_id, token_hash, expires, target_email
+                                    FROM ".TABLE_CUSTOMERS_AUTH_REQUESTS."
+                                   WHERE request_type = '".self::TYPE_LINK."'
+                                     AND expires IS NOT NULL
+                                     AND expires < ".CustomersAuthTime::sql($now).
+                                         ((int)$customers_id > 0 ? "
+                                     AND customers_id = '".(int)$customers_id."'" : ''));
+      $links = array();
+      while ($link = xtc_db_fetch_array($link_query)) {
+        $links[] = $link;
+      }
+      // the end gives null, a failed read false
+      if ($link === false) {
+        return false;
+      }
+
+      $ok = true;
+      foreach ($links as $link) {
+        $expires = CustomersAuthTime::unix($link['expires']);
+        if ($expires < 2) {
+          continue;
+        }
+        $row = "customers_id = '".(int)$link['customers_id']."' AND request_type = '".self::TYPE_LINK."'";
+
+        // the conditional update lets only one call log the link, and not a link that was replaced meanwhile;
+        // the changed expiry marks the claim, an empty token a link whose entry failed before
+        xtc_db_query("UPDATE ".TABLE_CUSTOMERS_AUTH_REQUESTS."
+                         SET token_hash = '',
+                             expires = ".CustomersAuthTime::sql($expires - 1)."
+                       WHERE ".$row."
+                         AND token_hash = '".xtc_db_input($link['token_hash'])."'
+                         AND expires = ".CustomersAuthTime::sql($expires), 'db_link', $query_info);
+        if ($query_info['success'] !== true) {
+          $ok = false;
+          continue;
+        }
+        if ($query_info['affected_rows'] !== 1) {
+          continue;
+        }
+
+        // an entry written after the expiry is this one: an earlier call stopped after it
+        $logged_query = xtc_db_query("SELECT log_id
+                                        FROM ".TABLE_CUSTOMERS_AUTH_SUPPORT_LOG."
+                                       WHERE customers_id = '".(int)$link['customers_id']."'
+                                         AND action = 'expired'
+                                         AND date_added >= ".CustomersAuthTime::sql($expires)."
+                                       LIMIT 1");
+        // no entry gives null, a failed read false
+        $logged = xtc_db_fetch_array($logged_query);
+        if ($logged === false) {
+          $ok = false;
+          continue;
+        }
+        if (!is_array($logged)) {
+          xtc_db_query("INSERT INTO ".TABLE_CUSTOMERS_AUTH_SUPPORT_LOG."
+                          (customers_id, admin_id, action, reason, target_email, date_added)
+                        VALUES
+                          ('".(int)$link['customers_id']."', 0, 'expired', '', '".xtc_db_input($link['target_email'])."', ".CustomersAuthTime::sql($now).")", 'db_link', $query_info);
+          if ($query_info['success'] !== true) {
+            $ok = false;
+            continue;
+          }
+        }
+
+        xtc_db_query("UPDATE ".TABLE_CUSTOMERS_AUTH_REQUESTS."
+                         SET expires = NULL
+                       WHERE ".$row."
+                         AND token_hash = ''
+                         AND expires = ".CustomersAuthTime::sql($expires - 1), 'db_link', $query_info);
+        if ($query_info['success'] !== true) {
+          $ok = false;
+        }
+      }
+      return $ok;
     }
 
 
@@ -431,15 +515,15 @@
                                         FROM ".TABLE_CUSTOMERS."
                                        WHERE customers_id = '".(int)$customers_id."'
                                          AND (customers_email_request_key != '' OR password_request_key != '')");
-      // a failed read counts as something left, the hardening can run again
-      if ($customer_query === false || is_array(xtc_db_fetch_array($customer_query))) {
+      // a row or a failed read (false instead of null) counts as something left, the hardening can run again
+      if (xtc_db_fetch_array($customer_query) !== null) {
         return true;
       }
       $passkey_query = xtc_db_query("SELECT passkey_id
                                        FROM ".TABLE_CUSTOMERS_AUTH_PASSKEYS."
                                       WHERE customers_id = '".(int)$customers_id."'
                                       LIMIT 1");
-      if ($passkey_query === false || is_array(xtc_db_fetch_array($passkey_query))) {
+      if (xtc_db_fetch_array($passkey_query) !== null) {
         return true;
       }
       $request_query = xtc_db_query("SELECT request_type
@@ -447,7 +531,7 @@
                                       WHERE customers_id = '".(int)$customers_id."'
                                         AND request_type != '".self::TYPE_LINK."'
                                       LIMIT 1");
-      return ($request_query === false || is_array(xtc_db_fetch_array($request_query)));
+      return (xtc_db_fetch_array($request_query) !== null);
     }
 
 

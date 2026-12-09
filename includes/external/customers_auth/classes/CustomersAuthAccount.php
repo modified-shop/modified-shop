@@ -46,11 +46,11 @@
       $account_query = xtc_db_query("SELECT *
                                        FROM ".TABLE_CUSTOMERS_AUTH."
                                       WHERE customers_id = '".(int)$customers_id."'");
-      // a failed read must not look like an account without a second factor
-      if ($account_query === false) {
+      // a failed read must not look like an account without a second factor: no row gives null, a failure false
+      $row = xtc_db_fetch_array($account_query);
+      if ($row === false) {
         throw new RuntimeException('customers_auth: the account '.(int)$customers_id.' could not be read');
       }
-      $row = xtc_db_fetch_array($account_query);
       if (!is_array($row)) {
         return $account;
       }

@@ -163,7 +163,11 @@
         if ($query_info['affected_rows'] !== 1) {
           return self::fail_link('invalid');
         }
-        self::confirm_address($customers_id, $customer['customers_email_address']);
+        // the link is used up; without the confirmation the login does not count
+        if (!self::confirm_address($customers_id, $customer['customers_email_address'])) {
+          self::$error = 'store';
+          return false;
+        }
         self::$customer = $customer;
         return $customers_id;
       } catch (Throwable $e) {
@@ -239,7 +243,10 @@
         self::$error = 'limit';
         return false;
       }
-      self::count_request();
+      if (!self::count_request()) {
+        self::$error = 'limit';
+        return false;
+      }
 
       // the same work runs for an unknown address
       $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
@@ -302,7 +309,10 @@
         self::$error = 'limit';
         return false;
       }
-      self::count_request();
+      if (!self::count_request()) {
+        self::$error = 'limit';
+        return false;
+      }
 
       // the same work runs for an unknown address
       $code = self::new_code();
@@ -416,8 +426,9 @@
         return self::code_failed($scope, $customers_id, $invalid, $type);
       }
 
-      if ($type != self::TYPE_RECOVERY) {
-        self::confirm_address($customers_id, $customer['customers_email_address']);
+      if ($type != self::TYPE_RECOVERY && !self::confirm_address($customers_id, $customer['customers_email_address'])) {
+        self::$error = 'store';
+        return $invalid;
       }
       CustomersAuthLimit::reset('email_code', 'account', $scope);
       unset($_SESSION[$session_key]);
@@ -447,7 +458,7 @@
     }
 
 
-    // like the password reset of the core; only an open address that is still the one of the request
+    // like the password reset of the core; only an open address that is still the one of the request; false when the update fails
     private static function confirm_address($customers_id, $email_address) {
       xtc_db_query("UPDATE ".TABLE_CUSTOMERS."
                        SET customers_email_verified = '".date('Y-m-d H:i:s')."',
@@ -456,7 +467,8 @@
                            customers_email_verify_count = 0
                      WHERE customers_id = '".(int)$customers_id."'
                        AND customers_email_verified IS NULL
-                       AND customers_email_address = '".xtc_db_input($email_address)."'");
+                       AND customers_email_address = '".xtc_db_input($email_address)."'", 'db_link', $query_info);
+      return ($query_info['success'] === true);
     }
 
 
@@ -638,8 +650,9 @@
     }
 
 
+    // takes one request of the IP; false while the pause runs, the maximum is used or the count fails
     private static function count_request() {
-      return CustomersAuthLimit::fail('email_request', 'ip', xtc_get_ip_address(), self::IP_MAX, self::IP_WINDOW, self::IP_PAUSE);
+      return CustomersAuthLimit::reserve('email_request', 'ip', xtc_get_ip_address(), self::IP_MAX, self::IP_WINDOW, self::IP_PAUSE);
     }
 
 

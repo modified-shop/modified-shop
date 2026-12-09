@@ -85,12 +85,12 @@
         return false;
       }
 
-      // the new set is in force; a failed update leaves at most an unconfirmed mark
-      CustomersAuthAccount::update($customers_id, array(
+      // the new set is in force; an unconfirmed set has its mark already, a confirmed one needs this update and the repeat writes it
+      $updated = (CustomersAuthAccount::update($customers_id, array(
         'recovery_time' => time(),
         'recovery_confirmed' => ($confirmed ? 1 : 0),
-      ));
-      return true;
+      )) === true);
+      return ($updated || !$confirmed);
     }
 
 
@@ -176,11 +176,12 @@
                                     FROM ".TABLE_CUSTOMERS_AUTH_RECOVERY_CODES."
                                    WHERE customers_id = '".(int)$customers_id."'
                                      AND used_time IS NULL");
-      if ($left_query === false) {
+      // COUNT(*) always gives a row
+      $left = xtc_db_fetch_array($left_query);
+      if (!is_array($left)) {
         throw new RuntimeException('customers_auth: the recovery codes of the account '.(int)$customers_id.' could not be counted');
       }
-      $left = xtc_db_fetch_array($left_query);
-      return (is_array($left) ? (int)$left['total'] : 0);
+      return (int)$left['total'];
     }
 
 
@@ -383,7 +384,8 @@
     }
 
 
-    // ends the recovery: the new access is written first, the old ones go after, the password version last
+    // ends the recovery: the new access is written first, the old ones go after, then the password version;
+    // a support recovery opens the account last
     // every statement is consistent on its own; a failure in between never locks the customer out and finish() can run again
     public static function finish($customers_id) {
       self::$error = '';
@@ -411,6 +413,10 @@
         // all checks come before the first write
         // a method that the shop switched off meanwhile counts nothing and is not stored
         $account = CustomersAuthAccount::get($customers_id);
+        // a release by the support ends every recovery that did not start with its link
+        if (!empty($account['state']) && (string)$state['proof'] !== 'support') {
+          return self::fail('session');
+        }
         $admin = CustomersAuthPolicy::is_admin($customer);
         $use_totp = ($state['totp'] && CustomersAuthPolicy::method_enabled('totp', $admin));
         $use_passkeys = (CustomersAuthPolicy::method_enabled('passkey', $admin) ? $state['passkeys'] : array());
@@ -486,7 +492,26 @@
           }
         }
 
-        // 6. support recovery: the account is open again and the log gets 'completed'
+        // 6. password version: every other session ends, a pending address change and a reset link end with them
+        if (!function_exists('xtc_password_time_update')) {
+          require_once(DIR_FS_INC.'xtc_password_time_update.inc.php');
+        }
+        $version = xtc_password_time_update($customers_id, array(
+          'customers_email_address_new' => '',
+          'customers_email_request_key' => '',
+          'customers_email_request_time' => 'null',
+          'password_request_key' => '',
+          'password_request_time' => 'null',
+        ));
+        // without the new version the old sessions stay valid: the customer must try again
+        if ($version === false) {
+          return self::fail('version');
+        }
+        // this session keeps the new version only while step 7 can fail, so the customer can repeat it
+        $session_time = $_SESSION['customer_time'];
+        $_SESSION['customer_time'] = $version;
+
+        // 7. support recovery: only now the account is open again and the log gets 'completed'
         // a repeat after this step finds the account open and logs nothing twice
         if ((string)$state['proof'] === 'support' && !empty($account['state'])) {
           CustomersAuthSupport::complete($customers_id);
@@ -496,21 +521,8 @@
             return self::fail('support');
           }
         }
-
-        // 7. password version: every session ends, also this one; a pending address change and a reset link end with them
-        if (!function_exists('xtc_password_time_update')) {
-          require_once(DIR_FS_INC.'xtc_password_time_update.inc.php');
-        }
-        // without the new version the old sessions stay valid: the customer must try again
-        if (xtc_password_time_update($customers_id, array(
-              'customers_email_address_new' => '',
-              'customers_email_request_key' => '',
-              'customers_email_request_time' => 'null',
-              'password_request_key' => '',
-              'password_request_time' => 'null',
-            )) === false) {
-          return self::fail('version');
-        }
+        // after the success this session ends like every other one
+        $_SESSION['customer_time'] = $session_time;
 
         unset($_SESSION[self::SESSION_KEY], $_SESSION[self::CODES_KEY], $_SESSION[CustomersAuthTotp::SETUP_KEY]);
 

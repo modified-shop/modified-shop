@@ -69,11 +69,9 @@
                                       FROM ".TABLE_CUSTOMERS_AUTH."
                                      WHERE totp_secret != ''
                                      LIMIT 1");
-      // a failed read counts as stored secrets, so no new key replaces a lost one unseen
-      if ($secret_query === false) {
-        return true;
-      }
-      return (xtc_db_num_rows($secret_query) > 0);
+      // a failed read (false) counts as stored secrets, so no new key replaces a lost one unseen
+      $rows = xtc_db_num_rows($secret_query);
+      return ($rows === false || $rows > 0);
     }
 
 

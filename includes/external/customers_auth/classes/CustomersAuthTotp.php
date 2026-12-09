@@ -333,7 +333,8 @@
         return false;
       }
       $pause = CustomersAuthLimit::grown_pause('totp', 'account', $customers_id, self::ACCOUNT_PAUSE, self::ACCOUNT_PAUSE_MAX);
-      if (!CustomersAuthLimit::reserve('totp', 'account', $customers_id, self::ACCOUNT_MAX, self::ACCOUNT_WINDOW, $pause)) {
+      // without the pauses so far no attempt is taken
+      if ($pause === false || !CustomersAuthLimit::reserve('totp', 'account', $customers_id, self::ACCOUNT_MAX, self::ACCOUNT_WINDOW, $pause)) {
         return false;
       }
       // the last attempt sets the pause already, a right code lifts it again

@@ -279,7 +279,12 @@
         $exists_query = xtc_db_query("SELECT passkey_id
                                         FROM ".TABLE_CUSTOMERS_AUTH_PASSKEYS."
                                        WHERE credential_hash = '".xtc_db_input($hash)."'");
-        if (xtc_db_num_rows($exists_query) > 0) {
+        // a failed lookup must not let a known credential pass as new
+        $exists = xtc_db_num_rows($exists_query);
+        if ($exists === false) {
+          return self::fail('store');
+        }
+        if ($exists > 0) {
           return self::fail('duplicate');
         }
 
@@ -307,7 +312,7 @@
 
 
     // stores a verified row; returns the passkey_id or false
-    // a row that exists already for this account is a repeat of the same call and gives its id
+    // a row with the same credential and key for this account is a repeat of the same call and gives its id
     public static function store($customers_id, $row) {
       self::$error = '';
       $customers_id = (int)$customers_id;
@@ -339,12 +344,13 @@
           return ($passkey_id > 0 ? $passkey_id : self::fail('store'));
         }
 
-        $same_query = xtc_db_query("SELECT passkey_id
+        $same_query = xtc_db_query("SELECT passkey_id, public_key
                                       FROM ".TABLE_CUSTOMERS_AUTH_PASSKEYS."
                                      WHERE credential_hash = '".xtc_db_input((string)$row['credential_hash'])."'
                                        AND customers_id = '".$customers_id."'");
         $same = xtc_db_fetch_array($same_query);
-        return (is_array($same) ? (int)$same['passkey_id'] : self::fail('store'));
+        // a row of this credential with another key stays as it is
+        return ((is_array($same) && hash_equals((string)$same['public_key'], (string)$row['public_key'])) ? (int)$same['passkey_id'] : self::fail('store'));
       } catch (Throwable $e) {
         return self::fail_exception($e);
       }
@@ -460,7 +466,10 @@
         } else {
           xtc_db_query("UPDATE ".TABLE_CUSTOMERS_AUTH_PASSKEYS."
                            SET last_used = ".CustomersAuthTime::sql(time())."
-                         WHERE passkey_id = '".(int)$passkey['passkey_id']."'");
+                         WHERE passkey_id = '".(int)$passkey['passkey_id']."'", 'db_link', $query_info);
+          if ($query_info['success'] !== true) {
+            return self::failed('store');
+          }
           // an unchanged last_used gives no affected row, so a removal in the meantime is looked up
           $exists_query = xtc_db_query("SELECT passkey_id
                                           FROM ".TABLE_CUSTOMERS_AUTH_PASSKEYS."
@@ -496,10 +505,6 @@
                                    WHERE customers_id = '".(int)$customers_id."'
                                      AND rp_id = '".xtc_db_input(self::rp_id())."'
                                 ORDER BY date_added, passkey_id");
-      // the list decides whether a passkey may go, a failed read is no empty list
-      if ($list_query === false) {
-        throw new RuntimeException('customers_auth: the passkeys of the account '.(int)$customers_id.' could not be read');
-      }
       while ($row = xtc_db_fetch_array($list_query)) {
         $list[] = array(
           'passkey_id' => (int)$row['passkey_id'],
@@ -508,6 +513,10 @@
           'last_used' => CustomersAuthTime::unix($row['last_used']),
           'backup_eligible' => (int)$row['backup_eligible'],
         );
+      }
+      // the list decides whether a passkey may go, a failed read is no empty list: the end gives null, a failure false
+      if ($row === false) {
+        throw new RuntimeException('customers_auth: the passkeys of the account '.(int)$customers_id.' could not be read');
       }
       return $list;
     }
@@ -549,11 +558,12 @@
                                      FROM ".TABLE_CUSTOMERS_AUTH_PASSKEYS."
                                     WHERE customers_id = '".(int)$customers_id."'
                                       AND rp_id = '".xtc_db_input(self::rp_id())."'");
-      if ($count_query === false) {
+      // COUNT(*) always gives a row
+      $count = xtc_db_fetch_array($count_query);
+      if (!is_array($count)) {
         throw new RuntimeException('customers_auth: the passkeys of the account '.(int)$customers_id.' could not be counted');
       }
-      $count = xtc_db_fetch_array($count_query);
-      return (is_array($count) ? (int)$count['total'] : 0);
+      return (int)$count['total'];
     }
 
 
@@ -563,12 +573,12 @@
       $count_query = xtc_db_query("SELECT COUNT(*) AS total
                                      FROM ".TABLE_CUSTOMERS_AUTH_PASSKEYS."
                                     WHERE customers_id = '".(int)$customers_id."'");
-      // a failed count must not look like an account without passkeys
-      if ($count_query === false) {
+      // a failed count must not look like an account without passkeys; COUNT(*) always gives a row
+      $count = xtc_db_fetch_array($count_query);
+      if (!is_array($count)) {
         throw new RuntimeException('customers_auth: the passkeys of the account '.(int)$customers_id.' could not be counted');
       }
-      $count = xtc_db_fetch_array($count_query);
-      return (is_array($count) ? (int)$count['total'] : 0);
+      return (int)$count['total'];
     }
 
 
