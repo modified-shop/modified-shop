@@ -709,9 +709,11 @@ class PayPalPayment extends PayPalPaymentBase {
         $execute_unreadable = true;
       }
 
+      $executed_sale_id = $this->get_executed_sale_id($payment, $execute_error, $execute_unreadable);
+
       // an answer without the executed payment, e.g. an empty one, leaves the payment as it was read before; one for another payment confirms nothing
       if ($execute_error !== null || $execute_unreadable === true || $payment->getState() !== 'approved' || $payment->getId() !== $_SESSION['paypal']['paymentId']) {
-        $payment = $this->check_failed_execute($execute_error, $apiContext, $this->get_executed_sale_id($payment, $execute_error, $execute_unreadable));
+        $payment = $this->check_failed_execute($execute_error, $apiContext, $executed_sale_id);
         if ($payment === null) {
           $this->remove_order($insert_id);
           unset($_SESSION['paypal']);
@@ -737,6 +739,9 @@ class PayPalPayment extends PayPalPaymentBase {
         $executed = $this->get_orders_status($payment);
         if (is_array($executed) && $executed['transaction_id'] != '') {
           $sql_data_array['transaction_id'] = $executed['transaction_id'];
+        } elseif ($executed_sale_id != '') {
+          // a check that confirms the payment without its sale keeps the one of the execute answer
+          $sql_data_array['transaction_id'] = $executed_sale_id;
         }
       }
       if (xtc_db_perform(TABLE_PAYPAL_PAYMENT, $sql_data_array) === false) {
@@ -1018,9 +1023,11 @@ class PayPalPayment extends PayPalPaymentBase {
       $execute_unreadable = true;
     }
 
+    $executed_sale_id = $this->get_executed_sale_id($payment, $execute_error, $execute_unreadable);
+
     // an answer without the executed payment, e.g. an empty one, leaves the payment as it was read before; one for another payment confirms nothing
     if ($execute_error !== null || $execute_unreadable === true || $payment->getState() !== 'approved' || $payment->getId() !== $_SESSION['paypal']['paymentId']) {
-      $payment = $this->check_failed_execute($execute_error, $apiContext, $this->get_executed_sale_id($payment, $execute_error, $execute_unreadable));
+      $payment = $this->check_failed_execute($execute_error, $apiContext, $executed_sale_id);
       if ($payment === null) {
         $this->remove_order($insert_id);
         $this->unset_session_payment();
@@ -1047,6 +1054,9 @@ class PayPalPayment extends PayPalPaymentBase {
       $executed = $this->get_orders_status($payment);
       if (is_array($executed) && $executed['transaction_id'] != '') {
         $sql_data_array['transaction_id'] = $executed['transaction_id'];
+      } elseif ($executed_sale_id != '') {
+        // a check that confirms the payment without its sale keeps the one of the execute answer
+        $sql_data_array['transaction_id'] = $executed_sale_id;
       }
     }
     if (xtc_db_perform(TABLE_PAYPAL_PAYMENT, $sql_data_array) === false) {
@@ -1128,7 +1138,9 @@ class PayPalPayment extends PayPalPaymentBase {
         && ($payment->getState() !== 'created' || $exception === null)
         )
     {
-      $this->keep_unclear_payment($_SESSION['paypal']['paymentId'], $transaction_id);
+      // a sale the check already lists stays with the kept order, else the one of the execute answer
+      $checked = (($this->transaction_type == 'sale') ? $this->get_orders_status($payment) : null);
+      $this->keep_unclear_payment($_SESSION['paypal']['paymentId'], ((is_array($checked) && $checked['transaction_id'] != '') ? $checked['transaction_id'] : $transaction_id));
     }
 
     return null;
