@@ -232,6 +232,13 @@ VALUES
 ON DUPLICATE KEY UPDATE
   `edit` = VALUES(`edit`);
 
+#GTB - 2026-12-09 - remove every Worldpay entry of the installed payment modules, the 3.3.1 statement leaves one of two adjacent entries
+UPDATE `configuration`
+   SET `configuration_value` = TRIM(BOTH ';' FROM REPLACE(REPLACE(REPLACE(REPLACE(CONCAT(';', `configuration_value`, ';'), ';', ';;'), ';worldpay_junior.php;', ''), ';worldpay.php;', ''), ';;', ';'))
+ WHERE `configuration_key` = 'MODULE_PAYMENT_INSTALLED'
+   AND (FIND_IN_SET('worldpay_junior.php', REPLACE(`configuration_value`, ';', ',')) > 0
+     OR FIND_IN_SET('worldpay.php', REPLACE(`configuration_value`, ';', ',')) > 0);
+
 #GTB - 2026-12-09 - record the version only after all statements above, a second run adds no row
 INSERT INTO `database_version` (`version`, `date_added`)
 SELECT 'MOD_3.4.0', NOW() FROM DUAL
