@@ -16,7 +16,19 @@
 
 require ('includes/application_top.php');
 
-$content_data = $main->getContentData(((isset($_GET['coID'])) ? (int)$_GET['coID'] : 0), '', '', (isset($_GET['preview']) ? true : false));
+// inactive content only for the preview of an admin with access to the content manager
+$content_preview = false;
+if (isset($_GET['preview'])
+    && isset($_SESSION['customer_id'])
+    && $_SESSION['customers_status']['customers_status'] == '0'
+    )
+{
+  require_once(DIR_FS_INC.'get_admin_access.inc.php');
+  $admin_access = get_admin_access($_SESSION['customer_id']);
+  $content_preview = (isset($admin_access['content_manager']) && $admin_access['content_manager'] == '1');
+}
+
+$content_data = $main->getContentData(((isset($_GET['coID'])) ? (int)$_GET['coID'] : 0), '', '', $content_preview);
 
 if (!isset($_GET['coID']) || $_GET['coID'] == '' || count($content_data) < 1) {
   die('Direct Access to this location is not allowed.');
