@@ -639,12 +639,19 @@ class PayPalPayment extends PayPalPaymentBase {
 
       $patchRequest->setPatches(array($patch_invoice));     
       
+      // profile
+      $profile_data = $this->get_payment_profile_data();
+      $address_override = $profile_data['address_override'];
+
       try {
         // update payment
         $payment->update($patchRequest, $apiContext);      
 
-        // Get the payment Object by passing paymentId
-        $payment = Payment::get($_SESSION['paypal']['paymentId'], $apiContext);       
+        // the address override needs the payment as PayPal holds it after the PATCH, the execute call needs only its id
+        if ($address_override == true) {
+          // Get the payment Object by passing paymentId
+          $payment = Payment::get($_SESSION['paypal']['paymentId'], $apiContext);
+        }
 
       } catch (Throwable $ex) {
         // an object where the SDK expects text ends in an Error of PHP, not an Exception
@@ -657,10 +664,6 @@ class PayPalPayment extends PayPalPaymentBase {
       // PaymentExecution
       $execution = new PaymentExecution();
       $execution->setPayerId($_SESSION['paypal']['PayerID']);
-      
-      // profile
-      $profile_data = $this->get_payment_profile_data();
-      $address_override = $profile_data['address_override'];
 
       // a read for another payment or without id gives no address
       if ($address_override == true && $payment->getId() === $_SESSION['paypal']['paymentId']) {
@@ -708,7 +711,7 @@ class PayPalPayment extends PayPalPaymentBase {
 
       // an answer without the executed payment, e.g. an empty one, leaves the payment as it was read before; one for another payment confirms nothing
       if ($execute_error !== null || $execute_unreadable === true || $payment->getState() !== 'approved' || $payment->getId() !== $_SESSION['paypal']['paymentId']) {
-        $payment = $this->check_failed_execute($execute_error, $apiContext);
+        $payment = $this->check_failed_execute($execute_error, $apiContext, $this->get_executed_sale_id($payment, $execute_error, $execute_unreadable));
         if ($payment === null) {
           $this->remove_order($insert_id);
           unset($_SESSION['paypal']);
@@ -1017,7 +1020,7 @@ class PayPalPayment extends PayPalPaymentBase {
 
     // an answer without the executed payment, e.g. an empty one, leaves the payment as it was read before; one for another payment confirms nothing
     if ($execute_error !== null || $execute_unreadable === true || $payment->getState() !== 'approved' || $payment->getId() !== $_SESSION['paypal']['paymentId']) {
-      $payment = $this->check_failed_execute($execute_error, $apiContext);
+      $payment = $this->check_failed_execute($execute_error, $apiContext, $this->get_executed_sale_id($payment, $execute_error, $execute_unreadable));
       if ($payment === null) {
         $this->remove_order($insert_id);
         $this->unset_session_payment();
@@ -1075,8 +1078,23 @@ class PayPalPayment extends PayPalPaymentBase {
   }
     
   
+  // the sale a readable execute answer for this payment already names, the webhook does not add it to a kept order later
+  function get_executed_sale_id($payment, $execute_error, $execute_unreadable) {
+    if ($execute_error !== null
+        || $execute_unreadable === true
+        || $this->transaction_type != 'sale'
+        || $payment->getId() !== $_SESSION['paypal']['paymentId']
+        )
+    {
+      return '';
+    }
+    $executed = $this->get_orders_status($payment);
+    return ((is_array($executed)) ? $executed['transaction_id'] : '');
+  }
+
+
   // PayPal decides after a failed or unreadable execute: the executed payment, or null when PayPal did not execute it
-  function check_failed_execute($exception, $apiContext) {
+  function check_failed_execute($exception, $apiContext, $transaction_id = '') {
     // a 4xx answer with an error name proves that PayPal refused the request, a timeout, a 5xx or an empty answer does not;
     // PAYMENT_ALREADY_DONE answers the repeat of a request PayPal has processed, only the payment itself can disprove that
     $refused = false;
@@ -1095,7 +1113,7 @@ class PayPalPayment extends PayPalPaymentBase {
 
     if ($payment === null) {
       if ($refused === false) {
-        $this->keep_unclear_payment($_SESSION['paypal']['paymentId']);
+        $this->keep_unclear_payment($_SESSION['paypal']['paymentId'], $transaction_id);
       }
       return null;
     }
@@ -1110,7 +1128,7 @@ class PayPalPayment extends PayPalPaymentBase {
         && ($payment->getState() !== 'created' || $exception === null)
         )
     {
-      $this->keep_unclear_payment($_SESSION['paypal']['paymentId']);
+      $this->keep_unclear_payment($_SESSION['paypal']['paymentId'], $transaction_id);
     }
 
     return null;
