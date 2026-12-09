@@ -11,14 +11,17 @@
    ---------------------------------------------------------------------------------------*/
 
   // runs a template rendering and gives its result, or false when it threw or reported an error; Smarty 2 reports
-  // a broken template through the error handler instead of throwing, the handler before this one still logs it
+  // a broken template as E_USER_ERROR or E_USER_WARNING instead of throwing. Every message still goes to the handler
+  // before this one, so the shop log keeps it
   function xtc_template_render($render) {
     $reported = false;
     $previous = null;
     $previous = set_error_handler(function ($errno, $errstr, $errfile = '', $errline = 0) use (&$reported, &$previous) {
-      $reported = true;
+      if (($errno & (E_USER_ERROR | E_USER_WARNING)) != 0) {
+        $reported = true;
+      }
       return (is_callable($previous) ? call_user_func($previous, $errno, $errstr, $errfile, $errline) : false);
-    }, E_USER_ERROR | E_USER_WARNING);
+    });
     try {
       $result = call_user_func($render);
     } catch (Throwable $e) {
