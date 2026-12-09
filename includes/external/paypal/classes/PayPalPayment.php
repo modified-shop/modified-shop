@@ -754,8 +754,22 @@ class PayPalPayment extends PayPalPaymentBase {
         $this->add_order_history('Payment ID: '.$_SESSION['paypal']['paymentId'].self::MISSING_REFERENCE_NOTE, $insert_id);
       }
 
+      $executed_payment = $payment;
       $payment = $this->read_payment($apiContext);
       if ($payment === null) {
+        // the instructions of PayPal Plus in the confirmed payment stay, the webhook does not add them later;
+        // without its transactions no resource is read while PayPal does not answer
+        if (is_object($executed_payment->getPaymentInstruction())) {
+          $instructed = new Payment();
+          $instructed->setId($executed_payment->getId())
+                     ->setPaymentInstruction($executed_payment->getPaymentInstruction());
+          try {
+            $this->save_payment_instructions($insert_id, $instructed);
+          } catch (Throwable $ex) {
+            // an instruction the SDK cannot map ends in an Error of PHP, the order is kept all the same
+            $this->LoggingManager->log('DEBUG', 'Payment', array('exception' => $ex));
+          }
+        }
         $this->keep_unclear_payment($_SESSION['paypal']['paymentId'], ((isset($sql_data_array['transaction_id'])) ? $sql_data_array['transaction_id'] : ''));
       }
       
@@ -773,7 +787,7 @@ class PayPalPayment extends PayPalPaymentBase {
 
       // a payment without its transaction keeps the one the execute returned; a read that does not list the capture yet keeps the capture
       if ($status['transaction_id'] != '' && $captured_id == '') {
-        xtc_db_query("UPDATE ".TABLE_PAYPAL_PAYMENT." 
+        xtc_db_query("UPDATE ".TABLE_PAYPAL_PAYMENT."
                          SET transaction_id = '".xtc_db_input($status['transaction_id'])."'
                        WHERE orders_id = '".$insert_id."'");
       }
@@ -804,10 +818,22 @@ class PayPalPayment extends PayPalPaymentBase {
                                     AND osh.comments IN ('".xtc_db_input('Payment ID: '.$_SESSION['paypal']['paymentId'].self::MISSING_REFERENCE_NOTE)."',
                                                          '".xtc_db_input('Payment ID: '.$_SESSION['paypal']['paymentId'].self::UNCLEAR_PAYMENT_NOTE)."')");
     $payment_noted = ($check_query !== false && xtc_db_num_rows($check_query) > 0);
+    // a repeated return leaves the order of the payment as it is, only another order of the same payment is a duplicate;
+    // the order a payment link pays is never one
+    $duplicate_order = false;
+    if ($payment_noted === true && !in_array($this->code, array('paypallink', 'paypalpluslink'))) {
+      $duplicate_order = true;
+      while ($check = xtc_db_fetch_array($check_query)) {
+        if ((int)$check['orders_id'] === (int)$insert_id) {
+          $duplicate_order = false;
+        }
+      }
+    }
     if ($noted_query !== false) {
       while ($noted = xtc_db_fetch_array($noted_query)) {
         if ((string)$noted['note'] !== (string)$noted['order_comment']) {
           $payment_noted = true;
+          $duplicate_order = false;
         }
       }
     }
@@ -826,6 +852,7 @@ class PayPalPayment extends PayPalPaymentBase {
       $payment_noted = ($payment->getState() === 'approved');
     }
     if ($payment_noted === true) {
+      if ($duplicate_order === true) {
         $status_id = $this->order_status_tmp;
         if ($status_id < 0) {
           $check_query = xtc_db_query("SELECT orders_status
@@ -835,6 +862,7 @@ class PayPalPayment extends PayPalPaymentBase {
           $status_id = $check['orders_status'];
         }
         $this->update_order('duplicate call, cancel', $status_id, $insert_id);    
+      }
 
       return;    
     }
@@ -1094,7 +1122,7 @@ class PayPalPayment extends PayPalPaymentBase {
 
     // a payment without its transaction keeps the one the execute returned; a read that does not list the capture yet keeps the capture
     if ($status['transaction_id'] != '' && $captured_id == '') {
-      xtc_db_query("UPDATE ".TABLE_PAYPAL_PAYMENT." 
+      xtc_db_query("UPDATE ".TABLE_PAYPAL_PAYMENT."
                        SET transaction_id = '".xtc_db_input($status['transaction_id'])."'
                      WHERE orders_id = '".$insert_id."'");
     }
@@ -1119,17 +1147,18 @@ class PayPalPayment extends PayPalPaymentBase {
   // PayPal decides after a failed or unreadable execute: the executed payment, or null when PayPal did not execute it
   function check_failed_execute($exception, $apiContext, $transaction_id = '') {
     // a 4xx answer with an error name proves that PayPal refused the request, a timeout, a 5xx or an empty answer does not;
-    // PAYMENT_ALREADY_DONE answers the repeat of a request PayPal has processed, only the payment itself can disprove that
+    // PAYMENT_ALREADY_DONE answers the repeat of a request PayPal has processed, a rate limit (429) a request PayPal has not looked at
     $refused = false;
     if ($exception instanceof \PayPal\Exception\PayPalConnectionException
         && $exception->getCode() >= 400
         && $exception->getCode() < 500
+        && $exception->getCode() != 429
         )
     {
       $error = json_decode((string)$exception->getData(), true);
       $error_name = ((is_array($error) && isset($error['name']) && is_string($error['name'])) ? trim($error['name']) : '');
       // PayPal names an error in capitals and underscores, e.g. INSTRUMENT_DECLINED; anything else is no readable name
-      $refused = (preg_match('/^[A-Z][A-Z0-9_]*$/', $error_name) === 1 && $error_name !== 'PAYMENT_ALREADY_DONE');
+      $refused = (preg_match('/^[A-Z][A-Z0-9_]*$/', $error_name) === 1 && !in_array($error_name, array('PAYMENT_ALREADY_DONE', 'RATE_LIMIT_REACHED'), true));
     }
 
     $payment = $this->read_payment($apiContext);
@@ -1145,10 +1174,10 @@ class PayPalPayment extends PayPalPaymentBase {
       return $payment;
     }
 
-    // failed is the verdict of PayPal, created proves no execution only after a request that failed:
-    // an accepted request may not show yet, any other state is still open at PayPal
+    // failed is the verdict of PayPal, created proves no execution only after a refusal:
+    // after a timeout or an error of PayPal an accepted request may not show yet, any other state is still open at PayPal
     if ($payment->getState() !== 'failed'
-        && ($payment->getState() !== 'created' || $exception === null)
+        && ($payment->getState() !== 'created' || $refused === false)
         )
     {
       // a sale the check already lists stays with the kept order, else the one of the execute answer
