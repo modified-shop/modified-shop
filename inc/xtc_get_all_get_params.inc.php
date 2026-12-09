@@ -20,6 +20,7 @@
     if (!is_array($exclude_array)) $exclude_array = array();
     
     $exclude_array[] = xtc_session_name();
+    $exclude_array[] = 'MODsid';
     $exclude_array[] = 'XTCsid';
     $exclude_array[] = 'error';
     $exclude_array[] = 'checkout_error';

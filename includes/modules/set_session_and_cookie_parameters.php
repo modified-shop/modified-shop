@@ -136,7 +136,7 @@ if (CHECK_CLIENT_AGENT == 'true' && xtc_check_agent() == 1 && $ajax_session_in_u
   $session_started = false;
   // Redirect search engines with session id to the same url without session id to prevent indexing session id urls
   if (stripos($_SERVER['REQUEST_URI'], xtc_session_name()) !== false
-      || preg_match('/XTCsid/i', $_SERVER['REQUEST_URI'])
+      || preg_match('/XTCsid|MODsid/i', $_SERVER['REQUEST_URI'])
       )
   {
     redirect_invalid_session();

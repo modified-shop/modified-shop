@@ -20,11 +20,11 @@ function redirect_invalid_session() {
   if (isset($uri['query'])) {
     require_once(DIR_FS_INC.'get_session_name.inc.php');
     // without the configured name the redirect would point to the same address again
-    $sid_keys = array_values(array_unique(array('modsid','xtcsid',strtolower(get_session_name()))));
-    $uri['query'] = str_ireplace($sid_keys, $sid_keys, $uri['query']);
+    $sid_keys = array('modsid','xtcsid',strtolower(get_session_name()));
     parse_str($uri['query'],$params);
-    foreach($sid_keys as $key) {
-      if (isset($params[$key])) unset($params[$key]);
+    // compare the decoded names, a percent-encoded letter would hide the name in the raw query
+    foreach(array_keys($params) as $key) {
+      if (in_array(strtolower($key), $sid_keys)) unset($params[$key]);
     }
     $params = http_build_query($params);
   }
