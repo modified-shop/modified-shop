@@ -725,8 +725,15 @@
      * @return string
      */
     static function stripSession($path) {
-      $name = xtc_session_name();
-      if ($name === '' || strpos($path, $name.'=') === false) {
+      require_once(DIR_FS_INC.'get_session_name.inc.php');
+      // MODsid as well, a link a module adds to the trail may still carry it
+      $names = array();
+      foreach (get_session_names() as $name) {
+        if (strpos($path, $name.'=') !== false) {
+          $names[] = $name.'=';
+        }
+      }
+      if (count($names) < 1) {
         return $path;
       }
 
@@ -737,9 +744,15 @@
 
       $query = array();
       foreach (explode('&', $parts[1]) as $pair) {
-        if ($pair !== '' && strpos($pair, $name.'=') !== 0) {
-          $query[] = $pair;
+        if ($pair === '') {
+          continue;
         }
+        foreach ($names as $name) {
+          if (strpos($pair, $name) === 0) {
+            continue 2;
+          }
+        }
+        $query[] = $pair;
       }
 
       return $parts[0].((count($query) > 0) ? '?'.implode('&', $query) : '');

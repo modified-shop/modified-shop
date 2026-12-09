@@ -15,11 +15,8 @@
     global $http_domain, $https_domain, $session_started, $truncate_session_id, $cookie;
     
     // remove session id
-    require_once(DIR_FS_INC.'get_session_name.inc.php');
-    foreach (get_session_names() as $session_name) {
-      if (strrpos($banners_url, $session_name) !== false) {
-        $banners_url = substr($banners_url, 0, strrpos($banners_url, $session_name));
-      }
+    if (strrpos($banners_url, xtc_session_name()) !== false) {
+      $banners_url = substr($banners_url, 0, strrpos($banners_url, xtc_session_name()));
     }
     $banners_url = rtrim($banners_url, '&?');
       

@@ -135,9 +135,10 @@ if (CHECK_CLIENT_AGENT == 'true' && xtc_check_agent() == 1 && $ajax_session_in_u
   $truncate_session_id = true;
   $session_started = false;
   // Redirect search engines with session id to the same url without session id to prevent indexing session id urls
-  // decoded, PHP reads %4DODsid as MODsid as well
-  if (stripos(urldecode($_SERVER['REQUEST_URI']), xtc_session_name()) !== false
-      || preg_match('/XTCsid|MODsid/i', urldecode($_SERVER['REQUEST_URI']))
+  // the decoded keys catch %4DODsid as PHP reads it, the name as text in a path or value does not count there
+  if (stripos($_SERVER['REQUEST_URI'], xtc_session_name()) !== false
+      || preg_match('/XTCsid/i', $_SERVER['REQUEST_URI'])
+      || count(array_intersect(array_map('strtolower', array_keys($_GET)), array_map('strtolower', get_session_names()))) > 0
       )
   {
     redirect_invalid_session();
