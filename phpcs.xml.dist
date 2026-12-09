@@ -24,6 +24,7 @@
     <exclude-pattern>*/vendor/*</exclude-pattern>
     <exclude-pattern>*/node_modules/*</exclude-pattern>
     <exclude-pattern>*/.vscode/*</exclude-pattern>
+    <exclude-pattern>*/includes/external/customers_auth/lib/*</exclude-pattern>
     <exclude-pattern>*/includes/external/GuzzleHttp/*</exclude-pattern>
     <exclude-pattern>*/includes/external/htmlpurifier/*</exclude-pattern>
     <exclude-pattern>*/includes/external/magnalister/*</exclude-pattern>

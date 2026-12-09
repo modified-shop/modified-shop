@@ -185,6 +185,22 @@ $values_group_update = array();
   $values[] = "(NULL, 'MODULE_XTCPRICE_INSTALLED', '', '6', '0', NULL, NOW(), NULL, NULL);";
   $values[] = "(NULL, 'CRONJOB_NEXT_EVENT_TIME', '0', '6', '0', NULL, NOW(), NULL, NULL);";
   $values[] = "(NULL, 'WHOS_ONLINE_TASK_ACTIVE_UNTIL', '0', '6', '0', NULL, NOW(), NULL, NULL);";
+  $values[] = "(NULL, 'MODULE_CUSTOMERS_AUTH_STATUS', 'false', '6', '1', NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'true\', \'false\'),');";
+  $values[] = "(NULL, 'MODULE_CUSTOMERS_AUTH_PASSWORD', 'true', '6', '2', NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'true\', \'false\'),');";
+  $values[] = "(NULL, 'MODULE_CUSTOMERS_AUTH_TOTP', 'true', '6', '3', NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'true\', \'false\'),');";
+  $values[] = "(NULL, 'MODULE_CUSTOMERS_AUTH_PASSKEY', 'true', '6', '4', NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'true\', \'false\'),');";
+  $values[] = "(NULL, 'MODULE_CUSTOMERS_AUTH_EMAIL_LINK', 'false', '6', '5', NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'true\', \'false\'),');";
+  $values[] = "(NULL, 'MODULE_CUSTOMERS_AUTH_EMAIL_CODE', 'false', '6', '6', NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'true\', \'false\'),');";
+  $values[] = "(NULL, 'MODULE_CUSTOMERS_AUTH_STRONG_REQUIRED', 'false', '6', '7', NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'true\', \'false\'),');";
+  $values[] = "(NULL, 'MODULE_CUSTOMERS_AUTH_STRONG_GROUPS', '', '6', '8', NULL, NOW(), NULL, NULL);";
+  $values[] = "(NULL, 'MODULE_CUSTOMERS_AUTH_ADMIN_PASSWORD', 'true', '6', '9', NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'true\', \'false\'),');";
+  $values[] = "(NULL, 'MODULE_CUSTOMERS_AUTH_ADMIN_TOTP', 'true', '6', '10', NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'true\', \'false\'),');";
+  $values[] = "(NULL, 'MODULE_CUSTOMERS_AUTH_ADMIN_PASSKEY', 'true', '6', '11', NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'true\', \'false\'),');";
+  $values[] = "(NULL, 'MODULE_CUSTOMERS_AUTH_ADMIN_EMAIL_LINK', 'false', '6', '12', NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'true\', \'false\'),');";
+  $values[] = "(NULL, 'MODULE_CUSTOMERS_AUTH_ADMIN_EMAIL_CODE', 'false', '6', '13', NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'true\', \'false\'),');";
+  $values[] = "(NULL, 'MODULE_CUSTOMERS_AUTH_ADMIN_STRONG_REQUIRED', 'false', '6', '14', NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'true\', \'false\'),');";
+  $values[] = "(NULL, 'MODULE_CUSTOMERS_AUTH_ADMIN_LOCK', '15', '6', '15', NULL, NOW(), NULL, NULL);";
+  $values[] = "(NULL, 'MODULE_CUSTOMERS_AUTH_LOG_MONTHS', '24', '6', '16', NULL, NOW(), NULL, NULL);";
 
 //configuration_group_id 7 --- "Versandoptionen"
   //$values[] = "(NULL, 'SHIPPING_DEFAULT_TAX_CLASS_METHOD', '1', 7, 7, NULL, NOW(), 'xtc_get_default_tax_class_method_name', 'xtc_cfg_pull_down_default_tax_class_methods(');"; //modified 1.07

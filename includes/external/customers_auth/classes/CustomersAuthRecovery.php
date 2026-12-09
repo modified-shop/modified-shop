@@ -1,0 +1,488 @@
+<?php
+/* -----------------------------------------------------------------------------------------
+   $Id$
+
+   modified eCommerce Shopsoftware
+   http://www.modified-shop.org
+
+   Copyright (c) 2009 - 2026 [www.modified-shop.org]
+   -----------------------------------------------------------------------------------------
+   Released under the GNU General Public License
+   ---------------------------------------------------------------------------------------*/
+
+  // recovery codes: 10 per account, stored as password hashes, each code works once
+  class CustomersAuthRecovery {
+
+    const COUNT = 10;
+    const LENGTH = 10;
+    // without 0, O, 1, I and L
+    const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+
+    // wrong codes per account: 5 within 15 minutes, then 5 minutes pause
+    const ACCOUNT_MAX = 5;
+    const ACCOUNT_WINDOW = 900;
+    const ACCOUNT_PAUSE = 300;
+
+    // the recovery session in $_SESSION['customers_auth_recovery'] lasts 30 minutes
+    const SESSION_KEY = 'customers_auth_recovery';
+    const SESSION_LIFETIME = 1800;
+    // new passkeys one session may collect
+    const PASSKEY_MAX = 5;
+    // clear text of the new codes until the customer confirmed them
+    const CODES_KEY = 'customers_auth_codes';
+
+    private static $error = '';
+
+
+    // replaces all codes, returns the 10 new codes in clear text (shown once)
+    public static function generate($customers_id) {
+      $customers_id = (int)$customers_id;
+      if ($customers_id < 1) {
+        return false;
+      }
+
+      $codes = array();
+      $hashes = array();
+      for ($i = 0; $i < self::COUNT; $i++) {
+        $code = self::random_code();
+        $codes[] = $code;
+        $hashes[] = password_hash(self::normalize($code), PASSWORD_DEFAULT);
+      }
+
+      return (self::replace_codes($customers_id, $hashes, 0) ? $codes : false);
+    }
+
+
+    // new hashes first, then the old codes go: the account never ends up without codes
+    private static function replace_codes($customers_id, $hashes, $confirmed) {
+      $first_id = 0;
+      foreach ($hashes as $hash) {
+        xtc_db_query("INSERT INTO ".TABLE_CUSTOMERS_AUTH_RECOVERY_CODES."
+                        (customers_id, code_hash, used_time)
+                      VALUES
+                        ('".$customers_id."', '".xtc_db_input($hash)."', NULL)");
+        if ($first_id < 1) {
+          $first_id = (int)xtc_db_insert_id();
+        }
+      }
+
+      if ($first_id > 0) {
+        xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS_AUTH_RECOVERY_CODES."
+                            WHERE customers_id = '".$customers_id."'
+                              AND code_id < ".$first_id);
+      }
+
+      CustomersAuthAccount::update($customers_id, array(
+        'recovery_time' => time(),
+        'recovery_confirmed' => ($confirmed ? 1 : 0),
+      ));
+      return ($first_id > 0);
+    }
+
+
+    // one code in the display format XXXXX-XXXXX
+    public static function random_code() {
+      $code = '';
+      for ($i = 0; $i < self::LENGTH; $i++) {
+        $code .= self::ALPHABET[random_int(0, strlen(self::ALPHABET) - 1)];
+      }
+      return substr($code, 0, 5).'-'.substr($code, 5);
+    }
+
+
+    // 10 characters of the alphabet or false
+    public static function normalize($input) {
+      if (!is_string($input)) {
+        return false;
+      }
+      $code = strtoupper(preg_replace('/[\s\-]+/', '', $input));
+      if (preg_match('/^['.self::ALPHABET.']{'.self::LENGTH.'}$/D', $code) !== 1) {
+        return false;
+      }
+      return $code;
+    }
+
+
+    // 'ok', 'invalid' or 'blocked'
+    public static function check($customers_id, $input) {
+      $customers_id = (int)$customers_id;
+      // the attempt of the account is taken before the check, so parallel requests cannot exceed the limit
+      if (CustomersAuthLimit::blocked('login', 'ip', xtc_get_ip_address())
+          || !CustomersAuthLimit::reserve('recovery', 'account', $customers_id, self::ACCOUNT_MAX, self::ACCOUNT_WINDOW, self::ACCOUNT_PAUSE)
+          ) {
+        return 'blocked';
+      }
+
+      // in state 1 (support recovery) no code works; the failure counts like any other
+      $account = CustomersAuthAccount::get($customers_id);
+      $code = (empty($account['state']) ? self::normalize($input) : false);
+      if ($code !== false) {
+        $codes_query = xtc_db_query("SELECT code_id, code_hash
+                                       FROM ".TABLE_CUSTOMERS_AUTH_RECOVERY_CODES."
+                                      WHERE customers_id = '".$customers_id."'
+                                        AND used_time IS NULL");
+        while ($row = xtc_db_fetch_array($codes_query)) {
+          if (password_verify($code, (string)$row['code_hash'])) {
+            // the conditional update lets only one request use the code
+            xtc_db_query("UPDATE ".TABLE_CUSTOMERS_AUTH_RECOVERY_CODES."
+                             SET used_time = ".CustomersAuthTime::sql(time())."
+                           WHERE code_id = '".(int)$row['code_id']."'
+                             AND customers_id = '".$customers_id."'
+                             AND used_time IS NULL");
+            if ((int)xtc_db_affected_rows() === 1) {
+              CustomersAuthLimit::reset('recovery', 'account', $customers_id);
+              return 'ok';
+            }
+            break;
+          }
+        }
+      }
+
+      $account_blocked = CustomersAuthLimit::blocked('recovery', 'account', $customers_id);
+      $ip_blocked = CustomersAuthLimit::fail('login', 'ip', xtc_get_ip_address(), CustomersAuthLimit::IP_MAX, CustomersAuthLimit::IP_WINDOW, CustomersAuthLimit::IP_PAUSE);
+      return (($account_blocked || $ip_blocked) ? 'blocked' : 'invalid');
+    }
+
+
+    public static function left($customers_id) {
+      $left_query = xtc_db_query("SELECT COUNT(*) AS total
+                                    FROM ".TABLE_CUSTOMERS_AUTH_RECOVERY_CODES."
+                                   WHERE customers_id = '".(int)$customers_id."'
+                                     AND used_time IS NULL");
+      $left = xtc_db_fetch_array($left_query);
+      return (is_array($left) ? (int)$left['total'] : 0);
+    }
+
+
+    public static function confirm($customers_id) {
+      return CustomersAuthAccount::update($customers_id, array('recovery_confirmed' => 1));
+    }
+
+
+    // codes only stand in for a strong method, without one they are void
+    public static function clear($customers_id) {
+      $customers_id = (int)$customers_id;
+      if ($customers_id < 1) {
+        return false;
+      }
+      xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS_AUTH_RECOVERY_CODES."
+                          WHERE customers_id = '".$customers_id."'");
+      return CustomersAuthAccount::update($customers_id, array('recovery_time' => 0, 'recovery_confirmed' => 0));
+    }
+
+
+    // reason of the last failed finish(), for pages and tests
+    public static function last_error() {
+      return self::$error;
+    }
+
+
+    // $proof is 'password', 'email' or 'support'
+    // everything new waits in this session; the database stays as it is until finish()
+    public static function begin($customers_id, $proof) {
+      $customers_id = (int)$customers_id;
+      $_SESSION[self::SESSION_KEY] = array(
+        'customers_id' => $customers_id,
+        'proof' => (string)$proof,
+        'started' => time(),
+        'totp' => false,
+        'passkeys' => array(),
+        'code_hashes' => array(),
+        'codes_confirmed' => false,
+        'password' => '',
+      );
+      unset($_SESSION[CustomersAuthTotp::SETUP_KEY], $_SESSION[self::CODES_KEY]);
+
+      // the marker of the session may exist already
+      if (isset($_SESSION[CustomersAuthSession::KEY]['customers_id']) && (int)$_SESSION[CustomersAuthSession::KEY]['customers_id'] === $customers_id) {
+        $_SESSION[CustomersAuthSession::KEY]['recovery_proof'] = (string)$proof;
+      }
+    }
+
+
+    // the state of the recovery session or false; after 30 minutes it is gone with everything new
+    // 'totp' tells whether a new app is confirmed, 'totp_pending' holds its encrypted secret,
+    // 'password' the hash of a new password or ''
+    public static function state() {
+      if (!isset($_SESSION[self::SESSION_KEY]) || !is_array($_SESSION[self::SESSION_KEY])) {
+        return false;
+      }
+      $state = $_SESSION[self::SESSION_KEY];
+      $age = (isset($state['started']) ? time() - (int)$state['started'] : self::SESSION_LIFETIME + 1);
+      if (!isset($state['customers_id'], $state['proof']) || (int)$state['customers_id'] < 1 || $age < 0 || $age > self::SESSION_LIFETIME) {
+        unset($_SESSION[self::SESSION_KEY], $_SESSION[self::CODES_KEY]);
+        return false;
+      }
+
+      $pending = (isset($state['totp']) && is_array($state['totp']) && isset($state['totp']['secret'], $state['totp']['step']) ? $state['totp'] : array());
+      $state['totp'] = (count($pending) > 0);
+      $state['totp_pending'] = $pending;
+
+      $passkeys = array();
+      if (isset($state['passkeys']) && is_array($state['passkeys'])) {
+        foreach ($state['passkeys'] as $row) {
+          if (is_array($row) && isset($row['credential_hash'])) {
+            $passkeys[] = $row;
+          }
+        }
+      }
+      $state['passkeys'] = $passkeys;
+
+      $hashes = (isset($state['code_hashes']) && is_array($state['code_hashes']) ? array_values($state['code_hashes']) : array());
+      $state['code_hashes'] = $hashes;
+      $state['codes_confirmed'] = (!empty($state['codes_confirmed']) && count($hashes) === self::COUNT);
+      $state['password'] = ((isset($state['password']) && is_string($state['password'])) ? $state['password'] : '');
+      return $state;
+    }
+
+
+    // true when this recovery may set a new password: the method is on for the account and the password was not
+    // part of the proof. Without it an account with the app alone could not sign in after the recovery
+    public static function password_allowed($customers_id) {
+      $state = self::state();
+      if ($state === false || (int)$state['customers_id'] !== (int)$customers_id || (string)$state['proof'] === 'password') {
+        return false;
+      }
+      $customer = CustomersAuthPolicy::customer((int)$customers_id);
+      return (is_array($customer) && CustomersAuthPolicy::method_enabled('password', CustomersAuthPolicy::is_admin($customer)));
+    }
+
+
+    // the new password waits as hash in the session, the account stays as it is; the caller has checked the password rules
+    public static function set_password($customers_id, $password) {
+      if (!self::password_allowed($customers_id) || !is_string($password) || $password === '') {
+        return false;
+      }
+      if (!function_exists('xtc_encrypt_password') && defined('DIR_FS_INC')) {
+        require_once(DIR_FS_INC.'xtc_encrypt_password.inc.php');
+      }
+      $hash = xtc_encrypt_password($password);
+      if (!is_string($hash) || $hash === '') {
+        return false;
+      }
+      $_SESSION[self::SESSION_KEY]['password'] = $hash;
+      return true;
+    }
+
+
+    // the app of the customer is confirmed with its code: the secret waits in the session, the account stays as it is
+    public static function add_totp($customers_id, $code) {
+      $customers_id = (int)$customers_id;
+      $state = self::state();
+      if ($state === false || (int)$state['customers_id'] !== $customers_id) {
+        return false;
+      }
+
+      $pending = CustomersAuthTotp::confirm_setup_pending($customers_id, $code);
+      if ($pending === false) {
+        return false;
+      }
+      $_SESSION[self::SESSION_KEY]['totp'] = $pending;
+      return true;
+    }
+
+
+    public static function passkey_full() {
+      $state = self::state();
+      return ($state === false || count($state['passkeys']) >= self::PASSKEY_MAX);
+    }
+
+
+    // the registration of the customer is verified: the row waits in the session, the table stays as it is
+    public static function add_passkey($customers_id, $credential, $name) {
+      $customers_id = (int)$customers_id;
+      self::$error = '';
+      $state = self::state();
+      if ($state === false || (int)$state['customers_id'] !== $customers_id || count($state['passkeys']) >= self::PASSKEY_MAX) {
+        return self::fail('passkey');
+      }
+
+      $row = CustomersAuthPasskey::verify_registration($customers_id, $credential, $name);
+      if ($row === false) {
+        return self::fail('passkey');
+      }
+      foreach ($state['passkeys'] as $known) {
+        if (hash_equals((string)$known['credential_hash'], (string)$row['credential_hash'])) {
+          return self::fail('passkey');
+        }
+      }
+
+      $_SESSION[self::SESSION_KEY]['passkeys'][] = $row;
+      return true;
+    }
+
+
+    // new codes for the session: the hashes wait in the session, the clear text goes to the caller (shown once)
+    public static function new_codes($customers_id) {
+      $customers_id = (int)$customers_id;
+      $state = self::state();
+      if ($state === false || (int)$state['customers_id'] !== $customers_id) {
+        return false;
+      }
+
+      $codes = array();
+      $hashes = array();
+      for ($i = 0; $i < self::COUNT; $i++) {
+        $code = self::random_code();
+        $codes[] = $code;
+        $hashes[] = password_hash(self::normalize($code), PASSWORD_DEFAULT);
+      }
+
+      $_SESSION[self::SESSION_KEY]['code_hashes'] = $hashes;
+      $_SESSION[self::SESSION_KEY]['codes_confirmed'] = false;
+      return $codes;
+    }
+
+
+    // the customer saved the codes: the clear text leaves the session
+    public static function confirm_codes($customers_id) {
+      $state = self::state();
+      if ($state === false || (int)$state['customers_id'] !== (int)$customers_id || count($state['code_hashes']) !== self::COUNT) {
+        return false;
+      }
+      $_SESSION[self::SESSION_KEY]['codes_confirmed'] = true;
+      unset($_SESSION[self::CODES_KEY]);
+      return true;
+    }
+
+
+    // ends the recovery: the new access is written first, the old ones go after, the password version last
+    // every statement is consistent on its own; a failure in between never locks the customer out and finish() can run again
+    public static function finish($customers_id) {
+      self::$error = '';
+      $locked = false;
+      try {
+        $customers_id = (int)$customers_id;
+        $state = self::state();
+        if ($state === false || (int)$state['customers_id'] !== $customers_id) {
+          return self::fail('state');
+        }
+        // the support must not send a new link or release the account in the middle of the steps
+        $locked = CustomersAuthLock::account($customers_id);
+        if (!$locked) {
+          return self::fail('lock');
+        }
+        $customer = CustomersAuthPolicy::customer($customers_id);
+        if (!is_array($customer) || (string)$customer['account_type'] !== '0') {
+          return self::fail('customer');
+        }
+        // a new support link or a release since the start of this request has ended the session
+        if (!isset($_SESSION['customer_time']) || (int)$_SESSION['customer_time'] !== (int)$customer['customers_password_time']) {
+          return self::fail('session');
+        }
+
+        // all checks come before the first write
+        // a method that the shop switched off meanwhile counts nothing and is not stored
+        $account = CustomersAuthAccount::get($customers_id);
+        $admin = CustomersAuthPolicy::is_admin($customer);
+        $use_totp = ($state['totp'] && CustomersAuthPolicy::method_enabled('totp', $admin));
+        $use_passkeys = (CustomersAuthPolicy::method_enabled('passkey', $admin) ? $state['passkeys'] : array());
+        if (!$use_totp && count($use_passkeys) < 1) {
+          return self::fail('method');
+        }
+        // afterwards the account signs in and confirms with what is left: the old password only after the proof by
+        // password, otherwise a new one of this session
+        $password_method = CustomersAuthPolicy::method_enabled('password', $admin);
+        $new_password = (((string)$state['proof'] !== 'password' && $password_method) ? (string)$state['password'] : '');
+        $keep_password = (((string)$state['proof'] === 'password' && empty($account['password_removed']) && $password_method) || $new_password !== '');
+        if (!CustomersAuthPolicy::keeps_ways($customer, $account, array('password' => $keep_password, 'passkeys' => count($use_passkeys), 'passkeys_other' => 0, 'totp' => $use_totp))) {
+          return self::fail('ways');
+        }
+        if ($use_totp && !CustomersAuthTotp::pending_valid($customers_id, $state['totp_pending'])) {
+          return self::fail('totp');
+        }
+        if (!$state['codes_confirmed'] || count($state['code_hashes']) !== self::COUNT) {
+          return self::fail('codes');
+        }
+
+        // 1. new passkeys: a row that exists already is a repeat of this call
+        $keep = array();
+        foreach ($use_passkeys as $row) {
+          $passkey_id = CustomersAuthPasskey::store($customers_id, $row);
+          if ($passkey_id !== false && (int)$passkey_id > 0) {
+            $keep[] = (int)$passkey_id;
+          }
+        }
+        if (count($keep) !== count($use_passkeys)) {
+          return self::fail('passkey');
+        }
+
+        // 2. new TOTP, or the old one goes when there is none
+        if ($use_totp) {
+          if (CustomersAuthTotp::write_pending($customers_id, $state['totp_pending']) !== true) {
+            return self::fail('totp');
+          }
+        } else {
+          CustomersAuthTotp::remove($customers_id);
+        }
+
+        // 3. old passkeys, in every rp_id
+        xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS_AUTH_PASSKEYS."
+                            WHERE customers_id = '".$customers_id."'".(!empty($keep) ? "
+                              AND passkey_id NOT IN (".implode(', ', $keep).")" : ''));
+
+        // 4. codes of the session replace the old ones
+        if (!self::replace_codes($customers_id, $state['code_hashes'], 1)) {
+          return self::fail('codes');
+        }
+
+        // 5. password: it stays when it was part of the proof, otherwise the new one or an unknown hash replaces it
+        if ($new_password !== '') {
+          xtc_db_query("UPDATE ".TABLE_CUSTOMERS."
+                           SET customers_password = '".xtc_db_input($new_password)."'
+                         WHERE customers_id = '".$customers_id."'");
+          CustomersAuthAccount::update($customers_id, array('password_removed' => 0));
+        } elseif ((string)$state['proof'] !== 'password' && empty($account['password_removed'])) {
+          if (!function_exists('xtc_encrypt_password') && defined('DIR_FS_INC')) {
+            require_once(DIR_FS_INC.'xtc_encrypt_password.inc.php');
+          }
+          xtc_db_query("UPDATE ".TABLE_CUSTOMERS."
+                           SET customers_password = '".xtc_db_input(xtc_encrypt_password(bin2hex(random_bytes(32))))."'
+                         WHERE customers_id = '".$customers_id."'");
+          CustomersAuthAccount::update($customers_id, array('password_removed' => 1));
+        }
+
+        // 6. support recovery: the account is open again and the log gets 'completed'
+        // a repeat after this step finds the account open and logs nothing twice
+        if ((string)$state['proof'] === 'support' && !empty($account['state'])) {
+          CustomersAuthSupport::complete($customers_id);
+          // only a failed log may pass; with the account still locked the customer must try again
+          $after = CustomersAuthAccount::get($customers_id);
+          if (!empty($after['state'])) {
+            return self::fail('support');
+          }
+        }
+
+        // 7. password version: every session ends, also this one; a pending address change and a reset link end with them
+        if (!function_exists('xtc_password_time_update')) {
+          require_once(DIR_FS_INC.'xtc_password_time_update.inc.php');
+        }
+        xtc_password_time_update($customers_id, array(
+          'customers_email_address_new' => '',
+          'customers_email_request_key' => '',
+          'customers_email_request_time' => 'null',
+          'password_request_key' => '',
+          'password_request_time' => 'null',
+        ));
+
+        unset($_SESSION[self::SESSION_KEY], $_SESSION[self::CODES_KEY], $_SESSION[CustomersAuthTotp::SETUP_KEY]);
+
+        // 8. one notice for the whole recovery
+        CustomersAuthNotify::send($customers_id, 'recovery_done');
+        return true;
+      } catch (Throwable $e) {
+        return self::fail('exception');
+      } finally {
+        if ($locked) {
+          CustomersAuthLock::release();
+        }
+      }
+    }
+
+
+    private static function fail($reason) {
+      self::$error = $reason;
+      return false;
+    }
+
+  }

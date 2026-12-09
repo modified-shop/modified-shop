@@ -1,0 +1,547 @@
+<?php
+/* -----------------------------------------------------------------------------------------
+   $Id$
+
+   modified eCommerce Shopsoftware
+   http://www.modified-shop.org
+
+   Copyright (c) 2009 - 2026 [www.modified-shop.org]
+   -----------------------------------------------------------------------------------------
+   Released under the GNU General Public License
+   ---------------------------------------------------------------------------------------*/
+
+  // recovery by the support: release of an account, link by mail, log
+  // there are no transactions; every step is consistent on its own and an abort leaves the account locked (state 1), never open
+  class CustomersAuthSupport {
+
+    const TYPE_LINK = 'support_link';
+
+    // the link is valid for one hour
+    const VALID = 3600;
+
+    // minimum length of the reason
+    const REASON_MIN = 20;
+
+    private static $actions = array('release', 'link_resent', 'completed', 'expired');
+
+    private static $error = '';
+    private static $customer = false;
+
+
+    // reason of the last failure, for the admin page and tests: reason, customer, denied, lock, state, mail_off, store, mail, exception
+    public static function last_error() {
+      return self::$error;
+    }
+
+
+    // the account row of the last used link, read before it was used up, or false
+    public static function last_customer() {
+      return self::$customer;
+    }
+
+
+    // $customer is the row of CustomersAuthPolicy::customer(); account 1 is never released, admin accounts only by admin 1
+    public static function can_release($admin_id, $customer) {
+      if (!is_array($customer) || !isset($customer['customers_id'], $customer['account_type'])) {
+        return false;
+      }
+      $admin_id = (int)$admin_id;
+      if ($admin_id < 1 || (int)$customer['customers_id'] < 2 || (string)$customer['account_type'] !== '0') {
+        return false;
+      }
+      if (CustomersAuthPolicy::is_admin($customer)) {
+        return ($admin_id === 1 && (int)$customer['customers_id'] !== $admin_id);
+      }
+      return ((int)$customer['customers_id'] !== $admin_id);
+    }
+
+
+    // true when the account is locked, the link is stored and the mail is sent; see the steps below
+    public static function release($customers_id, $admin_id, $reason) {
+      self::$error = '';
+      $locked = false;
+      try {
+        $customers_id = (int)$customers_id;
+        $customer = self::check_request($customers_id, $admin_id, $reason);
+        if ($customer === false) {
+          return false;
+        }
+        // a recovery that ends right now must not open the account behind the release
+        $locked = CustomersAuthLock::account($customers_id);
+        if (!$locked) {
+          return self::fail('lock');
+        }
+        // read again under the lock: the link goes to the address the account has now
+        $customer = self::check_request($customers_id, $admin_id, $reason);
+        if ($customer === false) {
+          return false;
+        }
+        $account = CustomersAuthAccount::get($customers_id);
+        if (!empty($account['state'])) {
+          // a second release would only repeat the first, the new link is the way
+          return self::fail('state');
+        }
+
+        // 1. lock first: from here on no way except the support link works
+        CustomersAuthAccount::update($customers_id, array('state' => 1));
+        // 2.-5. every access except the link goes
+        self::harden($customers_id);
+
+        // 6. the link, 7. the mail
+        $token = self::new_link($customers_id, $customer);
+        $sent = ($token !== false && self::send_mail($customer, $token));
+        $error = ($token === false ? 'store' : ($sent ? '' : 'mail'));
+
+        // 8. the log; also written when the mail failed, because the account is locked now
+        self::log($customers_id, $admin_id, 'release', $reason, self::address_key($customer['customers_email_address']));
+        return ($error === '' ? true : self::fail($error));
+      } catch (Throwable $e) {
+        return self::fail('exception');
+      } finally {
+        if ($locked) {
+          CustomersAuthLock::release();
+        }
+      }
+    }
+
+
+    // new link for an account in state 1; the old link is void
+    public static function resend($customers_id, $admin_id, $reason) {
+      self::$error = '';
+      $locked = false;
+      try {
+        $customers_id = (int)$customers_id;
+        $customer = self::check_request($customers_id, $admin_id, $reason);
+        if ($customer === false) {
+          return false;
+        }
+        // CustomersAuthRecovery::finish() runs either before (the account is open) or after (its session has ended)
+        $locked = CustomersAuthLock::account($customers_id);
+        if (!$locked) {
+          return self::fail('lock');
+        }
+        // read again under the lock: the link goes to the address the account has now
+        $customer = self::check_request($customers_id, $admin_id, $reason);
+        if ($customer === false) {
+          return false;
+        }
+        $account = CustomersAuthAccount::get($customers_id);
+        if (empty($account['state'])) {
+          return self::fail('state');
+        }
+
+        // a release that stopped half way left accesses behind; the repeat is harmless
+        if (self::needs_hardening($customers_id, $account)) {
+          self::harden($customers_id);
+        }
+        // a recovery started with the old link ends as well
+        CustomersAuthSession::end_other_sessions($customers_id);
+
+        $token = self::new_link($customers_id, $customer);
+        $sent = ($token !== false && self::send_mail($customer, $token));
+        $error = ($token === false ? 'store' : ($sent ? '' : 'mail'));
+
+        self::log($customers_id, $admin_id, 'link_resent', $reason, self::address_key($customer['customers_email_address']));
+        return ($error === '' ? true : self::fail($error));
+      } catch (Throwable $e) {
+        return self::fail('exception');
+      } finally {
+        if ($locked) {
+          CustomersAuthLock::release();
+        }
+      }
+    }
+
+
+    // read only: true for a known, not expired link of an account in state 1
+    public static function link_valid($customers_id, $token) {
+      self::$error = '';
+      try {
+        $token_hash = self::token_hash($token);
+        $customers_id = (int)$customers_id;
+        if ($token_hash === false || $customers_id < 1) {
+          return false;
+        }
+        $customer = CustomersAuthPolicy::customer($customers_id);
+        if (!is_array($customer) || (string)$customer['account_type'] !== '0') {
+          return false;
+        }
+        $account = CustomersAuthAccount::get($customers_id);
+        if (empty($account['state'])) {
+          return false;
+        }
+
+        $row_query = xtc_db_query("SELECT token_hash, expires, target_email
+                                     FROM ".TABLE_CUSTOMERS_AUTH_REQUESTS."
+                                    WHERE customers_id = '".$customers_id."'
+                                      AND request_type = '".self::TYPE_LINK."'");
+        $row = xtc_db_fetch_array($row_query);
+        return (is_array($row)
+                && $row['token_hash'] !== ''
+                && hash_equals((string)$row['token_hash'], $token_hash)
+                && CustomersAuthTime::unix($row['expires']) >= time()
+                && hash_equals(self::address_key($row['target_email']), self::address_key($customer['customers_email_address']))
+                );
+      } catch (Throwable $e) {
+        self::$error = 'exception';
+        return false;
+      }
+    }
+
+
+    // the customers_id or false; a failure counts for the IP limit login
+    public static function consume_link($customers_id, $token) {
+      self::$error = '';
+      self::$customer = false;
+      try {
+        $customers_id = (int)$customers_id;
+        if (CustomersAuthLimit::blocked('login', 'ip', xtc_get_ip_address())) {
+          return self::fail('blocked');
+        }
+
+        $token_hash = self::token_hash($token);
+        $customer = ($customers_id > 0 ? CustomersAuthPolicy::customer($customers_id) : false);
+        $account = (is_array($customer) ? CustomersAuthAccount::get($customers_id) : false);
+        if ($token_hash === false || !is_array($customer) || (string)$customer['account_type'] !== '0' || empty($account['state'])) {
+          return self::fail_link();
+        }
+
+        // one conditional update lets only one request use the link
+        xtc_db_query("UPDATE ".TABLE_CUSTOMERS_AUTH_REQUESTS."
+                         SET token_hash = '',
+                             code_hash = '',
+                             expires = NULL
+                       WHERE customers_id = '".$customers_id."'
+                         AND request_type = '".self::TYPE_LINK."'
+                         AND token_hash = '".$token_hash."'
+                         AND target_email = '".xtc_db_input(self::address_key($customer['customers_email_address']))."'
+                         AND expires >= ".CustomersAuthTime::sql(time()));
+        if ((int)xtc_db_affected_rows() !== 1) {
+          return self::fail_link();
+        }
+        self::$customer = $customer;
+        return $customers_id;
+      } catch (Throwable $e) {
+        return self::fail('exception');
+      }
+    }
+
+
+    // one entry of the support log; $action is release, link_resent, completed or expired, $admin_id 0 for the system
+    public static function log($customers_id, $admin_id, $action, $reason, $target) {
+      if (!in_array($action, self::$actions, true)) {
+        return false;
+      }
+      xtc_db_query("INSERT INTO ".TABLE_CUSTOMERS_AUTH_SUPPORT_LOG."
+                      (customers_id, admin_id, action, reason, target_email, date_added)
+                    VALUES
+                      ('".(int)$customers_id."', '".(int)$admin_id."', '".$action."', '".xtc_db_input((string)$reason)."', '".xtc_db_input(substr((string)$target, 0, 255))."', ".CustomersAuthTime::sql(time()).")");
+      return true;
+    }
+
+
+    // the newest entries of the account first
+    public static function entries($customers_id, $limit = 50) {
+      $entries = array();
+      $entries_query = xtc_db_query("SELECT log_id, customers_id, admin_id, action, reason, target_email, date_added
+                                       FROM ".TABLE_CUSTOMERS_AUTH_SUPPORT_LOG."
+                                      WHERE customers_id = '".(int)$customers_id."'
+                                   ORDER BY date_added DESC, log_id DESC
+                                      LIMIT ".max(1, (int)$limit));
+      while ($row = xtc_db_fetch_array($entries_query)) {
+        $row['date_added'] = CustomersAuthTime::unix($row['date_added']);
+        $entries[] = $row;
+      }
+      return $entries;
+    }
+
+
+    // end of the recovery by the customer: the account is open again, the link row goes, the log gets 'completed'
+    // called by CustomersAuthRecovery::finish() after the new access is secured; a failure here never undoes that
+    public static function complete($customers_id) {
+      $customers_id = (int)$customers_id;
+      try {
+        CustomersAuthAccount::update($customers_id, array('state' => 0));
+      } catch (Throwable $e) {
+        return false;
+      }
+      try {
+        xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS_AUTH_REQUESTS."
+                            WHERE customers_id = '".$customers_id."'
+                              AND request_type = '".self::TYPE_LINK."'");
+        $customer = CustomersAuthPolicy::customer($customers_id);
+        self::log($customers_id, 0, 'completed', '', (is_array($customer) ? self::address_key($customer['customers_email_address']) : ''));
+      } catch (Throwable $e) {
+        self::$error = 'log';
+        return false;
+      }
+      return true;
+    }
+
+
+    // the template of the verification process (docs/support_process_<code>.md) as HTML; English when the language has none
+    public static function process_html($language_code) {
+      $code = ((is_string($language_code) && preg_match('/^[a-z]{2}$/', $language_code)) ? $language_code : 'en');
+      $file = DIR_FS_EXTERNAL.'customers_auth/docs/support_process_'.$code.'.md';
+      if (!is_file($file)) {
+        $file = DIR_FS_EXTERNAL.'customers_auth/docs/support_process_en.md';
+      }
+      $text = (is_file($file) ? (string)file_get_contents($file) : '');
+
+      // only the markdown the template uses: headings, paragraphs, lists, bold and code
+      $html = '';
+      $type = '';
+      $items = array();
+      foreach (preg_split('/\R/', $text) as $line) {
+        $line = rtrim($line);
+        if (preg_match('/^(#{1,2}) (.+)$/', $line, $match)) {
+          $new = 'h'.(strlen($match[1]) + 2);
+          $content = $match[2];
+        } elseif (preg_match('/^- (.+)$/', $line, $match)) {
+          $new = 'ul';
+          $content = $match[1];
+        } elseif (preg_match('/^\d+\. (.+)$/', $line, $match)) {
+          $new = 'ol';
+          $content = $match[1];
+        } else {
+          $new = ($line === '' ? '' : 'p');
+          $content = $line;
+        }
+        if ($new !== $type || $new === 'h3' || $new === 'h4') {
+          $html .= self::process_block($type, $items);
+          $type = $new;
+          $items = array();
+        }
+        if ($new !== '') {
+          $items[] = self::process_inline($content);
+        }
+      }
+      return $html.self::process_block($type, $items);
+    }
+
+
+    private static function process_block($type, $items) {
+      if ($type === '' || count($items) == 0) {
+        return '';
+      }
+      if ($type === 'ul' || $type === 'ol') {
+        return '<'.$type.'><li>'.implode('</li><li>', $items).'</li></'.$type.'>';
+      }
+      return '<'.$type.'>'.implode(' ', $items).'</'.$type.'>';
+    }
+
+
+    private static function process_inline($text) {
+      $text = htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
+      $text = preg_replace('/\*\*(.+?)\*\*/', '<b>$1</b>', $text);
+      return preg_replace('/`([^`]+)`/', '<code>$1</code>', $text);
+    }
+
+
+    // checks of release and resend; the customer row or false
+    private static function check_request($customers_id, $admin_id, $reason) {
+      $customer = ($customers_id > 0 ? CustomersAuthPolicy::customer($customers_id) : false);
+      if (!is_array($customer) || (string)$customer['account_type'] !== '0' || trim((string)$customer['customers_email_address']) === '') {
+        return self::fail('customer');
+      }
+      if (!self::can_release($admin_id, $customer)) {
+        return self::fail('denied');
+      }
+      if (!is_string($reason) || self::length(trim($reason)) < self::REASON_MIN) {
+        return self::fail('reason');
+      }
+      // without the mail nobody gets the link and the account would be locked for nothing
+      if (!defined('SEND_EMAILS') || SEND_EMAILS != 'true') {
+        return self::fail('mail_off');
+      }
+      return $customer;
+    }
+
+
+    // steps 2 to 5 of the release; each one stands alone and can run again
+    private static function harden($customers_id) {
+      // 2. every session ends
+      CustomersAuthSession::end_other_sessions($customers_id);
+
+      // 3. password: an unknown hash replaces it; a pending address change and a reset link go with it
+      if (!function_exists('xtc_encrypt_password') && defined('DIR_FS_INC')) {
+        require_once(DIR_FS_INC.'xtc_encrypt_password.inc.php');
+      }
+      xtc_db_query("UPDATE ".TABLE_CUSTOMERS."
+                       SET customers_password = '".xtc_db_input(xtc_encrypt_password(bin2hex(random_bytes(32))))."',
+                           customers_email_address_new = '',
+                           customers_email_request_key = '',
+                           customers_email_request_time = NULL,
+                           password_request_key = '',
+                           password_request_time = NULL
+                     WHERE customers_id = '".(int)$customers_id."'");
+      CustomersAuthAccount::update($customers_id, array('password_removed' => 1));
+
+      // 4. passkeys, TOTP and codes
+      xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS_AUTH_PASSKEYS."
+                          WHERE customers_id = '".(int)$customers_id."'");
+      CustomersAuthTotp::remove($customers_id);
+      CustomersAuthRecovery::clear($customers_id);
+
+      // 5. open requests (login, proofs and an old link)
+      xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS_AUTH_REQUESTS."
+                          WHERE customers_id = '".(int)$customers_id."'");
+    }
+
+
+    // true when something of the old access is left in an account in state 1
+    private static function needs_hardening($customers_id, $account) {
+      if (empty($account['password_removed']) || CustomersAuthAccount::has_totp($account) || CustomersAuthRecovery::left($customers_id) > 0) {
+        return true;
+      }
+      $customer_query = xtc_db_query("SELECT customers_id
+                                        FROM ".TABLE_CUSTOMERS."
+                                       WHERE customers_id = '".(int)$customers_id."'
+                                         AND (customers_email_request_key != '' OR password_request_key != '')");
+      if (is_array(xtc_db_fetch_array($customer_query))) {
+        return true;
+      }
+      $passkey_query = xtc_db_query("SELECT passkey_id
+                                       FROM ".TABLE_CUSTOMERS_AUTH_PASSKEYS."
+                                      WHERE customers_id = '".(int)$customers_id."'
+                                      LIMIT 1");
+      if (is_array(xtc_db_fetch_array($passkey_query))) {
+        return true;
+      }
+      $request_query = xtc_db_query("SELECT request_type
+                                       FROM ".TABLE_CUSTOMERS_AUTH_REQUESTS."
+                                      WHERE customers_id = '".(int)$customers_id."'
+                                        AND request_type != '".self::TYPE_LINK."'
+                                      LIMIT 1");
+      return is_array(xtc_db_fetch_array($request_query));
+    }
+
+
+    // stores a new link (it replaces an old one) and returns the token or false
+    private static function new_link($customers_id, $customer) {
+      $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+
+      xtc_db_query("INSERT IGNORE INTO ".TABLE_CUSTOMERS_AUTH_REQUESTS."
+                      (customers_id, request_type, token_hash, code_hash, expires, code_fail_count, send_count, send_first, send_last, target_email)
+                    VALUES
+                      ('".(int)$customers_id."', '".self::TYPE_LINK."', '', '', NULL, 0, 0, NULL, NULL, '')");
+      xtc_db_query("UPDATE ".TABLE_CUSTOMERS_AUTH_REQUESTS."
+                       SET token_hash = '".hash('sha256', $token)."',
+                           code_hash = '',
+                           expires = ".CustomersAuthTime::sql(time() + self::VALID).",
+                           code_fail_count = 0,
+                           target_email = '".xtc_db_input(self::address_key($customer['customers_email_address']))."'
+                     WHERE customers_id = '".(int)$customers_id."'
+                       AND request_type = '".self::TYPE_LINK."'");
+      return ((int)xtc_db_affected_rows() === 1 ? $token : false);
+    }
+
+
+    // the mail to the address of the account; the link has no session id because the admin builds it
+    private static function send_mail($customer, $token) {
+      $language = self::mail_language($customer['customers_id']);
+      if (!defined('CUSTOMERS_AUTH_MAIL_TEXT_SUPPORT_LINK')) {
+        self::load_language($language);
+      }
+      if (!defined('CUSTOMERS_AUTH_MAIL_SUBJECT_SUPPORT_LINK') || !defined('CUSTOMERS_AUTH_MAIL_TEXT_SUPPORT_LINK')) {
+        return false;
+      }
+
+      $page = (defined('FILENAME_LOGIN_AUTH') ? FILENAME_LOGIN_AUTH : 'login_auth.php');
+      $parameters = 'action=support&id='.(int)$customer['customers_id'].'&key='.$token;
+      $link = ((defined('RUN_MODE_ADMIN') && function_exists('xtc_catalog_href_link'))
+               ? xtc_catalog_href_link($page, $parameters, 'SSL', false)
+               : xtc_href_link($page, $parameters, 'SSL', false));
+
+      if (!function_exists('xtc_datetime_short') && defined('DIR_FS_INC') && is_file(DIR_FS_INC.'xtc_datetime_short.inc.php')) {
+        require_once(DIR_FS_INC.'xtc_datetime_short.inc.php');
+      }
+      $now = time();
+      $date = date('Y-m-d H:i:s', $now);
+      $expires = date('Y-m-d H:i:s', $now + self::VALID);
+      if (function_exists('xtc_datetime_short') && defined('DATE_TIME_FORMAT')) {
+        $date = xtc_datetime_short($date);
+        $expires = xtc_datetime_short($expires);
+      }
+
+      $name = trim($customer['customers_firstname'].' '.$customer['customers_lastname']);
+      return CustomersAuthMail::send($customer['customers_email_address'],
+                                     $name,
+                                     constant('CUSTOMERS_AUTH_MAIL_SUBJECT_SUPPORT_LINK'),
+                                     'customers_auth_support_link',
+                                     array(
+                                       'NAME' => $name,
+                                       'INTRO' => constant('CUSTOMERS_AUTH_MAIL_TEXT_SUPPORT_LINK'),
+                                       'LINK' => $link,
+                                       'DATE' => $date,
+                                       'EXPIRES' => $expires,
+                                       'VALID_MINUTES' => (int)(self::VALID / 60),
+                                     ),
+                                     $language
+                                     );
+    }
+
+
+    // the language of the last order of the customer, else the language of the session
+    private static function mail_language($customers_id) {
+      $language = ((isset($_SESSION['language']) && is_string($_SESSION['language'])) ? $_SESSION['language'] : 'english');
+      if (defined('TABLE_ORDERS')) {
+        $order_query = xtc_db_query("SELECT language
+                                       FROM ".TABLE_ORDERS."
+                                      WHERE customers_id = '".(int)$customers_id."'
+                                   ORDER BY orders_id DESC
+                                      LIMIT 1");
+        $order = xtc_db_fetch_array($order_query);
+        if (is_array($order) && preg_match('/^[a-z0-9_]+$/D', (string)$order['language']) === 1) {
+          $language = (string)$order['language'];
+        }
+      }
+      return $language;
+    }
+
+
+    // the admin does not load the extra language files of the shop
+    private static function load_language($language) {
+      if (!is_string($language) || preg_match('/^[a-z0-9_]+$/D', $language) !== 1 || !defined('DIR_FS_CATALOG')) {
+        return;
+      }
+      $file = DIR_FS_CATALOG.'lang/'.$language.'/extra/customers_auth_mail.php';
+      if (is_file($file)) {
+        require_once($file);
+      }
+    }
+
+
+    // SHA-256 of a token in the format of the module or false
+    private static function token_hash($token) {
+      if (!is_string($token) || preg_match('/^[A-Za-z0-9_\-]{43}$/D', $token) !== 1) {
+        return false;
+      }
+      return hash('sha256', $token);
+    }
+
+
+    // stored and compared in lower case, like the other requests
+    private static function address_key($email_address) {
+      return strtolower(trim((string)$email_address));
+    }
+
+
+    private static function length($text) {
+      return (function_exists('mb_strlen') ? mb_strlen($text, 'UTF-8') : strlen($text));
+    }
+
+
+    private static function fail($reason) {
+      self::$error = $reason;
+      return false;
+    }
+
+
+    private static function fail_link() {
+      self::$error = 'invalid';
+      CustomersAuthLimit::fail('login', 'ip', xtc_get_ip_address(), CustomersAuthLimit::IP_MAX, CustomersAuthLimit::IP_WINDOW, CustomersAuthLimit::IP_PAUSE);
+      return false;
+    }
+
+  }
