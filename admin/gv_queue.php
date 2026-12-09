@@ -86,7 +86,7 @@
                          AND q.release_flag = 'N'", 'db_link', $query_info);
         if (!is_array($query_info) || $query_info['success'] !== true) {
           // MyISAM keeps what a failed statement wrote before the error, in either table and in no fixed order
-          $messageStack->add_session(sprintf(ERROR_GV_QUEUE_RELEASE_UNKNOWN, $gv['order_id'], $currencies->format($gv_amount)), 'error');
+          $messageStack->add_session(sprintf(ERROR_GV_QUEUE_RELEASE_UNKNOWN, $gv['order_id'], $currencies->format($gv_amount), $gv['unique_id']), 'error');
           xtc_redirect(xtc_href_link('gv_queue.php', xtc_get_all_get_params(array('action', 'gid'))));
         }
         if ($query_info['affected_rows'] < 1) {
