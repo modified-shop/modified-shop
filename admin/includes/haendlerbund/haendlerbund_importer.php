@@ -32,7 +32,7 @@ class haendlerbund_importer
 
         if ((isset($_POST["agb_import"]) && $_POST['agb_import'] == 1) || $api_config == 1) {
             if ($api_config == 1) {
-                $apikey = $_GET["api_key"];
+                $apikey = (isset($_POST["api_key"]) && is_string($_POST["api_key"])) ? $_POST["api_key"] : '';
             } else {
                 $apikey = $this->getConfigurationValue("haendlerbund_key");
             }
