@@ -7,9 +7,6 @@
 #  Copyright (c) 2009 - 2013 [www.modified-shop.org]
 #  -----------------------------------------------------------------------------------------
 
-#GTB - 2026-12-08 - changed database_version
-INSERT INTO `database_version` (`version`, `date_added`) VALUES ('MOD_3.4.0', NOW());
-
 #GTB - 2026-07-27 - preserve country IDs and settings and ensure missing non-EU tax-zone assignments
 INSERT INTO `countries`
   (`countries_name`, `countries_iso_code_2`, `countries_iso_code_3`, `address_format_id`, `status`, `required_zones`, `sort_order`)
@@ -101,10 +98,6 @@ INSERT INTO `scheduled_tasks`
 VALUES
   (0, 0, 1, 'd', 1, 0, 'guest_account_maintenance')
 ON DUPLICATE KEY UPDATE
-  `time_next` = VALUES(`time_next`),
-  `time_offset` = VALUES(`time_offset`),
-  `time_regularity` = VALUES(`time_regularity`),
-  `time_unit` = VALUES(`time_unit`),
   `status` = VALUES(`status`),
   `edit` = VALUES(`edit`);
 
@@ -238,6 +231,11 @@ VALUES
   (0, 0, 5, 'm', 0, 1, 'whos_online_maintenance')
 ON DUPLICATE KEY UPDATE
   `edit` = VALUES(`edit`);
+
+#GTB - 2026-12-09 - record the version only after all statements above, a second run adds no row
+INSERT INTO `database_version` (`version`, `date_added`)
+SELECT 'MOD_3.4.0', NOW() FROM DUAL
+ WHERE NOT EXISTS (SELECT 1 FROM `database_version` WHERE `version` = 'MOD_3.4.0');
 
 # Keep an empty line at the end of this file for the db_updater to work properly
 
