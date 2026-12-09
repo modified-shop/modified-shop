@@ -1351,7 +1351,13 @@ class PayPalPayment extends PayPalPaymentBase {
         }
       }
       
-      if (is_object($resource)) {
+      // an authorization PayPal has captured in full is not captured again by the checkout, the order keeps the capture the payment lists
+      if (is_object($resource) && !defined('RUN_MODE_ADMIN') && $resource->getState() === 'captured') {
+        $listed = $this->get_orders_status($payment);
+        if (is_array($listed) && $listed['transaction_id'] !== $resource->getId()) {
+          $capture_id = $listed['transaction_id'];
+        }
+      } elseif (is_object($resource)) {
         $this->amount = $resource->getAmount();
         $this->amount->__unset('details');
 
@@ -1369,10 +1375,9 @@ class PayPalPayment extends PayPalPaymentBase {
           $captured = $resource->capture($capture, $apiContext);
           $success = true;
           // a capture that names another payment as its parent is not the one of this payment
-          if (is_object($captured) && $this->is_transaction_id($captured->getId())
-              && ($captured->getParentPayment() === null || $captured->getParentPayment() === $payment->getId())
-              )
-          {
+          if (is_object($captured) && $captured->getParentPayment() !== null && $captured->getParentPayment() !== $payment->getId()) {
+            $success = false;
+          } elseif (is_object($captured) && $this->is_transaction_id($captured->getId())) {
             $capture_id = $captured->getId();
           }
         } catch (Exception $ex) {
@@ -1423,8 +1428,8 @@ class PayPalPayment extends PayPalPaymentBase {
           'transaction_id' => '',
         );
       }
-      // a refund carries its own id and state, the status and the transaction id come from the last entry that is no refund
-      // and has a text id (the SDK keeps the JSON type)
+      // a refund carries its own id and state, the status and the transaction id come from the last entry that is no refund,
+      // has a text id (the SDK keeps the JSON type) and names no other payment as its parent
       $resource = null;
       foreach (array_reverse($relatedResources) as $relatedResource) {
         if (!is_object($relatedResource)) {
@@ -1442,7 +1447,10 @@ class PayPalPayment extends PayPalPaymentBase {
         if ($relatedResource->__isset('authorization')) {
           $resource = $relatedResource->getAuthorization($relatedResource);
         }
-        if (is_object($resource) && $this->is_transaction_id($resource->getId())) {
+        if (is_object($resource) && $this->is_transaction_id($resource->getId())
+            && ($resource->getParentPayment() === null || $resource->getParentPayment() === $payment->getId())
+            )
+        {
           break;
         }
         $resource = null;
