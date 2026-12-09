@@ -226,6 +226,12 @@
         
         // check integrity
         $checksum_array = get_integrity();
+        // without the checksums of the service no changed file is found and backed up
+        $checksum_missing = (count(get_checksum_version()) < 1);
+        if ($checksum_missing === true) {
+          $error = true;
+          $messageStack->add('update', ERROR_CHECKSUM_VERSION);
+        }
         if (count($checksum_array) > 0) {
           $integrity_error = true;
           $backup_content = create_backup($checksum_array);
@@ -239,7 +245,7 @@
           'version' => '',
           'version_min' => '',
           'version_max' => '',
-          'status' => (count($checksum_array) == 0)
+          'status' => (count($checksum_array) == 0 && $checksum_missing === false)
         );
         
         if ($error === true || $integrity_error === true) {

@@ -620,8 +620,28 @@
         CURLOPT_SSL_VERIFYPEER => true,
         CURLOPT_FOLLOWLOCATION => false,
       ));
+      $response = modified_api::request($path);
+    } else {
+      // the client of 2.0.5.0 takes no options and follows every redirect, so the request is sent here
+      $ch = curl_init('https://api.modified-shop.org/'.ltrim($path, '/'));
+      curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+      curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
+      curl_setopt($ch, CURLOPT_TIMEOUT, 5);
+      curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
+      curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
+      curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+      $result = curl_exec($ch);
+      $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+      $response = (($status >= 200 && $status < 300 && is_string($result)) ? json_decode($result, true) : null);
+      if (is_array($response)) {
+        // as the client does, scripts and frames are taken out of the answer
+        array_walk_recursive($response, function (&$value) {
+          if (is_string($value)) {
+            $value = preg_replace(array('/<script(.*?)>(.*?)<\/script>/is', '/<iframe(.*?)>(.*?)<\/iframe>/is'), '', $value);
+          }
+        });
+      }
     }
-    $response = modified_api::request($path);
     return is_array($response) ? $response : array();
   }
 
