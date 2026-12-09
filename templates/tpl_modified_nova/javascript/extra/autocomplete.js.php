@@ -18,6 +18,7 @@
   <?php
     // the request carries the session id only where the links of the page carry it as well
     $ac_session_id = ((SESSION_FORCE_COOKIE_USE == 'False' && isset($GLOBALS['cookie']) && $GLOBALS['cookie'] === false) ? xtc_session_id() : '');
+    // the URL takes the configured name, a name set in the session hook could hit the parameter ext
   ?>
   var session_id = '<?php echo $ac_session_id; ?>';
   
@@ -25,7 +26,7 @@
     $.ajax({
       dataType: "json",
       type: 'post',
-      url: '<?php echo DIR_WS_BASE; ?>ajax.php?ext=get_autocomplete&<?php echo xtc_session_name(); ?>='+session_id,
+      url: '<?php echo DIR_WS_BASE; ?>ajax.php?ext=get_autocomplete&<?php echo get_session_name(); ?>='+session_id,
       data: post_params,
       cache: false,
       async: true,
