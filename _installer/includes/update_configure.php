@@ -25,12 +25,7 @@
   $use_ssl = ((ENABLE_SSL == true) ? 'true' : 'false');
   $session = get_session_handler();
   $password_hmac = ((defined('PASSWORD_HMAC')) ? PASSWORD_HMAC : '');
-  // the installer of an update can run next to the files of the older shop, which lack the helper
-  $session_name = 'MODsid';
-  if (is_file(DIR_FS_INC.'get_session_name.inc.php')) {
-    require_once(DIR_FS_INC.'get_session_name.inc.php');
-    $session_name = get_session_name();
-  }
+  $session_name = get_installer_session_name();
   
   //create  includes/configure.php
   include (DIR_FS_INSTALLER.'templates/configure.php');

@@ -996,3 +996,20 @@
 
     return false;
   }
+
+
+  /**
+   * get_installer_session_name()
+   *
+   * the installer of an update can run next to the files of an older shop, which lack the helper
+   *
+   * @return string session name for the configure.php the installer writes
+   */
+  function get_installer_session_name() {
+    if (is_file(DIR_FS_INC.'get_session_name.inc.php')) {
+      require_once(DIR_FS_INC.'get_session_name.inc.php');
+      return get_session_name();
+    }
+
+    return 'MODsid';
+  }
