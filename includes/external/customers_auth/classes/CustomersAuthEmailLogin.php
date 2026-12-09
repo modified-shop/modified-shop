@@ -407,6 +407,11 @@
 
       // the compare runs in every case
       $expected = ($code !== false ? self::code_hash($type, $code, $entry['binding']) : false);
+      // a key that cannot be read is no wrong code: counted against the request it could end a right one
+      if ($code !== false && $expected === false) {
+        self::$error = 'key';
+        return $invalid;
+      }
       $stored = (is_array($row) ? (string)$row['code_hash'] : '');
       $match = hash_equals(($stored !== '' ? $stored : str_repeat('1', 64)), ($expected !== false ? $expected : str_repeat('0', 64)));
 
@@ -664,7 +669,11 @@
                                        WHERE customers_email_address = '".xtc_db_input($email_address)."'
                                          AND account_type = '0'
                                        LIMIT 1");
+      // no row gives null, a failure false; a failed read is no unknown address
       $customer = xtc_db_fetch_array($customer_query);
+      if ($customer === false) {
+        throw new RuntimeException('customers_auth: the account of an address could not be read');
+      }
       return (is_array($customer) ? (int)$customer['customers_id'] : 0);
     }
 

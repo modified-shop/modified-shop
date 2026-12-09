@@ -290,8 +290,13 @@
 
 
     private static function decide_state() {
+      $type = self::account_type();
+      // a failed read ends the session like the other reads of the check
+      if ($type === false) {
+        return 'end';
+      }
       // guest accounts have no login
-      if (self::account_type() != '0') {
+      if ($type != '0') {
         return 'ok';
       }
       if (!self::marked()) {
@@ -338,16 +343,15 @@
     }
 
 
-    // the type of the session, read from the database when the session lacks it, so the check never falls out
+    // the type of the session, read from the database when the session lacks it, so the check never falls out; false when the read fails
     private static function account_type() {
       if (isset($_SESSION['account_type'])) {
         return $_SESSION['account_type'];
       }
-      // a failed read counts as a regular account: the checks and the admin lock apply
       try {
         $customer = (isset($_SESSION['customer_id']) ? CustomersAuthPolicy::customer((int)$_SESSION['customer_id']) : false);
       } catch (Throwable $e) {
-        return '0';
+        return false;
       }
       return (is_array($customer) ? (string)$customer['account_type'] : '');
     }
@@ -369,6 +373,10 @@
           $result['end'] = true;
           return $result;
         }
+        $result['mode'] = 'setup';
+      }
+      // the setup is complete only with confirmed codes, also for a new strong sign-in
+      if ($level == 'strong' && empty($recovery_confirmed)) {
         $result['mode'] = 'setup';
       }
 
@@ -452,7 +460,8 @@
       return (self::active()
               && self::marked()
               && !self::recovery()
-              && self::account_type() == '0'
+              // a failed read counts as a regular account
+              && in_array(self::account_type(), array('0', 0, false), true)
               && isset($_SESSION['customers_status']['customers_status']) && $_SESSION['customers_status']['customers_status'] == '0'
               );
     }

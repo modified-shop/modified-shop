@@ -210,6 +210,10 @@
             break;
           }
         }
+        // the end gives null, a failed read false: no wrong code, the IP is not counted
+        if ($row === false) {
+          return 'invalid';
+        }
       }
 
       $account_blocked = CustomersAuthLimit::blocked('recovery', 'account', $customers_id);
@@ -489,12 +493,11 @@
         $keep = array();
         foreach ($use_passkeys as $row) {
           $passkey_id = CustomersAuthPasskey::store($customers_id, $row);
-          if ($passkey_id !== false && (int)$passkey_id > 0) {
-            $keep[] = (int)$passkey_id;
+          // the first failure stops, the passkeys after it wait for the repeat
+          if ($passkey_id === false || (int)$passkey_id < 1) {
+            return self::fail('passkey');
           }
-        }
-        if (count($keep) !== count($use_passkeys)) {
-          return self::fail('passkey');
+          $keep[] = (int)$passkey_id;
         }
 
         // 2. new TOTP, or the old one goes when there is none

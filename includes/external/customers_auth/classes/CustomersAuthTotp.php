@@ -176,6 +176,11 @@
                        AND totp_last_step < ".(int)$step."
                        AND totp_secret = '".xtc_db_input($account['totp_secret'])."'
                        AND state = 0", 'db_link', $query_info);
+      // a failed write after a right code is no wrong code: no pause, no notice, no IP count
+      if ($query_info['success'] !== true) {
+        self::$last_attempt = false;
+        return 'invalid';
+      }
       if ($query_info['affected_rows'] !== 1) {
         return self::failed($customers_id);
       }
@@ -366,9 +371,10 @@
       if (self::$last_attempt === true && $count_pause === true) {
         CustomersAuthLimit::count_pause('totp', 'account', $customers_id, self::PAUSES_LIFETIME);
         // the owner hears of it once per row of pauses: whoever got this far has the first factor of the account.
-        // A notice that could not be sent, e.g. on the repair page, goes out with the next pause
-        if (!CustomersAuthLimit::blocked('totp_notice', 'account', $customers_id)
-            && CustomersAuthNotify::send($customers_id, 'totp_blocked') === true
+        // A notice that could not be sent, e.g. on the repair page, goes out with the next pause.
+        // The mark lives as long as the row, so a row that lasts longer sends no second notice
+        if (CustomersAuthLimit::blocked('totp_notice', 'account', $customers_id)
+            || CustomersAuthNotify::send($customers_id, 'totp_blocked') === true
             )
         {
           CustomersAuthLimit::hold('totp_notice', 'account', $customers_id, self::PAUSES_LIFETIME);

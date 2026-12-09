@@ -185,7 +185,12 @@
         $row_query = xtc_db_query("SELECT fail_count
                                      FROM ".TABLE_CUSTOMERS_AUTH_LIMITS."
                                     WHERE limit_key = '".$key."'");
-        if (is_array(xtc_db_fetch_array($row_query))) {
+        // no row gives null, a failure false; a failed read counts as a running pause
+        $row = xtc_db_fetch_array($row_query);
+        if ($row === false) {
+          return false;
+        }
+        if (is_array($row)) {
           // a pause whose write failed starts now, otherwise the full count would hold until the window ends
           self::start_pause($key, $max, $now, $pause);
           return false;

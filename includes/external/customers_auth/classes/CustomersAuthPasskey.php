@@ -420,7 +420,11 @@
                                               backup_eligible
                                          FROM ".TABLE_CUSTOMERS_AUTH_PASSKEYS."
                                         WHERE credential_hash = '".xtc_db_input(hash('sha256', $raw_id))."'");
+        // no row gives null, a failure false; a failed read is no unknown passkey and does not count for the IP
         $passkey = xtc_db_fetch_array($passkey_query);
+        if ($passkey === false) {
+          return self::fail('store');
+        }
         if (!is_array($passkey)) {
           return self::failed('unknown');
         }
@@ -639,7 +643,7 @@
     }
 
 
-    // only for a passkey of the own account; the name is cut to 64 characters
+    // only for a passkey of the own account; the name is cut to 64 bytes
     public static function rename($customers_id, $passkey_id, $name) {
       $name = self::clean_name($name);
       if ($name === '' || !self::owned($customers_id, $passkey_id)) {
@@ -837,11 +841,16 @@
       }
       $name = preg_replace('/[\x00-\x1F\x7F]+/', ' ', $name);
       $name = trim(preg_replace('/\s+/u', ' ', $name));
-      if (function_exists('mb_substr')) {
-        return trim(mb_substr($name, 0, self::NAME_MAX, 'UTF-8'));
+      // bytes, not characters: a connection in Latin-1 counts every byte as a character of the column
+      if (function_exists('mb_strcut')) {
+        return trim(mb_strcut($name, 0, self::NAME_MAX, 'UTF-8'));
       }
       preg_match('/^.{0,'.self::NAME_MAX.'}/us', $name, $match);
-      return trim($match[0]);
+      $name = $match[0];
+      while (strlen($name) > self::NAME_MAX) {
+        $name = preg_replace('/.$/us', '', $name);
+      }
+      return trim($name);
     }
 
 
