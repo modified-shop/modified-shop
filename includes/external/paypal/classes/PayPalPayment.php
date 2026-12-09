@@ -1201,15 +1201,16 @@ class PayPalPayment extends PayPalPaymentBase {
       return true;
     }
 
-    // the order comment of the customer goes to the same history, a note with its text is not one of the module
+    // the order comment of the customer goes to the same history, a note with its text is not one of the module;
+    // the REST V2 notes end the same way but name an Order ID, they belong to a payment of the other module
     $check_query = xtc_db_query("SELECT osh.comments AS note,
                                         o.comments AS order_comment
                                    FROM ".TABLE_ORDERS_STATUS_HISTORY." osh
                                    JOIN ".TABLE_ORDERS." o
                                         ON o.orders_id = osh.orders_id
                                   WHERE osh.orders_id = '".(int)$orders_id."'
-                                    AND (osh.comments LIKE '%".xtc_db_input(self::UNCLEAR_PAYMENT_NOTE)."'
-                                         OR osh.comments LIKE '%".xtc_db_input(self::MISSING_REFERENCE_NOTE)."')");
+                                    AND (osh.comments LIKE 'Payment ID: %".xtc_db_input(self::UNCLEAR_PAYMENT_NOTE)."'
+                                         OR osh.comments LIKE 'Payment ID: %".xtc_db_input(self::MISSING_REFERENCE_NOTE)."')");
     if ($check_query === false) {
       return $unreadable;
     }

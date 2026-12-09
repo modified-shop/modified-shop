@@ -77,10 +77,10 @@ if (isset($_GET['oID'])
         $redirect = $paypal->payment_redirect(false, true, true);
         xtc_redirect($redirect);
       } else {
-        // the cart page shows the notice without the account setting of the module and keeps the session with its cart
+        // the cart page shows the notice without the account setting of the module and keeps the session with its cart;
+        // the notice goes in the link, the link of the order mail may open without the session cookie
         if ($payment_started && !$payment_done) {
-          $messageStack->add_session('shopping_cart', TEXT_PAYPAL_PAYMENT_UNCONFIRMED_ERROR);
-          xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, '', 'SSL'));
+          xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=payment_unconfirmed', 'SSL'));
         }
         if (isset($_SESSION['customer_id'])) {
           if ($payment_started) {
