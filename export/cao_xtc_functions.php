@@ -2981,12 +2981,13 @@ function SendLog ()
     }
     $charset = xtc_remove_active_content_charset($value);
     $length = (($bytes) ? max(65535, strlen($value)) : max(((isset($columns[$key])) ? $columns[$key] : 0), xtc_remove_active_content_length($value, $charset)));
-    $filter = function ($limit) use ($key, $value, &$removed) {
+    $filter = function ($limit, $text = null) use ($key, $value, &$removed) {
+      $text = (($text === null) ? $value : $text);
       if ($key == 'products_model' || $key == 'products_ean') {
         // like the admin: numbers keep their spelling
-        return xtc_remove_active_content_number($value, $removed, $limit);
+        return xtc_remove_active_content_number($text, $removed, $limit);
       }
-      return xtc_remove_active_content_keep($value, $removed, $limit);
+      return xtc_remove_active_content_keep($text, $removed, $limit);
     };
     $size = function ($text) use ($bytes, $charset) {
       return (($bytes) ? strlen($text) : xtc_remove_active_content_length($text, $charset));
@@ -2998,6 +2999,9 @@ function SendLog ()
         $first = xtc_remove_active_content_length($filtered, $charset);
       }
       $clean = cao_remove_active_content_references($value, $filtered);
+      if ($used === 0) {
+        $full = $clean;
+      }
       $over = $size($clean) - $length;
       // the next try gets the characters of this one, as the filter counts them, less the excess:
       // fewer until it fits, rather without the tags than cut off at the end
@@ -3016,6 +3020,18 @@ function SendLog ()
       $over = $size($clean) - $length;
       if ($over > 0) {
         $clean = xtc_remove_active_content_cut($clean, max(0, xtc_remove_active_content_length($clean, $charset) - $over), $charset);
+      }
+    }
+    // a fallback with fewer tags, whose text joins blanks also from a <pre>: rather every tag without its attributes,
+    // e.g. <pre> without the title whose spelling grew, cleaned once more as a later import of it would be;
+    // numbers keep the fallback of the admin
+    $tags = function ($text) {
+      return preg_match_all('/<[a-z][^>]*>/i', $text, $found);
+    };
+    if ($key != 'products_model' && $key != 'products_ean' && $tags($clean) < $tags($full)) {
+      $bare = cao_remove_active_content_references($value, $filter(0, preg_replace('/<([a-z][a-z0-9]*)[^>]*>/i', '<$1>', $full)));
+      if ($size($bare) <= $length && $tags($bare) > $tags($clean)) {
+        $clean = $bare;
       }
     }
 
