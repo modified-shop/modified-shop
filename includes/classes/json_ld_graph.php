@@ -744,7 +744,8 @@
         if ($i % 2 == 1) {
           continue;
         }
-        if (in_array(strtolower(ltrim(urldecode(substr($pair, 0, strcspn($pair, '=['))), ' ')), $names)) {
+        // amp;MODsid, also encoded, comes from a link with &amp;, e.g. from the Location header of the product redirect
+        if (in_array(preg_replace('/^(amp;)+/', '', strtolower(ltrim(urldecode(substr($pair, 0, strcspn($pair, '=['))), ' '))), $names)) {
           $removed = true;
         } elseif ($pair !== '') {
           $query .= (($query != '') ? $pairs[$i - 1] : '').$pair;

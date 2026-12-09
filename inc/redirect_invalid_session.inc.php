@@ -26,8 +26,8 @@ function parse_session_request_uri() {
     parse_str($uri['query'],$params);
     // compare the decoded names, a percent-encoded letter would hide the name in the raw query
     foreach(array_keys($params) as $key) {
-      // a link with &amp;, e.g. from the Location header of the product redirect, brings amp;MODsid
-      if (in_array(preg_replace('/^amp;/', '', strtolower($key)), $sid_keys)) {
+      // a link with &amp;, e.g. from the Location header of the product redirect, brings amp;MODsid, also encoded
+      if (in_array(preg_replace('/^(amp;)+/', '', strtolower($key)), $sid_keys)) {
         unset($params[$key]);
         $removed = true;
       }
