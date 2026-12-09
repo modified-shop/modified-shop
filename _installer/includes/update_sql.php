@@ -38,12 +38,12 @@
     if ($keep_pending) {
       $_SESSION['visited']['sql_update'] = 'pending';
     } else {
-      unset($_SESSION['visited']['sql_update']);
+      unset($_SESSION['visited']['sql_update'], $_SESSION['visited']['sql_update_origin']);
     }
   }
 
 
-  function installer_prepare_sql_plan($sql_data_array) {
+  function installer_prepare_sql_plan($sql_data_array, $origin = 'update') {
     if (empty($sql_data_array)) {
       return ERROR_SQL_UPDATE_NO_FILE;
     }
@@ -111,6 +111,8 @@
     $_SESSION['installer_sql_update'] = $sql_update;
     unset($_SESSION['visited']['system_updates'], $_SESSION['visited']['updatenow']);
     $_SESSION['visited']['sql_update'] = 'pending';
+    // the autoupdate continues only a plan it built itself at step 5
+    $_SESSION['visited']['sql_update_origin'] = $origin;
     return null;
   }
 
@@ -173,8 +175,9 @@
       if (preg_match('/^INSERT\s+INTO\s+`?database_version`?\s*\(\s*`?version`?\s*,\s*`?date_added`?\s*\)\s*VALUES\s*\(\s*\'([^\'`\\\\]+)\'\s*,\s*NOW\(\)\s*\)\s*;?$/iD', $sql, $version_row)) {
         $exists_query = xtc_db_query("SELECT 1 FROM ".TABLE_DATABASE_VERSION." WHERE version = '".xtc_db_input($version_row[1])."' LIMIT 1");
         if ($exists_query === false) {
-          // unknown whether the row exists: stop at this statement instead of writing it twice
-          $executed = false;
+          // nothing is written yet: keep the position for a retry instead of writing the row twice
+          $log_filename = installer_log('FAILED SQL ('.$entry['source'].'): '.$sql);
+          return array('error' => sprintf(ERROR_SQL_UPDATE_FAILED, $log_filename), 'retry' => true);
         } elseif (xtc_db_num_rows($exists_query) > 0) {
           installer_log('NOT EXECUTED SQL: '.$sql);
           $executed = true;

@@ -199,6 +199,7 @@
         $sql_pending = ($_SESSION['visited']['sql_update'] ?? '') === 'pending';
         $sql_plan = $_SESSION['installer_sql_update']['sql_plan'] ?? null;
         $sql_files_array = array();
+        $sql_update_needed = false;
         if (!$sql_pending) {
           $dbversion = get_database_version_installer();
           $sql_update_needed = installer_sql_update_needed($dbversion['plain']);
@@ -221,7 +222,8 @@
         $smarty->assign('BUTTON_BACK', '<a href="'.xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), '', $request_type).'">'.BUTTON_BACK.'</a>');
         $smarty->assign('FORM_END', '</form>');
 
-        if (!$sql_pending && ($_POST['action'] ?? '') === 'processnow') {
+        // with an unknown database state the version error above is the answer
+        if (!$sql_pending && $sql_update_needed !== null && ($_POST['action'] ?? '') === 'processnow') {
           if (empty($sql_files_array) || !isset($_POST['sql_files']) || $_POST['sql_files'] !== $sql_files_array) {
             $messageStack->add_session('update', ERROR_SQL_UPDATE_NO_FILE, 'error');
             xtc_redirect(xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), 'action=sql_update&installer_token='.installer_token(), $request_type));

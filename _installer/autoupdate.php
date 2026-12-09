@@ -93,14 +93,16 @@
   }
 
   $sql_pending = ($_SESSION['visited']['sql_update'] ?? '') === 'pending';
+  // a plan of the manual update runs at step 5 after the steps before it
+  $sql_resume = $sql_pending && ($_SESSION['visited']['sql_update_origin'] ?? '') === 'autoupdate';
   $smarty->assign('BUTTON_DB_BACKUP', '<a href="'.xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), 'action=db_backup', $request_type).'" class="ActionLink" style="display:none">'.BUTTON_DB_BACKUP.'</a>');
   
   $smarty->assign('AUTOUPDATE', true);
   $smarty->assign('BUTTON_BACK', '<a href="'.xtc_href_link(DIR_WS_INSTALLER, 'action=shop', $request_type).'">'.BUTTON_SHOP.'</a>');
   if (!isset($_SESSION['template_request'])) {
-    $start_action = 'uaction=update'.($sql_pending ? '&step=5' : '');
+    $start_action = 'uaction=update'.($sql_resume ? '&step=5' : '');
     $smarty->assign('FORM_ACTION', xtc_draw_form('autoupdate', xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), $start_action, $request_type), 'post', 'name="db_backup"').xtc_draw_hidden_field(xtc_session_name(), xtc_session_id()));
-    $smarty->assign('BUTTON_SUBMIT', '<button type="submit">'.($sql_pending ? BUTTON_UPDATE_CONTINUE : BUTTON_UPDATE).'</button>');
+    $smarty->assign('BUTTON_SUBMIT', '<button type="submit">'.($sql_resume ? BUTTON_UPDATE_CONTINUE : BUTTON_UPDATE).'</button>');
     $smarty->assign('FORM_END', '</form>');
   }
 
@@ -349,7 +351,7 @@
           if ($sql_update_needed === null) {
             $sql_error = ERROR_SQL_UPDATE_DATABASE_VERSION;
           } else {
-            $sql_error = installer_prepare_sql_plan(installer_load_update_sql(get_update_sql_files($dbversion['plain'])));
+            $sql_error = installer_prepare_sql_plan(installer_load_update_sql(get_update_sql_files($dbversion['plain'])), 'autoupdate');
           }
           $sql_plan = $_SESSION['installer_sql_update']['sql_plan'] ?? null;
         }
