@@ -771,8 +771,8 @@ class PayPalPayment extends PayPalPaymentBase {
       }
       $this->update_order($status['comment'], $status['status_id'], $insert_id);    
 
-      // a payment without its transaction keeps the one the execute returned
-      if ($status['transaction_id'] != '') {
+      // a payment without its transaction keeps the one the execute returned; a read that does not list the capture yet keeps the capture
+      if ($status['transaction_id'] != '' && $captured_id == '') {
         xtc_db_query("UPDATE ".TABLE_PAYPAL_PAYMENT." 
                          SET transaction_id = '".xtc_db_input($status['transaction_id'])."'
                        WHERE orders_id = '".$insert_id."'");
@@ -1091,8 +1091,8 @@ class PayPalPayment extends PayPalPaymentBase {
     }
     $this->update_order($status['comment'], $status['status_id'], $insert_id);    
 
-    // a payment without its transaction keeps the one the execute returned
-    if ($status['transaction_id'] != '') {
+    // a payment without its transaction keeps the one the execute returned; a read that does not list the capture yet keeps the capture
+    if ($status['transaction_id'] != '' && $captured_id == '') {
       xtc_db_query("UPDATE ".TABLE_PAYPAL_PAYMENT." 
                        SET transaction_id = '".xtc_db_input($status['transaction_id'])."'
                      WHERE orders_id = '".$insert_id."'");
@@ -1368,7 +1368,11 @@ class PayPalPayment extends PayPalPaymentBase {
           // capture
           $captured = $resource->capture($capture, $apiContext);
           $success = true;
-          if (is_object($captured) && $this->is_transaction_id($captured->getId())) {
+          // a capture that names another payment as its parent is not the one of this payment
+          if (is_object($captured) && $this->is_transaction_id($captured->getId())
+              && ($captured->getParentPayment() === null || $captured->getParentPayment() === $payment->getId())
+              )
+          {
             $capture_id = $captured->getId();
           }
         } catch (Exception $ex) {
