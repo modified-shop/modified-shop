@@ -84,10 +84,10 @@
         $smarty->assign('logo_path', HTTP_SERVER.DIR_WS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/img/');
 
         $smarty->assign('AMMOUNT',$currencies->format($gv_amount));
-        $smarty->assign('NAME', $mail['customers_firstname'].' '.$mail['customers_lastname']);
+        $smarty->assign('NAME', encode_htmlspecialchars($mail['customers_firstname'].' '.$mail['customers_lastname'], ENT_NOQUOTES));
         $smarty->assign('GENDER', $mail['customers_gender']);
-        $smarty->assign('FIRSTNAME', $mail['customers_firstname']);
-        $smarty->assign('LASTNAME', $mail['customers_lastname']);
+        $smarty->assign('FIRSTNAME', encode_htmlspecialchars($mail['customers_firstname'], ENT_NOQUOTES));
+        $smarty->assign('LASTNAME', encode_htmlspecialchars($mail['customers_lastname'], ENT_NOQUOTES));
 
         $html_mail = $smarty->fetch(CURRENT_TEMPLATE . '/admin/mail/'.$_SESSION['language'].'/gift_accepted.html');
         $txt_mail = $smarty->fetch(CURRENT_TEMPLATE . '/admin/mail/'.$_SESSION['language'].'/gift_accepted.txt');
