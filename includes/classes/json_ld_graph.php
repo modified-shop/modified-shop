@@ -743,7 +743,9 @@
         if ($i % 2 == 1) {
           continue;
         }
-        if (is_session_name(ltrim(urldecode(substr($pair, 0, strcspn($pair, '=['))), ' '))) {
+        // as written too, xtc_href_link() appends a name from the session hook such as Shop+sid unencoded
+        $key = substr($pair, 0, strcspn($pair, '=['));
+        if (is_session_name($key) || is_session_name(ltrim(urldecode($key), ' '))) {
           $removed = true;
         } elseif ($pair !== '') {
           $query .= (($query != '') ? $pairs[$i - 1] : '').$pair;

@@ -34,8 +34,10 @@
       // parse_str() decodes the name exactly like the request does
       $param = array();
       parse_str($part, $param);
-      // a link with &amp; brings amp;key as well, see is_session_name()
-      if (count(array_filter(array_keys($param), 'is_session_name')) > 0
+      // a link with &amp; brings amp;key as well, see is_session_name();
+      // the name as written too, parse_str() reads a hook name such as Shop+sid as Shop_sid
+      if (is_session_name(substr($part, 0, strcspn($part, '=')))
+          || count(array_filter(array_keys($param), 'is_session_name')) > 0
           || count(array_intersect(preg_replace('/^(amp;)+/', '', array_map('strval', array_keys($param))), $strip)) > 0
           )
       {
