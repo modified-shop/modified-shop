@@ -122,6 +122,27 @@ if (!isset($_SESSION['payment'])) {
   xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, '', 'SSL'));
 }
 
+// a payment module sends a return of its stored order here while the payment is still open; the order keeps its
+// payment method, the payment page would drop the order. A failed read keeps it as well, checkout_process.php
+// confirms the return again before the module runs
+$return_payment = '';
+if (isset($_SESSION['tmp_oID'])
+    && is_numeric($_SESSION['tmp_oID'])
+    && isset($_SESSION['customer_id'])
+    && is_string($_SESSION['payment'])
+    && $_SESSION['payment'] != ''
+    )
+{
+  $return_query = xtc_db_query("SELECT orders_id
+                                  FROM ".TABLE_ORDERS."
+                                 WHERE orders_id = '".(int)$_SESSION['tmp_oID']."'
+                                   AND customers_id = '".(int)$_SESSION['customer_id']."'
+                                   AND payment_class = '".xtc_db_input($_SESSION['payment'])."'");
+  if ($return_query === false || xtc_db_num_rows($return_query) > 0) {
+    $return_payment = $_SESSION['payment'];
+  }
+}
+
 $payment_modules = new payment($_SESSION['payment']);
 
 require_once (DIR_WS_CLASSES . 'order_total.php');
@@ -129,6 +150,23 @@ require_once (DIR_WS_CLASSES . 'order.php');
 $order = new order();
 
 $payment_modules->update_status();
+
+// the payment class was built before the order, the restrictions of the order apply from here on to a new order
+if ($return_payment == ''
+    && isset($_SESSION['payment'])
+    && is_string($_SESSION['payment'])
+    && !$payment_modules->is_allowed($_SESSION['payment'])
+    )
+{
+  // the same cleanup as for an invalid wallet payment below
+  if (isset($_SESSION['paypal']['wallet_express']) && $_SESSION['paypal']['wallet_express'] === true) {
+    unset($_SESSION['paypal']);
+    unset($_SESSION['payment_nonce']);
+  }
+  unset($_SESSION['payment']);
+  $messageStack->add_session('checkout_payment', ERROR_NO_PAYMENT_MODULE_SELECTED);
+  xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, '', 'SSL'));
+}
 
 // GV Code Start
 $order_total_modules = new order_total();
