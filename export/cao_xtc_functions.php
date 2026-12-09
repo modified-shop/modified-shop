@@ -2507,7 +2507,7 @@ function OrderUpdate ()
           $smarty->assign('language', $order_lang['directory']);
           $smarty->assign('tpl_path', HTTP_SERVER.DIR_WS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/');
           $smarty->assign('logo_path', HTTP_SERVER.DIR_WS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/img/');
-          $smarty->assign('NAME',$check_status['customers_name']);
+          $smarty->assign('NAME',encode_htmlspecialchars($check_status['customers_name'], ENT_NOQUOTES));
           $smarty->assign('ORDER_NR',$oID);
           $smarty->assign('ORDER_LINK',xtc_href_link(FILENAME_ACCOUNT_HISTORY_INFO, 'order_id=' . $oID, 'SSL'));
           $smarty->assign('ORDER_DATE',xtc_date_long($check_status['date_purchased']));
@@ -2759,7 +2759,7 @@ function CustomersUpdate ()
 
     $smarty->assign('tpl_path', HTTP_SERVER.DIR_WS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/');
     $smarty->assign('logo_path', HTTP_SERVER.DIR_WS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/img/');
-    $smarty->assign('NAME',$sql_customers_data_array['customers_lastname'] . ' ' . $sql_customers_data_array['customers_firstname']);
+    $smarty->assign('NAME',encode_htmlspecialchars($sql_customers_data_array['customers_lastname'] . ' ' . $sql_customers_data_array['customers_firstname'], ENT_NOQUOTES));
     $smarty->assign('EMAIL',$sql_customers_data_array['customers_email_address']);
     $smarty->assign('PASSWORD',$pw);
     //$smarty->assign('language', $Lang_folder);
