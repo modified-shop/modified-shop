@@ -276,10 +276,20 @@
 
     // the decision of check() without its answer: 'ok', 'end', 'recovery' or 'setup'; it only stores the mode
     // reads at most the customer and the account row, the passkey count only when the decision needs it
+    // a failed read ends the session, it never lets it pass
     public static function state() {
       if (!self::active() || !isset($_SESSION['customer_id'])) {
         return 'ok';
       }
+      try {
+        return self::decide_state();
+      } catch (Throwable $e) {
+        return 'end';
+      }
+    }
+
+
+    private static function decide_state() {
       // guest accounts have no login
       if (self::account_type() != '0') {
         return 'ok';
@@ -333,7 +343,12 @@
       if (isset($_SESSION['account_type'])) {
         return $_SESSION['account_type'];
       }
-      $customer = (isset($_SESSION['customer_id']) ? CustomersAuthPolicy::customer((int)$_SESSION['customer_id']) : false);
+      // a failed read counts as a regular account: the checks and the admin lock apply
+      try {
+        $customer = (isset($_SESSION['customer_id']) ? CustomersAuthPolicy::customer((int)$_SESSION['customer_id']) : false);
+      } catch (Throwable $e) {
+        return '0';
+      }
       return (is_array($customer) ? (string)$customer['account_type'] : '');
     }
 
@@ -523,7 +538,11 @@
       if (!self::admin_lock_applies() || (int)$_SESSION[self::KEY]['customers_id'] !== $customers_id) {
         return 'way';
       }
-      $customer = CustomersAuthPolicy::customer($customers_id);
+      try {
+        $customer = CustomersAuthPolicy::customer($customers_id);
+      } catch (Throwable $e) {
+        return 'way';
+      }
       if (!CustomersAuthPolicy::is_admin($customer)) {
         return 'way';
       }
@@ -531,7 +550,11 @@
       if (!CustomersAuthPolicy::method_enabled('password', true)) {
         return 'way';
       }
-      $ways = CustomersAuthPolicy::confirm_ways($customer, CustomersAuthAccount::get($customers_id));
+      try {
+        $ways = CustomersAuthPolicy::confirm_ways($customer, CustomersAuthAccount::get($customers_id));
+      } catch (Throwable $e) {
+        return 'way';
+      }
       if (!$ways['password'] && !$ways['password_totp']) {
         return 'way';
       }

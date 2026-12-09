@@ -152,7 +152,11 @@
       }
 
       // in state 1 (support recovery) no TOTP logs in; the failure counts like any other
-      $account = CustomersAuthAccount::get($customers_id);
+      try {
+        $account = CustomersAuthAccount::get($customers_id);
+      } catch (Throwable $e) {
+        return 'invalid';
+      }
       $secret = (CustomersAuthAccount::has_totp($account) && empty($account['state'])
                  ? CustomersAuthCrypto::decrypt($account['totp_secret'], (string)$customers_id)
                  : false);
@@ -171,8 +175,8 @@
                      WHERE customers_id = '".$customers_id."'
                        AND totp_last_step < ".(int)$step."
                        AND totp_secret = '".xtc_db_input($account['totp_secret'])."'
-                       AND state = 0");
-      if ((int)xtc_db_affected_rows() !== 1) {
+                       AND state = 0", 'db_link', $query_info);
+      if ($query_info['affected_rows'] !== 1) {
         return self::failed($customers_id);
       }
 
@@ -225,11 +229,14 @@
         return false;
       }
 
-      CustomersAuthAccount::update($customers_id, array(
-        'totp_secret' => $result['secret'],
-        'totp_time' => time(),
-        'totp_last_step' => $result['step'],
-      ));
+      // a failed write keeps the setup in the session, the customer can confirm again
+      if (CustomersAuthAccount::update($customers_id, array(
+            'totp_secret' => $result['secret'],
+            'totp_time' => time(),
+            'totp_last_step' => $result['step'],
+          )) !== true) {
+        return false;
+      }
       self::succeeded($customers_id);
       unset($_SESSION[self::SETUP_KEY]);
       return true;

@@ -46,6 +46,10 @@
       $account_query = xtc_db_query("SELECT *
                                        FROM ".TABLE_CUSTOMERS_AUTH."
                                       WHERE customers_id = '".(int)$customers_id."'");
+      // a failed read must not look like an account without a second factor
+      if ($account_query === false) {
+        throw new RuntimeException('customers_auth: the account '.(int)$customers_id.' could not be read');
+      }
       $row = xtc_db_fetch_array($account_query);
       if (!is_array($row)) {
         return $account;
@@ -72,23 +76,26 @@
         return self::defaults($customers_id);
       }
 
-      xtc_db_query("INSERT IGNORE INTO ".TABLE_CUSTOMERS_AUTH."
-                      (customers_id, user_handle, totp_secret, date_modified)
-                    VALUES
-                      ('".$customers_id."', '".xtc_db_input(bin2hex(random_bytes(32)))."', '', ".CustomersAuthTime::sql(time()).")");
-
+      self::insert_row($customers_id);
       return self::get($customers_id);
     }
 
 
-    // $fields: column => value, unknown columns are ignored
+    private static function insert_row($customers_id) {
+      xtc_db_query("INSERT IGNORE INTO ".TABLE_CUSTOMERS_AUTH."
+                      (customers_id, user_handle, totp_secret, date_modified)
+                    VALUES
+                      ('".(int)$customers_id."', '".xtc_db_input(bin2hex(random_bytes(32)))."', '', ".CustomersAuthTime::sql(time()).")", 'db_link', $query_info);
+      return ($query_info['success'] === true);
+    }
+
+
+    // $fields: column => value, unknown columns are ignored; true only when the write went through
     public static function update($customers_id, $fields) {
       $customers_id = (int)$customers_id;
-      if ($customers_id < 1 || !is_array($fields)) {
+      if ($customers_id < 1 || !is_array($fields) || !self::insert_row($customers_id)) {
         return false;
       }
-
-      self::ensure($customers_id);
 
       $fields['date_modified'] = time();
       $set = array();
@@ -107,8 +114,8 @@
 
       xtc_db_query("UPDATE ".TABLE_CUSTOMERS_AUTH."
                        SET ".implode(', ', $set)."
-                     WHERE customers_id = '".$customers_id."'");
-      return true;
+                     WHERE customers_id = '".$customers_id."'", 'db_link', $query_info);
+      return ($query_info['success'] === true);
     }
 
 

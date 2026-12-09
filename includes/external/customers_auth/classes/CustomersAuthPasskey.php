@@ -145,7 +145,11 @@
       $customer = false;
       $passkeys = array();
       if ($customers_id > 0) {
-        $customer = self::regular_customer($customers_id);
+        try {
+          $customer = self::regular_customer($customers_id);
+        } catch (Throwable $e) {
+          return self::fail_exception($e);
+        }
         if ($customer === false || !CustomersAuthPolicy::method_enabled('passkey', CustomersAuthPolicy::is_admin($customer))) {
           return self::fail('account');
         }
@@ -329,9 +333,9 @@
                          '".xtc_db_input((string)$row['transports'])."',
                          ".((int)$row['backup_eligible'] === 1 ? 1 : 0).",
                          ".CustomersAuthTime::sql((int)$row['date_added']).",
-                         NULL)");
-        if ((int)xtc_db_affected_rows() === 1) {
-          $passkey_id = (int)xtc_db_insert_id();
+                         NULL)", 'db_link', $query_info);
+        if ($query_info['affected_rows'] === 1) {
+          $passkey_id = $query_info['insert_id'];
           return ($passkey_id > 0 ? $passkey_id : self::fail('store'));
         }
 
@@ -393,7 +397,8 @@
                                               customers_id,
                                               public_key,
                                               sign_count,
-                                              rp_id
+                                              rp_id,
+                                              backup_eligible
                                          FROM ".TABLE_CUSTOMERS_AUTH_PASSKEYS."
                                         WHERE credential_hash = '".xtc_db_input(hash('sha256', $raw_id))."'");
         $passkey = xtc_db_fetch_array($passkey_query);
@@ -435,6 +440,11 @@
         $web = self::web();
         $web->processGet($client_data, $auth_data, $signature, (string)$passkey['public_key'], $challenge, (int)$passkey['sign_count'], true, true);
 
+        // the flag BE (byte 32, bit 3) is fixed when the passkey is made; a changed value is refused
+        if (((ord($auth_data[32]) & 0x08) ? 1 : 0) !== (int)$passkey['backup_eligible']) {
+          return self::failed('backup_eligible');
+        }
+
         // 7. counter and last use; the conditional update lets only one request take a counter value
         $sign_count = $web->getSignatureCounter();
         $sign_count = (is_int($sign_count) ? max(0, $sign_count) : 0);
@@ -443,8 +453,8 @@
                            SET sign_count = ".$sign_count.",
                                last_used = ".CustomersAuthTime::sql(time())."
                          WHERE passkey_id = '".(int)$passkey['passkey_id']."'
-                           AND sign_count < ".$sign_count);
-          if ((int)xtc_db_affected_rows() !== 1) {
+                           AND sign_count < ".$sign_count, 'db_link', $query_info);
+          if ($query_info['affected_rows'] !== 1) {
             return self::failed('counter');
           }
         } else {
@@ -486,6 +496,10 @@
                                    WHERE customers_id = '".(int)$customers_id."'
                                      AND rp_id = '".xtc_db_input(self::rp_id())."'
                                 ORDER BY date_added, passkey_id");
+      // the list decides whether a passkey may go, a failed read is no empty list
+      if ($list_query === false) {
+        throw new RuntimeException('customers_auth: the passkeys of the account '.(int)$customers_id.' could not be read');
+      }
       while ($row = xtc_db_fetch_array($list_query)) {
         $list[] = array(
           'passkey_id' => (int)$row['passkey_id'],
@@ -535,6 +549,9 @@
                                      FROM ".TABLE_CUSTOMERS_AUTH_PASSKEYS."
                                     WHERE customers_id = '".(int)$customers_id."'
                                       AND rp_id = '".xtc_db_input(self::rp_id())."'");
+      if ($count_query === false) {
+        throw new RuntimeException('customers_auth: the passkeys of the account '.(int)$customers_id.' could not be counted');
+      }
       $count = xtc_db_fetch_array($count_query);
       return (is_array($count) ? (int)$count['total'] : 0);
     }
@@ -546,6 +563,10 @@
       $count_query = xtc_db_query("SELECT COUNT(*) AS total
                                      FROM ".TABLE_CUSTOMERS_AUTH_PASSKEYS."
                                     WHERE customers_id = '".(int)$customers_id."'");
+      // a failed count must not look like an account without passkeys
+      if ($count_query === false) {
+        throw new RuntimeException('customers_auth: the passkeys of the account '.(int)$customers_id.' could not be counted');
+      }
       $count = xtc_db_fetch_array($count_query);
       return (is_array($count) ? (int)$count['total'] : 0);
     }
@@ -576,8 +597,8 @@
       xtc_db_query("UPDATE ".TABLE_CUSTOMERS_AUTH_PASSKEYS."
                        SET name = '".xtc_db_input($name)."'
                      WHERE passkey_id = '".(int)$passkey_id."'
-                       AND customers_id = '".(int)$customers_id."'");
-      return true;
+                       AND customers_id = '".(int)$customers_id."'", 'db_link', $query_info);
+      return ($query_info['success'] === true);
     }
 
 
@@ -588,8 +609,8 @@
       }
       xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS_AUTH_PASSKEYS."
                           WHERE passkey_id = '".(int)$passkey_id."'
-                            AND customers_id = '".(int)$customers_id."'");
-      return ((int)xtc_db_affected_rows() === 1);
+                            AND customers_id = '".(int)$customers_id."'", 'db_link', $query_info);
+      return ($query_info['affected_rows'] === 1);
     }
 
 
@@ -795,8 +816,9 @@
       if ($details['type'] === OPENSSL_KEYTYPE_EC) {
         return (isset($details['ec']['curve_name']) && $details['ec']['curve_name'] === 'prime256v1');
       }
+      // the library reads RSA keys with a modulus of 256 bytes only
       if ($details['type'] === OPENSSL_KEYTYPE_RSA) {
-        return ((int)$details['bits'] >= 2048);
+        return ((int)$details['bits'] === 2048);
       }
       return false;
     }

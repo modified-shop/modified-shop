@@ -568,7 +568,7 @@ CREATE TABLE customers_auth_passkeys (
   credential_id TEXT NOT NULL,
   public_key TEXT NOT NULL,
   sign_count INT(10) UNSIGNED NOT NULL DEFAULT 0,
-  rp_id VARCHAR(191) NOT NULL DEFAULT '',
+  rp_id VARCHAR(255) NOT NULL DEFAULT '',
   name VARCHAR(64) NOT NULL DEFAULT '',
   transports VARCHAR(64) NOT NULL DEFAULT '',
   backup_eligible TINYINT(1) NOT NULL DEFAULT 0,

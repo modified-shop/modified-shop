@@ -54,29 +54,52 @@
 
 
     // new hashes first, then the old codes go: the account never ends up without codes
+    // false keeps the old set; new rows that cannot be removed again go with the next set
     private static function replace_codes($customers_id, $hashes, $confirmed) {
-      $first_id = 0;
+      // an unconfirmed set is marked first, so a failure afterwards can only ask for one confirmation more
+      if (!$confirmed && CustomersAuthAccount::update($customers_id, array('recovery_confirmed' => 0)) !== true) {
+        return false;
+      }
+
+      $ids = array();
       foreach ($hashes as $hash) {
         xtc_db_query("INSERT INTO ".TABLE_CUSTOMERS_AUTH_RECOVERY_CODES."
                         (customers_id, code_hash, used_time)
                       VALUES
-                        ('".$customers_id."', '".xtc_db_input($hash)."', NULL)");
-        if ($first_id < 1) {
-          $first_id = (int)xtc_db_insert_id();
+                        ('".$customers_id."', '".xtc_db_input($hash)."', NULL)", 'db_link', $query_info);
+        if ($query_info['success'] !== true || $query_info['insert_id'] < 1) {
+          self::drop_codes($customers_id, $ids);
+          return false;
         }
+        $ids[] = (int)$query_info['insert_id'];
+      }
+      if (count($ids) < 1) {
+        return false;
       }
 
-      if ($first_id > 0) {
-        xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS_AUTH_RECOVERY_CODES."
-                            WHERE customers_id = '".$customers_id."'
-                              AND code_id < ".$first_id);
+      xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS_AUTH_RECOVERY_CODES."
+                          WHERE customers_id = '".$customers_id."'
+                            AND code_id < ".min($ids), 'db_link', $query_info);
+      if ($query_info['success'] !== true) {
+        self::drop_codes($customers_id, $ids);
+        return false;
       }
 
+      // the new set is in force; a failed update leaves at most an unconfirmed mark
       CustomersAuthAccount::update($customers_id, array(
         'recovery_time' => time(),
         'recovery_confirmed' => ($confirmed ? 1 : 0),
       ));
-      return ($first_id > 0);
+      return true;
+    }
+
+
+    private static function drop_codes($customers_id, $ids) {
+      if (count($ids) > 0) {
+        xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS_AUTH_RECOVERY_CODES."
+                            WHERE customers_id = '".(int)$customers_id."'
+                              AND code_id IN (".implode(', ', array_map('intval', $ids)).")");
+      }
     }
 
 
@@ -114,7 +137,11 @@
       }
 
       // in state 1 (support recovery) no code works; the failure counts like any other
-      $account = CustomersAuthAccount::get($customers_id);
+      try {
+        $account = CustomersAuthAccount::get($customers_id);
+      } catch (Throwable $e) {
+        return 'invalid';
+      }
       $code = (empty($account['state']) ? self::normalize($input) : false);
       if ($code !== false) {
         $codes_query = xtc_db_query("SELECT code_id, code_hash
@@ -128,8 +155,8 @@
                              SET used_time = ".CustomersAuthTime::sql(time())."
                            WHERE code_id = '".(int)$row['code_id']."'
                              AND customers_id = '".$customers_id."'
-                             AND used_time IS NULL");
-            if ((int)xtc_db_affected_rows() === 1) {
+                             AND used_time IS NULL", 'db_link', $query_info);
+            if ($query_info['affected_rows'] === 1) {
               CustomersAuthLimit::reset('recovery', 'account', $customers_id);
               return 'ok';
             }
@@ -149,6 +176,9 @@
                                     FROM ".TABLE_CUSTOMERS_AUTH_RECOVERY_CODES."
                                    WHERE customers_id = '".(int)$customers_id."'
                                      AND used_time IS NULL");
+      if ($left_query === false) {
+        throw new RuntimeException('customers_auth: the recovery codes of the account '.(int)$customers_id.' could not be counted');
+      }
       $left = xtc_db_fetch_array($left_query);
       return (is_array($left) ? (int)$left['total'] : 0);
     }
@@ -166,7 +196,10 @@
         return false;
       }
       xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS_AUTH_RECOVERY_CODES."
-                          WHERE customers_id = '".$customers_id."'");
+                          WHERE customers_id = '".$customers_id."'", 'db_link', $query_info);
+      if ($query_info['success'] !== true) {
+        return false;
+      }
       return CustomersAuthAccount::update($customers_id, array('recovery_time' => 0, 'recovery_confirmed' => 0));
     }
 
@@ -243,7 +276,11 @@
       if ($state === false || (int)$state['customers_id'] !== (int)$customers_id || (string)$state['proof'] === 'password') {
         return false;
       }
-      $customer = CustomersAuthPolicy::customer((int)$customers_id);
+      try {
+        $customer = CustomersAuthPolicy::customer((int)$customers_id);
+      } catch (Throwable $e) {
+        return false;
+      }
       return (is_array($customer) && CustomersAuthPolicy::method_enabled('password', CustomersAuthPolicy::is_admin($customer)));
     }
 
@@ -412,14 +449,17 @@
           if (CustomersAuthTotp::write_pending($customers_id, $state['totp_pending']) !== true) {
             return self::fail('totp');
           }
-        } else {
-          CustomersAuthTotp::remove($customers_id);
+        } elseif (CustomersAuthTotp::remove($customers_id) !== true) {
+          return self::fail('totp');
         }
 
         // 3. old passkeys, in every rp_id
         xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS_AUTH_PASSKEYS."
                             WHERE customers_id = '".$customers_id."'".(!empty($keep) ? "
-                              AND passkey_id NOT IN (".implode(', ', $keep).")" : ''));
+                              AND passkey_id NOT IN (".implode(', ', $keep).")" : ''), 'db_link', $query_info);
+        if ($query_info['success'] !== true) {
+          return self::fail('passkey');
+        }
 
         // 4. codes of the session replace the old ones
         if (!self::replace_codes($customers_id, $state['code_hashes'], 1)) {
@@ -430,16 +470,20 @@
         if ($new_password !== '') {
           xtc_db_query("UPDATE ".TABLE_CUSTOMERS."
                            SET customers_password = '".xtc_db_input($new_password)."'
-                         WHERE customers_id = '".$customers_id."'");
-          CustomersAuthAccount::update($customers_id, array('password_removed' => 0));
+                         WHERE customers_id = '".$customers_id."'", 'db_link', $query_info);
+          if ($query_info['success'] !== true || CustomersAuthAccount::update($customers_id, array('password_removed' => 0)) !== true) {
+            return self::fail('password');
+          }
         } elseif ((string)$state['proof'] !== 'password' && empty($account['password_removed'])) {
           if (!function_exists('xtc_encrypt_password') && defined('DIR_FS_INC')) {
             require_once(DIR_FS_INC.'xtc_encrypt_password.inc.php');
           }
           xtc_db_query("UPDATE ".TABLE_CUSTOMERS."
                            SET customers_password = '".xtc_db_input(xtc_encrypt_password(bin2hex(random_bytes(32))))."'
-                         WHERE customers_id = '".$customers_id."'");
-          CustomersAuthAccount::update($customers_id, array('password_removed' => 1));
+                         WHERE customers_id = '".$customers_id."'", 'db_link', $query_info);
+          if ($query_info['success'] !== true || CustomersAuthAccount::update($customers_id, array('password_removed' => 1)) !== true) {
+            return self::fail('password');
+          }
         }
 
         // 6. support recovery: the account is open again and the log gets 'completed'
@@ -457,13 +501,16 @@
         if (!function_exists('xtc_password_time_update')) {
           require_once(DIR_FS_INC.'xtc_password_time_update.inc.php');
         }
-        xtc_password_time_update($customers_id, array(
-          'customers_email_address_new' => '',
-          'customers_email_request_key' => '',
-          'customers_email_request_time' => 'null',
-          'password_request_key' => '',
-          'password_request_time' => 'null',
-        ));
+        // without the new version the old sessions stay valid: the customer must try again
+        if (xtc_password_time_update($customers_id, array(
+              'customers_email_address_new' => '',
+              'customers_email_request_key' => '',
+              'customers_email_request_time' => 'null',
+              'password_request_key' => '',
+              'password_request_time' => 'null',
+            )) === false) {
+          return self::fail('version');
+        }
 
         unset($_SESSION[self::SESSION_KEY], $_SESSION[self::CODES_KEY], $_SESSION[CustomersAuthTotp::SETUP_KEY]);
 

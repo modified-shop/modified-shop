@@ -114,8 +114,13 @@
       }
 
       $customers_id = (int)$customers_id;
-      $customer = CustomersAuthPolicy::customer($customers_id);
-      if (!is_array($customer) || !self::allowed($customer, CustomersAuthAccount::get($customers_id), 'email_link')) {
+      try {
+        $customer = CustomersAuthPolicy::customer($customers_id);
+        if (!is_array($customer) || !self::allowed($customer, CustomersAuthAccount::get($customers_id), 'email_link')) {
+          return false;
+        }
+      } catch (Throwable $e) {
+        self::$error = 'exception';
         return false;
       }
 
@@ -154,8 +159,8 @@
                          AND request_type = '".self::TYPE_LOGIN."'
                          AND token_hash = '".$token_hash."'
                          AND target_email = '".xtc_db_input(self::address_key($customer['customers_email_address']))."'
-                         AND expires >= ".CustomersAuthTime::sql(time()));
-        if ((int)xtc_db_affected_rows() !== 1) {
+                         AND expires >= ".CustomersAuthTime::sql(time()), 'db_link', $query_info);
+        if ($query_info['affected_rows'] !== 1) {
           return self::fail_link('invalid');
         }
         self::confirm_address($customers_id, $customer['customers_email_address']);
@@ -405,8 +410,8 @@
                      WHERE customers_id = '".(int)$customers_id."'
                        AND request_type = '".$type."'
                        AND code_hash = '".$expected."'
-                       AND expires >= ".CustomersAuthTime::sql(time()));
-      if ((int)xtc_db_affected_rows() !== 1) {
+                       AND expires >= ".CustomersAuthTime::sql(time()), 'db_link', $query_info);
+      if ($query_info['affected_rows'] !== 1) {
         self::$error = 'code';
         return self::code_failed($scope, $customers_id, $invalid, $type);
       }
@@ -474,8 +479,8 @@
                      WHERE customers_id = '".$customers_id."'
                        AND request_type = '".$type."'
                        AND (send_last IS NULL OR send_last <= ".CustomersAuthTime::sql($now - self::SEND_GAP).")
-                       AND (send_first IS NULL OR send_first < ".$window_sql." OR send_count < ".self::SEND_MAX.")");
-      return ((int)xtc_db_affected_rows() === 1);
+                       AND (send_first IS NULL OR send_first < ".$window_sql." OR send_count < ".self::SEND_MAX.")", 'db_link', $query_info);
+      return ($query_info['affected_rows'] === 1);
     }
 
 
@@ -488,8 +493,8 @@
                            code_fail_count = 0,
                            target_email = '".xtc_db_input(self::address_key($email))."'
                      WHERE customers_id = '".(int)$customers_id."'
-                       AND request_type = '".$type."'");
-      return ((int)xtc_db_affected_rows() === 1);
+                       AND request_type = '".$type."'", 'db_link', $query_info);
+      return ($query_info['affected_rows'] === 1);
     }
 
 
@@ -523,7 +528,7 @@
       if (!$stored && is_array($old) && self::entry_valid($old)) {
         $same = true;
         foreach ($data as $name => $value) {
-          if (!isset($old[$name]) || (string)$old[$name] !== (string)$value) {
+          if (!isset($old[$name]) || ($name === 'email' ? !self::same_address($old[$name], $value) : (string)$old[$name] !== (string)$value)) {
             $same = false;
           }
         }

@@ -6,7 +6,9 @@
 - PHP: 8.0 or newer (upstream `composer.json`), needs openssl. sodium only for EdDSA.
 - Every patch is marked with `PATCH <n> (customers_auth)` in the code. After an update of the library, search for the marker and apply the patches again.
 
-The upstream issues are still open for version 2.2.0.
+The upstream issues are still open for version 2.2.0. There are four patches.
+
+Not patched: `_readCredentialPublicKeyRS256()` in `Attestation/AuthenticatorData.php` accepts only an RSA modulus of exactly 256 bytes. Passkeys with RSA keys of 3072 or 4096 bits fail at the registration. The module accepts 2048-bit RSA keys only, in line with the library.
 
 ## 1. Exact origin
 
@@ -35,4 +37,5 @@ The upstream issues are still open for version 2.2.0.
 - File: `Attestation/Format/None.php`, in the constructor.
 - Reason: For the format `none`, `attStmt` must be an empty map. The library ignores its content.
 - Effect: A missing, non-array or non-empty `attStmt` throws a `WebAuthnException` (`INVALID_DATA`).
+- Limit: The CBOR decoder returns maps and arrays both as PHP arrays. An empty CBOR array therefore passes like an empty map. The format `none` carries no statement, so nothing is checked with it.
 - Upstream: lbuchs/WebAuthn #126 to #131

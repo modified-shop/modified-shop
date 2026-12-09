@@ -59,12 +59,16 @@
       $limit_query = xtc_db_query("SELECT blocked_until
                                      FROM ".TABLE_CUSTOMERS_AUTH_LIMITS."
                                     WHERE limit_key = '".self::key($action, $scope, $value)."'");
+      // a failed read counts as a running pause
+      if ($limit_query === false) {
+        return true;
+      }
       $limit = xtc_db_fetch_array($limit_query);
       return (is_array($limit) && CustomersAuthTime::unix($limit['blocked_until']) > time());
     }
 
 
-    // counts one failure, returns true when the pause is active afterwards
+    // counts one failure, returns true when the pause is active afterwards; a failure that is not counted counts as pause
     public static function fail($action, $scope, $value, $max, $window, $pause) {
       $key = self::key($action, $scope, $value);
       $now = time();
@@ -73,7 +77,10 @@
       xtc_db_query("INSERT IGNORE INTO ".TABLE_CUSTOMERS_AUTH_LIMITS."
                       (limit_key, fail_count, first_time, blocked_until)
                     VALUES
-                      ('".$key."', 0, ".$now_sql.", NULL)");
+                      ('".$key."', 0, ".$now_sql.", NULL)", 'db_link', $query_info);
+      if ($query_info['success'] !== true) {
+        return true;
+      }
 
       // a finished window or a finished pause starts over
       xtc_db_query("UPDATE ".TABLE_CUSTOMERS_AUTH_LIMITS."
@@ -88,14 +95,20 @@
 
       xtc_db_query("UPDATE ".TABLE_CUSTOMERS_AUTH_LIMITS."
                        SET fail_count = fail_count + 1
-                     WHERE limit_key = '".$key."'");
+                     WHERE limit_key = '".$key."'", 'db_link', $query_info);
+      if ($query_info['success'] !== true) {
+        return true;
+      }
 
       // a running pause is not extended
       xtc_db_query("UPDATE ".TABLE_CUSTOMERS_AUTH_LIMITS."
                        SET blocked_until = ".CustomersAuthTime::sql($now + (int)$pause)."
                      WHERE limit_key = '".$key."'
                        AND fail_count >= ".(int)$max."
-                       AND (blocked_until IS NULL OR blocked_until <= ".$now_sql.")");
+                       AND (blocked_until IS NULL OR blocked_until <= ".$now_sql.")", 'db_link', $query_info);
+      if ($query_info['success'] !== true) {
+        return true;
+      }
 
       return self::blocked($action, $scope, $value);
     }
@@ -131,8 +144,8 @@
                          SET fail_count = fail_count + 1
                        WHERE limit_key = '".$key."'
                          AND (blocked_until IS NULL OR blocked_until <= ".$now_sql.")
-                         AND fail_count < ".(int)$max);
-        if ((int)xtc_db_affected_rows() === 1) {
+                         AND fail_count < ".(int)$max, 'db_link', $query_info);
+        if ($query_info['affected_rows'] === 1) {
           break;
         }
 
@@ -152,8 +165,8 @@
                        SET blocked_until = ".CustomersAuthTime::sql($now + (int)$pause)."
                      WHERE limit_key = '".$key."'
                        AND fail_count >= ".(int)$max."
-                       AND (blocked_until IS NULL OR blocked_until <= ".$now_sql.")");
-      return true;
+                       AND (blocked_until IS NULL OR blocked_until <= ".$now_sql.")", 'db_link', $query_info);
+      return ($query_info['success'] === true);
     }
 
 
@@ -164,6 +177,10 @@
                                       FROM ".TABLE_CUSTOMERS_AUTH_LIMITS."
                                      WHERE limit_key = '".self::key($action.'_pauses', $scope, $value)."'
                                        AND blocked_until > ".CustomersAuthTime::sql(time()));
+      // a failed read gives the longest pause
+      if ($pauses_query === false) {
+        return 100;
+      }
       $pauses = xtc_db_fetch_array($pauses_query);
       return (is_array($pauses) ? (int)$pauses['fail_count'] : 0);
     }

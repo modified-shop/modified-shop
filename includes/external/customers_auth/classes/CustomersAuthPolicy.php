@@ -16,7 +16,7 @@
     private static $methods = array('password', 'totp', 'passkey', 'email_link', 'email_code');
 
 
-    // false when the account does not exist
+    // false when the account does not exist, an exception when it cannot be read
     public static function customer($customers_id) {
       $customer_query = xtc_db_query("SELECT customers_id,
                                              customers_status,
@@ -29,6 +29,10 @@
                                              customers_password_time
                                         FROM ".TABLE_CUSTOMERS."
                                        WHERE customers_id = '".(int)$customers_id."'");
+      // a failed read is no missing account
+      if ($customer_query === false) {
+        throw new RuntimeException('customers_auth: the customer '.(int)$customers_id.' could not be read');
+      }
       $customer = xtc_db_fetch_array($customer_query);
       return (is_array($customer) ? $customer : false);
     }

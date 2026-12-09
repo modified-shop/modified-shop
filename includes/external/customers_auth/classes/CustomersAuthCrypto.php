@@ -69,6 +69,10 @@
                                       FROM ".TABLE_CUSTOMERS_AUTH."
                                      WHERE totp_secret != ''
                                      LIMIT 1");
+      // a failed read counts as stored secrets, so no new key replaces a lost one unseen
+      if ($secret_query === false) {
+        return true;
+      }
       return (xtc_db_num_rows($secret_query) > 0);
     }
 
@@ -144,8 +148,12 @@
                        SET totp_secret = '',
                            totp_time = NULL,
                            totp_last_step = 0
-                     WHERE totp_secret != ''");
-      $result['discarded'] = (int)xtc_db_affected_rows();
+                     WHERE totp_secret != ''", 'db_link', $query_info);
+      if ($query_info['success'] !== true) {
+        $result['status'] = 'failed';
+        return $result;
+      }
+      $result['discarded'] = $query_info['affected_rows'];
 
       $result['status'] = (self::create_key_file() ? 'ok' : 'failed');
       return $result;
@@ -428,8 +436,7 @@
     }
 
 
-    // writes <file> atomically: temporary file in the same folder, then rename;
-    // no chmod, the file keeps the rights the web server user gets by default
+    // writes <file> atomically: temporary file in the same folder, then rename
     private static function write_key_file($keys, $create_only) {
       $file = self::key_file();
       $dir = dirname($file);
@@ -455,6 +462,14 @@
 
       $handle = @fopen($tmp, 'xb');
       if ($handle === false) {
+        return false;
+      }
+      // 0600 only where PHP runs as the owner of the folder: there FTP and backups use the same user
+      clearstatcache(true, $tmp);
+      $owner = @fileowner($tmp);
+      if ($owner !== false && $owner === @fileowner($dir) && !@chmod($tmp, 0600)) {
+        fclose($handle);
+        @unlink($tmp);
         return false;
       }
       $ok = (fwrite($handle, $content) === strlen($content));

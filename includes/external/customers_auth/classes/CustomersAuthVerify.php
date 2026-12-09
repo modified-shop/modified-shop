@@ -89,8 +89,8 @@
                        AND customers_email_verify_key != ''
                        AND customers_password_time = '".$password_time."'
                        AND (customers_email_verify_time IS NULL OR customers_email_verify_time <= '".$min_gap."')
-                       AND (".$reset_expr." OR customers_email_verify_count < ".self::MAX.")");
-      if (xtc_db_affected_rows() !== 1) {
+                       AND (".$reset_expr." OR customers_email_verify_count < ".self::MAX.")", 'db_link', $query_info);
+      if ($query_info['affected_rows'] !== 1) {
         return false;
       }
 
