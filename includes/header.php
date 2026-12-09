@@ -152,6 +152,10 @@ foreach(auto_include(DIR_FS_CATALOG.'includes/extra/header/header_head/','php') 
 if ($shop_is_offline) {
   $smarty->assign('language', $_SESSION['language']);
   $smarty->assign('shop_offline_msg', xtc_get_shop_conf('SHOP_OFFLINE_MSG'));	
+  foreach (array('imprint_link' => 4, 'privacy_link' => 2) as $offline_link => $offline_coID) {
+    $offline_content = $main->getContentData($offline_coID, '', '', false);
+    $smarty->assign($offline_link, ((count($offline_content) > 0) ? $main->getContentLink($offline_coID, $offline_content['content_title'], $request_type, false) : ''));
+  }
   $smarty->display(CURRENT_TEMPLATE.'/offline.html');	
   include ('includes/application_bottom.php');
   exit();

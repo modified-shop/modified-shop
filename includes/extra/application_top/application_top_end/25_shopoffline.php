@@ -18,6 +18,11 @@
       && !defined('_MODIFIED_SHOP_LOGIN')
       && basename($PHP_SELF) != FILENAME_LOGIN
       && basename($PHP_SELF) != FILENAME_LOGOFF
+      // privacy notice and legal notice stay reachable while offline
+      && !(basename($PHP_SELF) == FILENAME_POPUP_CONTENT
+           && isset($_GET['coID'])
+           && in_array((int)$_GET['coID'], array(2, 4))
+           )
       )
   {
     // create smarty elements
