@@ -341,12 +341,11 @@
           $sql_error = ERROR_SQL_UPDATE_QUEUE_READ;
         } elseif (!$sql_pending) {
           $dbversion = get_database_version_installer();
-          $sql_files = get_update_sql_files($dbversion['plain']);
           // an unfinished update_3.3.0_to_3.3.1.sql is offered again although both versions are equal
-          if ($dbversion['plain'] === get_shop_version() && count($sql_files) < 1) {
+          if ($dbversion['plain'] === get_shop_version() && !installer_sql_update_needed($dbversion['plain'])) {
             break;
           }
-          $sql_error = installer_prepare_sql_plan(installer_load_update_sql($sql_files));
+          $sql_error = installer_prepare_sql_plan(installer_load_update_sql(get_update_sql_files($dbversion['plain'])));
           $sql_plan = $_SESSION['installer_sql_update']['sql_plan'] ?? null;
         }
         if ($sql_error !== null) {

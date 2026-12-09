@@ -684,11 +684,20 @@
 
   // The version row is the first statement of update_3.3.0_to_3.3.1.sql. A stopped run leaves the
   // database on 3.3.1 without the changes of that file, so these checks follow its changes.
+  // Each check is one that a complete run of the file meets, else the file would be offered again and again.
   function installer_update_3_3_1_complete() {
+    // CREATE TABLE IF NOT EXISTS only ensures the table
+    $check_query = xtc_db_query("SELECT COUNT(*) AS n
+                                   FROM information_schema.TABLES
+                                  WHERE TABLE_SCHEMA = DATABASE()
+                                    AND TABLE_NAME = 'orders_bookings'");
+    $check = ($check_query !== false) ? xtc_db_fetch_array($check_query) : false;
+    if (!$check || (int)$check['n'] !== 1) {
+      return false;
+    }
+
     $required = array(
-      'coupon_gv_customer' => array('amount'),
-      'orders_bookings' => array('value'),
-      'customers' => array('password_request_key', 'password_request_count'),
+      'customers' => array('password_request_count'),
       'orders_products_download' => array('download_check_count', 'download_check_time'),
       'specials' => array('specials_sold_out'),
     );
@@ -730,6 +739,14 @@
                                               OR FIND_IN_SET('worldpay.php', REPLACE(configuration_value, ';', ','))))
                                   LIMIT 1");
     return ($check_query !== false && xtc_db_num_rows($check_query) < 1);
+  }
+
+
+  // the database is behind the shop or update_3.3.0_to_3.3.1.sql did not finish
+  function installer_sql_update_needed($database_version) {
+    $shop_version = get_shop_version();
+    return (version_compare($database_version, $shop_version, '<')
+            || ($database_version === '3.3.1' && version_compare($shop_version, '3.3.1', '>=') && !installer_update_3_3_1_complete()));
   }
 
 

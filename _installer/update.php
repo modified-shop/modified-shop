@@ -202,10 +202,9 @@
         if (!$sql_pending) {
           $dbversion = get_database_version_installer();
           $sql_files_array = get_update_sql_files($dbversion['plain']);
-          // a database behind the shop without a complete file chain is no finished update
-          if (count($sql_files_array) < 1 && version_compare($dbversion['plain'], get_shop_version(), '<')) {
+          // a database that needs an update without a complete file chain is no finished update
+          if (count($sql_files_array) < 1 && installer_sql_update_needed($dbversion['plain'])) {
             $messageStack->add('update', ERROR_SQL_UPDATE_NO_FILE, 'error');
-            $smarty->assign('SQL_FILES_MISSING', true);
           }
         } elseif ($sql_plan === null) {
           $messageStack->add('update', ERROR_SQL_UPDATE_QUEUE_READ, 'error');
