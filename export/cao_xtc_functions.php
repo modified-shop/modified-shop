@@ -3022,16 +3022,27 @@ function SendLog ()
         $clean = xtc_remove_active_content_cut($clean, max(0, xtc_remove_active_content_length($clean, $charset) - $over), $charset);
       }
     }
-    // a fallback with fewer tags, whose text joins blanks also from a <pre>: rather every tag without its attributes,
-    // e.g. <pre> without the title whose spelling grew, cleaned once more as a later import of it would be;
-    // numbers keep the fallback of the admin
+    // a fallback with fewer tags, whose text joins blanks also from a <pre>: rather the tags without the attributes
+    // whose spelling the cleaning changed, e.g. a <pre> without its title with &amp; for a sent &, then every tag
+    // without its attributes; each cleaned once more as a later import of it would be; numbers keep the fallback of the admin
     $tags = function ($text) {
       return preg_match_all('/<[a-z][^>]*>/i', $text, $found);
     };
     if ($key != 'products_model' && $key != 'products_ean' && $tags($clean) < $tags($full)) {
-      $bare = cao_remove_active_content_references($value, $filter(0, preg_replace('/<([a-z][a-z0-9]*)[^>]*>/i', '<$1>', $full)));
-      if ($size($bare) <= $length && $tags($bare) > $tags($clean)) {
-        $clean = $bare;
+      $changed = preg_replace_callback('/<[a-z][a-z0-9]*\s[^>]*>/i', function ($tag) use ($value) {
+        return preg_replace_callback('/\s+[a-z][a-z0-9_:.-]*="[^"]*"/i', function ($attribute) use ($value) {
+          return ((stripos($value, ltrim($attribute[0])) !== false) ? $attribute[0] : '');
+        }, $tag[0]);
+      }, $full);
+      foreach (array_unique(array($changed, preg_replace('/<([a-z][a-z0-9]*)[^>]*>/i', '<$1>', $full))) as $fewer) {
+        if ($fewer === $full) {
+          continue;
+        }
+        $bare = cao_remove_active_content_references($value, $filter(0, $fewer));
+        if ($size($bare) <= $length && $tags($bare) > $tags($clean)) {
+          $clean = $bare;
+          break;
+        }
       }
     }
 
