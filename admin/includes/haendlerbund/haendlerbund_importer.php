@@ -39,6 +39,7 @@ class haendlerbund_importer
 
             $check_array = array();
             $imported = array();
+            $answered = 0;
             $return = "";
             $error = "";
             $_SESSION["import_message"] = "";
@@ -67,6 +68,7 @@ class haendlerbund_importer
                 ) {
                     continue;
                 }
+                $answered++;
 
                 $result = str_replace("€", "&euro;", $result);
                 $result = strip_tags($result, "<p><a><br /><br>\n<strong><b>");
@@ -126,7 +128,10 @@ class haendlerbund_importer
                 }
             }
 
-            if (count($check_array) == 0 && $api_config == 1) {
+            if ($answered == 0 && $api_config == 1) {
+                // no request got an answer, that says nothing about the key
+                $return .= "<br /><p align='center' style='color:red'>Der H&auml;ndlerbund hat auf die Pr&uuml;fung nicht geantwortet. <br />Bitte versuchen Sie es sp&auml;ter erneut.<input type='hidden' name='api_check_ok' id='api_check_ok' value='0' data-retry='1' /></p>";
+            } elseif (count($check_array) == 0 && $api_config == 1) {
                 $return .= "<br /><p align='center' style='color:red'>Es konnten keine Rechtstexte gefunden werden. <br />Bitte &uuml;berpr&uuml;fen Sie Ihren API-Key oder wenden Sie sich an den Support.<input type='hidden' name='api_check_ok' id='api_check_ok' value='0' /></p>";
             } else {
                 $return .= "<input type='hidden' name='api_check_ok' id='api_check_ok' value='1' />";

@@ -26,7 +26,7 @@ if(isset($_GET['api_konfiguration']) && $_GET["api_konfiguration"] == 1) {
     $contentimporter = new haendlerbund_importer();
     echo $contentimporter->process(1);
   } else {
-    echo "<br /><p align='center' style='color:red'>Die Pr&uuml;fung wurde nicht ausgef&uuml;hrt. <br />Bitte laden Sie die Seite neu und versuchen Sie es erneut.<input type='hidden' name='api_check_ok' id='api_check_ok' value='0' /></p>";
+    echo "<br /><p align='center' style='color:red'>Die Pr&uuml;fung wurde nicht ausgef&uuml;hrt. <br />Bitte laden Sie die Seite neu und versuchen Sie es erneut.<input type='hidden' name='api_check_ok' id='api_check_ok' value='0' data-retry='1' /></p>";
   }
 } else {
   require (DIR_WS_INCLUDES.'head.php');
