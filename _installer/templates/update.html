@@ -198,7 +198,7 @@
               </li>
             {/foreach}
           </ul>
-        {else}
+        {elseif !isset($SQL_FILES_MISSING)}
           <div class="successmessage">{$smarty.const.TEXT_SQL_NO_UPDATE_FILES}</div>
         {/if}
       {/if}

@@ -704,9 +704,11 @@
       }
     }
 
+    // the file also corrects a password limit of 0 to 72
     $check_query = xtc_db_query("SELECT COUNT(*) AS n
                                    FROM ".TABLE_CONFIGURATION."
-                                  WHERE configuration_key IN ('SMTP_VERIFY_CERTIFICATE', 'ENTRY_PASSWORD_MAX_LENGTH')");
+                                  WHERE configuration_key IN ('SMTP_VERIFY_CERTIFICATE', 'ENTRY_PASSWORD_MAX_LENGTH')
+                                    AND NOT (configuration_key = 'ENTRY_PASSWORD_MAX_LENGTH' AND configuration_value REGEXP '^0+$')");
     $check = ($check_query !== false) ? xtc_db_fetch_array($check_query) : false;
     if (!$check || (int)$check['n'] !== 2) {
       return false;
