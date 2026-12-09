@@ -1424,6 +1424,10 @@ class PayPalPayment extends PayPalPaymentBase {
           } elseif (is_object($captured) && $this->is_transaction_id($captured->getId())) {
             $capture_id = $captured->getId();
           }
+          // only a completed capture is booked as captured, a pending one keeps its id and the status of the read
+          if (!is_object($captured) || $captured->getState() !== 'completed') {
+            $success = false;
+          }
         } catch (Exception $ex) {
           $this->LoggingManager->log('DEBUG', 'Capture', array('exception' => $ex));
           $success = false;
