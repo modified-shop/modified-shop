@@ -13,7 +13,7 @@ define('DB_VERSION', 'MOD_3.3.0'); // ToDo before release!
 
 define('PROJECT_MAJOR_VERSION', '3');
 define('PROJECT_MINOR_VERSION', '3.0');
-define('PROJECT_REVISION', '16825'); // ToDo before release!
+define('PROJECT_REVISION', '$Format:%h$'); // git archive writes the commit hash, see .gitattributes
 define('PROJECT_SERVICEPACK_VERSION', ''); // currently not in use since new version numbers
 define('PROJECT_RELEASE_DATE', '2026-01-29'); // ToDo before release!
 define('MINIMUM_DB_VERSION', '200'); // currently not in use
