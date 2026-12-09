@@ -271,6 +271,8 @@
             && (!isset($_SESSION['payment']) 
                 || !is_object($_SESSION['payment'])
                 )
+            // an order the credit or a coupon covers keeps its choice without payment, the checkout checks it
+            && (!isset($_SESSION['payment']) || $_SESSION['payment'] !== 'no_payment')
             )
         {
           $_SESSION['payment'] = $include_modules[0]['class'];
@@ -349,7 +351,8 @@
                '    if (document.getElementById("cot-cot_gv")) {' . "\n" .
                '      cot_value = parseFloat(document.getElementById("cot-cot_gv").value);' . "\n" .
                '    }' . "\n" .
-               '    if (document.getElementById("rd-cot_gv").checked) {' . "\n" .
+               // only a credit the page marks as covering the order replaces the payment method
+               '    if (document.getElementById("rd-cot_gv").checked && document.getElementById("cot-cot_gv")) {' . "\n" .
                '      if (gv_value >= cot_value) {' . "\n" .
                '        payment_value = "use_gv";' . "\n" .
                '        error = 0;' . "\n" .

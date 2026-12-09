@@ -41,6 +41,7 @@ defined('CHECKOUT_LOCK_TIMEOUT') or define('CHECKOUT_LOCK_TIMEOUT', 30);
 
 // include needed functions
 require_once (DIR_FS_INC.'xtc_address_label.inc.php');
+require_once (DIR_FS_INC.'xtc_order_payable.inc.php');
 require_once (DIR_FS_INC.'ip_clearing.inc.php');
 require_once (DIR_FS_INC.'xtc_get_vpe_name.inc.php');
 require_once (DIR_FS_INC.'xtc_update_products_ordered_count.inc.php');
@@ -91,6 +92,8 @@ require (DIR_WS_INCLUDES.'checkout_requirements.php');
 
 // load selected payment module
 require_once(DIR_WS_CLASSES.'payment.php');
+// the confirmed selection, the constructor puts the only active module into the session
+$confirmed_payment = ((isset($_SESSION['payment'])) ? $_SESSION['payment'] : '');
 $payment_modules = new payment($_SESSION['payment']);
 
 // only the module of a returning order checks its payment, without it loaded and active nothing would
@@ -289,6 +292,20 @@ if ($checkout_held != '' && xtc_order_lock_held($checkout_held) !== true) {
 require_once(DIR_WS_CLASSES.'order_total.php');
 $order_total_modules = new order_total();
 $order_totals = $order_total_modules->process();
+
+// a new order without payment needs nothing left to pay; the credit or coupon that covered it on the confirmation
+// may have shrunk since; the amount is the one the payment page and the confirmation decide with, at the precision
+// the order stores
+if ($return_payment == ''
+    && ($confirmed_payment === 'no_payment' || $order->info['payment_method'] == 'no_payment')
+    && round(xtc_order_payable($order), 4) > 0
+    )
+{
+  unset($_SESSION['payment']);
+  unset($_SESSION['credit_covers']);
+  $messageStack->add_session('checkout_payment', ERROR_NO_PAYMENT_MODULE_SELECTED);
+  xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, '', 'SSL'));
+}
 
 // check if tmp order id exists
 if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {

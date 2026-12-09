@@ -39,6 +39,8 @@ include ('includes/application_top.php');
 require_once (DIR_FS_INC . 'xtc_collect_posts.inc.php');
 require_once (DIR_FS_INC . 'xtc_display_tax_value.inc.php');
 require_once (DIR_FS_INC . 'encode_model_number.inc.php');
+require_once (DIR_FS_INC . 'xtc_order_payable.inc.php');
+require_once (DIR_FS_INC . 'xtc_order_payable_forecast.inc.php');
 
 // create smarty elements
 $smarty = new Smarty();
@@ -100,7 +102,9 @@ if (ACTIVATE_GIFT_SYSTEM == 'true'
 
 // load the selected payment module
 require_once (DIR_WS_CLASSES . 'payment.php');
-if (isset($_SESSION['credit_covers']) 
+// the return to the order of this checkout keeps the method stored with it; a method the payment page sends counts
+// over the coverage of an earlier view, the switch below decides it again
+if (!isset($_SESSION['tmp_oID']) && ((isset($_SESSION['credit_covers']) && !isset($_POST['payment']))
     || (isset($_SESSION['cot_gv']) && !isset($_SESSION['payment']))
     || (isset($_SESSION['cot_gv']) 
         && isset($_POST['credit_order_total']) 
@@ -108,7 +112,7 @@ if (isset($_SESSION['credit_covers'])
         && MODULE_ORDER_TOTAL_GV_INC_TAX == 'true' 
         && MODULE_ORDER_TOTAL_GV_INC_SHIPPING == 'true'
         )
-    )
+    ))
 {
   $_SESSION['payment'] = 'no_payment';
 }
@@ -132,6 +136,17 @@ $order_total_modules->collect_posts();
 $order_total_modules->pre_confirmation_check();
 // GV Code End
 
+// the check above leaves out the prices of the payment method; the choice without payment counts its own, as the
+// payment page did and the order will, before a missing module of that name sends the customer back
+if (!isset($_SESSION['credit_covers'])
+    && $_SESSION['payment'] == 'no_payment'
+    && !isset($_SESSION['tmp_oID'])
+    && xtc_order_payable_forecast('no_payment') <= 0
+    )
+{
+  $_SESSION['credit_covers'] = true;
+}
+
 $wallet_express_checkout = (isset($_SESSION['paypal']['wallet_express'])
                             && $_SESSION['paypal']['wallet_express'] === true);
 $selected_payment_module = isset($_SESSION['payment']) && is_string($_SESSION['payment']) ? $_SESSION['payment'] : '';
@@ -152,11 +167,6 @@ if ((is_array($payment_modules->modules)
     (isset(${$_SESSION['payment']})
      && is_object(${$_SESSION['payment']}) 
      && ${$_SESSION['payment']}->enabled == false)
-    ||
-    (isset($_SESSION['cot_gv'])
-     && $_SESSION['cot_gv'] > 0
-     && $xtPrice->xtcFormat($order->info['total'], false) > $_SESSION['cot_gv']
-     && $_SESSION['payment'] == 'no_payment')
     || $wallet_payment_invalid
   ) 
 {
@@ -178,6 +188,23 @@ if (ACTIVATE_GIFT_SYSTEM == 'true'
   include (DIR_WS_MODULES.'gift_cart.php');
 }
 
+// nothing is left to pay without the prices of the chosen method: the new order goes without payment as the payment
+// page offers it for a covered order, before the method checks its details or runs at the checkout; a discount of the
+// method the coverage needs keeps the method
+if (isset($_SESSION['payment'])
+    && $_SESSION['payment'] != 'no_payment'
+    && !isset($_SESSION['tmp_oID'])
+    && !$wallet_express_checkout
+    && !(isset($_SESSION['klarna']['short_checkout']) && $_SESSION['klarna']['short_checkout'] === true)
+    && xtc_order_payable_forecast('no_payment') <= 0
+    )
+{
+  $_SESSION['payment'] = 'no_payment';
+  $_SESSION['credit_covers'] = true;
+  $payment_modules->selected_module = '';
+  $order = new order();
+}
+
 if (is_array($payment_modules->modules)) {
   $payment_modules->pre_confirmation_check();
 }
@@ -192,6 +219,17 @@ if (xtc_not_null(MODULE_ORDER_TOTAL_INSTALLED)) {
   $total_block = $order_total_modules->output();
   $smarty->assign('TOTAL_BLOCK', $total_block);
   $smarty->assign('TOTAL_BLOCK_ARRAY', $order_total_modules->output_array());
+}
+
+// the amount left after the credit and the coupons decides, as on the payment page and in the checkout: while
+// something is left the credit does not cover the order, and an order without payment goes back for a method
+if (round(xtc_order_payable($order), 4) > 0) {
+  unset($_SESSION['credit_covers']);
+  if (isset($_SESSION['payment']) && $_SESSION['payment'] == 'no_payment') {
+    unset($_SESSION['payment']);
+    $messageStack->add_session('checkout_payment', ERROR_NO_PAYMENT_MODULE_SELECTED);
+    xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, '', 'SSL'));
+  }
 }
 
 if (SHOW_IP_LOG == 'true') {
