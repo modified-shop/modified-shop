@@ -725,34 +725,25 @@
      * @return string
      */
     static function stripSession($path) {
-      require_once(DIR_FS_INC.'get_session_name.inc.php');
-      // MODsid as well, a link a module adds to the trail may still carry it
-      $names = array();
-      foreach (get_session_names() as $name) {
-        if (strpos($path, $name.'=') !== false) {
-          $names[] = $name.'=';
-        }
-      }
-      if (count($names) < 1) {
-        return $path;
-      }
-
       $parts = explode('?', $path, 2);
       if (count($parts) < 2) {
         return $path;
       }
 
+      require_once(DIR_FS_INC.'get_session_name.inc.php');
+      // MODsid as well, a link a module adds to the trail may still carry it; compared decoded, as PHP reads %4DODsid as MODsid
+      $names = array_map('strtolower', get_session_names());
       $query = array();
+      $removed = false;
       foreach (explode('&', $parts[1]) as $pair) {
-        if ($pair === '') {
-          continue;
+        if (in_array(strtolower(ltrim(urldecode(substr($pair, 0, strcspn($pair, '=['))), ' ')), $names)) {
+          $removed = true;
+        } elseif ($pair !== '') {
+          $query[] = $pair;
         }
-        foreach ($names as $name) {
-          if (strpos($pair, $name) === 0) {
-            continue 2;
-          }
-        }
-        $query[] = $pair;
+      }
+      if ($removed === false) {
+        return $path;
       }
 
       return $parts[0].((count($query) > 0) ? '?'.implode('&', $query) : '');

@@ -175,11 +175,8 @@
                 }
 
                 // last_page_url
-                if (preg_match('/^(.*)(?:' . implode('|', get_session_names()) . ')=[a-z,0-9]+[&]*(.*)/i', $whos_online['last_page_url'], $array)) {
-                  $last_page_url = $array[1] . $array[2];
-                } else {
-                  $last_page_url = $whos_online['last_page_url'];
-                }
+                // every occurrence, an older entry can carry both names
+                $last_page_url = preg_replace('/(?:' . implode('|', get_session_names()) . ')=[a-z,0-9]+[&]*/i', '', $whos_online['last_page_url']);
                 ?>
                 <td class="dataTableContent txta-c"><?php echo gmdate('H:i:s', $time_online); ?></td>
                 <td class="dataTableContent txta-c"><?php echo $whos_online['customer_id']; ?></td>

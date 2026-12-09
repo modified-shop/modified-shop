@@ -31,6 +31,13 @@
   // configuration parameters
   include(__DIR__.'/config.php');
 
+  // the configuration of the shop, before the log cleanup and the session need its session name
+  if (file_exists(DIR_FS_CATALOG.'/includes/local/configure.php')) {
+    include(DIR_FS_CATALOG.'/includes/local/configure.php');
+  } else {
+    include(DIR_FS_CATALOG.'/includes/configure.php');
+  }
+
   // default time zone
   date_default_timezone_set(DEFAULT_TIMEZONE);
 
@@ -100,13 +107,6 @@
   // set save path for installer
   if (STORE_SESSIONS == 'files') {
     xtc_session_save_path(SESSION_WRITE_DIRECTORY);
-  }
-
-  // the configuration of the shop, before the session starts under the name it gives
-  if (file_exists(DIR_FS_CATALOG.'/includes/local/configure.php')) {
-    include(DIR_FS_CATALOG.'/includes/local/configure.php');
-  } else {
-    include(DIR_FS_CATALOG.'/includes/configure.php');
   }
 
   // set the session name and save path
