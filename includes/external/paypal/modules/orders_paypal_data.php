@@ -284,7 +284,9 @@ if (isset($order) && is_object($order)) {
             if (!isset($count['capture'])) $count['capture'] = 0;
             if (!isset($count['refund'])) $count['refund'] = 0;
       
+            // a payment without its authorization has nothing to capture yet
             if ($admin_info_data['intent'] == 'authorize' 
+                && in_array('authorization', $type_array, true)
                 && (!isset($amount_array['capture'])
                     || $admin_info_data['total'] > $amount_array['capture']
                     )
