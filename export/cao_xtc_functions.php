@@ -2968,10 +2968,11 @@ function SendLog ()
       return $value;
     }
 
-    // a description goes to a TEXT column of 65535 bytes and may grow where the cleaner closes a tag left open,
-    // names, headings, numbers and the unit CAO looks up by name never get more characters than sent;
-    // the first try has no limit, the filter counts the references it rewrites in its own spelling
+    // a text may grow, e.g. &amp; for & in a title, up to its column in the installer: a description to the 65535 bytes
+    // of a TEXT column, names and headings to 255 characters, the unit to 32; numbers never get more characters than
+    // sent, as in the admin; the first try has no limit, the filter counts the references it rewrites in its own spelling
     $bytes = in_array($key, array('products_description', 'products_short_description', 'categories_description'));
+    $columns = array('products_name' => 255, 'manufacturers_name' => 255, 'categories_name' => 255, 'categories_heading_title' => 255, 'products_vpe_name' => 32);
     $limit = 0;
     $removed = false;
     if (!is_string($value)) {
@@ -2979,7 +2980,7 @@ function SendLog ()
       return xtc_remove_active_content_keep($value, $removed);
     }
     $charset = xtc_remove_active_content_charset($value);
-    $length = (($bytes) ? max(65535, strlen($value)) : xtc_remove_active_content_length($value, $charset));
+    $length = (($bytes) ? max(65535, strlen($value)) : max(((isset($columns[$key])) ? $columns[$key] : 0), xtc_remove_active_content_length($value, $charset)));
     $filter = function ($limit) use ($key, $value, &$removed) {
       if ($key == 'products_model' || $key == 'products_ean') {
         // like the admin: numbers keep their spelling
@@ -3037,7 +3038,7 @@ function SendLog ()
   // a reference or a character that the cleaner wrote for a reference CAO sent, e.g. in a title, in the shortest of
   // the sent spelling, the one of the cleaner and the numeric reference, the sent one first: a character CAO did not
   // send changes the charset that the export and a later update guess for the text, a utf8mb3 table cannot store
-  // one outside the basic plane, and a longer spelling would count as growth against the sent length
+  // one outside the basic plane, and a longer spelling takes room that a text at the end of its column does not have
   function cao_remove_active_content_references($value, $clean) {
     if (!is_string($clean) || $clean === $value) {
       return $clean;
