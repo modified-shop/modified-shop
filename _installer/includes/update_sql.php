@@ -168,7 +168,18 @@
         return array('error' => ERROR_SQL_UPDATE_QUEUE_READ);
       }
 
-      $executed = execute_sql($sql);
+      $executed = null;
+      // A version row that exists already is not written again (UNIQUE idx_version, no duplicate on a replay).
+      if (preg_match('/^INSERT\s+INTO\s+`?database_version`?\s*\(\s*`?version`?\s*,\s*`?date_added`?\s*\)\s*VALUES\s*\(\s*\'([^\'`\\\\]+)\'\s*,\s*NOW\(\)\s*\)\s*;?$/iD', $sql, $version_row)) {
+        $exists_query = xtc_db_query("SELECT 1 FROM ".TABLE_DATABASE_VERSION." WHERE version = '".xtc_db_input($version_row[1])."' LIMIT 1");
+        if ($exists_query !== false && xtc_db_num_rows($exists_query) > 0) {
+          installer_log('NOT EXECUTED SQL: '.$sql);
+          $executed = true;
+        }
+      }
+      if ($executed === null) {
+        $executed = execute_sql($sql);
+      }
       if ($executed === false) {
         $log_filename = installer_log('FAILED SQL ('.$entry['source'].'): '.$sql);
       }
