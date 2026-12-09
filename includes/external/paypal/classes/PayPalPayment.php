@@ -984,12 +984,7 @@ class PayPalPayment extends PayPalPaymentBase {
       xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'payment_error='.$this->code, 'NONSSL'));
     }
     
-    try {
-      $payment = Payment::get($_SESSION['paypal']['paymentId'], $apiContext);
-    } catch (Throwable $ex) {
-      // the execute call needs only the payment id, a failed read does not stop the checkout
-      $this->LoggingManager->log('DEBUG', 'Payment', array('exception' => $ex));
-    }
+    // the execute call needs only the payment id, so the payment is not read again after the PATCH
 
     // PaymentExecution
     $execution = new PaymentExecution();
