@@ -1340,29 +1340,24 @@ class PayPalPayment extends PayPalPaymentBase {
         $relatedResource = $relatedResources[$i];
         if ($relatedResource->__isset('sale')) {
           $resource = $relatedResource->getSale($relatedResource);
-          break;
-        }
-        if ($relatedResource->__isset('order')) {
+        } elseif ($relatedResource->__isset('order')) {
           $resource = $relatedResource->getOrder($relatedResource);
-          break;
-        }
-        if ($relatedResource->__isset('authorization')) {
+        } elseif ($relatedResource->__isset('authorization')) {
           $resource = $relatedResource->getAuthorization($relatedResource);
+        }
+        // a resource that names another payment as its parent is not captured for this payment, a later one of this payment is
+        if (is_object($resource) && ($resource->getParentPayment() === null || $resource->getParentPayment() === $payment->getId())) {
           break;
         }
-      }
-      
-      // a resource that names another payment as its parent is not captured for this payment
-      if (is_object($resource) && $resource->getParentPayment() !== null && $resource->getParentPayment() !== $payment->getId()) {
         $resource = null;
       }
-
-      // an authorization PayPal has captured in full or in part is not captured again by the checkout, the order keeps the last capture the payment lists
-      if (is_object($resource) && !defined('RUN_MODE_ADMIN') && in_array($resource->getState(), array('captured', 'partially_captured'), true)) {
+      
+      // without a resource to capture, or with one PayPal has captured in full or in part, the checkout sends no capture and keeps the last capture of this payment the read lists
+      if (!defined('RUN_MODE_ADMIN') && (!is_object($resource) || in_array($resource->getState(), array('captured', 'partially_captured'), true))) {
         foreach ($relatedResources as $relatedResource) {
           if (is_object($relatedResource) && $relatedResource->__isset('capture')) {
             $listed = $relatedResource->getCapture();
-            if ($this->is_transaction_id($listed->getId())
+            if (is_object($listed) && $this->is_transaction_id($listed->getId())
                 && ($listed->getParentPayment() === null || $listed->getParentPayment() === $payment->getId())
                 )
             {
