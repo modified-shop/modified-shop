@@ -34,3 +34,19 @@
 
     return array_values(array_unique($names));
   }
+
+  // a link with &amp; brings amp;MODsid, the redirect of older versions passed it on as amp%3Bmodsid.
+  // Names in the frame MOD...sid count without case; a name from the session hook only as set, oid would hit oID
+  function is_session_name($key) {
+    $key = preg_replace('/^(amp;)+/', '', (string)$key);
+    foreach (get_session_names() as $name) {
+      if ($key === $name
+          || (preg_match('/\AMOD[a-zA-Z]{0,26}sid\z/', $name) && strcasecmp($key, $name) == 0)
+          )
+      {
+        return true;
+      }
+    }
+
+    return false;
+  }

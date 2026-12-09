@@ -21,7 +21,6 @@
     
     require_once(DIR_FS_INC.'get_session_name.inc.php');
     $exclude_array = array_merge($exclude_array, get_session_names());
-    $session_keys = array_map('strtolower', get_session_names());
     $exclude_array[] = 'XTCsid';
     $exclude_array[] = 'error';
     $exclude_array[] = 'checkout_error';
@@ -34,9 +33,8 @@
       foreach ($_GET as $key => $value) {
         if ((is_array($value) || (!is_array($value) && $value != '' && trim($value) != ''))
             && (!in_array($key, $exclude_array)) 
-            // a link with &amp;, e.g. from the Location header of the product redirect, brings amp;MODsid;
-            // compared without case, the redirect of older versions wrote amp%3Bmodsid
-            && (!in_array(preg_replace('/^(amp;)+/', '', strtolower((string)$key)), $session_keys))
+            // amp;MODsid from a link with &amp; and MODsid in other case, see is_session_name()
+            && (!is_session_name($key))
             ) 
         {
           if (is_array($value)) {
