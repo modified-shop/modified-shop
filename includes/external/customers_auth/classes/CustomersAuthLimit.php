@@ -126,7 +126,10 @@
         xtc_db_query("INSERT IGNORE INTO ".TABLE_CUSTOMERS_AUTH_LIMITS."
                         (limit_key, fail_count, first_time, blocked_until)
                       VALUES
-                        ('".$key."', 0, ".$now_sql.", NULL)");
+                        ('".$key."', 0, ".$now_sql.", NULL)", 'db_link', $query_info);
+        if ($query_info['success'] !== true) {
+          return false;
+        }
 
         // a finished window or a finished pause starts over
         xtc_db_query("UPDATE ".TABLE_CUSTOMERS_AUTH_LIMITS."
@@ -137,7 +140,10 @@
                          AND (blocked_until IS NULL OR blocked_until <= ".$now_sql.")
                          AND (first_time IS NULL
                               OR first_time < ".CustomersAuthTime::sql($now - (int)$window)."
-                              OR blocked_until IS NOT NULL)");
+                              OR blocked_until IS NOT NULL)", 'db_link', $query_info);
+        if ($query_info['success'] !== true) {
+          return false;
+        }
 
         // the conditional update decides, only affected_rows 1 may check
         xtc_db_query("UPDATE ".TABLE_CUSTOMERS_AUTH_LIMITS."
@@ -153,6 +159,8 @@
                                      FROM ".TABLE_CUSTOMERS_AUTH_LIMITS."
                                     WHERE limit_key = '".$key."'");
         if (is_array(xtc_db_fetch_array($row_query))) {
+          // a pause whose write failed starts now, otherwise the full count would hold until the window ends
+          self::start_pause($key, $max, $now, $pause);
           return false;
         }
         if ($round === 1) {
@@ -161,11 +169,17 @@
       }
 
       // the last attempt starts the pause, a success deletes the row again
+      return self::start_pause($key, $max, $now, $pause);
+    }
+
+
+    // a running pause is not extended
+    private static function start_pause($key, $max, $now, $pause) {
       xtc_db_query("UPDATE ".TABLE_CUSTOMERS_AUTH_LIMITS."
                        SET blocked_until = ".CustomersAuthTime::sql($now + (int)$pause)."
                      WHERE limit_key = '".$key."'
                        AND fail_count >= ".(int)$max."
-                       AND (blocked_until IS NULL OR blocked_until <= ".$now_sql.")", 'db_link', $query_info);
+                       AND (blocked_until IS NULL OR blocked_until <= ".CustomersAuthTime::sql($now).")", 'db_link', $query_info);
       return ($query_info['success'] === true);
     }
 

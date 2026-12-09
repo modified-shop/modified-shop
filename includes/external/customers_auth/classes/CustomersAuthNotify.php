@@ -19,7 +19,7 @@
     // true when the mail was sent; a failure never aborts the caller
     public static function send($customers_id, $type) {
       try {
-        if (!in_array($type, self::$types, true)) {
+        if (!in_array($type, self::$types, true) || !defined('SEND_EMAILS') || SEND_EMAILS != 'true') {
           return false;
         }
 

@@ -234,8 +234,8 @@
   defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_PASSWORD_NEW_DONE') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_PASSWORD_NEW_DONE', 'Your new password is noted. It applies when you finish the recovery.');
   defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_PASSWORD_NEW_INTRO') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_PASSWORD_NEW_INTRO', 'Set a new password. It only applies when you finish the recovery.');
   defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_CANCEL_BUTTON') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_CANCEL_BUTTON', 'Cancel and sign out');
-  defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_CANCEL_INFO_SUPPORT') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_CANCEL_INFO_SUPPORT', 'If you cancel, everything new is discarded and your account stays locked. The support link works only once, so ask support for a new link then.');
-  defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_CANCEL_INFO') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_CANCEL_INFO', 'If you cancel or the session expires, everything new is discarded. Your old passkeys, your old authenticator app and your old codes stay valid. The recovery code you used stays used up.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_CANCEL_INFO_SUPPORT') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_CANCEL_INFO_SUPPORT', 'If you cancel before you finish, everything new is discarded and your account stays locked. The support link works only once, so ask support for a new link then.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_CANCEL_INFO') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_CANCEL_INFO', 'If you cancel or the session expires before you finish, everything new is discarded. Your old passkeys, your old authenticator app and your old codes stay valid. The recovery code you used stays used up.');
   defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_TOTP_NOTE') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_TOTP_NOTE', 'The new app replaces your current authenticator app only when you finish the recovery.');
   defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_TOTP_DONE') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_TOTP_DONE', 'The new authenticator app is noted. It applies only when you finish the recovery.');
   defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_PASSKEY_DONE') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_PASSKEY_DONE', 'The new passkey is noted. It applies only when you finish the recovery.');
@@ -248,7 +248,7 @@
   defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_METHOD_OFF') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_METHOD_OFF', 'The sign-in method you set up has been switched off in this shop. Please set up another method.');
   defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_WAYS') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_WAYS', 'With this setup you could not sign in or confirm a change afterwards. Please add a passkey as well.');
   defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_WAYS_PASSWORD') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_WAYS_PASSWORD', 'With this setup you could not sign in or confirm a change afterwards. Set a new password or add a passkey as well.');
-  defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_FINISH') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_FINISH', 'The recovery could not be finished. Please try again.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_FINISH') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_FINISH', 'The recovery could not be finished. Part of the new access may already be in force. Please finish the recovery again right away.');
   defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_EXPIRED') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_EXPIRED', 'The recovery has expired. Everything new was discarded and your previous ways to sign in still apply. Please start again.');
   defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_DONE') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_DONE', 'The recovery is finished. Please sign in again.');
 ?>

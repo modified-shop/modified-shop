@@ -56,6 +56,18 @@
     // new hashes first, then the old codes go: the account never ends up without codes
     // false keeps the old set; new rows that cannot be removed again go with the next set
     private static function replace_codes($customers_id, $hashes, $confirmed) {
+      // a repeat of finish() finds its set stored: written again, a code used in between would be unused again
+      if ($confirmed && self::set_stored($customers_id, $hashes)) {
+        // old codes whose delete failed go now
+        xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS_AUTH_RECOVERY_CODES."
+                            WHERE customers_id = '".$customers_id."'
+                              AND code_hash NOT IN (".self::hash_list($hashes).")", 'db_link', $query_info);
+        if ($query_info['success'] !== true) {
+          return false;
+        }
+        return (CustomersAuthAccount::update($customers_id, array('recovery_time' => time(), 'recovery_confirmed' => 1)) === true);
+      }
+
       // an unconfirmed set is marked first, so a failure afterwards can only ask for one confirmation more
       if (!$confirmed && CustomersAuthAccount::update($customers_id, array('recovery_confirmed' => 0)) !== true) {
         return false;
@@ -91,6 +103,32 @@
         'recovery_confirmed' => ($confirmed ? 1 : 0),
       )) === true);
       return ($updated || !$confirmed);
+    }
+
+
+    // true when every hash of the set is stored for the account; a failed read throws
+    private static function set_stored($customers_id, $hashes) {
+      if (count($hashes) < 1) {
+        return false;
+      }
+      $count_query = xtc_db_query("SELECT COUNT(*) AS total
+                                     FROM ".TABLE_CUSTOMERS_AUTH_RECOVERY_CODES."
+                                    WHERE customers_id = '".(int)$customers_id."'
+                                      AND code_hash IN (".self::hash_list($hashes).")");
+      $count = xtc_db_fetch_array($count_query);
+      if (!is_array($count)) {
+        throw new RuntimeException('customers_auth: the recovery codes of the account '.(int)$customers_id.' could not be counted');
+      }
+      return ((int)$count['total'] === count($hashes));
+    }
+
+
+    private static function hash_list($hashes) {
+      $list = array();
+      foreach ($hashes as $hash) {
+        $list[] = "'".xtc_db_input($hash)."'";
+      }
+      return implode(', ', $list);
     }
 
 

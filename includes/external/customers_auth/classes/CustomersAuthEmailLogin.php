@@ -124,13 +124,7 @@
         return false;
       }
 
-      $row = self::load_row($customers_id, self::TYPE_LOGIN);
-      return (is_array($row)
-              && $row['token_hash'] !== ''
-              && hash_equals($row['token_hash'], $token_hash)
-              && CustomersAuthTime::unix($row['expires']) >= time()
-              && self::same_address($row['target_email'], $customer['customers_email_address'])
-              );
+      return self::link_matches($customers_id, $token_hash, $customer);
     }
 
 
@@ -150,6 +144,15 @@
           return self::fail_link('invalid');
         }
 
+        // the link is checked and the address confirmed before the link is used up, so a failed confirmation keeps it
+        if (!self::link_matches($customers_id, $token_hash, $customer)) {
+          return self::fail_link('invalid');
+        }
+        if (!self::confirm_address($customers_id, $customer['customers_email_address'])) {
+          self::$error = 'store';
+          return false;
+        }
+
         // one conditional update lets only one request use the link, and it ends the code too
         xtc_db_query("UPDATE ".TABLE_CUSTOMERS_AUTH_REQUESTS."
                          SET token_hash = '',
@@ -162,11 +165,6 @@
                          AND expires >= ".CustomersAuthTime::sql(time()), 'db_link', $query_info);
         if ($query_info['affected_rows'] !== 1) {
           return self::fail_link('invalid');
-        }
-        // the link is used up; without the confirmation the login does not count
-        if (!self::confirm_address($customers_id, $customer['customers_email_address'])) {
-          self::$error = 'store';
-          return false;
         }
         self::$customer = $customer;
         return $customers_id;
@@ -412,6 +410,12 @@
         return self::code_failed($scope, $customers_id, $invalid, $type);
       }
 
+      // confirmed before the code is used up, so a failed confirmation keeps the code
+      if ($type != self::TYPE_RECOVERY && !self::confirm_address($customers_id, $customer['customers_email_address'])) {
+        self::$error = 'store';
+        return $invalid;
+      }
+
       // one conditional update lets only one request use the code, and it ends the link too
       xtc_db_query("UPDATE ".TABLE_CUSTOMERS_AUTH_REQUESTS."
                        SET token_hash = '',
@@ -426,10 +430,6 @@
         return self::code_failed($scope, $customers_id, $invalid, $type);
       }
 
-      if ($type != self::TYPE_RECOVERY && !self::confirm_address($customers_id, $customer['customers_email_address'])) {
-        self::$error = 'store';
-        return $invalid;
-      }
       CustomersAuthLimit::reset('email_code', 'account', $scope);
       unset($_SESSION[$session_key]);
       self::$customer = $customer;
@@ -480,7 +480,10 @@
       xtc_db_query("INSERT IGNORE INTO ".TABLE_CUSTOMERS_AUTH_REQUESTS."
                       (customers_id, request_type, token_hash, code_hash, expires, code_fail_count, send_count, send_first, send_last, target_email)
                     VALUES
-                      ('".$customers_id."', '".$type."', '', '', NULL, 0, 0, NULL, NULL, '')");
+                      ('".$customers_id."', '".$type."', '', '', NULL, 0, 0, NULL, NULL, '')", 'db_link', $query_info);
+      if ($query_info['success'] !== true) {
+        return false;
+      }
 
       // send_count is set first: later assignments see the new values in MySQL; NULL counts as an expired window
       $window_sql = CustomersAuthTime::sql($now - self::SEND_WINDOW);
@@ -519,8 +522,21 @@
                      WHERE customers_id = '".(int)$customers_id."'
                        AND request_type = '".$type."'
                        AND token_hash = '".xtc_db_input($token_hash)."'
-                       AND code_hash = '".xtc_db_input($code_hash)."'");
-      trigger_error('customers_auth: the mail of the request '.$type.' for the account '.(int)$customers_id.' was not sent, the request was dropped', E_USER_WARNING);
+                       AND code_hash = '".xtc_db_input($code_hash)."'", 'db_link', $query_info);
+      trigger_error('customers_auth: the mail of the request '.$type.' for the account '.(int)$customers_id.' was not sent, '
+                    .($query_info['success'] === true ? 'the request was dropped' : 'the request could not be dropped and holds until it expires'), E_USER_WARNING);
+    }
+
+
+    // a stored, not expired link of the request for the current address
+    private static function link_matches($customers_id, $token_hash, $customer) {
+      $row = self::load_row($customers_id, self::TYPE_LOGIN);
+      return (is_array($row)
+              && $row['token_hash'] !== ''
+              && hash_equals($row['token_hash'], $token_hash)
+              && CustomersAuthTime::unix($row['expires']) >= time()
+              && self::same_address($row['target_email'], $customer['customers_email_address'])
+              );
     }
 
 

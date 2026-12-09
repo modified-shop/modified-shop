@@ -153,7 +153,11 @@
         if ($customer === false || !CustomersAuthPolicy::method_enabled('passkey', CustomersAuthPolicy::is_admin($customer))) {
           return self::fail('account');
         }
-        $passkeys = self::account_passkeys($customers_id);
+        try {
+          $passkeys = self::account_passkeys($customers_id);
+        } catch (Throwable $e) {
+          return self::fail_exception($e);
+        }
       } elseif ($mode == 'repair') {
         // only admins use the repair access
         if (!CustomersAuthPolicy::method_enabled('passkey', true)) {
@@ -339,6 +343,9 @@
                          ".((int)$row['backup_eligible'] === 1 ? 1 : 0).",
                          ".CustomersAuthTime::sql((int)$row['date_added']).",
                          NULL)", 'db_link', $query_info);
+        if ($query_info['success'] !== true) {
+          return self::fail('store');
+        }
         if ($query_info['affected_rows'] === 1) {
           $passkey_id = $query_info['insert_id'];
           return ($passkey_id > 0 ? $passkey_id : self::fail('store'));
@@ -746,6 +753,10 @@
                                    ORDER BY passkey_id");
       while ($row = xtc_db_fetch_array($passkey_query)) {
         $rows[] = $row;
+      }
+      // an incomplete list would leave out passkeys the authenticator must exclude
+      if ($row === false) {
+        throw new RuntimeException('customers_auth: the passkeys of the account '.(int)$customers_id.' could not be read');
       }
       return $rows;
     }

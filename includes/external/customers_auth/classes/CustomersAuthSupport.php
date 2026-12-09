@@ -140,8 +140,13 @@
         if (!self::log_expired(time(), $customers_id)) {
           return self::fail('log');
         }
+        // the entry comes first like in release(): without it nothing changes, a later failure leaves the entry of the attempt
+        if (!self::log($customers_id, $admin_id, 'link_resent', $reason, self::address_key($customer['customers_email_address']))) {
+          return self::fail('log');
+        }
         // a release that stopped half way left accesses behind; the repeat is harmless
-        if (self::needs_hardening($customers_id, $account) && !self::harden($customers_id)) {
+        $hardening = self::needs_hardening($customers_id, $account);
+        if ($hardening === null || ($hardening && !self::harden($customers_id))) {
           return self::fail('harden');
         }
         // a recovery started with the old link ends as well
@@ -150,13 +155,10 @@
         }
 
         $token = self::new_link($customers_id, $customer);
-        $sent = ($token !== false && self::send_mail($customer, $token));
-        $error = ($token === false ? 'store' : ($sent ? '' : 'mail'));
-
-        if (!self::log($customers_id, $admin_id, 'link_resent', $reason, self::address_key($customer['customers_email_address'])) && $error === '') {
-          $error = 'log';
+        if ($token === false) {
+          return self::fail('store');
         }
-        return ($error === '' ? true : self::fail($error));
+        return (self::send_mail($customer, $token) ? true : self::fail('mail'));
       } catch (Throwable $e) {
         return self::fail('exception');
       } finally {
@@ -506,32 +508,35 @@
     }
 
 
-    // true when something of the old access is left in an account in state 1
+    // true when something of the old access is left in an account in state 1, null when a read fails
     private static function needs_hardening($customers_id, $account) {
       if (empty($account['password_removed']) || CustomersAuthAccount::has_totp($account) || CustomersAuthRecovery::left($customers_id) > 0) {
         return true;
       }
-      $customer_query = xtc_db_query("SELECT customers_id
-                                        FROM ".TABLE_CUSTOMERS."
-                                       WHERE customers_id = '".(int)$customers_id."'
-                                         AND (customers_email_request_key != '' OR password_request_key != '')");
-      // a row or a failed read (false instead of null) counts as something left, the hardening can run again
-      if (xtc_db_fetch_array($customer_query) !== null) {
-        return true;
+      $queries = array("SELECT customers_id
+                          FROM ".TABLE_CUSTOMERS."
+                         WHERE customers_id = '".(int)$customers_id."'
+                           AND (customers_email_request_key != '' OR password_request_key != '')",
+                       "SELECT passkey_id
+                          FROM ".TABLE_CUSTOMERS_AUTH_PASSKEYS."
+                         WHERE customers_id = '".(int)$customers_id."'
+                         LIMIT 1",
+                       "SELECT request_type
+                          FROM ".TABLE_CUSTOMERS_AUTH_REQUESTS."
+                         WHERE customers_id = '".(int)$customers_id."'
+                           AND request_type != '".self::TYPE_LINK."'
+                         LIMIT 1");
+      foreach ($queries as $query) {
+        // no row gives null, a failure false
+        $row = xtc_db_fetch_array(xtc_db_query($query));
+        if ($row === false) {
+          return null;
+        }
+        if (is_array($row)) {
+          return true;
+        }
       }
-      $passkey_query = xtc_db_query("SELECT passkey_id
-                                       FROM ".TABLE_CUSTOMERS_AUTH_PASSKEYS."
-                                      WHERE customers_id = '".(int)$customers_id."'
-                                      LIMIT 1");
-      if (xtc_db_fetch_array($passkey_query) !== null) {
-        return true;
-      }
-      $request_query = xtc_db_query("SELECT request_type
-                                       FROM ".TABLE_CUSTOMERS_AUTH_REQUESTS."
-                                      WHERE customers_id = '".(int)$customers_id."'
-                                        AND request_type != '".self::TYPE_LINK."'
-                                      LIMIT 1");
-      return (xtc_db_fetch_array($request_query) !== null);
+      return false;
     }
 
 
@@ -542,7 +547,10 @@
       xtc_db_query("INSERT IGNORE INTO ".TABLE_CUSTOMERS_AUTH_REQUESTS."
                       (customers_id, request_type, token_hash, code_hash, expires, code_fail_count, send_count, send_first, send_last, target_email)
                     VALUES
-                      ('".(int)$customers_id."', '".self::TYPE_LINK."', '', '', NULL, 0, 0, NULL, NULL, '')");
+                      ('".(int)$customers_id."', '".self::TYPE_LINK."', '', '', NULL, 0, 0, NULL, NULL, '')", 'db_link', $query_info);
+      if ($query_info['success'] !== true) {
+        return false;
+      }
       xtc_db_query("UPDATE ".TABLE_CUSTOMERS_AUTH_REQUESTS."
                        SET token_hash = '".hash('sha256', $token)."',
                            code_hash = '',
