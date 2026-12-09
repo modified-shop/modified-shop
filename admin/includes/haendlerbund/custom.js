@@ -23,29 +23,45 @@ $(function () {
     onFinish: onFinishCallback  // triggers when Finish button is clicked
   });
 
+  // the enter key in the key field submits the form without the finish button
+  $('form[name="mainForm"]').submit(function () {
+    return saveAllowed();
+  });
+
   function leaveAStepCallback(obj) {
     var step_num = obj.attr('rel'); // get the current step number
     return validateSteps(step_num); // return false to stay on step and true to continue navigation
   }
 
   function onFinishCallback() {
+    if (saveAllowed()) {
+      $('form').submit();
+    }
+  }
+
+  // only the key that the last check accepted gets saved
+  function saveAllowed() {
     var api_ok = document.getElementById('api_check_ok');
 
     if (haendlerbund_check_running) {
       alert('Ihr API Key wird noch gepr\u00fcft. Bitte warten Sie einen Moment.');
-      return;
+      return false;
+    }
+    if (haendlerbund_checked_key !== document.getElementById('haendlerbund_key').value) {
+      alert('Ihr API Key wurde noch nicht gepr\u00fcft. Bitte klicken Sie auf \u201eweiter\u201c.');
+      return false;
     }
     if (!api_ok || api_ok.getAttribute('data-retry')) {
       alert('Ihr API Key wurde nicht gepr\u00fcft. Bitte laden Sie die Seite neu und versuchen Sie es erneut.');
-      return;
+      return false;
     }
     api_ready = api_ok.value;
 
     if (api_ready == 0) {
       alert('Ihr API Key ist leider ung\u00fcltig!');
-    } else {
-      $('form').submit();
+      return false;
     }
+    return true;
   }
 
   // Your Step validation logic
@@ -181,6 +197,8 @@ function getXMLHttpRequest() {
 // number of the API check without an answer, 0 when none is running
 var haendlerbund_check_running = 0;
 var haendlerbund_check_count = 0;
+// key of the last answered check, the result on the page belongs to it
+var haendlerbund_checked_key = null;
 
 function api_load() {
   var api_key = document.getElementById('haendlerbund_key').value;
@@ -205,6 +223,7 @@ function api_load() {
       return;
     }
     haendlerbund_check_running = 0;
+    haendlerbund_checked_key = api_key;
     document.getElementById("text").innerHTML = txt;
   }
 
@@ -214,6 +233,7 @@ function api_load() {
       return;
     }
     haendlerbund_check_running = 0;
+    haendlerbund_checked_key = api_key;
     document.getElementById("text").innerHTML = msg;
   }
 }
