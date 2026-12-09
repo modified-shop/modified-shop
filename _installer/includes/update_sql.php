@@ -171,23 +171,27 @@
       }
 
       $executed = null;
+      $read_failed = false;
       // A version row that exists already is not written again (UNIQUE idx_version, no duplicate on a replay).
       if (preg_match('/^INSERT\s+INTO\s+`?database_version`?\s*\(\s*`?version`?\s*,\s*`?date_added`?\s*\)\s*VALUES\s*\(\s*\'([^\'`\\\\]+)\'\s*,\s*NOW\(\)\s*\)\s*;?$/iD', $sql, $version_row)) {
         $exists_query = xtc_db_query("SELECT 1 FROM ".TABLE_DATABASE_VERSION." WHERE version = '".xtc_db_input($version_row[1])."' LIMIT 1");
         if ($exists_query === false) {
-          // nothing is written yet: keep the position for a retry instead of writing the row twice
-          $log_filename = installer_log('FAILED SQL ('.$entry['source'].'): '.$sql);
-          return array('error' => sprintf(ERROR_SQL_UPDATE_FAILED, $log_filename), 'retry' => true);
+          $executed = false;
+          $read_failed = true;
         } elseif (xtc_db_num_rows($exists_query) > 0) {
           installer_log('NOT EXECUTED SQL: '.$sql);
           $executed = true;
         }
       }
       if ($executed === null) {
-        $executed = execute_sql($sql);
+        $executed = execute_sql($sql, $read_failed);
       }
       if ($executed === false) {
         $log_filename = installer_log('FAILED SQL ('.$entry['source'].'): '.$sql);
+        if ($read_failed) {
+          // a check query failed before anything was written: keep the position for a retry
+          return array('error' => sprintf(ERROR_SQL_UPDATE_FAILED, $log_filename), 'retry' => true);
+        }
       }
       $updated_version = installer_sql_database_version();
       if (!is_array($updated_version) || ($executed === false && $updated_version !== $version)) {

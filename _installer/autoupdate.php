@@ -344,8 +344,8 @@
         } elseif (!$sql_pending) {
           $dbversion = get_database_version_installer();
           $sql_update_needed = installer_sql_update_needed($dbversion['plain']);
-          // an unfinished update_3.3.0_to_3.3.1.sql is offered again although both versions are equal
-          if ($sql_update_needed === false && $dbversion['plain'] === get_shop_version()) {
+          // no update is missing, also for a database newer than the shop; an unfinished 3.3.1 file makes it true
+          if ($sql_update_needed === false) {
             break;
           }
           if ($sql_update_needed === null) {

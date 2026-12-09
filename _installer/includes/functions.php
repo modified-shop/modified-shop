@@ -328,8 +328,11 @@
   }
   
   
-  function execute_sql($sql) {
+  function execute_sql($sql, &$read_failed = null) {
     static $database_tables;
+
+    // true when a check query failed before anything was written
+    $read_failed = false;
 
     if ($sql === '') {
       return true;
@@ -338,6 +341,7 @@
     if (!isset($database_tables)) {
       $tables_query = xtc_db_query("SHOW TABLES");
       if ($tables_query === false) {
+        $read_failed = true;
         return false;
       }
       $database_tables = array();
@@ -353,6 +357,7 @@
       if (in_array($table, $database_tables)) {
         $check_query = xtc_db_query("SHOW KEYS FROM `".$table."` WHERE Key_name = 'PRIMARY'");
         if ($check_query === false) {
+          $read_failed = true;
           return false;
         }
         if (xtc_db_num_rows($check_query) > 0) {
@@ -370,6 +375,7 @@
       if (in_array($table, $database_tables)) {
         $check_query = xtc_db_query("SHOW KEYS FROM `".$table."` WHERE Key_name = '".$key."'");
         if ($check_query === false) {
+          $read_failed = true;
           return false;
         }
         if (xtc_db_num_rows($check_query) > 0) {
@@ -392,6 +398,7 @@
         
           $check_query = xtc_db_query("SHOW KEYS FROM `".$table."` WHERE Key_name = '".$key."'");
           if ($check_query === false) {
+            $read_failed = true;
             return false;
           }
           if (xtc_db_num_rows($check_query) > 0) {
@@ -410,6 +417,7 @@
         
           $check_query = xtc_db_query("SHOW COLUMNS FROM `".$table."` LIKE '".$column."'");
           if ($check_query === false) {
+            $read_failed = true;
             return false;
           }
           if (xtc_db_num_rows($check_query) > 0) {
@@ -425,6 +433,7 @@
 
         $check_query = xtc_db_query("SHOW COLUMNS FROM `".$table."` LIKE '".$column."'");
         if ($check_query === false) {
+          $read_failed = true;
           return false;
         }
         if (xtc_db_num_rows($check_query) < 1) {
@@ -440,6 +449,7 @@
         
           $check_query = xtc_db_query("SHOW COLUMNS FROM `".$table."` LIKE '".$column."'");
           if ($check_query === false) {
+            $read_failed = true;
             return false;
           }
           if (xtc_db_num_rows($check_query) > 0) {
