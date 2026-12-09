@@ -2996,27 +2996,37 @@ function SendLog ()
     }
 
     // xtc_db_perform() writes null and now() as sql, the export leaves out a name or description that is Array:
-    // a text that only the cleaning turned into one of them keeps a space behind it
+    // a text that only the cleaning turned into one of them keeps a span around it, which a later import of the
+    // exported text keeps, unlike a blank it trims away; at 18 characters it fits every column cleaned here
     if ($clean !== $value && in_array($clean, array('null', 'now()', 'Array'), true)) {
-      $clean .= ' ';
+      $clean = '<span>'.$clean.'</span>';
     }
 
     return $clean;
   }
 
 
-  // a character outside the basic plane that the cleaner wrote for a reference, e.g. in a title, as a reference again:
-  // a utf8mb3 table cannot store it, the export and a later update read it in the wrong charset
+  // a character that the cleaner wrote for a reference, e.g. in a title, as a reference again, unless CAO sent it as
+  // the character itself: the export and a later update guess the charset of a text from its characters,
+  // and a utf8mb3 table cannot store one outside the basic plane
   function cao_remove_active_content_references($value, $clean) {
     if (!is_string($clean) || $clean === $value || xtc_remove_active_content_charset($clean) != 'UTF-8') {
       return $clean;
     }
-    $references = preg_replace_callback('/[\xF0-\xF4][\x80-\xBF]{3}/', function ($match) use ($value) {
-      if (strpos($value, $match[0]) !== false) {
-        // sent as the character itself
-        return $match[0];
+    $sent = array();
+    $references = preg_replace_callback('/[\xC2-\xDF][\x80-\xBF]|[\xE0-\xEF][\x80-\xBF]{2}|[\xF0-\xF4][\x80-\xBF]{3}/', function ($match) use ($value, &$sent) {
+      $char = $match[0];
+      if (!isset($sent[$char])) {
+        $sent[$char] = (strpos($value, $char) !== false);
       }
-      return '&#'.(((ord($match[0][0]) & 0x07) << 18) | ((ord($match[0][1]) & 0x3F) << 12) | ((ord($match[0][2]) & 0x3F) << 6) | (ord($match[0][3]) & 0x3F)).';';
+      if ($sent[$char]) {
+        return $char;
+      }
+      $code = ord($char[0]) & (0xFF >> (strlen($char) + 1));
+      for ($i = 1, $n = strlen($char); $i < $n; $i++) {
+        $code = ($code << 6) | (ord($char[$i]) & 0x3F);
+      }
+      return '&#'.$code.';';
     }, $clean);
 
     return ((is_string($references)) ? $references : $clean);
