@@ -171,38 +171,43 @@
       }
 
       $executed = null;
-      $read_failed = false;
+      $written = false;
       // A version row that exists already is not written again (UNIQUE idx_version, no duplicate on a replay).
       if (preg_match('/^INSERT\s+INTO\s+`?database_version`?\s*\(\s*`?version`?\s*,\s*`?date_added`?\s*\)\s*VALUES\s*\(\s*\'([^\'`\\\\]+)\'\s*,\s*NOW\(\)\s*\)\s*;?$/iD', $sql, $version_row)) {
         $exists_query = xtc_db_query("SELECT 1 FROM ".TABLE_DATABASE_VERSION." WHERE version = '".xtc_db_input($version_row[1])."' LIMIT 1");
         if ($exists_query === false) {
           $executed = false;
-          $read_failed = true;
         } elseif (xtc_db_num_rows($exists_query) > 0) {
           installer_log('NOT EXECUTED SQL: '.$sql);
           $executed = true;
         }
       }
       if ($executed === null) {
-        $executed = execute_sql($sql, $read_failed);
+        $executed = execute_sql($sql, $written);
       }
       if ($executed === false) {
         $log_filename = installer_log('FAILED SQL ('.$entry['source'].'): '.$sql);
-        if ($read_failed) {
+        if (!$written) {
           // a check query failed before anything was written: keep the position for a retry
           return array('error' => sprintf(ERROR_SQL_UPDATE_FAILED, $log_filename), 'retry' => true);
         }
       }
-      $updated_version = installer_sql_database_version();
-      if (!is_array($updated_version) || ($executed === false && $updated_version !== $version)) {
-        // A statement may already have changed the database. Do not retry at an uncertain position.
-        installer_discard_sql_plan(true);
-        return array('error' => ERROR_SQL_UPDATE_DATABASE_UNKNOWN);
+      // Only a written statement that names the version table can change the version.
+      $updated_version = $version;
+      if ($written && stripos($sql, 'database_version') !== false) {
+        $updated_version = installer_sql_database_version();
+        if (!is_array($updated_version) || ($executed === false && $updated_version !== $version)) {
+          // The statement may already have changed the version. Do not retry at an uncertain position.
+          installer_discard_sql_plan(true);
+          return array('error' => ERROR_SQL_UPDATE_DATABASE_UNKNOWN);
+        }
       }
-      // Files from 3.3.0 on stop at a failed statement. Older files expect some statements to fail.
+      // Files from 3.3.0 on stop at a failed statement. Older files expect some statements to fail,
+      // but not the one that writes the version: without it a finished plan would start again.
       if ($executed === false
-          && preg_match('/^update_([0-9]+(?:\.[0-9]+)+)_to_/', $entry['source'], $source_version)
-          && version_compare($source_version[1], '3.3.0', '>=')) {
+          && (preg_match('/^\s*(?:(?:INSERT|REPLACE)\s+INTO|UPDATE)\s+`?database_version`?[\s(]/i', $sql)
+              || (preg_match('/^update_([0-9]+(?:\.[0-9]+)+)_to_/', $entry['source'], $source_version)
+                  && version_compare($source_version[1], '3.3.0', '>=')))) {
         return array('error' => sprintf(ERROR_SQL_UPDATE_FAILED, $log_filename), 'retry' => true);
       }
 
@@ -212,6 +217,12 @@
         installer_discard_sql_plan();
         unset($sql_update['sql_key'], $sql_update['sql_data']);
         $_SESSION['visited']['sql_update'] = 'sql_update';
+        // A finished plan that leaves an update open stops here; the next page would build the same plan again.
+        if (installer_sql_update_needed(preg_replace('/[^0-9\.]/', '', $updated_version[1] ?? '')) === true) {
+          $_SESSION['installer_sql_update'] = $sql_update;
+          $log_filename = installer_log('SQL UPDATE ENDED BELOW THE SHOP VERSION: '.($updated_version[1] ?? ''));
+          return array('error' => sprintf(ERROR_SQL_UPDATE_INCOMPLETE, $log_filename));
+        }
       }
       $_SESSION['installer_sql_update'] = $sql_update;
     }

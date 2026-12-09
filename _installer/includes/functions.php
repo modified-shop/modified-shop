@@ -328,11 +328,11 @@
   }
   
   
-  function execute_sql($sql, &$read_failed = null) {
+  function execute_sql($sql, &$written = null) {
     static $database_tables;
 
-    // true when a check query failed before anything was written
-    $read_failed = false;
+    // true once a write query is sent; a failed check query before it writes nothing
+    $written = false;
 
     if ($sql === '') {
       return true;
@@ -341,12 +341,12 @@
     if (!isset($database_tables)) {
       $tables_query = xtc_db_query("SHOW TABLES");
       if ($tables_query === false) {
-        $read_failed = true;
         return false;
       }
       $database_tables = array();
       while ($tables = xtc_db_fetch_array($tables_query)) {
-        $database_tables[] = $tables['Tables_in_'.DB_DATABASE];
+        // the column name carries the database name, whose case the server may change
+        $database_tables[] = reset($tables);
       }
     }
     
@@ -357,11 +357,11 @@
       if (in_array($table, $database_tables)) {
         $check_query = xtc_db_query("SHOW KEYS FROM `".$table."` WHERE Key_name = 'PRIMARY'");
         if ($check_query === false) {
-          $read_failed = true;
           return false;
         }
         if (xtc_db_num_rows($check_query) > 0) {
           $add_sql = "ALTER TABLE `".$table."` DROP PRIMARY KEY";
+          $written = true;
           if (xtc_db_query($add_sql) === false) {
             return false;
           }
@@ -375,13 +375,13 @@
       if (in_array($table, $database_tables)) {
         $check_query = xtc_db_query("SHOW KEYS FROM `".$table."` WHERE Key_name = '".$key."'");
         if ($check_query === false) {
-          $read_failed = true;
           return false;
         }
         if (xtc_db_num_rows($check_query) > 0) {
           $check = xtc_db_fetch_array($check_query);
           if (strtolower($check['Key_name']) == strtolower($key)) {
             $add_sql = "ALTER TABLE `".$table."` DROP INDEX `".$check['Key_name']."`";
+            $written = true;
             if (xtc_db_query($add_sql) === false) {
               return false;
             }
@@ -398,13 +398,13 @@
         
           $check_query = xtc_db_query("SHOW KEYS FROM `".$table."` WHERE Key_name = '".$key."'");
           if ($check_query === false) {
-            $read_failed = true;
             return false;
           }
           if (xtc_db_num_rows($check_query) > 0) {
             $check = xtc_db_fetch_array($check_query);
             if (strtolower($check['Key_name']) == strtolower($key)) {
               $add_sql = "ALTER TABLE `".$table."` DROP INDEX `".$check['Key_name']."`";
+              $written = true;
               if (xtc_db_query($add_sql) === false) {
                 return false;
               }
@@ -417,7 +417,6 @@
         
           $check_query = xtc_db_query("SHOW COLUMNS FROM `".$table."` LIKE '".$column."'");
           if ($check_query === false) {
-            $read_failed = true;
             return false;
           }
           if (xtc_db_num_rows($check_query) > 0) {
@@ -433,7 +432,6 @@
 
         $check_query = xtc_db_query("SHOW COLUMNS FROM `".$table."` LIKE '".$column."'");
         if ($check_query === false) {
-          $read_failed = true;
           return false;
         }
         if (xtc_db_num_rows($check_query) < 1) {
@@ -449,11 +447,11 @@
         
           $check_query = xtc_db_query("SHOW COLUMNS FROM `".$table."` LIKE '".$column."'");
           if ($check_query === false) {
-            $read_failed = true;
             return false;
           }
           if (xtc_db_num_rows($check_query) > 0) {
             $add_sql = "ALTER TABLE `".$table."` DROP `".$column."`";
+            $written = true;
             if (xtc_db_query($add_sql) === false) {
               return false;
             }
@@ -465,6 +463,7 @@
     }
 
     if ($execute === true) {
+      $written = true;
       if (xtc_db_query($sql) === false) {
         return false;
       }
