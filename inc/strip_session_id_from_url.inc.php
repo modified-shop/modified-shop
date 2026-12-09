@@ -16,10 +16,8 @@
       return $url;
     }
 
-    $separators = (string)ini_get('arg_separator.input');
-    if ($separators == '') {
-      $separators = '&';
-    }
+    // the shop links with &, PHP also splits at every character of arg_separator.input, e.g. ;
+    $separators = '&'.str_replace('&', '', (string)ini_get('arg_separator.input'));
     $parts = preg_split('/(['.preg_quote($separators, '/').'])/', substr($url, $pos + 1), -1, PREG_SPLIT_DELIM_CAPTURE);
 
     // ajax.php?speed loads no session functions, the names come from the configuration.

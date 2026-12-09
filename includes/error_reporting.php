@@ -229,20 +229,14 @@ function mod_error_level($type)
  * clean url params
  */
 function mod_error_url() {
-  $uri = $_SERVER['REQUEST_URI'];
+  // the session ids, also MODsid of another shop on the parent domain, and the access value of reset, confirmation and download links;
+  // the helper splits at & as well, the separator of the shop's links
+  require_once(DIR_FS_CATALOG.'inc/strip_session_id_from_url.inc.php');
+  $uri = strip_session_id_from_url($_SERVER['REQUEST_URI'], array('sec', 'key'));
   if (strpos($uri, '?') !== false) {
     // the whole query is rebuilt and so encoded, a second ? must not keep raw input in the log
     $params = explode('?', $uri, 2);
     parse_str($params[1], $params_array);
-    
-    require_once(DIR_FS_CATALOG.'inc/get_session_name.inc.php');
-    // also MODsid, the cookie of another shop on the parent domain carries a session id under that name
-    foreach (get_session_names() as $session_name) {
-      if (isset($params_array[$session_name])) unset($params_array[$session_name]);
-    }
-    if (isset($params_array['sec'])) unset($params_array['sec']);
-    // the access value of reset, confirmation and download links
-    if (isset($params_array['key'])) unset($params_array['key']);
     
     $params[1] = http_build_query($params_array, '', '&');
     $uri = implode('?', $params);
