@@ -1335,6 +1335,7 @@ class PayPalPayment extends PayPalPaymentBase {
       $transaction = $transactions[0];
       $relatedResources = $transaction->getRelatedResources();
       
+      $resource = null;
       for ($i=0, $n=count($relatedResources); $i<$n; $i++) {
         $relatedResource = $relatedResources[$i];
         if ($relatedResource->__isset('sale')) {
@@ -1351,11 +1352,23 @@ class PayPalPayment extends PayPalPaymentBase {
         }
       }
       
-      // an authorization PayPal has captured in full is not captured again by the checkout, the order keeps the capture the payment lists
-      if (is_object($resource) && !defined('RUN_MODE_ADMIN') && $resource->getState() === 'captured') {
-        $listed = $this->get_orders_status($payment);
-        if (is_array($listed) && $listed['transaction_id'] !== $resource->getId()) {
-          $capture_id = $listed['transaction_id'];
+      // a resource that names another payment as its parent is not captured for this payment
+      if (is_object($resource) && $resource->getParentPayment() !== null && $resource->getParentPayment() !== $payment->getId()) {
+        $resource = null;
+      }
+
+      // an authorization PayPal has captured in full or in part is not captured again by the checkout, the order keeps the last capture the payment lists
+      if (is_object($resource) && !defined('RUN_MODE_ADMIN') && in_array($resource->getState(), array('captured', 'partially_captured'), true)) {
+        foreach ($relatedResources as $relatedResource) {
+          if (is_object($relatedResource) && $relatedResource->__isset('capture')) {
+            $listed = $relatedResource->getCapture();
+            if ($this->is_transaction_id($listed->getId())
+                && ($listed->getParentPayment() === null || $listed->getParentPayment() === $payment->getId())
+                )
+            {
+              $capture_id = $listed->getId();
+            }
+          }
         }
       } elseif (is_object($resource)) {
         $this->amount = $resource->getAmount();
