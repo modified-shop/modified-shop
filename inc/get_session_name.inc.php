@@ -15,11 +15,16 @@
     // xtc_session_name() takes letters only, the end "sid" keeps the name apart from other URL parameters
     if (defined('SHOP_SESSION_NAME')
         && is_string(SHOP_SESSION_NAME)
-        && preg_match('/\A[a-zA-Z]+sid\z/i', SHOP_SESSION_NAME)
+        && preg_match('/\A[a-zA-Z]{1,29}sid\z/i', SHOP_SESSION_NAME)
         )
     {
       return SHOP_SESSION_NAME;
     }
 
     return 'MODsid';
+  }
+
+  // MODsid is removed from addresses as well, an old link or the shop on the parent domain brings it along
+  function get_session_names() {
+    return array_values(array_unique(array(get_session_name(), 'MODsid')));
   }

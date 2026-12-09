@@ -53,7 +53,7 @@
 
   // session handling
   defined('STORE_SESSIONS') OR define('STORE_SESSIONS', 'mysql'); // set to 'files' for default php handler or set to custom handler like 'mysql'
-  defined('SHOP_SESSION_NAME') OR define('SHOP_SESSION_NAME', 'MODsid'); // name of the session cookie, letters ending in sid - a shop below the domain of another shop needs a name of its own that appears nowhere else in its addresses, e.g. MODstagingsid
+  defined('SHOP_SESSION_NAME') OR define('SHOP_SESSION_NAME', 'MODsid'); // name of the session cookie, 4 to 32 letters ending in sid - a shop below the domain of another shop needs a name of its own that appears nowhere else in its addresses, e.g. MODstagingsid
 
   // timezone
   defined('DEFAULT_TIMEZONE') OR define('DEFAULT_TIMEZONE', 'Europe/Berlin');

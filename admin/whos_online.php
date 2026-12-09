@@ -22,6 +22,7 @@
   require (DIR_FS_CATALOG.DIR_WS_CLASSES.'main.php');
   require (DIR_FS_CATALOG.DIR_WS_CLASSES.'xtcPrice.php');
   require_once (DIR_FS_INC.'xtc_expire_whos_online.inc.php');
+  require_once (DIR_FS_INC.'get_session_name.inc.php');
   
   $page = (isset($_GET['page']) ? (int)$_GET['page'] : 1);
 
@@ -174,7 +175,7 @@
                 }
 
                 // last_page_url
-                if (preg_match('/^(.*)' . xtc_session_name() . '=[a-z,0-9]+[&]*(.*)/i', $whos_online['last_page_url'], $array)) {
+                if (preg_match('/^(.*)(?:' . implode('|', get_session_names()) . ')=[a-z,0-9]+[&]*(.*)/i', $whos_online['last_page_url'], $array)) {
                   $last_page_url = $array[1] . $array[2];
                 } else {
                   $last_page_url = $whos_online['last_page_url'];
