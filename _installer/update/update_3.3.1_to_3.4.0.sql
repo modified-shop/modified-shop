@@ -107,7 +107,7 @@ JOIN `languages` AS l ON l.`directory` = o.`language`
 SET o.`languages_id` = l.`languages_id`
 WHERE o.`languages_id` = 0;
 
-#GTB - 2026-08-24 - add withdrawal form content page for every language that has none yet, in the content group of an existing one, so a second run completes a partial insert
+#GTB - 2026-08-24 - add withdrawal form content page in the content group of an existing one for every language without one and without a row in that group, so a second run completes a partial insert
 INSERT INTO `content_manager`
   (`categories_id`, `parent_id`, `group_ids`, `languages_id`, `content_title`, `content_heading`, `content_text`, `sort_order`, `file_flag`, `content_file`, `content_status`, `content_group`, `content_delete`, `content_meta_title`, `content_meta_description`, `content_meta_keywords`, `content_meta_robots`, `content_active`, `content_group_index`, `date_added`, `last_modified`)
 SELECT
@@ -132,11 +132,11 @@ SELECT
 FROM `languages` AS l
 CROSS JOIN (SELECT COALESCE(MIN(IF(`content_file` = 'withdraw.php', `content_group`, NULL)), MAX(`content_group`) + 1, 1) AS `content_group`
               FROM `content_manager`) AS g
-LEFT JOIN (SELECT DISTINCT `languages_id`
-             FROM `content_manager`
-            WHERE `content_file` = 'withdraw.php') AS w
-       ON w.`languages_id` = l.`languages_id`
-WHERE w.`languages_id` IS NULL;
+LEFT JOIN (SELECT DISTINCT `languages_id`, `content_group`, `content_file` = 'withdraw.php' AS `withdraw`
+             FROM `content_manager`) AS c
+       ON c.`languages_id` = l.`languages_id`
+      AND (c.`withdraw` = 1 OR c.`content_group` = g.`content_group`)
+WHERE c.`languages_id` IS NULL;
 
 #GTB - 2026-08-27 - added orders_source to track where an order came from (shop, admin, api, third party)
 ALTER TABLE `orders` ADD `orders_source` VARCHAR(32) NOT NULL DEFAULT '' AFTER `content_type`;
