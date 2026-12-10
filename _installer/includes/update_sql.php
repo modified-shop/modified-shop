@@ -186,6 +186,12 @@
         $sql = encode_utf8($sql, $sql_update['sql_charset'], true);
       }
 
+      // This file writes its version row first. The marker row keeps it unfinished for a new session until its last statement ran.
+      $marked_file = ($entry['source'] === 'update_3.3.0_to_3.3.1.sql');
+      if ($marked_file && !installer_sql_update_marker(true)) {
+        return array('error' => sprintf(ERROR_SQL_UPDATE_FAILED, installer_log('FAILED SQL: MARKER FOR '.$entry['source'])), 'retry' => true);
+      }
+
       $executed = null;
       $written = false;
       // A version row that exists already is not written again (UNIQUE idx_version, no duplicate on a replay).
@@ -225,6 +231,12 @@
               || (preg_match('/^update_([0-9]+(?:\.[0-9]+)+)_to_/', $entry['source'], $source_version)
                   && version_compare($source_version[1], '3.3.0', '>=')))) {
         return array('error' => sprintf(ERROR_SQL_UPDATE_FAILED, $log_filename), 'retry' => true);
+      }
+
+      // After the last statement of the file the marker goes; if that fails, the retry runs this repeatable statement again.
+      $next = $queue[$sql_update['start'] + 1] ?? null;
+      if ($marked_file && ($next['source'] ?? '') !== $entry['source'] && !installer_sql_update_marker(false)) {
+        return array('error' => sprintf(ERROR_SQL_UPDATE_FAILED, installer_log('FAILED SQL: MARKER FOR '.$entry['source'])), 'retry' => true);
       }
 
       $sql_update['sql_database_version'] = $updated_version;

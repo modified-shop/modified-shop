@@ -712,9 +712,24 @@
   }
 
 
+  // While the runner works on update_3.3.0_to_3.3.1.sql this row marks the file unfinished in the database.
+  // It survives the installer session and comes back with a restored backup of the same state.
+  function installer_sql_update_marker($set) {
+    if ($set) {
+      $marker_query = xtc_db_query("INSERT INTO ".TABLE_CONFIGURATION." (configuration_key, configuration_value, configuration_group_id, sort_order, date_added)
+                                    SELECT 'INSTALLER_SQL_UPDATE_PENDING', 'update_3.3.0_to_3.3.1.sql', 6, 0, NOW() FROM DUAL
+                                     WHERE NOT EXISTS (SELECT 1 FROM ".TABLE_CONFIGURATION." WHERE configuration_key = 'INSTALLER_SQL_UPDATE_PENDING')");
+    } else {
+      $marker_query = xtc_db_query("DELETE FROM ".TABLE_CONFIGURATION." WHERE configuration_key = 'INSTALLER_SQL_UPDATE_PENDING'");
+    }
+    return ($marker_query !== false);
+  }
+
+
   // The version row is the first statement of update_3.3.0_to_3.3.1.sql. A stopped run leaves the
   // database on 3.3.1 without the changes of that file, so these checks follow its changes.
   // Each check is one that a complete run of the file meets, else the file would be offered again and again.
+  // A statement without a visible effect (DELETE FROM whos_online) is covered by the marker row of the runner.
   // true: complete, false: changes missing, null: the database could not be read
   function installer_update_3_3_1_complete() {
     // one answer per request, so all callers act on the same state
@@ -726,6 +741,9 @@
 
     // expected count => query; CREATE TABLE IF NOT EXISTS only ensures the table
     $checks = array(
+      array(0, "SELECT COUNT(*) AS n
+                  FROM ".TABLE_CONFIGURATION."
+                 WHERE configuration_key = 'INSTALLER_SQL_UPDATE_PENDING'"),
       array(1, "SELECT COUNT(*) AS n
                   FROM information_schema.TABLES
                  WHERE TABLE_SCHEMA = DATABASE()
