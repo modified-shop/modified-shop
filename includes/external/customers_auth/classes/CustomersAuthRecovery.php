@@ -524,8 +524,9 @@
         }
 
         // everything new is written before anything old goes, so a failed step leaves the old or the new ways in use
-        // 1. an account without passkeys takes the new handle first: its first passkey signs in as soon as it is stored
-        if (count($use_passkeys) > 0 && CustomersAuthPasskey::count_all($customers_id) < 1
+        // 1. an account without a passkey of this domain takes the new handle first: its first passkey here signs in as
+        // soon as it is stored; passkeys of other domains go in step 8 anyway
+        if (count($use_passkeys) > 0 && CustomersAuthPasskey::count($customers_id) < 1
             && ($state['user_handle'] === '' || CustomersAuthAccount::update($customers_id, array('user_handle' => $state['user_handle'])) !== true)
             )
         {
@@ -543,17 +544,12 @@
           $keep[] = (int)$passkey_id;
         }
 
-        // 3. new TOTP; an old one without a successor goes in step 7
-        if ($use_totp && CustomersAuthTotp::write_pending($customers_id, $state['totp_pending']) !== true) {
-          return self::fail('totp');
-        }
-
-        // 4. codes of the session replace the old ones
+        // 3. codes of the session replace the old ones
         if (!self::replace_codes($customers_id, $state['code_hashes'], 1)) {
           return self::fail('codes');
         }
 
-        // 5. password: it stays when it was part of the proof, otherwise the new one or an unknown hash replaces it
+        // 4. password: it stays when it was part of the proof, otherwise the new one or an unknown hash replaces it
         if ($new_password !== '') {
           xtc_db_query("UPDATE ".TABLE_CUSTOMERS."
                            SET customers_password = '".xtc_db_input($new_password)."'
@@ -571,6 +567,12 @@
           if ($query_info['success'] !== true || CustomersAuthAccount::update($customers_id, array('password_removed' => 1)) !== true) {
             return self::fail('password');
           }
+        }
+
+        // 5. the new TOTP replaces the old one only now, so the old app signs in until the codes and the password are in;
+        // an old one without a successor goes in step 7
+        if ($use_totp && CustomersAuthTotp::write_pending($customers_id, $state['totp_pending']) !== true) {
+          return self::fail('totp');
         }
 
         // 6. the handle of the new passkeys becomes the handle of the account: until here the old passkeys sign in,

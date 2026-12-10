@@ -100,12 +100,12 @@
     }
 
 
-    // a passkey this address can use and the method on for the block of the account
+    // a passkey of this address that signs in now: the method on for the block of the account, SSL, domain and key
     private static function has_local_passkey($customer, $account) {
       if (!is_array($customer) || !is_array($account) || !isset($account['customers_id'])) {
         return false;
       }
-      return (self::method_enabled('passkey', self::is_admin($customer)) && CustomersAuthPasskey::count($account['customers_id']) > 0);
+      return (CustomersAuthPasskey::available(self::is_admin($customer)) && CustomersAuthPasskey::count($account['customers_id']) > 0);
     }
 
 
@@ -144,10 +144,8 @@
         return true;
       }
 
-      if (!empty($account['password_removed'])) {
-        return false;
-      }
-      // with a passkey of another domain left the level stays strong, the password alone would not sign in here
+      // with a passkey of another domain left the level stays strong, the password alone would not sign in here;
+      // without a password the e-mail login with the app may be the way that is left
       if (!self::keeps_ways($customer, $account, array('passkeys' => 0, 'passkeys_other' => $other))) {
         return false;
       }
@@ -175,12 +173,13 @@
                 ? (int)$change['passkeys_other']
                 : max(0, CustomersAuthPasskey::count_all($customer['customers_id']) - CustomersAuthPasskey::count($customer['customers_id']))
                 );
-      $passkey = ($local > 0 && $passkey_method);
+      // a passkey signs in and confirms only while the shop can use it (SSL, domain, key); its level follows the switch
+      $passkey = ($local > 0 && CustomersAuthPasskey::available($admin));
       $totp = (array_key_exists('totp', $change) ? (bool)$change['totp'] : CustomersAuthAccount::has_totp($account));
       $email = (array_key_exists('email', $change) ? (bool)$change['email'] : self::email_login($customer, $account));
 
       // the level as required_level() sees it; without a passkey of this address the app is the only second factor
-      $strong = ($totp || $passkey || ($other > 0 && $passkey_method));
+      $strong = ($totp || ($local + $other > 0 && $passkey_method));
       $login = ($passkey || (($password || $email) && (!$strong || $totp)));
       $confirm = ($passkey || ($password && (!$strong || $totp)) || ($password_method && $email && $totp));
       return ($login && (!$strong || $confirm));

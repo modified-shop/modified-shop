@@ -389,6 +389,11 @@
         if (function_exists('xtc_get_ip_address') && CustomersAuthLimit::ip_blocked()) {
           return self::fail('blocked');
         }
+        // what the shop cannot do now (SSL, domain, key) is no wrong answer and does not count for the IP: it comes
+        // before every check that counts
+        if (!self::usable()) {
+          return self::fail('unavailable');
+        }
         if ($challenge === false || ($mode == 'confirm' && $customers_id < 1)) {
           return self::failed('challenge');
         }
@@ -447,7 +452,7 @@
           return self::failed('account');
         }
         $admin = CustomersAuthPolicy::is_admin($customer);
-        // what the shop cannot do now (SSL, domain, key, switch) is no wrong answer and does not count for the IP
+        // the switch of the method for the block of the account does not count for the IP either
         if (!self::available($admin)) {
           return self::fail('unavailable');
         }
@@ -741,7 +746,15 @@
         return $server;
       }
 
-      $host = strtolower(trim($parts['host'], '.'));
+      $host = trim($parts['host'], '.');
+      // the browser sends a domain with umlauts in its ASCII form (punycode); without intl it cannot be compared
+      if (preg_match('/[^\x00-\x7F]/', $host) === 1) {
+        $host = (function_exists('idn_to_ascii') ? idn_to_ascii($host, IDNA_DEFAULT, INTL_IDNA_VARIANT_UTS46) : false);
+        if (!is_string($host)) {
+          return $server;
+        }
+      }
+      $host = strtolower($host);
       // an rpId must be a domain, not an IP address
       if ($host === '' || $host[0] === '[' || filter_var($host, FILTER_VALIDATE_IP) !== false) {
         return $server;
