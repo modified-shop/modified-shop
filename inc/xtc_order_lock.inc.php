@@ -43,9 +43,11 @@
 
   // the lock of an order, the same for the checkout, callbacks and webhooks: true when this request holds it, false
   // when another request still holds it after $timeout seconds, null without a lock connection; a request holds one
-  // order lock at a time, because old servers keep one named lock per connection and would drop the first one
+  // order lock at a time, because old servers keep one named lock per connection and would drop the first one. A module
+  // may lock the order the checkout of the same request holds: the calls are counted, the outermost unlock lets go
   function xtc_order_lock($orders_id, $timeout = 0, $release = false) {
     static $locked_id = 0;
+    static $depth = 0;
 
     $orders_id = (int)$orders_id;
 
@@ -53,6 +55,11 @@
       if ($orders_id < 1 || $orders_id != $locked_id) {
         return false;
       }
+      if ($depth > 1) {
+        $depth--;
+        return true;
+      }
+      $depth = 0;
       // without an answer the lock may be held or gone: the request locks no order any more, also not this one (-1);
       // the state is set before the query, a query hook may end it with an exception after the server let go
       $locked_id = -1;
@@ -69,7 +76,11 @@
       return false;
     }
     if ($locked_id != 0) {
-      return ($locked_id == $orders_id);
+      if ($locked_id != $orders_id) {
+        return false;
+      }
+      $depth++;
+      return true;
     }
     if (xtc_order_lock_link() !== true) {
       return null;
@@ -82,6 +93,7 @@
     $lock = (($lock_query !== false) ? xtc_db_fetch_array($lock_query) : false);
     if (is_array($lock) && isset($lock['order_lock']) && $lock['order_lock'] == '1') {
       $locked_id = $orders_id;
+      $depth = 1;
       return true;
     }
     if (is_array($lock)) {
