@@ -248,6 +248,8 @@ class micropayment_helper
 
     static function unlockOrder($orderId = 0)
     {
+        require_once(DIR_FS_INC.'xtc_order_lock.inc.php');
+
         xtc_order_unlock($orderId);
     }
 
