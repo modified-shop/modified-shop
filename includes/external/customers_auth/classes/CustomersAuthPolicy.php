@@ -188,8 +188,8 @@
     }
 
 
-    // an e-mail login that works: mails on, an address, the switches of the shop and of the account, $except left out;
-    // a support recovery in progress does not count, it ends with the state of the account
+    // an e-mail login that works: mails on, an address, the switches of the shop and of the account, $except left out,
+    // and a sign-in mail the shop can build; a support recovery in progress does not count, it ends with the state of the account
     public static function email_login($customer, $account, $except = '') {
       if (!defined('SEND_EMAILS') || SEND_EMAILS != 'true' || !isset($customer['customers_email_address']) || trim((string)$customer['customers_email_address']) === '') {
         return false;
@@ -197,7 +197,7 @@
       $admin = self::is_admin($customer);
       foreach (array('email_link', 'email_code') as $method) {
         if ($method != $except && self::method_enabled($method, $admin) && empty($account[$method.'_off'])) {
-          return true;
+          return CustomersAuthEmailLogin::mail_ready();
         }
       }
       return false;

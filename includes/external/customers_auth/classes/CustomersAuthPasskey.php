@@ -769,7 +769,11 @@
         return $server;
       }
 
-      $host = trim($parts['host'], '.');
+      // the browser keeps a dot at the end in host and origin; the shop compares the domain as configured, so it has none
+      $host = $parts['host'];
+      if ($host === '' || $host[0] === '.' || substr($host, -1) === '.') {
+        return $server;
+      }
       // the browser sends a domain with umlauts in its ASCII form (punycode), nontransitional like the URL standard
       // (ß stays ß, older ICU versions make ss of it by default); without intl it cannot be compared
       if (preg_match('/[^\x00-\x7F]/', $host) === 1) {

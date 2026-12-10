@@ -84,7 +84,7 @@
         $icons = array();
         if (defined('CURRENT_TEMPLATE') && self::valid_template(CURRENT_TEMPLATE)) {
           $file = DIR_FS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/module/customers_auth/button_icons.php';
-          $list = (is_file($file) ? include($file) : array());
+          $list = ((is_file($file) && is_readable($file)) ? include($file) : array());
           $icons = (is_array($list) ? $list : array());
         }
       }
@@ -126,9 +126,10 @@
     }
 
 
+    // a file PHP cannot read is no template: Smarty 2 would render it empty without an error
     private static function first_file($files) {
       foreach ($files as $file) {
-        if (is_file($file)) {
+        if (is_file($file) && is_readable($file)) {
           return $file;
         }
       }

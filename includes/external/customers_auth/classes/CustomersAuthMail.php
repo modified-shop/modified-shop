@@ -22,7 +22,7 @@
       if (!isset($texts[$language])) {
         $texts[$language] = array();
         $file = DIR_FS_CATALOG.'lang/'.$language.'/extra/customers_auth_mail.php';
-        $content = (is_file($file) ? file_get_contents($file) : false);
+        $content = ((is_file($file) && is_readable($file)) ? file_get_contents($file) : false);
         if (is_string($content)) {
           // define(<name>, <value>) of string literals in either quotes, a value may be joined with '.'
           $tokens = self::tokens($content);
@@ -139,6 +139,10 @@
         $html_mail = $smarty->fetch($html_file);
         $txt_mail = $smarty->fetch($txt_file);
       } catch (Throwable $e) {
+        return false;
+      }
+      // Smarty 2 returns an empty text for a template it could not read; with the signature of the shop the mailer would still send
+      if (!is_string($html_mail) || trim($html_mail) === '' || !is_string($txt_mail) || trim($txt_mail) === '') {
         return false;
       }
 

@@ -300,9 +300,11 @@
 
 
     private static function openssl_available() {
+      // a host can switch off single functions of a loaded extension; the check itself calls only what it found
       return (function_exists('openssl_encrypt')
               && function_exists('openssl_decrypt')
               && function_exists('random_bytes')
+              && function_exists('openssl_get_cipher_methods')
               && in_array(self::CIPHER, openssl_get_cipher_methods(), true)
               );
     }

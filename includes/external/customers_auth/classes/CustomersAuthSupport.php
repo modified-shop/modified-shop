@@ -85,7 +85,8 @@
           return self::fail('method');
         }
         // without the texts and templates of the mail the account would be locked and nobody gets the link
-        if (!self::mail_ready($customer)) {
+        $language = self::mail_ready($customer);
+        if ($language === false) {
           return self::fail('mail_texts');
         }
 
@@ -108,7 +109,7 @@
         if ($token === false) {
           return self::fail('store');
         }
-        return self::mail_link($customers_id, $customer, $token, $expires);
+        return self::mail_link($customers_id, $customer, $token, $expires, $language);
       } catch (Throwable $e) {
         return self::fail('exception');
       } finally {
@@ -146,7 +147,8 @@
         if (!self::recoverable($customer, $account)) {
           return self::fail('method');
         }
-        if (!self::mail_ready($customer)) {
+        $language = self::mail_ready($customer);
+        if ($language === false) {
           return self::fail('mail_texts');
         }
 
@@ -173,7 +175,7 @@
         if ($token === false) {
           return self::fail('store');
         }
-        return self::mail_link($customers_id, $customer, $token, $expires);
+        return self::mail_link($customers_id, $customer, $token, $expires, $language);
       } catch (Throwable $e) {
         return self::fail('exception');
       } finally {
@@ -602,20 +604,22 @@
 
 
     // what the mail needs and the shop can tell before anything changes: the texts and the templates in the language
-    // of the customer
+    // of the customer; that language or false. The mail takes it, a second read after the lock could fail
     private static function mail_ready($customer) {
       $language = self::mail_language($customer['customers_id']);
       $texts = CustomersAuthMail::texts($language);
-      return (isset($texts['CUSTOMERS_AUTH_MAIL_SUBJECT_SUPPORT_LINK'], $texts['CUSTOMERS_AUTH_MAIL_TEXT_SUPPORT_LINK'])
-              && CustomersAuthTemplate::mail('customers_auth_support_link', $language, 'html') !== ''
-              && CustomersAuthTemplate::mail('customers_auth_support_link', $language, 'txt') !== ''
+      return ((isset($texts['CUSTOMERS_AUTH_MAIL_SUBJECT_SUPPORT_LINK'], $texts['CUSTOMERS_AUTH_MAIL_TEXT_SUPPORT_LINK'])
+               && CustomersAuthTemplate::mail('customers_auth_support_link', $language, 'html') !== ''
+               && CustomersAuthTemplate::mail('customers_auth_support_link', $language, 'txt') !== ''
+               )
+              ? $language
+              : false
               );
     }
 
 
-    // the mail to the address of the account; the link has no session id because the admin builds it
-    private static function send_mail($customer, $token, $expires) {
-      $language = self::mail_language($customer['customers_id']);
+    // the mail to the address of the account in the language mail_ready() chose; the link has no session id because the admin builds it
+    private static function send_mail($customer, $token, $expires, $language) {
       // the texts of the language of this customer, not the constants of the first mail of the request
       $texts = CustomersAuthMail::texts($language);
       if (!isset($texts['CUSTOMERS_AUTH_MAIL_SUBJECT_SUPPORT_LINK'], $texts['CUSTOMERS_AUTH_MAIL_TEXT_SUPPORT_LINK'])) {
@@ -666,7 +670,7 @@
                                    ORDER BY orders_id DESC
                                       LIMIT 1");
         $order = xtc_db_fetch_array($order_query);
-        // a failed read is no customer without orders: the caller drops the stored link
+        // a failed read is no customer without orders: the release or the new link stops before anything changes
         if ($order === false) {
           throw new RuntimeException('customers_auth: the last order of the account '.(int)$customers_id.' could not be read');
         }
@@ -703,9 +707,9 @@
 
 
     // the link is stored already: an exception while the mail is built counts as a mail that did not go out
-    private static function mail_link($customers_id, $customer, $token, $expires) {
+    private static function mail_link($customers_id, $customer, $token, $expires, $language) {
       try {
-        $sent = self::send_mail($customer, $token, $expires);
+        $sent = self::send_mail($customer, $token, $expires, $language);
       } catch (Throwable $e) {
         $sent = false;
       }

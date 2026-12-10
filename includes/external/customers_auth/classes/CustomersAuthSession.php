@@ -640,7 +640,8 @@
         return;
       }
       $file = DIR_FS_CATALOG.'lang/'.$language.'/extra/customers_auth_session.php';
-      if (is_file($file)) {
+      // require_once of a file PHP cannot read ends the request
+      if (is_file($file) && is_readable($file)) {
         require_once($file);
       }
     }
