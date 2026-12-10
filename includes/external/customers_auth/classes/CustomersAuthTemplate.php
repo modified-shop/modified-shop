@@ -126,11 +126,15 @@
     }
 
 
-    // a file PHP cannot read is no template: Smarty 2 would render it empty without an error
+    // a file PHP cannot read or without content is no template: Smarty 2 renders the first empty without an error,
+    // and an empty mail does not go out
     private static function first_file($files) {
       foreach ($files as $file) {
         if (is_file($file) && is_readable($file)) {
-          return $file;
+          $content = file_get_contents($file);
+          if (is_string($content) && trim($content) !== '') {
+            return $file;
+          }
         }
       }
       return '';

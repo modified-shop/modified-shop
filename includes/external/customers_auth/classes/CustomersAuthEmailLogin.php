@@ -749,6 +749,12 @@
     }
 
 
+    // a code needs the key of the module for its HMAC; without it a request sends the link alone
+    public static function code_ready() {
+      return (CustomersAuthCrypto::subkey('email_code') !== false);
+    }
+
+
     // $name is the mail template, $constant the part of the language constants
     private static function send_mail($name, $constant, $customer, $vars) {
       $language = self::mail_language();

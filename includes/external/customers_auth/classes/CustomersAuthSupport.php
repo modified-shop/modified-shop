@@ -607,6 +607,10 @@
     // of the customer; that language or false. The mail takes it, a second read after the lock could fail
     private static function mail_ready($customer) {
       $language = self::mail_language($customer['customers_id']);
+      // the language values of the mail are read here and kept, like the last order: no read after the lock
+      if (!CustomersAuthMail::language_ready($language)) {
+        throw new RuntimeException('customers_auth: the language '.$language.' of the support mail could not be read');
+      }
       $texts = CustomersAuthMail::texts($language);
       return ((isset($texts['CUSTOMERS_AUTH_MAIL_SUBJECT_SUPPORT_LINK'], $texts['CUSTOMERS_AUTH_MAIL_TEXT_SUPPORT_LINK'])
                && CustomersAuthTemplate::mail('customers_auth_support_link', $language, 'html') !== ''

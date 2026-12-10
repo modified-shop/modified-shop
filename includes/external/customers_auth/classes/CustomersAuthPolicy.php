@@ -100,12 +100,13 @@
     }
 
 
-    // a passkey of this address that signs in now: the method on for the block of the account, SSL, domain and key
+    // a passkey of this address that signs in now: the method on for the block of the account, SSL, domain and key,
+    // and a stored key the shop can check
     private static function has_local_passkey($customer, $account) {
       if (!is_array($customer) || !is_array($account) || !isset($account['customers_id'])) {
         return false;
       }
-      return (CustomersAuthPasskey::available(self::is_admin($customer)) && CustomersAuthPasskey::count($account['customers_id']) > 0);
+      return (CustomersAuthPasskey::available(self::is_admin($customer)) && CustomersAuthPasskey::count_usable($account['customers_id']) > 0);
     }
 
 
@@ -120,18 +121,15 @@
         return false;
       }
 
-      $local = CustomersAuthPasskey::count($customers_id);
-      $other = max(0, CustomersAuthPasskey::count_all($customers_id) - $local);
-      $listed = false;
-      foreach (CustomersAuthPasskey::listing($customers_id) as $passkey) {
-        if ((int)$passkey['passkey_id'] === (int)$passkey_id) {
-          $listed = true;
-        }
-      }
+      // only a passkey whose key the shop can check is a way here; the others count like passkeys of other domains
+      $usable = CustomersAuthPasskey::usable_ids($customers_id);
+      $local = count($usable);
+      $total = CustomersAuthPasskey::count_all($customers_id);
 
-      // a passkey of another domain is no way here; the last passkey of all may be the only way of the account there
-      if (!$listed) {
-        if ($local + $other > 1) {
+      // a passkey of another domain or with a key the shop cannot check is no way here; the last passkey of all may be
+      // the only way of the account there
+      if (!in_array((int)$passkey_id, $usable, true)) {
+        if ($total > 1) {
           return true;
         }
         // the last passkey of all: as below, a duty keeps it while the app is missing or cannot be read
@@ -139,14 +137,14 @@
                 && !(self::duty($customer) && !CustomersAuthTotp::readable($customers_id, $account)));
       }
 
-      // other passkeys of this address remain: no restriction
+      // other usable passkeys of this address remain: no restriction
       if ($local > 1) {
         return true;
       }
 
-      // with a passkey of another domain left the level stays strong, the password alone would not sign in here;
+      // with another passkey left the level stays strong, the password alone would not sign in here;
       // without a password the e-mail login with the app may be the way that is left
-      if (!self::keeps_ways($customer, $account, array('passkeys' => 0, 'passkeys_other' => $other))) {
+      if (!self::keeps_ways($customer, $account, array('passkeys' => 0, 'passkeys_other' => $total - 1))) {
         return false;
       }
       // the passkey itself makes the level strong; only a duty keeps the last way
@@ -156,8 +154,8 @@
 
     // the rule for every change of the ways: afterwards an account with a strong method has a way to sign in and a way
     // to confirm at this address, one without has a way to sign in. $change holds the state after the change: 'password'
-    // (usable), 'passkeys' (count at this address), 'passkeys_other' (count at other domains), 'totp', 'email' (an
-    // e-mail login usable). A passkey of another domain makes the level strong but neither signs in nor confirms here,
+    // (usable), 'passkeys' (count at this address with a key the shop can check), 'passkeys_other' (the other ones),
+    // 'totp', 'email' (an e-mail login usable). Such another passkey makes the level strong but neither signs in nor confirms here,
     // the password or the e-mail then need the app. The password and a passkey confirm; with the password method on
     // the e-mail login with the app counts as well, it is a strong login that may set a password
     public static function keeps_ways($customer, $account, $change = array()) {
@@ -168,10 +166,10 @@
       $password_method = self::method_enabled('password', $admin);
       $passkey_method = self::method_enabled('passkey', $admin);
       $password = (array_key_exists('password', $change) ? (bool)$change['password'] : (empty($account['password_removed']) && $password_method));
-      $local = (array_key_exists('passkeys', $change) ? (int)$change['passkeys'] : CustomersAuthPasskey::count($customer['customers_id']));
+      $local = (array_key_exists('passkeys', $change) ? (int)$change['passkeys'] : CustomersAuthPasskey::count_usable($customer['customers_id']));
       $other = (array_key_exists('passkeys_other', $change)
                 ? (int)$change['passkeys_other']
-                : max(0, CustomersAuthPasskey::count_all($customer['customers_id']) - CustomersAuthPasskey::count($customer['customers_id']))
+                : max(0, CustomersAuthPasskey::count_all($customer['customers_id']) - CustomersAuthPasskey::count_usable($customer['customers_id']))
                 );
       // a passkey signs in and confirms only while the shop can use it (SSL, domain, key); its level follows the switch
       $passkey = ($local > 0 && CustomersAuthPasskey::available($admin));
@@ -196,7 +194,10 @@
       }
       $admin = self::is_admin($customer);
       foreach (array('email_link', 'email_code') as $method) {
-        if ($method != $except && self::method_enabled($method, $admin) && empty($account[$method.'_off'])) {
+        // the code needs the key of the module for its HMAC, without it the request sends no code
+        if ($method != $except && self::method_enabled($method, $admin) && empty($account[$method.'_off'])
+            && ($method != 'email_code' || CustomersAuthEmailLogin::code_ready())
+            ) {
           return CustomersAuthEmailLogin::mail_ready();
         }
       }
@@ -229,7 +230,7 @@
       $ways['password'] = ($has_password && !$strong);
       // the code of an app whose secret cannot be read confirms nothing
       $ways['password_totp'] = ($has_password && CustomersAuthTotp::readable($customer['customers_id'], $account));
-      $ways['passkey'] = ($passkey_method && CustomersAuthPasskey::count($customer['customers_id']) > 0 && CustomersAuthPasskey::show_ui($admin));
+      $ways['passkey'] = ($passkey_method && CustomersAuthPasskey::count_usable($customer['customers_id']) > 0 && CustomersAuthPasskey::show_ui($admin));
       return $ways;
     }
 

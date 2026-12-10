@@ -648,6 +648,36 @@
     }
 
 
+    // the passkeys of the account for the current rp_id whose key the shop can check now (Ed25519 needs sodium);
+    // the others keep the level strong like passkeys of other domains, but sign in nowhere
+    public static function usable_ids($customers_id) {
+      $ids = array();
+      if (self::rp_id() === '' || !self::openssl_ready()) {
+        return $ids;
+      }
+      $key_query = xtc_db_query("SELECT passkey_id,
+                                        public_key
+                                   FROM ".TABLE_CUSTOMERS_AUTH_PASSKEYS."
+                                  WHERE customers_id = '".(int)$customers_id."'
+                                    AND rp_id = '".xtc_db_input(self::rp_id())."'");
+      while ($row = xtc_db_fetch_array($key_query)) {
+        if (self::public_key_valid($row['public_key'])) {
+          $ids[] = (int)$row['passkey_id'];
+        }
+      }
+      // the end gives null, a failed read false: a short list would let the last usable passkey go
+      if ($row === false) {
+        throw new RuntimeException('customers_auth: the passkeys of the account '.(int)$customers_id.' could not be read');
+      }
+      return $ids;
+    }
+
+
+    public static function count_usable($customers_id) {
+      return count(self::usable_ids($customers_id));
+    }
+
+
     // passkeys of the account for every rp_id: on a shop with several domains a passkey of one domain
     // still sets the level of the account on the others, only listing() and the login stay with the rp_id
     public static function count_all($customers_id) {
@@ -769,11 +799,7 @@
         return $server;
       }
 
-      // the browser keeps a dot at the end in host and origin; the shop compares the domain as configured, so it has none
       $host = $parts['host'];
-      if ($host === '' || $host[0] === '.' || substr($host, -1) === '.') {
-        return $server;
-      }
       // the browser sends a domain with umlauts in its ASCII form (punycode), nontransitional like the URL standard
       // (ß stays ß, older ICU versions make ss of it by default); without intl it cannot be compared
       if (preg_match('/[^\x00-\x7F]/', $host) === 1) {
@@ -783,8 +809,9 @@
         }
       }
       $host = strtolower($host);
-      // an rpId must be a domain, not an IP address
-      if ($host === '' || $host[0] === '[' || filter_var($host, FILTER_VALIDATE_IP) !== false) {
+      // an rpId must be a domain, not an IP address; the browser keeps a dot at the end in host and origin, the shop
+      // compares the domain as configured, so it has none, also not from a full stop of another script (。)
+      if ($host === '' || $host[0] === '[' || $host[0] === '.' || substr($host, -1) === '.' || filter_var($host, FILTER_VALIDATE_IP) !== false) {
         return $server;
       }
 

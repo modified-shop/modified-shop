@@ -179,17 +179,43 @@
     }
 
 
+    // true while a mail in $language can get its language values: the session has them, or the row of the shop was read
+    // (also when it has none, the session language stays then). A caller that changes something before the mail checks
+    // this first; the row is kept for the request, so the mail reads nothing again
+    public static function language_ready($language) {
+      return ((isset($_SESSION['language']) && $_SESSION['language'] === $language) || self::language_row($language) !== null);
+    }
+
+
+    // the row of $language in the languages of the shop, false when there is none, null when it could not be read
+    private static function language_row($language) {
+      static $rows = array();
+      if (!is_string($language)) {
+        return false;
+      }
+      if (!array_key_exists($language, $rows)) {
+        $language_query = xtc_db_query("SELECT languages_id, code, language_charset
+                                          FROM ".TABLE_LANGUAGES."
+                                         WHERE directory = '".xtc_db_input($language)."'");
+        $row = xtc_db_fetch_array($language_query);
+        // a failed read is not kept, the next mail reads again
+        if ($row === false) {
+          return null;
+        }
+        $rows[$language] = (is_array($row) ? $row : false);
+      }
+      return $rows[$language];
+    }
+
+
     // sets the language values of the session to $language; the old values, false when nothing changed,
     // null when the row could not be read: the mail would get the signature of another language
     private static function use_language($language) {
       if (isset($_SESSION['language']) && $_SESSION['language'] === $language) {
         return false;
       }
-      $language_query = xtc_db_query("SELECT languages_id, code, language_charset
-                                        FROM ".TABLE_LANGUAGES."
-                                       WHERE directory = '".xtc_db_input($language)."'");
-      $row = xtc_db_fetch_array($language_query);
-      if ($row === false) {
+      $row = self::language_row($language);
+      if ($row === null) {
         return null;
       }
       if (!is_array($row)) {
