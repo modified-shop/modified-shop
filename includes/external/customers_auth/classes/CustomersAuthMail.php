@@ -12,6 +12,27 @@
 
   class CustomersAuthMail {
 
+    // the texts of lang/<language>/extra/customers_auth_mail.php by constant name, without defining them:
+    // a constant keeps the language of the first mail, one request can send mails in several languages
+    public static function texts($language) {
+      static $texts = array();
+      if (!is_string($language) || preg_match('/^[a-z0-9_]+$/D', $language) !== 1 || !defined('DIR_FS_CATALOG')) {
+        return array();
+      }
+      if (!isset($texts[$language])) {
+        $texts[$language] = array();
+        $file = DIR_FS_CATALOG.'lang/'.$language.'/extra/customers_auth_mail.php';
+        $content = (is_file($file) ? file_get_contents($file) : false);
+        if (is_string($content) && preg_match_all('/define\(\'(CUSTOMERS_AUTH_MAIL_[A-Z0-9_]+)\',\s*\'((?:[^\'\\\\]|\\\\.)*)\'\)/', $content, $matches, PREG_SET_ORDER)) {
+          foreach ($matches as $match) {
+            $texts[$language][$match[1]] = strtr($match[2], array('\\\\' => '\\', '\\\'' => '\''));
+          }
+        }
+      }
+      return $texts[$language];
+    }
+
+
     // false without a template or when the mail cannot be sent
     public static function send($to_email, $to_name, $subject, $template, $vars = array(), $language = '') {
       if (!is_string($to_email) || trim($to_email) === '' || !class_exists('Smarty')) {

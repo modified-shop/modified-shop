@@ -447,7 +447,11 @@
           return self::failed('account');
         }
         $admin = CustomersAuthPolicy::is_admin($customer);
-        if (!self::available($admin) || ($mode == 'repair' && !$admin)) {
+        // what the shop cannot do now (SSL, domain, key, switch) is no wrong answer and does not count for the IP
+        if (!self::available($admin)) {
+          return self::fail('unavailable');
+        }
+        if ($mode == 'repair' && !$admin) {
           return self::failed('unavailable');
         }
 

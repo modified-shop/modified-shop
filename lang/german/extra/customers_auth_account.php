@@ -24,9 +24,9 @@
   // overview
   defined('CUSTOMERS_AUTH_ACCOUNT_OVERVIEW_INTRO') OR define('CUSTOMERS_AUTH_ACCOUNT_OVERVIEW_INTRO', 'Hier sehen Sie, wie Sie sich anmelden und wie Ihr Konto gesch&uuml;tzt ist.');
   defined('CUSTOMERS_AUTH_ACCOUNT_METHODS_TITLE') OR define('CUSTOMERS_AUTH_ACCOUNT_METHODS_TITLE', 'Passkey und Authenticator-App');
-  defined('CUSTOMERS_AUTH_ACCOUNT_METHODS_INTRO') OR define('CUSTOMERS_AUTH_ACCOUNT_METHODS_INTRO', 'Beides macht Ihre Anmeldung stark. Ist ein Passkey oder eine Authenticator-App eingerichtet, reicht das Passwort allein nicht mehr.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_METHODS_INTRO') OR define('CUSTOMERS_AUTH_ACCOUNT_METHODS_INTRO', 'Beides macht Ihre Anmeldung stark. Ist ein Passkey oder eine Authenticator-App eingerichtet, reicht eine Anmeldung nur mit dem Passwort oder nur per E-Mail nicht mehr.');
   defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_DESC') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_DESC', 'Ein Passkey liegt auf Ihrem Ger&auml;t oder in Ihrem Passwort-Manager. Die Anmeldung erfolgt per Fingerabdruck, Gesichtserkennung oder Ger&auml;tesperre. Passkeys werden nicht zwischen allen Ger&auml;ten synchronisiert. Legen Sie deshalb f&uuml;r jedes Ger&auml;t, das Sie nutzen, einen eigenen Passkey an.');
-  defined('CUSTOMERS_AUTH_ACCOUNT_TOTP_DESC') OR define('CUSTOMERS_AUTH_ACCOUNT_TOTP_DESC', 'Eine Authenticator-App zeigt alle 30 Sekunden einen 6-stelligen Code. Sie geben ihn nach dem Passwort ein.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_TOTP_DESC') OR define('CUSTOMERS_AUTH_ACCOUNT_TOTP_DESC', 'Eine Authenticator-App zeigt alle 30 Sekunden einen 6-stelligen Code. Sie geben ihn bei der Anmeldung als zweiten Faktor ein.');
   defined('CUSTOMERS_AUTH_ACCOUNT_EMAIL_LINK_DESC') OR define('CUSTOMERS_AUTH_ACCOUNT_EMAIL_LINK_DESC', 'Wir schicken Ihnen einen Link per E-Mail. Er gilt nur einmal und 10 Minuten lang. Damit melden Sie sich ohne Passwort an.');
   defined('CUSTOMERS_AUTH_ACCOUNT_EMAIL_CODE_DESC') OR define('CUSTOMERS_AUTH_ACCOUNT_EMAIL_CODE_DESC', 'Wir schicken Ihnen einen 8-stelligen Code per E-Mail. Er gilt nur einmal und 10 Minuten lang. Sie geben ihn im selben Browser ein, in dem Sie sich anmelden.');
   defined('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_DESC') OR define('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_DESC', 'Jeder Wiederherstellungscode gilt nur einmal. Bewahren Sie die Codes sicher auf, zum Beispiel ausgedruckt. Damit kommen Sie in Ihr Konto, wenn Ihnen Passkey oder Authenticator-App fehlen.');
@@ -40,9 +40,9 @@
   defined('CUSTOMERS_AUTH_ACCOUNT_LEVEL_STRONG_TOTP') OR define('CUSTOMERS_AUTH_ACCOUNT_LEVEL_STRONG_TOTP', 'Stark: Ihr Konto hat eine Authenticator-App.');
   defined('CUSTOMERS_AUTH_ACCOUNT_LEVEL_STRONG_BOTH') OR define('CUSTOMERS_AUTH_ACCOUNT_LEVEL_STRONG_BOTH', 'Stark: Ihr Konto hat einen Passkey und eine Authenticator-App.');
   defined('CUSTOMERS_AUTH_ACCOUNT_LEVEL_STRONG_DUTY') OR define('CUSTOMERS_AUTH_ACCOUNT_LEVEL_STRONG_DUTY', 'Stark: Dieser Shop verlangt f&uuml;r Ihr Konto einen Passkey oder einen zweiten Faktor.');
-  defined('CUSTOMERS_AUTH_ACCOUNT_LEVEL_STRONG_INFO') OR define('CUSTOMERS_AUTH_ACCOUNT_LEVEL_STRONG_INFO', 'Das Passwort allein reicht f&uuml;r die Anmeldung nicht aus.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_LEVEL_STRONG_INFO') OR define('CUSTOMERS_AUTH_ACCOUNT_LEVEL_STRONG_INFO', 'Eine Anmeldung nur mit dem Passwort oder nur per E-Mail reicht nicht aus.');
   defined('CUSTOMERS_AUTH_ACCOUNT_LEVEL_DUTY') OR define('CUSTOMERS_AUTH_ACCOUNT_LEVEL_DUTY', 'Der Shop verlangt diesen Schutz f&uuml;r Ihr Konto.');
-  defined('CUSTOMERS_AUTH_ACCOUNT_LEVEL_BASIC') OR define('CUSTOMERS_AUTH_ACCOUNT_LEVEL_BASIC', 'Basis: Ihr Konto ist mit dem Passwort gesch&uuml;tzt. Mit einem Passkey oder einer Authenticator-App wird der Schutz stark.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_LEVEL_BASIC') OR define('CUSTOMERS_AUTH_ACCOUNT_LEVEL_BASIC', 'Basis: Sie melden sich mit dem Passwort oder per E-Mail an, ohne zweiten Faktor. Mit einem Passkey oder einer Authenticator-App wird der Schutz stark.');
   defined('CUSTOMERS_AUTH_ACCOUNT_LEVEL_BASIC_NO_PASSWORD') OR define('CUSTOMERS_AUTH_ACCOUNT_LEVEL_BASIC_NO_PASSWORD', 'Basis: Ihr Konto hat keinen zweiten Faktor. Mit einem Passkey oder einer Authenticator-App wird der Schutz stark.');
   defined('CUSTOMERS_AUTH_ACCOUNT_TOTP_TITLE') OR define('CUSTOMERS_AUTH_ACCOUNT_TOTP_TITLE', 'Authenticator-App');
   defined('CUSTOMERS_AUTH_ACCOUNT_TOTP_INFO') OR define('CUSTOMERS_AUTH_ACCOUNT_TOTP_INFO', 'Eine Authenticator-App erzeugt alle 30 Sekunden einen Code, den Sie bei der Anmeldung als zweiten Faktor eingeben.');
@@ -126,7 +126,7 @@
   defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_UNSUPPORTED') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_UNSUPPORTED', 'Ihr Browser unterst&uuml;tzt keine Passkeys.');
   defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_ADD_TITLE') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_ADD_TITLE', 'Passkey hinzuf&uuml;gen');
   defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_ADD_INTRO') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_ADD_INTRO', 'Vergeben Sie einen Namen, an dem Sie den Passkey erkennen, zum Beispiel das Ger&auml;t. Danach fragt Ihr Browser nach dem Fingerabdruck, der Gesichtserkennung oder der Ger&auml;tesperre. Alle anderen Sitzungen werden beendet.');
-  defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_ADD_STRONG_NOTE') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_ADD_STRONG_NOTE', 'Nach dem Anlegen reicht das Passwort allein nicht mehr. Sie melden sich mit dem Passkey an oder mit Passwort und Best&auml;tigung per Passkey.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_ADD_STRONG_NOTE') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_ADD_STRONG_NOTE', 'Nach dem Anlegen reicht eine Anmeldung nur mit dem Passwort oder nur per E-Mail nicht mehr. Sie melden sich mit dem Passkey an oder best&auml;tigen die Anmeldung mit dem Passkey.');
   defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_ADD_NAME') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_ADD_NAME', 'Name des Passkeys');
   defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_DEFAULT_NAME') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_DEFAULT_NAME', 'Passkey');
   defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_ADD_DONE') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_ADD_DONE', 'Der Passkey ist hinzugef&uuml;gt. Alle anderen Sitzungen sind beendet.');
@@ -135,11 +135,11 @@
   defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_TITLE') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_TITLE', 'Passkey l&ouml;schen');
   defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_INTRO') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_INTRO', 'M&ouml;chten Sie den Passkey &bdquo;%s&ldquo; l&ouml;schen? Danach meldet er Sie in diesem Shop nicht mehr an. Alle anderen Sitzungen werden beendet.');
   defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_DEVICE') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_DEVICE', 'Auf Ihrem Ger&auml;t oder in Ihrem Passwort-Manager bleibt der Passkey gespeichert. L&ouml;schen Sie ihn dort ebenfalls, sonst bietet Ihr Browser ihn bei der Anmeldung weiter an.');
-  defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_LAST') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_LAST', 'Das ist Ihr letzter Passkey. Danach ist Ihr Konto wieder nur mit dem Passwort gesch&uuml;tzt, und Ihre Wiederherstellungscodes verfallen.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_LAST') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_LAST', 'Das ist Ihr letzter Passkey. Danach melden Sie sich wieder allein mit dem Passwort oder per E-Mail an, und Ihre Wiederherstellungscodes verfallen.');
   defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_BLOCKED_PASSWORD') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_BLOCKED_PASSWORD', 'Sie k&ouml;nnen diesen Passkey nicht entfernen. Er ist Ihr einziger Zugang, weil das Passwort entfernt ist.');
   defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_BLOCKED_STRONG') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_BLOCKED_STRONG', 'Sie k&ouml;nnen diesen Passkey nicht entfernen, weil dieser Shop f&uuml;r Ihr Konto einen zweiten Faktor verlangt. Legen Sie zuerst einen weiteren Passkey oder die Authenticator-App an.');
   defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_BLOCKED_LOGIN') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_BLOCKED_LOGIN', 'Sie k&ouml;nnen den letzten Passkey nicht entfernen, weil Sie sich danach nicht mehr anmelden oder keine &Auml;nderung mehr best&auml;tigen k&ouml;nnten.');
-  defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_BLOCKED_OTHER') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_BLOCKED_OTHER', 'Sie k&ouml;nnen diesen Passkey nicht entfernen, solange Ihr Konto noch einen Passkey einer anderen Adresse hat: Das Passwort allein meldet Sie hier dann nicht an. Entfernen Sie zuerst den Passkey der anderen Adresse oder richten Sie die Authenticator-App ein.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_BLOCKED_OTHER') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_BLOCKED_OTHER', 'Sie k&ouml;nnen diesen Passkey nicht entfernen, solange Ihr Konto noch einen Passkey einer anderen Adresse hat: Passwort oder E-Mail allein melden Sie hier dann nicht an. Entfernen Sie zuerst den Passkey der anderen Adresse oder richten Sie die Authenticator-App ein.');
   defined('CUSTOMERS_AUTH_ACCOUNT_TOTP_PASSKEY_FIRST') OR define('CUSTOMERS_AUTH_ACCOUNT_TOTP_PASSKEY_FIRST', 'Ohne Passwort best&auml;tigt sp&auml;ter nur ein Passkey eine &Auml;nderung. Richten Sie deshalb zuerst einen Passkey ein, danach k&ouml;nnen Sie die Authenticator-App hinzuf&uuml;gen.');
   defined('CUSTOMERS_AUTH_ACCOUNT_CONFIRM_OR') OR define('CUSTOMERS_AUTH_ACCOUNT_CONFIRM_OR', 'oder');
   defined('CUSTOMERS_AUTH_ACCOUNT_SUBLINE_CONFIRM') OR define('CUSTOMERS_AUTH_ACCOUNT_SUBLINE_CONFIRM', 'Sicherheitsabfrage');
@@ -195,7 +195,7 @@
   defined('CUSTOMERS_AUTH_ACCOUNT_SETUP_NOTICE_LOGOFF') OR define('CUSTOMERS_AUTH_ACCOUNT_SETUP_NOTICE_LOGOFF', 'Sie k&ouml;nnen sich jederzeit abmelden. Bietet der Shop Gastbestellungen an, bestellen Sie nach dem Abmelden als Gast.');
 
   // confirmation by protection level
-  defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_FRESH_STRONG') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_FRESH_STRONG', 'Bitte best&auml;tigen Sie zuerst Ihre Identit&auml;t mit einem Passkey oder mit Passwort und Code Ihrer Authenticator-App.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_FRESH_STRONG') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_FRESH_STRONG', 'Bitte best&auml;tigen Sie zuerst Ihre Identit&auml;t mit einem Passkey oder mit dem Code Ihrer Authenticator-App.');
   defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_CONFIRM_WAY') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_CONFIRM_WAY', 'Diese Art der Best&auml;tigung reicht f&uuml;r Ihr Konto nicht aus.');
   defined('CUSTOMERS_AUTH_ACCOUNT_CONFIRM_NO_WAY') OR define('CUSTOMERS_AUTH_ACCOUNT_CONFIRM_NO_WAY', 'F&uuml;r Ihr Konto steht hier gerade keine Best&auml;tigung zur Verf&uuml;gung. Melden Sie sich ab und mit einem Passkey oder mit Ihrem zweiten Faktor neu an. Diese Anmeldung gilt f&uuml;nf Minuten lang als Best&auml;tigung. Eine Anmeldung nur mit dem Passwort oder nur per E-Mail reicht daf&uuml;r nicht. Haben Sie kein Passwort, w&auml;hlen Sie bei der Anmeldung &bdquo;Passwort vergessen?&ldquo;.');
 

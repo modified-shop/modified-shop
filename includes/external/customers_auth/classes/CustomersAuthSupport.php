@@ -98,12 +98,13 @@
           return self::fail('harden');
         }
 
-        // 6. the link, 7. the mail
-        $token = self::new_link($customers_id, $customer);
+        // 6. the link, 7. the mail; both name the same end of the link
+        $expires = time() + self::VALID;
+        $token = self::new_link($customers_id, $customer, $expires);
         if ($token === false) {
           return self::fail('store');
         }
-        return self::mail_link($customers_id, $customer, $token);
+        return self::mail_link($customers_id, $customer, $token, $expires);
       } catch (Throwable $e) {
         return self::fail('exception');
       } finally {
@@ -160,11 +161,12 @@
           return self::fail('session');
         }
 
-        $token = self::new_link($customers_id, $customer);
+        $expires = time() + self::VALID;
+        $token = self::new_link($customers_id, $customer, $expires);
         if ($token === false) {
           return self::fail('store');
         }
-        return self::mail_link($customers_id, $customer, $token);
+        return self::mail_link($customers_id, $customer, $token, $expires);
       } catch (Throwable $e) {
         return self::fail('exception');
       } finally {
@@ -484,14 +486,15 @@
     }
 
 
-    // CustomersAuthRecovery::finish() with every method the settings offer: without that the link could open nothing
+    // CustomersAuthRecovery::finish() with every method the shop can use now: without that the link could open nothing.
+    // A passkey needs SSL, the domain and the key, the app needs the key for its secret
     private static function recoverable($customer, $account) {
       $admin = CustomersAuthPolicy::is_admin($customer);
       $best = array(
         'password' => CustomersAuthPolicy::method_enabled('password', $admin),
-        'passkeys' => (CustomersAuthPolicy::method_enabled('passkey', $admin) ? 1 : 0),
+        'passkeys' => (CustomersAuthPasskey::available($admin) ? 1 : 0),
         'passkeys_other' => 0,
-        'totp' => CustomersAuthPolicy::method_enabled('totp', $admin),
+        'totp' => (CustomersAuthPolicy::method_enabled('totp', $admin) && CustomersAuthCrypto::available()),
       );
       return (($best['totp'] || $best['passkeys'] > 0) && CustomersAuthPolicy::keeps_ways($customer, $account, $best));
     }
@@ -568,8 +571,8 @@
     }
 
 
-    // stores a new link (it replaces an old one) and returns the token or false
-    private static function new_link($customers_id, $customer) {
+    // stores a new link (it replaces an old one) and returns the token or false; $expires is the timestamp of its end
+    private static function new_link($customers_id, $customer, $expires) {
       $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
 
       xtc_db_query("INSERT IGNORE INTO ".TABLE_CUSTOMERS_AUTH_REQUESTS."
@@ -582,7 +585,7 @@
       xtc_db_query("UPDATE ".TABLE_CUSTOMERS_AUTH_REQUESTS."
                        SET token_hash = '".hash('sha256', $token)."',
                            code_hash = '',
-                           expires = ".CustomersAuthTime::sql(time() + self::VALID).",
+                           expires = ".CustomersAuthTime::sql($expires).",
                            code_fail_count = 0,
                            target_email = '".xtc_db_input(self::address_key($customer['customers_email_address']))."'
                      WHERE customers_id = '".(int)$customers_id."'
@@ -592,12 +595,11 @@
 
 
     // the mail to the address of the account; the link has no session id because the admin builds it
-    private static function send_mail($customer, $token) {
+    private static function send_mail($customer, $token, $expires) {
       $language = self::mail_language($customer['customers_id']);
-      if (!defined('CUSTOMERS_AUTH_MAIL_TEXT_SUPPORT_LINK')) {
-        self::load_language($language);
-      }
-      if (!defined('CUSTOMERS_AUTH_MAIL_SUBJECT_SUPPORT_LINK') || !defined('CUSTOMERS_AUTH_MAIL_TEXT_SUPPORT_LINK')) {
+      // the texts of the language of this customer, not the constants of the first mail of the request
+      $texts = CustomersAuthMail::texts($language);
+      if (!isset($texts['CUSTOMERS_AUTH_MAIL_SUBJECT_SUPPORT_LINK'], $texts['CUSTOMERS_AUTH_MAIL_TEXT_SUPPORT_LINK'])) {
         return false;
       }
 
@@ -610,9 +612,8 @@
       if (!function_exists('xtc_datetime_short') && defined('DIR_FS_INC') && is_file(DIR_FS_INC.'xtc_datetime_short.inc.php')) {
         require_once(DIR_FS_INC.'xtc_datetime_short.inc.php');
       }
-      $now = time();
-      $date = date('Y-m-d H:i:s', $now);
-      $expires = date('Y-m-d H:i:s', $now + self::VALID);
+      $date = date('Y-m-d H:i:s');
+      $expires = date('Y-m-d H:i:s', $expires);
       if (function_exists('xtc_datetime_short') && defined('DATE_TIME_FORMAT')) {
         $date = xtc_datetime_short($date);
         $expires = xtc_datetime_short($expires);
@@ -621,11 +622,11 @@
       $name = trim($customer['customers_firstname'].' '.$customer['customers_lastname']);
       return CustomersAuthMail::send($customer['customers_email_address'],
                                      $name,
-                                     constant('CUSTOMERS_AUTH_MAIL_SUBJECT_SUPPORT_LINK'),
+                                     $texts['CUSTOMERS_AUTH_MAIL_SUBJECT_SUPPORT_LINK'],
                                      'customers_auth_support_link',
                                      array(
                                        'NAME' => $name,
-                                       'INTRO' => constant('CUSTOMERS_AUTH_MAIL_TEXT_SUPPORT_LINK'),
+                                       'INTRO' => $texts['CUSTOMERS_AUTH_MAIL_TEXT_SUPPORT_LINK'],
                                        'LINK' => $link,
                                        'DATE' => $date,
                                        'EXPIRES' => $expires,
@@ -659,18 +660,6 @@
     }
 
 
-    // the admin does not load the extra language files of the shop
-    private static function load_language($language) {
-      if (!self::language_dir($language)) {
-        return;
-      }
-      $file = DIR_FS_CATALOG.'lang/'.$language.'/extra/customers_auth_mail.php';
-      if (is_file($file)) {
-        require_once($file);
-      }
-    }
-
-
     private static function language_dir($language) {
       return (is_string($language)
               && preg_match('/^[a-z0-9_]+$/D', $language) === 1
@@ -696,9 +685,9 @@
 
 
     // the link is stored already: an exception while the mail is built counts as a mail that did not go out
-    private static function mail_link($customers_id, $customer, $token) {
+    private static function mail_link($customers_id, $customer, $token, $expires) {
       try {
-        $sent = self::send_mail($customer, $token);
+        $sent = self::send_mail($customer, $token, $expires);
       } catch (Throwable $e) {
         $sent = false;
       }

@@ -24,9 +24,9 @@
   // overview
   defined('CUSTOMERS_AUTH_ACCOUNT_OVERVIEW_INTRO') OR define('CUSTOMERS_AUTH_ACCOUNT_OVERVIEW_INTRO', 'Here you see how you sign in and how your account is protected.');
   defined('CUSTOMERS_AUTH_ACCOUNT_METHODS_TITLE') OR define('CUSTOMERS_AUTH_ACCOUNT_METHODS_TITLE', 'Passkey and authenticator app');
-  defined('CUSTOMERS_AUTH_ACCOUNT_METHODS_INTRO') OR define('CUSTOMERS_AUTH_ACCOUNT_METHODS_INTRO', 'Both make your sign-in strong. Once a passkey or an authenticator app is set up, the password alone is no longer enough.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_METHODS_INTRO') OR define('CUSTOMERS_AUTH_ACCOUNT_METHODS_INTRO', 'Both make your sign-in strong. Once a passkey or an authenticator app is set up, signing in with the password alone or by e-mail alone is no longer enough.');
   defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_DESC') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_DESC', 'A passkey is stored on your device or in your password manager. You sign in with a fingerprint, face recognition or your device lock. Passkeys are not synced between all devices, so set up a separate passkey for each device you use.');
-  defined('CUSTOMERS_AUTH_ACCOUNT_TOTP_DESC') OR define('CUSTOMERS_AUTH_ACCOUNT_TOTP_DESC', 'An authenticator app shows a 6-digit code every 30 seconds. You enter it after your password.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_TOTP_DESC') OR define('CUSTOMERS_AUTH_ACCOUNT_TOTP_DESC', 'An authenticator app shows a 6-digit code every 30 seconds. You enter it as a second factor when you sign in.');
   defined('CUSTOMERS_AUTH_ACCOUNT_EMAIL_LINK_DESC') OR define('CUSTOMERS_AUTH_ACCOUNT_EMAIL_LINK_DESC', 'We send you a link by e-mail. It works only once and for 10 minutes. With it you sign in without a password.');
   defined('CUSTOMERS_AUTH_ACCOUNT_EMAIL_CODE_DESC') OR define('CUSTOMERS_AUTH_ACCOUNT_EMAIL_CODE_DESC', 'We send you an 8-digit code by e-mail. It works only once and for 10 minutes. You enter it in the same browser in which you sign in.');
   defined('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_DESC') OR define('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_DESC', 'Each recovery code works only once. Keep the codes safe, for example printed out. They get you into your account if your passkey or authenticator app is missing.');
@@ -40,9 +40,9 @@
   defined('CUSTOMERS_AUTH_ACCOUNT_LEVEL_STRONG_TOTP') OR define('CUSTOMERS_AUTH_ACCOUNT_LEVEL_STRONG_TOTP', 'Strong: Your account has an authenticator app.');
   defined('CUSTOMERS_AUTH_ACCOUNT_LEVEL_STRONG_BOTH') OR define('CUSTOMERS_AUTH_ACCOUNT_LEVEL_STRONG_BOTH', 'Strong: Your account has a passkey and an authenticator app.');
   defined('CUSTOMERS_AUTH_ACCOUNT_LEVEL_STRONG_DUTY') OR define('CUSTOMERS_AUTH_ACCOUNT_LEVEL_STRONG_DUTY', 'Strong: This shop requires a passkey or a second factor for your account.');
-  defined('CUSTOMERS_AUTH_ACCOUNT_LEVEL_STRONG_INFO') OR define('CUSTOMERS_AUTH_ACCOUNT_LEVEL_STRONG_INFO', 'The password alone is not enough to sign in.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_LEVEL_STRONG_INFO') OR define('CUSTOMERS_AUTH_ACCOUNT_LEVEL_STRONG_INFO', 'Signing in with the password alone or by e-mail alone is not enough.');
   defined('CUSTOMERS_AUTH_ACCOUNT_LEVEL_DUTY') OR define('CUSTOMERS_AUTH_ACCOUNT_LEVEL_DUTY', 'The shop requires this protection for your account.');
-  defined('CUSTOMERS_AUTH_ACCOUNT_LEVEL_BASIC') OR define('CUSTOMERS_AUTH_ACCOUNT_LEVEL_BASIC', 'Basic: Your account is protected by the password. A passkey or an authenticator app makes the protection strong.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_LEVEL_BASIC') OR define('CUSTOMERS_AUTH_ACCOUNT_LEVEL_BASIC', 'Basic: You sign in with the password or by e-mail, without a second factor. A passkey or an authenticator app makes the protection strong.');
   defined('CUSTOMERS_AUTH_ACCOUNT_LEVEL_BASIC_NO_PASSWORD') OR define('CUSTOMERS_AUTH_ACCOUNT_LEVEL_BASIC_NO_PASSWORD', 'Basic: Your account has no second factor. A passkey or an authenticator app makes the protection strong.');
   defined('CUSTOMERS_AUTH_ACCOUNT_TOTP_TITLE') OR define('CUSTOMERS_AUTH_ACCOUNT_TOTP_TITLE', 'Authenticator app');
   defined('CUSTOMERS_AUTH_ACCOUNT_TOTP_INFO') OR define('CUSTOMERS_AUTH_ACCOUNT_TOTP_INFO', 'An authenticator app creates a new code every 30 seconds. You enter it as a second factor when you sign in.');
@@ -126,7 +126,7 @@
   defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_UNSUPPORTED') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_UNSUPPORTED', 'Your browser does not support passkeys.');
   defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_ADD_TITLE') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_ADD_TITLE', 'Add passkey');
   defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_ADD_INTRO') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_ADD_INTRO', 'Enter a name that helps you recognize the passkey, for example the device. Your browser then asks for your fingerprint, face recognition or device lock. All other sessions will end.');
-  defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_ADD_STRONG_NOTE') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_ADD_STRONG_NOTE', 'Once the passkey is created, the password alone is no longer enough. You sign in with the passkey, or with your password and a confirmation by passkey.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_ADD_STRONG_NOTE') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_ADD_STRONG_NOTE', 'Once the passkey is created, signing in with the password alone or by e-mail alone is no longer enough. You sign in with the passkey or confirm the sign-in with it.');
   defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_ADD_NAME') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_ADD_NAME', 'Name of the passkey');
   defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_DEFAULT_NAME') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_DEFAULT_NAME', 'Passkey');
   defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_ADD_DONE') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_ADD_DONE', 'The passkey is added. All other sessions have ended.');
@@ -135,11 +135,11 @@
   defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_TITLE') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_TITLE', 'Delete passkey');
   defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_INTRO') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_INTRO', 'Do you want to delete the passkey &quot;%s&quot;? After that it no longer signs you in to this shop. All other sessions are ended.');
   defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_DEVICE') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_DEVICE', 'The passkey stays saved on your device or in your password manager. Delete it there as well, otherwise your browser keeps offering it when you sign in.');
-  defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_LAST') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_LAST', 'This is your last passkey. After that your account is protected by the password only, and your recovery codes expire.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_LAST') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_LAST', 'This is your last passkey. After that you sign in with the password or by e-mail alone again, and your recovery codes expire.');
   defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_BLOCKED_PASSWORD') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_BLOCKED_PASSWORD', 'You cannot remove this passkey. It is your only way in because the password is removed.');
   defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_BLOCKED_STRONG') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_BLOCKED_STRONG', 'You cannot remove this passkey because this shop requires a second factor for your account. Add another passkey or the authenticator app first.');
   defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_BLOCKED_LOGIN') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_BLOCKED_LOGIN', 'You cannot remove your last passkey because afterwards you could not sign in or confirm a change anymore.');
-  defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_BLOCKED_OTHER') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_BLOCKED_OTHER', 'You cannot remove this passkey while your account still has a passkey of another address: the password alone would not sign you in here then. Remove the passkey of the other address first or set up the authenticator app.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_BLOCKED_OTHER') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_BLOCKED_OTHER', 'You cannot remove this passkey while your account still has a passkey of another address: the password or the e-mail alone would not sign you in here then. Remove the passkey of the other address first or set up the authenticator app.');
   defined('CUSTOMERS_AUTH_ACCOUNT_TOTP_PASSKEY_FIRST') OR define('CUSTOMERS_AUTH_ACCOUNT_TOTP_PASSKEY_FIRST', 'Without a password only a passkey can confirm a change later. Set up a passkey first, then you can add the authenticator app.');
   defined('CUSTOMERS_AUTH_ACCOUNT_CONFIRM_OR') OR define('CUSTOMERS_AUTH_ACCOUNT_CONFIRM_OR', 'or');
   defined('CUSTOMERS_AUTH_ACCOUNT_SUBLINE_CONFIRM') OR define('CUSTOMERS_AUTH_ACCOUNT_SUBLINE_CONFIRM', 'Security check');
@@ -195,7 +195,7 @@
   defined('CUSTOMERS_AUTH_ACCOUNT_SETUP_NOTICE_LOGOFF') OR define('CUSTOMERS_AUTH_ACCOUNT_SETUP_NOTICE_LOGOFF', 'You can sign out at any time. If the shop offers guest orders, you can order as a guest after signing out.');
 
   // confirmation by protection level
-  defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_FRESH_STRONG') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_FRESH_STRONG', 'Please confirm your identity first with a passkey or with your password and the code of your authenticator app.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_FRESH_STRONG') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_FRESH_STRONG', 'Please confirm your identity first with a passkey or with the code of your authenticator app.');
   defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_CONFIRM_WAY') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_CONFIRM_WAY', 'This kind of confirmation is not enough for your account.');
   defined('CUSTOMERS_AUTH_ACCOUNT_CONFIRM_NO_WAY') OR define('CUSTOMERS_AUTH_ACCOUNT_CONFIRM_NO_WAY', 'There is no way to confirm your identity here at the moment. Sign out and sign in again with a passkey or with your second factor. That sign-in counts as a confirmation for five minutes. A sign-in with the password alone or by e-mail alone is not enough. If you have no password, choose &quot;Forgot Password?&quot; when you sign in.');
 
