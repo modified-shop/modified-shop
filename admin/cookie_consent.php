@@ -128,7 +128,8 @@
         $cookie_list = array_map('trim',$cookie_list);
         $cookie_list = implode(',',$cookie_list);
       }
-      // the session cookie entry, see cookie_consent_session_cookies(): an unchanged field keeps the stored list of each language
+      // the session cookie entry, see cookie_consent_session_cookies(): an unchanged field keeps the stored list of each language,
+      // a missing language takes the stored list of the editing language
       $stored_lists = array();
       if ($vID == 1) {
         $fixed_query = xtc_db_query("SELECT languages_id,
@@ -147,6 +148,8 @@
           {
             $stored_lists = array();
             $cookie_list = cookie_consent_session_cookies($cookie_list, 'store');
+          } else {
+            $cookie_list = $stored_lists[$_SESSION['languages_id']];
           }
         }
       }
