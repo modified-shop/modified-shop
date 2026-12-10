@@ -315,7 +315,12 @@ require (DIR_WS_INCLUDES.'head.php');
                                  ORDER BY co.sort_order, co.cookies_name";
               $values_split = new splitPageResults($spage, $page_max_display_values_results, $values_query_raw, $values_query_numrows, 'co.cookies_id', 'vID', 'spage');
               $values_query = xtc_db_query($values_query_raw);
+              require_once (DIR_FS_INC.'get_session_name.inc.php');
               while ($values = xtc_db_fetch_array($values_query)) {
+                // the session cookie entry under the configured name, also in the edit field, which saves it so
+                if ($values['cookies_id'] == 1 && $values['fixed'] == 1) {
+                  $values['cookies_list'] = cookie_consent_session_cookies($values['cookies_list']);
+                }
                 if ((!isset($_GET['vID']) || ($_GET['vID'] == $values['cookies_id'])) && !isset($vInfo) && (substr($saction, 0, 3) != 'new')) {
                   $vInfo = new objectInfo($values);
                 }
