@@ -28,11 +28,11 @@
         return;
       }
 
-      // lbuchs/WebAuthn library, namespace maps to lib/WebAuthn/<path>.php
+      // lbuchs/WebAuthn library in includes/external/lbuchs/WebAuthn/, the namespace is the path like for the other libraries
       if (strpos($class_path, 'lbuchs\\WebAuthn\\') === 0) {
         $relative = substr($class_path, strlen('lbuchs\\WebAuthn\\'));
         if (preg_match('/^[A-Za-z0-9_]+(\\\\[A-Za-z0-9_]+)*$/D', $relative)) {
-          $file = __DIR__.'/lib/WebAuthn/'.str_replace('\\', '/', $relative).'.php';
+          $file = dirname(__DIR__).'/lbuchs/WebAuthn/'.str_replace('\\', '/', $relative).'.php';
           if (is_file($file)) {
             require_once($file);
           }

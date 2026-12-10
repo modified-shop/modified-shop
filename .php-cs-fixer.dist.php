@@ -51,9 +51,9 @@
 $finder = (new PhpCsFixer\Finder())
     ->in(__DIR__)
     ->exclude([
-        'includes/external/customers_auth/lib',
         'includes/external/GuzzleHttp',
         'includes/external/htmlpurifier',
+        'includes/external/lbuchs',
         'includes/external/magnalister',
         'includes/external/nusoap',
         'includes/external/Phpfastcache',

@@ -2,7 +2,8 @@
 
 - Source: https://codeload.github.com/lbuchs/WebAuthn/tar.gz/refs/tags/v2.2.0 (release of 2024-07-04, MIT, see `LICENSE`)
 - Archive SHA-256: `33eb82b72a1c22034a8e7bf0faf0b7c30eb125705e2ce1095121b0440329d38a`
-- Copied: `src/` (as this folder) and `LICENSE`. Added: `index.html` in every folder and this file.
+- Copied: `src/` (as this folder) and `LICENSE`. Added: this file.
+- Place: `includes/external/lbuchs/WebAuthn/`, the namespace `lbuchs\WebAuthn` is the path below `includes/external/`, like for `Psr`, `GuzzleHttp` and `Phpfastcache`. `includes/external/customers_auth/autoload.php` loads it.
 - PHP: 8.0 or newer (upstream `composer.json`), needs openssl. sodium only for EdDSA.
 - Every patch is marked with `PATCH <n> (customers_auth)` in the code. After an update of the library, search for the marker and apply the patches again.
 
