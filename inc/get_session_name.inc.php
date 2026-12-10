@@ -51,21 +51,24 @@
     return false;
   }
 
-  // the session cookie entry of the cookie consent module stores the shop's session cookie as MODsid, as every version did.
-  // Storefront and admin show the configured name in its place, saving turns it back; any other cookie, also MODportalsid, stays as entered
-  function cookie_consent_session_cookies($cookies_list, $store = false) {
-    $from = (($store === true) ? get_session_name() : 'MODsid');
-    $to = (($store === true) ? 'MODsid' : get_session_name());
-    if ($from == $to) {
+  // the session cookie entry of the cookie consent module stores the shop's session cookie as its first MODsid, as every version did.
+  // show and edit put the configured name in its place, store turns the first configured name back; any other cookie stays,
+  // also a second MODsid or one named like the configured name. Only show lists an equal name once
+  function cookie_consent_session_cookies($cookies_list, $mode = 'show') {
+    if (get_session_name() == 'MODsid') {
       return $cookies_list;
     }
+    $from = (($mode == 'store') ? get_session_name() : 'MODsid');
+    $to = (($mode == 'store') ? 'MODsid' : get_session_name());
     $list = array();
+    $mapped = false;
     foreach (explode(',', (string)$cookies_list) as $cookie) {
-      if (trim($cookie) === $from || trim($cookie) === $to) {
-        if (in_array($to, $list, true)) {
-          continue;
-        }
+      if ($mapped === false && trim($cookie) === $from) {
         $cookie = $to;
+        $mapped = true;
+      }
+      if ($mode == 'show' && trim($cookie) === get_session_name() && in_array(get_session_name(), array_map('trim', $list), true)) {
+        continue;
       }
       $list[] = $cookie;
     }

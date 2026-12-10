@@ -128,15 +128,26 @@
         $cookie_list = array_map('trim',$cookie_list);
         $cookie_list = implode(',',$cookie_list);
       }
-      // the session cookie entry stores the shop's session cookie as MODsid, see cookie_consent_session_cookies()
+      // the session cookie entry, see cookie_consent_session_cookies(): an unchanged field keeps the stored list of each language
+      $stored_lists = array();
       if ($vID == 1) {
-        $fixed_query = xtc_db_query("SELECT cookies_id
+        $fixed_query = xtc_db_query("SELECT languages_id,
+                                            cookies_list
                                        FROM ".TABLE_COOKIE_CONSENT_COOKIES."
                                       WHERE cookies_id = '1'
                                         AND fixed = 1");
-        if (xtc_db_num_rows($fixed_query) > 0) {
+        while ($fixed = xtc_db_fetch_array($fixed_query)) {
+          $stored_lists[$fixed['languages_id']] = $fixed['cookies_list'];
+        }
+        if (count($stored_lists) > 0) {
           require_once (DIR_FS_INC.'get_session_name.inc.php');
-          $cookie_list = cookie_consent_session_cookies($cookie_list, true);
+          if (!isset($stored_lists[$_SESSION['languages_id']])
+              || $cookie_list !== implode(',', array_map('trim', explode(',', cookie_consent_session_cookies($stored_lists[$_SESSION['languages_id']], 'edit'))))
+              )
+          {
+            $stored_lists = array();
+            $cookie_list = cookie_consent_session_cookies($cookie_list, 'store');
+          }
         }
       }
       for ($i = 0, $n = sizeof($languages); $i < $n; $i++) {     
@@ -145,7 +156,7 @@
           'categories_id' => $oID,
           'cookies_name' => xtc_db_prepare_input($_POST['cookies_name'][$languages[$i]['id']]),
           'cookies_description' => xtc_db_prepare_input($_POST['cookies_description'][$languages[$i]['id']]),
-          'cookies_list' => $cookie_list,
+          'cookies_list' => ((isset($stored_lists[$languages[$i]['id']])) ? $stored_lists[$languages[$i]['id']] : $cookie_list),
           'languages_id' => $languages[$i]['id'],
           'sort_order' => (int)$_POST['sort_order'],
         );
@@ -328,9 +339,11 @@ require (DIR_WS_INCLUDES.'head.php');
               $values_query = xtc_db_query($values_query_raw);
               require_once (DIR_FS_INC.'get_session_name.inc.php');
               while ($values = xtc_db_fetch_array($values_query)) {
-                // the session cookie entry shows the configured name, also in the edit field; saving stores it as MODsid again
+                // the session cookie entry under the configured name; the edit field keeps every other cookie, see cookie_consent_session_cookies()
+                $values_cookies_list = $values['cookies_list'];
                 if ($values['cookies_id'] == 1 && $values['fixed'] == 1) {
-                  $values['cookies_list'] = cookie_consent_session_cookies($values['cookies_list']);
+                  $values_cookies_list = cookie_consent_session_cookies($values['cookies_list']);
+                  $values['cookies_list'] = cookie_consent_session_cookies($values['cookies_list'], 'edit');
                 }
                 if ((!isset($_GET['vID']) || ($_GET['vID'] == $values['cookies_id'])) && !isset($vInfo) && (substr($saction, 0, 3) != 'new')) {
                   $vInfo = new objectInfo($values);
@@ -344,7 +357,7 @@ require (DIR_WS_INCLUDES.'head.php');
                 <td class="dataTableContent" style="width:50px;"><?php echo $values['sort_order']; ?></td>
                 <td class="dataTableContent"><?php echo encode_htmlentities($values['cookies_name']); ?></td>
                 <td class="dataTableContent"><?php echo encode_htmlentities($values['cookies_description']); ?></td>
-                <td class="dataTableContent"><?php echo encode_htmlentities($values['cookies_list']); ?></td>
+                <td class="dataTableContent"><?php echo encode_htmlentities($values_cookies_list); ?></td>
                 <td class="dataTableContent"><?php echo encode_htmlentities($values['cookies_id']); ?></td>
                 <?php if (MODULE_COOKIE_CONSENT_SET_READABLE_COOKIE == 'true') { ?>
                   <td class="dataTableContent" onclick="event.stopPropagation();return false;" style="cursor:text"><pre>&quot;<?php echo $values['cookies_id']; ?>&quot;:true</pre></td>
