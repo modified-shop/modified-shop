@@ -57,6 +57,9 @@
 
       // the mailer takes the language of the session for its signature, so the session has the language of the mail meanwhile
       $session_language = self::use_language($language);
+      if ($session_language === null) {
+        return false;
+      }
       try {
         $sent = (xtc_php_mail(EMAIL_SUPPORT_ADDRESS,
                               EMAIL_SUPPORT_NAME,
@@ -81,7 +84,8 @@
     }
 
 
-    // sets the language values of the session to $language; the old values, or false when nothing changed
+    // sets the language values of the session to $language; the old values, false when nothing changed,
+    // null when the row could not be read: the mail would get the signature of another language
     private static function use_language($language) {
       if (isset($_SESSION['language']) && $_SESSION['language'] === $language) {
         return false;
@@ -90,6 +94,9 @@
                                         FROM ".TABLE_LANGUAGES."
                                        WHERE directory = '".xtc_db_input($language)."'");
       $row = xtc_db_fetch_array($language_query);
+      if ($row === false) {
+        return null;
+      }
       if (!is_array($row)) {
         return false;
       }

@@ -512,9 +512,11 @@
       } catch (Throwable $e) {
         self::fail_exception($e);
         // only a wrong answer counts: the library throws WebAuthnException for it. A stored key it cannot read
-        // (the only 'public key invalid'), a failed read of the classes and a PHP error are no wrong answer
-        if ($e instanceof \lbuchs\WebAuthn\WebAuthnException
-            && !($e->getCode() === \lbuchs\WebAuthn\WebAuthnException::INVALID_PUBLIC_KEY && $e->getMessage() === 'public key invalid')
+        // (the only 'public key invalid'), a failed read of the classes and a PHP error are no wrong answer.
+        // sodium throws for an Ed25519 signature of the wrong length; the library has fixed the key length before
+        if (($e instanceof \lbuchs\WebAuthn\WebAuthnException
+             && !($e->getCode() === \lbuchs\WebAuthn\WebAuthnException::INVALID_PUBLIC_KEY && $e->getMessage() === 'public key invalid'))
+            || $e instanceof SodiumException
             )
         {
           self::count_failure();

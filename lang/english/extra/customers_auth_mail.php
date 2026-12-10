@@ -24,7 +24,7 @@
   defined('CUSTOMERS_AUTH_MAIL_TEXT_TOTP_REMOVED') OR define('CUSTOMERS_AUTH_MAIL_TEXT_TOTP_REMOVED', 'The authenticator app was removed from your customer account. All other sessions were ended.');
 
   defined('CUSTOMERS_AUTH_MAIL_SUBJECT_TOTP_BLOCKED') OR define('CUSTOMERS_AUTH_MAIL_SUBJECT_TOTP_BLOCKED', 'Several wrong codes of the authenticator app');
-  defined('CUSTOMERS_AUTH_MAIL_TEXT_TOTP_BLOCKED') OR define('CUSTOMERS_AUTH_MAIL_TEXT_TOTP_BLOCKED', 'A wrong code of the authenticator app was entered several times for your customer account. Entering the code is blocked for a while, every further block lasts longer. Whoever was able to enter the code knows your password or has access to your mailbox. You can still sign in with a passkey or one of your recovery codes.');
+  defined('CUSTOMERS_AUTH_MAIL_TEXT_TOTP_BLOCKED') OR define('CUSTOMERS_AUTH_MAIL_TEXT_TOTP_BLOCKED', 'A wrong code of the authenticator app was entered several times for your customer account. Entering the code is blocked for a while, every further block lasts longer. Whoever was able to enter the code knows your password or has access to your mailbox. If you have a passkey or recovery codes, you can still sign in with them.');
 
   defined('CUSTOMERS_AUTH_MAIL_SUBJECT_RECOVERY_NEW') OR define('CUSTOMERS_AUTH_MAIL_SUBJECT_RECOVERY_NEW', 'New recovery codes for your account');
   defined('CUSTOMERS_AUTH_MAIL_TEXT_RECOVERY_NEW') OR define('CUSTOMERS_AUTH_MAIL_TEXT_RECOVERY_NEW', 'New recovery codes were created for your customer account. The old codes are no longer valid. All other sessions were ended.');
@@ -47,7 +47,7 @@
   defined('CUSTOMERS_AUTH_MAIL_SUBJECT_RECOVERY_DONE') OR define('CUSTOMERS_AUTH_MAIL_SUBJECT_RECOVERY_DONE', 'The recovery of your account is complete');
   defined('CUSTOMERS_AUTH_MAIL_TEXT_RECOVERY_DONE') OR define('CUSTOMERS_AUTH_MAIL_TEXT_RECOVERY_DONE', 'The recovery of your customer account is complete. The previous passkeys, the previous authenticator app and all previous recovery codes are no longer valid. All sessions were ended. Please sign in again.');
   defined('CUSTOMERS_AUTH_MAIL_SUBJECT_RECOVERY_USED') OR define('CUSTOMERS_AUTH_MAIL_SUBJECT_RECOVERY_USED', 'Recovery code used');
-  defined('CUSTOMERS_AUTH_MAIL_TEXT_RECOVERY_USED') OR define('CUSTOMERS_AUTH_MAIL_TEXT_RECOVERY_USED', 'A recovery code confirmed the sign-in to your customer account. The code is used up. %d recovery codes are left. If this was not you, change your password and create new codes.');
+  defined('CUSTOMERS_AUTH_MAIL_TEXT_RECOVERY_USED') OR define('CUSTOMERS_AUTH_MAIL_TEXT_RECOVERY_USED', 'A recovery code confirmed the sign-in to your customer account. The code is used up. %d recovery codes are left. If this was not you, change your password or secure your mailbox, depending on how you sign in, and create new codes.');
 
   defined('CUSTOMERS_AUTH_MAIL_SUBJECT_RECOVERY_PROOF') OR define('CUSTOMERS_AUTH_MAIL_SUBJECT_RECOVERY_PROOF', 'Your confirmation code for the recovery of your account');
   defined('CUSTOMERS_AUTH_MAIL_TEXT_RECOVERY_PROOF') OR define('CUSTOMERS_AUTH_MAIL_TEXT_RECOVERY_PROOF', 'You requested the recovery of your customer account.');

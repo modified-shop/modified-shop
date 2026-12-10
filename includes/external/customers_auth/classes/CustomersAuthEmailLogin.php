@@ -374,13 +374,15 @@
     }
 
 
-    // a regular account with a mail address, with recovery codes left and not in the support recovery (state 1)
+    // a regular account with a mail address, with recovery codes left and not in the support recovery (state 1);
+    // codes count only next to a strong method, like in CustomersAuthRecovery::check()
     private static function recovery_allowed($customer, $account) {
       return (is_array($customer)
               && is_array($account)
               && isset($customer['account_type']) && (string)$customer['account_type'] === '0'
               && isset($customer['customers_email_address']) && trim((string)$customer['customers_email_address']) !== ''
               && empty($account['state'])
+              && CustomersAuthPolicy::has_strong_method($account)
               && CustomersAuthRecovery::left($customer['customers_id']) > 0
               );
     }

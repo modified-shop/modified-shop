@@ -183,13 +183,14 @@
         return 'blocked';
       }
 
-      // in state 1 (support recovery) no code works; the failure counts like any other
+      // in state 1 (support recovery) and without a strong method no code works; the failure counts like any other
       try {
         $account = CustomersAuthAccount::get($customers_id);
+        $void = (!empty($account['state']) || !CustomersAuthPolicy::has_strong_method($account));
       } catch (Throwable $e) {
         return 'invalid';
       }
-      $code = (empty($account['state']) ? self::normalize($input) : false);
+      $code = (!$void ? self::normalize($input) : false);
       if ($code !== false) {
         $codes_query = xtc_db_query("SELECT code_id, code_hash
                                        FROM ".TABLE_CUSTOMERS_AUTH_RECOVERY_CODES."
@@ -516,7 +517,16 @@
           return self::fail('codes');
         }
 
-        // 1. new passkeys: a row that exists already is a repeat of this call
+        // everything new is written before anything old goes, so a failed step leaves the old or the new ways in use
+        // 1. an account without passkeys takes the new handle first: its first passkey signs in as soon as it is stored
+        if (count($use_passkeys) > 0 && CustomersAuthPasskey::count_all($customers_id) < 1
+            && ($state['user_handle'] === '' || CustomersAuthAccount::update($customers_id, array('user_handle' => $state['user_handle'])) !== true)
+            )
+        {
+          return self::fail('passkey');
+        }
+
+        // 2. new passkeys: a row that exists already is a repeat of this call
         $keep = array();
         foreach ($use_passkeys as $row) {
           $passkey_id = CustomersAuthPasskey::store($customers_id, $row);
@@ -527,16 +537,12 @@
           $keep[] = (int)$passkey_id;
         }
 
-        // 2. new TOTP, or the old one goes when there is none
-        if ($use_totp) {
-          if (CustomersAuthTotp::write_pending($customers_id, $state['totp_pending']) !== true) {
-            return self::fail('totp');
-          }
-        } elseif (CustomersAuthTotp::remove($customers_id) !== true) {
+        // 3. new TOTP; an old one without a successor goes in step 7
+        if ($use_totp && CustomersAuthTotp::write_pending($customers_id, $state['totp_pending']) !== true) {
           return self::fail('totp');
         }
 
-        // 3. the handle of the new passkeys becomes the handle of the account long before the old passkeys go:
+        // 4. the handle of the new passkeys becomes the handle of the account long before the old passkeys go:
         // a failure leaves either the old passkeys or the new ones in use, never none
         if (count($use_passkeys) > 0
             && ($state['user_handle'] === '' || CustomersAuthAccount::update($customers_id, array('user_handle' => $state['user_handle'])) !== true)
@@ -545,12 +551,12 @@
           return self::fail('passkey');
         }
 
-        // 4. codes of the session replace the old ones
+        // 5. codes of the session replace the old ones
         if (!self::replace_codes($customers_id, $state['code_hashes'], 1)) {
           return self::fail('codes');
         }
 
-        // 5. password: it stays when it was part of the proof, otherwise the new one or an unknown hash replaces it
+        // 6. password: it stays when it was part of the proof, otherwise the new one or an unknown hash replaces it
         if ($new_password !== '') {
           xtc_db_query("UPDATE ".TABLE_CUSTOMERS."
                            SET customers_password = '".xtc_db_input($new_password)."'
@@ -570,7 +576,12 @@
           }
         }
 
-        // 6. old passkeys, in every rp_id: only now, so the last one still signs in while codes or password fail
+        // 7. the old app without a successor: only now, so it still signs in while the handle, codes or password fail
+        if (!$use_totp && CustomersAuthTotp::remove($customers_id) !== true) {
+          return self::fail('totp');
+        }
+
+        // 8. old passkeys, in every rp_id: only now, so the last one still signs in while codes or password fail
         xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS_AUTH_PASSKEYS."
                             WHERE customers_id = '".$customers_id."'".(!empty($keep) ? "
                               AND passkey_id NOT IN (".implode(', ', $keep).")" : ''), 'db_link', $query_info);
@@ -578,7 +589,7 @@
           return self::fail('passkey');
         }
 
-        // 7. password version: every other session ends, a pending address change and a reset link end with them
+        // 9. password version: every other session ends, a pending address change and a reset link end with them
         if (!function_exists('xtc_password_time_update')) {
           require_once(DIR_FS_INC.'xtc_password_time_update.inc.php');
         }
@@ -593,11 +604,11 @@
         if ($version === false) {
           return self::fail('version');
         }
-        // this session keeps the new version only while step 8 can fail, so the customer can repeat it
+        // this session keeps the new version only while step 10 can fail, so the customer can repeat it
         $session_time = $_SESSION['customer_time'];
         $_SESSION['customer_time'] = $version;
 
-        // 8. support recovery: only now the account is open again and the log gets 'completed'
+        // 10. support recovery: only now the account is open again and the log gets 'completed'
         // a repeat after this step finds the account open and logs nothing twice
         if ((string)$state['proof'] === 'support' && !empty($account['state'])) {
           CustomersAuthSupport::complete($customers_id);
@@ -612,7 +623,7 @@
 
         unset($_SESSION[self::SESSION_KEY], $_SESSION[self::CODES_KEY], $_SESSION[CustomersAuthTotp::SETUP_KEY]);
 
-        // 9. one notice for the whole recovery
+        // 11. one notice for the whole recovery
         CustomersAuthNotify::send($customers_id, 'recovery_done');
         return true;
       } catch (Throwable $e) {

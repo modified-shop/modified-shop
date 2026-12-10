@@ -24,7 +24,7 @@
   defined('CUSTOMERS_AUTH_MAIL_TEXT_TOTP_REMOVED') OR define('CUSTOMERS_AUTH_MAIL_TEXT_TOTP_REMOVED', 'Die Authenticator-App wurde von Ihrem Kundenkonto entfernt. Alle anderen Anmeldungen wurden beendet.');
 
   defined('CUSTOMERS_AUTH_MAIL_SUBJECT_TOTP_BLOCKED') OR define('CUSTOMERS_AUTH_MAIL_SUBJECT_TOTP_BLOCKED', 'Mehrere falsche Codes der Authenticator-App');
-  defined('CUSTOMERS_AUTH_MAIL_TEXT_TOTP_BLOCKED') OR define('CUSTOMERS_AUTH_MAIL_TEXT_TOTP_BLOCKED', 'Bei Ihrem Kundenkonto wurde mehrmals ein falscher Code der Authenticator-App eingegeben. Die Eingabe des Codes ist vor&uuml;bergehend gesperrt, jede weitere Sperre dauert l&auml;nger. Wer den Code eingeben konnte, kennt Ihr Passwort oder hat Zugriff auf Ihr Postfach. Mit einem Passkey oder einem Ihrer Wiederherstellungscodes melden Sie sich weiterhin an.');
+  defined('CUSTOMERS_AUTH_MAIL_TEXT_TOTP_BLOCKED') OR define('CUSTOMERS_AUTH_MAIL_TEXT_TOTP_BLOCKED', 'Bei Ihrem Kundenkonto wurde mehrmals ein falscher Code der Authenticator-App eingegeben. Die Eingabe des Codes ist vor&uuml;bergehend gesperrt, jede weitere Sperre dauert l&auml;nger. Wer den Code eingeben konnte, kennt Ihr Passwort oder hat Zugriff auf Ihr Postfach. Haben Sie einen Passkey oder Wiederherstellungscodes, melden Sie sich damit weiterhin an.');
 
   defined('CUSTOMERS_AUTH_MAIL_SUBJECT_RECOVERY_NEW') OR define('CUSTOMERS_AUTH_MAIL_SUBJECT_RECOVERY_NEW', 'Neue Wiederherstellungscodes f&uuml;r Ihr Konto');
   defined('CUSTOMERS_AUTH_MAIL_TEXT_RECOVERY_NEW') OR define('CUSTOMERS_AUTH_MAIL_TEXT_RECOVERY_NEW', 'F&uuml;r Ihr Kundenkonto wurden neue Wiederherstellungscodes erzeugt. Die alten Codes sind ung&uuml;ltig. Alle anderen Anmeldungen wurden beendet.');
@@ -47,7 +47,7 @@
   defined('CUSTOMERS_AUTH_MAIL_SUBJECT_RECOVERY_DONE') OR define('CUSTOMERS_AUTH_MAIL_SUBJECT_RECOVERY_DONE', 'Die Wiederherstellung Ihres Kontos ist abgeschlossen');
   defined('CUSTOMERS_AUTH_MAIL_TEXT_RECOVERY_DONE') OR define('CUSTOMERS_AUTH_MAIL_TEXT_RECOVERY_DONE', 'Die Wiederherstellung Ihres Kundenkontos wurde abgeschlossen. Die bisherigen Passkeys, die bisherige Authenticator-App und alle bisherigen Wiederherstellungscodes sind ung&uuml;ltig. Alle Anmeldungen wurden beendet. Bitte melden Sie sich neu an.');
   defined('CUSTOMERS_AUTH_MAIL_SUBJECT_RECOVERY_USED') OR define('CUSTOMERS_AUTH_MAIL_SUBJECT_RECOVERY_USED', 'Wiederherstellungscode verwendet');
-  defined('CUSTOMERS_AUTH_MAIL_TEXT_RECOVERY_USED') OR define('CUSTOMERS_AUTH_MAIL_TEXT_RECOVERY_USED', 'Mit einem Wiederherstellungscode wurde die Anmeldung bei Ihrem Kundenkonto best&auml;tigt. Der Code ist verbraucht. Es sind noch %d Wiederherstellungscodes &uuml;brig. Waren Sie das nicht, &auml;ndern Sie Ihr Passwort und erzeugen Sie neue Codes.');
+  defined('CUSTOMERS_AUTH_MAIL_TEXT_RECOVERY_USED') OR define('CUSTOMERS_AUTH_MAIL_TEXT_RECOVERY_USED', 'Mit einem Wiederherstellungscode wurde die Anmeldung bei Ihrem Kundenkonto best&auml;tigt. Der Code ist verbraucht. Es sind noch %d Wiederherstellungscodes &uuml;brig. Waren Sie das nicht, &auml;ndern Sie Ihr Passwort oder sichern Sie Ihr E-Mail-Postfach, je nachdem, womit Sie sich anmelden, und erzeugen Sie neue Codes.');
 
   defined('CUSTOMERS_AUTH_MAIL_SUBJECT_RECOVERY_PROOF') OR define('CUSTOMERS_AUTH_MAIL_SUBJECT_RECOVERY_PROOF', 'Ihr Best&auml;tigungscode f&uuml;r die Wiederherstellung');
   defined('CUSTOMERS_AUTH_MAIL_TEXT_RECOVERY_PROOF') OR define('CUSTOMERS_AUTH_MAIL_TEXT_RECOVERY_PROOF', 'Sie haben die Wiederherstellung Ihres Kundenkontos angefordert.');

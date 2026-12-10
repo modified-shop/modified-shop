@@ -81,6 +81,9 @@
           // a second release would only repeat the first, the new link is the way
           return self::fail('state');
         }
+        if (!self::recoverable($customer, $account)) {
+          return self::fail('method');
+        }
 
         // the entry comes first: no lock without it, a lock that fails afterwards leaves the entry of the attempt
         if (!self::log($customers_id, $admin_id, 'release', $reason, self::address_key($customer['customers_email_address']))) {
@@ -134,6 +137,9 @@
         $account = CustomersAuthAccount::get($customers_id);
         if (empty($account['state'])) {
           return self::fail('state');
+        }
+        if (!self::recoverable($customer, $account)) {
+          return self::fail('method');
         }
 
         // an expired link the cleanup has not logged yet gets its entry before the hardening or the new link removes it
@@ -478,6 +484,19 @@
     }
 
 
+    // CustomersAuthRecovery::finish() with every method the settings offer: without that the link could open nothing
+    private static function recoverable($customer, $account) {
+      $admin = CustomersAuthPolicy::is_admin($customer);
+      $best = array(
+        'password' => CustomersAuthPolicy::method_enabled('password', $admin),
+        'passkeys' => (CustomersAuthPolicy::method_enabled('passkey', $admin) ? 1 : 0),
+        'passkeys_other' => 0,
+        'totp' => CustomersAuthPolicy::method_enabled('totp', $admin),
+      );
+      return (($best['totp'] || $best['passkeys'] > 0) && CustomersAuthPolicy::keeps_ways($customer, $account, $best));
+    }
+
+
     // steps 2 to 5 of the release; each one stands alone and can run again; false when one of them failed
     private static function harden($customers_id) {
       // 2. every session ends
@@ -536,7 +555,8 @@
                          LIMIT 1");
       foreach ($queries as $query) {
         // no row gives null, a failure false
-        $row = xtc_db_fetch_array(xtc_db_query($query));
+        $row_query = xtc_db_query($query);
+        $row = xtc_db_fetch_array($row_query);
         if ($row === false) {
           return null;
         }
@@ -626,6 +646,10 @@
                                    ORDER BY orders_id DESC
                                       LIMIT 1");
         $order = xtc_db_fetch_array($order_query);
+        // a failed read is no customer without orders: the caller drops the stored link
+        if ($order === false) {
+          throw new RuntimeException('customers_auth: the last order of the account '.(int)$customers_id.' could not be read');
+        }
         // a language removed from the shop would stop every new link; a pack without the texts is not covered
         if (is_array($order) && self::language_dir((string)$order['language'])) {
           $language = (string)$order['language'];

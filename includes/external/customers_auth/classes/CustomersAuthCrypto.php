@@ -75,10 +75,10 @@
     }
 
 
-    // no key at all, but secrets that need one
+    // no key at all, but secrets that need one; an empty constant gives no key either
     public static function key_lost() {
       $keys = self::load_keys();
-      return ($keys['source'] === 'none' && self::secrets_exist());
+      return (($keys['source'] === 'none' || ($keys['source'] === 'constant' && self::constant_value() === '')) && self::secrets_exist());
     }
 
 
@@ -381,9 +381,13 @@
     private static function load_keys() {
       $result = array('source' => 'none', 'keys' => array(), 'error' => '');
 
-      $constant = self::constant_value();
-      if ($constant !== '') {
+      // a declared constant is the source even when empty, a key file of an earlier setup must not take over unseen
+      if (self::constant_declared()) {
         $result['source'] = 'constant';
+        $constant = self::constant_value();
+        if ($constant === '') {
+          return self::key_error($result, 'CUSTOMERS_AUTH_SECRET: empty');
+        }
         $entries = explode(',', $constant);
         foreach ($entries as $entry) {
           $entry = trim($entry);

@@ -45,7 +45,7 @@
   defined('CUSTOMERS_AUTH_ACCOUNT_LEVEL_BASIC') OR define('CUSTOMERS_AUTH_ACCOUNT_LEVEL_BASIC', 'Basic: Your account is protected by the password. A passkey or an authenticator app makes the protection strong.');
   defined('CUSTOMERS_AUTH_ACCOUNT_LEVEL_BASIC_NO_PASSWORD') OR define('CUSTOMERS_AUTH_ACCOUNT_LEVEL_BASIC_NO_PASSWORD', 'Basic: Your account has no second factor. A passkey or an authenticator app makes the protection strong.');
   defined('CUSTOMERS_AUTH_ACCOUNT_TOTP_TITLE') OR define('CUSTOMERS_AUTH_ACCOUNT_TOTP_TITLE', 'Authenticator app');
-  defined('CUSTOMERS_AUTH_ACCOUNT_TOTP_INFO') OR define('CUSTOMERS_AUTH_ACCOUNT_TOTP_INFO', 'An authenticator app creates a new code every 30 seconds. You enter it in addition to your password when you sign in.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_TOTP_INFO') OR define('CUSTOMERS_AUTH_ACCOUNT_TOTP_INFO', 'An authenticator app creates a new code every 30 seconds. You enter it as a second factor when you sign in.');
   defined('CUSTOMERS_AUTH_ACCOUNT_TOTP_OFF') OR define('CUSTOMERS_AUTH_ACCOUNT_TOTP_OFF', 'Not set up.');
   defined('CUSTOMERS_AUTH_ACCOUNT_TOTP_ON') OR define('CUSTOMERS_AUTH_ACCOUNT_TOTP_ON', 'Set up since %s.');
   defined('CUSTOMERS_AUTH_ACCOUNT_TOTP_UNAVAILABLE') OR define('CUSTOMERS_AUTH_ACCOUNT_TOTP_UNAVAILABLE', 'The authenticator app is not enabled in this shop.');
@@ -230,7 +230,7 @@
   defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_INTRO_SUPPORT') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_INTRO_SUPPORT', 'You started the recovery with the link from support. Support has already blocked your previous ways to sign in. This session is for the recovery only. Set up a new method, save new codes and finish the recovery. The new items apply only once you finish.');
   defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_PASSWORD_KEEP') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_PASSWORD_KEEP', 'Your password stays valid because you signed in with it.');
   defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_PASSWORD_VOID') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_PASSWORD_VOID', 'Your previous password becomes invalid when you finish, because it was not part of your proof.');
-  defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_PASSWORD_NEW_INFO') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_PASSWORD_NEW_INFO', 'You can set a new password here. It applies when you finish the recovery. The authenticator app alone does not sign you in: you need a password or a passkey for that.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_PASSWORD_NEW_INFO') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_PASSWORD_NEW_INFO', 'You can set a new password here. It applies when you finish the recovery. The authenticator app alone does not sign you in: you need a password, a passkey or the sign-in by e-mail for that, depending on what is active in your account.');
   defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_PASSWORD_NEW_DONE') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_PASSWORD_NEW_DONE', 'Your new password is noted. It applies when you finish the recovery.');
   defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_PASSWORD_NEW_INTRO') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_PASSWORD_NEW_INTRO', 'Set a new password. It only applies when you finish the recovery.');
   defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_CANCEL_BUTTON') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_CANCEL_BUTTON', 'Cancel and sign out');
