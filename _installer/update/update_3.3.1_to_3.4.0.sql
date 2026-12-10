@@ -107,7 +107,7 @@ JOIN `languages` AS l ON l.`directory` = o.`language`
 SET o.`languages_id` = l.`languages_id`
 WHERE o.`languages_id` = 0;
 
-#GTB - 2026-08-24 - add withdrawal form content page for every language without a row in the target group (the group of the withdrawal module, else the lowest group with the page, else a new group); a new row takes its publication and access settings from a row of that group, so a second run completes a partial insert
+#GTB - 2026-08-24 - add withdrawal form content page for every language without a row in the target group (the group of the withdrawal module, else the lowest group with the page, else a new group); a new row takes its publication and access settings from the oldest row of the withdrawal page in that group, so a second run after a partial insert uses the same row and completes it
 INSERT INTO `content_manager`
   (`categories_id`, `parent_id`, `group_ids`, `languages_id`, `content_title`, `content_heading`, `content_text`, `sort_order`, `file_flag`, `content_file`, `content_status`, `content_group`, `content_delete`, `content_meta_title`, `content_meta_description`, `content_meta_keywords`, `content_meta_robots`, `content_active`, `content_group_index`, `date_added`, `last_modified`)
 SELECT
@@ -139,7 +139,12 @@ CROSS JOIN (SELECT x.`content_group`,
                    (SELECT y.`content_id`
                       FROM `content_manager` AS y
                      WHERE y.`content_group` = x.`content_group`
-                  ORDER BY y.`content_file` = 'withdraw.php' DESC, y.`content_group_index`, y.`content_id`
+                       AND y.`content_group_index` = (SELECT z.`content_group_index`
+                                                        FROM `content_manager` AS z
+                                                       WHERE z.`content_group` = x.`content_group`
+                                                    ORDER BY z.`content_file` = 'withdraw.php' DESC, z.`content_group_index`, z.`content_id`
+                                                       LIMIT 1)
+                  ORDER BY y.`content_id`
                      LIMIT 1) AS `template_id`
               FROM (SELECT COALESCE((SELECT MIN(cm.`content_group`)
                                        FROM `content_manager` AS cm
