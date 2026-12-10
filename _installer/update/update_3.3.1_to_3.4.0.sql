@@ -107,35 +107,55 @@ JOIN `languages` AS l ON l.`directory` = o.`language`
 SET o.`languages_id` = l.`languages_id`
 WHERE o.`languages_id` = 0;
 
-#GTB - 2026-08-24 - add withdrawal form content page in the content group of an existing one for every language without one and without a row in that group, so a second run completes a partial insert
+#GTB - 2026-08-24 - add withdrawal form content page for every language without a row in the target group (the group of the withdrawal module, else the lowest group with the page, else a new group); a new row takes its publication and access settings from a row of that group, so a second run completes a partial insert
 INSERT INTO `content_manager`
   (`categories_id`, `parent_id`, `group_ids`, `languages_id`, `content_title`, `content_heading`, `content_text`, `sort_order`, `file_flag`, `content_file`, `content_status`, `content_group`, `content_delete`, `content_meta_title`, `content_meta_description`, `content_meta_keywords`, `content_meta_robots`, `content_active`, `content_group_index`, `date_added`, `last_modified`)
 SELECT
-  0,
-  0,
-  '',
+  COALESCE(t.`categories_id`, 0),
+  COALESCE((SELECT MIN(p2.`content_id`)
+              FROM `content_manager` AS p
+              JOIN `content_manager` AS p2
+                ON p2.`content_group` = p.`content_group`
+             WHERE p.`content_id` = t.`parent_id`
+               AND p2.`languages_id` = l.`languages_id`), 0),
+  COALESCE(t.`group_ids`, ''),
   l.`languages_id`,
   IF(l.`directory` = 'german', 'Vertrag widerrufen', 'Withdraw contract'),
   IF(l.`directory` = 'german', 'Widerruf erklären', 'Declare withdrawal'),
   IF(l.`directory` = 'german', '<p>Unser Widerrufsformular bietet Ihnen eine einfache Möglichkeit, Ihren Vertrag innerhalb der gesetzlichen Widerrufsfrist zu widerrufen.</p><p>Nach Eingang Ihres Widerrufs erhalten Sie von uns eine Bestätigung über den Erhalt.</p>', '<p>Our withdrawal form gives you an easy way to withdraw from your contract within the statutory withdrawal period.</p><p>Once we have received your withdrawal, we will send you a confirmation of receipt.</p>'),
-  0,
-  1,
+  COALESCE(t.`sort_order`, 0),
+  COALESCE(t.`file_flag`, 1),
   'withdraw.php',
-  0,
+  COALESCE(t.`content_status`, 0),
   g.`content_group`,
   0,
-  '', '', '', '',
-  '1',
-  0,
+  '', '', '', COALESCE(t.`content_meta_robots`, ''),
+  COALESCE(t.`content_active`, '1'),
+  COALESCE(t.`content_group_index`, 0),
   NOW(),
   NULL
 FROM `languages` AS l
-CROSS JOIN (SELECT COALESCE(MIN(IF(`content_file` = 'withdraw.php', `content_group`, NULL)), MAX(`content_group`) + 1, 1) AS `content_group`
-              FROM `content_manager`) AS g
-LEFT JOIN (SELECT DISTINCT `languages_id`, `content_group`, `content_file` = 'withdraw.php' AS `withdraw`
+CROSS JOIN (SELECT x.`content_group`,
+                   (SELECT y.`content_id`
+                      FROM `content_manager` AS y
+                     WHERE y.`content_group` = x.`content_group`
+                  ORDER BY y.`content_file` = 'withdraw.php' DESC, y.`content_group_index`, y.`content_id`
+                     LIMIT 1) AS `template_id`
+              FROM (SELECT COALESCE((SELECT MIN(cm.`content_group`)
+                                       FROM `content_manager` AS cm
+                                       JOIN `configuration` AS cf
+                                         ON cf.`configuration_key` = 'MODULE_WITHDRAW_CONTENT'
+                                        AND CAST(cf.`configuration_value` AS BINARY) = CAST(cm.`content_group` AS BINARY)),
+                                    MIN(IF(`content_file` = 'withdraw.php', `content_group`, NULL)),
+                                    MAX(`content_group`) + 1,
+                                    1) AS `content_group`
+                      FROM `content_manager`) AS x) AS g
+LEFT JOIN `content_manager` AS t
+       ON t.`content_id` = g.`template_id`
+LEFT JOIN (SELECT DISTINCT `languages_id`, `content_group`
              FROM `content_manager`) AS c
        ON c.`languages_id` = l.`languages_id`
-      AND (c.`withdraw` = 1 OR c.`content_group` = g.`content_group`)
+      AND c.`content_group` = g.`content_group`
 WHERE c.`languages_id` IS NULL;
 
 #GTB - 2026-08-27 - added orders_source to track where an order came from (shop, admin, api, third party)
