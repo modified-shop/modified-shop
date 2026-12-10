@@ -128,6 +128,17 @@
         $cookie_list = array_map('trim',$cookie_list);
         $cookie_list = implode(',',$cookie_list);
       }
+      // the session cookie entry stores the shop's session cookie as MODsid, see cookie_consent_session_cookies()
+      if ($vID == 1) {
+        $fixed_query = xtc_db_query("SELECT cookies_id
+                                       FROM ".TABLE_COOKIE_CONSENT_COOKIES."
+                                      WHERE cookies_id = '1'
+                                        AND fixed = 1");
+        if (xtc_db_num_rows($fixed_query) > 0) {
+          require_once (DIR_FS_INC.'get_session_name.inc.php');
+          $cookie_list = cookie_consent_session_cookies($cookie_list, true);
+        }
+      }
       for ($i = 0, $n = sizeof($languages); $i < $n; $i++) {     
         $sql_data_array = array(
           'cookies_id' => $vID,
@@ -317,7 +328,7 @@ require (DIR_WS_INCLUDES.'head.php');
               $values_query = xtc_db_query($values_query_raw);
               require_once (DIR_FS_INC.'get_session_name.inc.php');
               while ($values = xtc_db_fetch_array($values_query)) {
-                // the session cookie entry under the configured name, also in the edit field, which saves it so
+                // the session cookie entry shows the configured name, also in the edit field; saving stores it as MODsid again
                 if ($values['cookies_id'] == 1 && $values['fixed'] == 1) {
                   $values['cookies_list'] = cookie_consent_session_cookies($values['cookies_list']);
                 }

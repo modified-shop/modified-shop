@@ -242,7 +242,8 @@ if (!class_exists('cookie_consent')) {
             1 => 'A session cookie stores information that assigns online activities to a single browser session. The session cookie is usually deleted when the browser is closed.',
             2 => 'Ein Session Cookie speichert Informationen, die Onlineaktivitäten einer einzelnen Browser-Sitzung zuordnen. Der Session Cookie wird in der Regel beim Schließen des Browsers wieder gelöscht.'
           ),
-          'cookies'   => xtc_session_name().',PHPSESSID',
+          // MODsid stands for the session cookie of the shop, see cookie_consent_session_cookies()
+          'cookies'   => 'MODsid,PHPSESSID',
           'sort_order'=> 1,
           'status'    => 1,
           'fixed'     => 1

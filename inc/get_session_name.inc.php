@@ -51,21 +51,23 @@
     return false;
   }
 
-  // the session cookie entry of the cookie consent module keeps the name it was installed with.
-  // Without the configured name in the list, a name in the frame MOD...sid stands for it; a list that holds it stays as entered
-  function cookie_consent_session_cookies($cookies_list) {
-    $cookies = explode(',', (string)$cookies_list);
-    if (in_array(get_session_name(), array_map('trim', $cookies), true)) {
+  // the session cookie entry of the cookie consent module stores the shop's session cookie as MODsid, as every version did.
+  // Storefront and admin show the configured name in its place, saving turns it back; any other cookie, also MODportalsid, stays as entered
+  function cookie_consent_session_cookies($cookies_list, $store = false) {
+    $from = (($store === true) ? get_session_name() : 'MODsid');
+    $to = (($store === true) ? 'MODsid' : get_session_name());
+    if ($from == $to) {
       return $cookies_list;
     }
     $list = array();
-    foreach ($cookies as $cookie) {
-      if (preg_match('/\AMOD[a-zA-Z]{0,26}sid\z/', trim($cookie))) {
-        $cookie = get_session_name();
+    foreach (explode(',', (string)$cookies_list) as $cookie) {
+      if (trim($cookie) === $from || trim($cookie) === $to) {
+        if (in_array($to, $list, true)) {
+          continue;
+        }
+        $cookie = $to;
       }
-      if (!in_array($cookie, $list, true)) {
-        $list[] = $cookie;
-      }
+      $list[] = $cookie;
     }
 
     return implode(',', $list);
