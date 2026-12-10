@@ -176,7 +176,7 @@
 
                 // last_page_url
                 // as the write path does, an entry of an older version can still carry the id, also under both names or an encoded one
-                $last_page_url = strip_session_id_from_url($whos_online['last_page_url']);
+                $last_page_url = strip_session_id_from_url($whos_online['last_page_url'], array(), true);
                 ?>
                 <td class="dataTableContent txta-c"><?php echo gmdate('H:i:s', $time_online); ?></td>
                 <td class="dataTableContent txta-c"><?php echo $whos_online['customer_id']; ?></td>

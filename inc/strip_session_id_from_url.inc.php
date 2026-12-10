@@ -11,9 +11,10 @@
    ---------------------------------------------------------------------------------------*/
 
   // removes every parameter PHP reads as the session id, also encoded ones like %4DODsid or +MODsid, and those named in $params
-  function strip_session_id_from_url($url, $params = array()) {
-    // an address of older versions can start its query with & instead of ?, as redirect_invalid_session() reads it
-    if (($pos = strpos($url, '?')) === false && ($pos = strpos($url, '&')) === false) {
+  function strip_session_id_from_url($url, $params = array(), $request = false) {
+    // a request address of older versions can start its query with & instead of ?, as redirect_invalid_session() reads it;
+    // in any other address, e.g. a referrer, a & before the ? belongs to the path
+    if (($pos = strpos($url, '?')) === false && ($request !== true || ($pos = strpos($url, '&')) === false)) {
       return $url;
     }
 
