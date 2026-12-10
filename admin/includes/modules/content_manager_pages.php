@@ -260,9 +260,10 @@ if (!$action || $action == 'delete') {
             if (isset($oInfo) && is_object($oInfo)) {
               $heading[] = array('text' => '<b>' . $oInfo->content_title . '</b>');
 
+              // relative preview link, so the popup opens on the host of the admin page and gets its session
               $contents[] = array('align' => 'center', 'text' => '<a class="button" onclick="this.blur();" href="' . xtc_href_link(FILENAME_CONTENT_MANAGER, xtc_get_all_get_params(array('coID', 'coIndex')) . 'coID=' . $oInfo->content_group . '&coIndex=' . $oInfo->content_group_index . '&action=edit') . '">' . BUTTON_EDIT . '</a>'
                                                                   .((!isset($_GET['pID']) || (int)$_GET['pID'] < 1) ? '<a class="button" onclick="this.blur();" href="' . xtc_href_link(FILENAME_CONTENT_MANAGER, xtc_get_all_get_params(array('coID', 'coIndex', 'pID')) . 'pID=' . $oInfo->content_id) . '">' . BUTTON_DETAILS . '</a>' : '').'
-                                                                  <a class="button" onclick="javascript:window.open(\''.xtc_href_link_from_admin('popup_content.php','coID='.$oInfo->content_group).'&preview=true&coIndex='.$oInfo->content_group_index.'\', \'popup\', \'toolbar=no,location=no,directories=no,status=no,menubar=no,scrollbars=yes,resizable=yes,copyhistory=no,width=640,height=600\')">'.TEXT_PREVIEW.'</a>'
+                                                                  <a class="button" onclick="javascript:window.open(\'../popup_content.php?coID='.$oInfo->content_group.'&preview=true&coIndex='.$oInfo->content_group_index.'\', \'popup\', \'toolbar=no,location=no,directories=no,status=no,menubar=no,scrollbars=yes,resizable=yes,copyhistory=no,width=640,height=600\')">'.TEXT_PREVIEW.'</a>'
                                                                   .(($oInfo->content_delete == '1') ? '<a class="button" onclick="this.blur();" href="' . xtc_href_link(FILENAME_CONTENT_MANAGER, xtc_get_all_get_params(array('coID', 'coIndex')) . 'coID=' . $oInfo->content_group . '&coIndex=' . $oInfo->content_group_index . '&action=delete') . '">' . BUTTON_DELETE . '</a>' : ''));
               if ($oInfo->content_delete != '1') {
                 $contents[] = array ('text' => '<div class="important_info">'.CONTENT_NOTE.'</div>');
