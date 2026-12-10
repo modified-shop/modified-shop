@@ -84,6 +84,10 @@
         if (!self::recoverable($customer, $account)) {
           return self::fail('method');
         }
+        // without the texts and templates of the mail the account would be locked and nobody gets the link
+        if (!self::mail_ready($customer)) {
+          return self::fail('mail_texts');
+        }
 
         // the entry comes first: no lock without it, a lock that fails afterwards leaves the entry of the attempt
         if (!self::log($customers_id, $admin_id, 'release', $reason, self::address_key($customer['customers_email_address']))) {
@@ -141,6 +145,9 @@
         }
         if (!self::recoverable($customer, $account)) {
           return self::fail('method');
+        }
+        if (!self::mail_ready($customer)) {
+          return self::fail('mail_texts');
         }
 
         // an expired link the cleanup has not logged yet gets its entry before the hardening or the new link removes it
@@ -594,6 +601,18 @@
     }
 
 
+    // what the mail needs and the shop can tell before anything changes: the texts and the templates in the language
+    // of the customer
+    private static function mail_ready($customer) {
+      $language = self::mail_language($customer['customers_id']);
+      $texts = CustomersAuthMail::texts($language);
+      return (isset($texts['CUSTOMERS_AUTH_MAIL_SUBJECT_SUPPORT_LINK'], $texts['CUSTOMERS_AUTH_MAIL_TEXT_SUPPORT_LINK'])
+              && CustomersAuthTemplate::mail('customers_auth_support_link', $language, 'html') !== ''
+              && CustomersAuthTemplate::mail('customers_auth_support_link', $language, 'txt') !== ''
+              );
+    }
+
+
     // the mail to the address of the account; the link has no session id because the admin builds it
     private static function send_mail($customer, $token, $expires) {
       $language = self::mail_language($customer['customers_id']);
@@ -651,7 +670,7 @@
         if ($order === false) {
           throw new RuntimeException('customers_auth: the last order of the account '.(int)$customers_id.' could not be read');
         }
-        // a language removed from the shop would stop every new link; a pack without the texts is not covered
+        // a language removed from the shop would stop every new link; a pack without the texts stops mail_ready()
         if (is_array($order) && self::language_dir((string)$order['language'])) {
           $language = (string)$order['language'];
         }
@@ -661,8 +680,7 @@
 
 
     private static function language_dir($language) {
-      return (is_string($language)
-              && preg_match('/^[a-z0-9_]+$/D', $language) === 1
+      return (CustomersAuthTemplate::valid_language($language)
               && defined('DIR_FS_CATALOG')
               && is_dir(DIR_FS_CATALOG.'lang/'.$language)
               );

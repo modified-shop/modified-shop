@@ -134,9 +134,9 @@
         if ($local + $other > 1) {
           return true;
         }
-        // the last passkey of all: as below, a duty keeps it while the app is missing
+        // the last passkey of all: as below, a duty keeps it while the app is missing or cannot be read
         return (self::keeps_ways($customer, $account, array('passkeys' => 0, 'passkeys_other' => 0))
-                && !(self::duty($customer) && !CustomersAuthAccount::has_totp($account)));
+                && !(self::duty($customer) && !CustomersAuthTotp::readable($customers_id, $account)));
       }
 
       // other passkeys of this address remain: no restriction
@@ -150,7 +150,7 @@
         return false;
       }
       // the passkey itself makes the level strong; only a duty keeps the last way
-      return !(self::duty($customer) && !CustomersAuthAccount::has_totp($account));
+      return !(self::duty($customer) && !CustomersAuthTotp::readable($customers_id, $account));
     }
 
 
@@ -175,11 +175,13 @@
                 );
       // a passkey signs in and confirms only while the shop can use it (SSL, domain, key); its level follows the switch
       $passkey = ($local > 0 && CustomersAuthPasskey::available($admin));
-      $totp = (array_key_exists('totp', $change) ? (bool)$change['totp'] : CustomersAuthAccount::has_totp($account));
+      // a stored app makes the level strong, it signs in and confirms only while its secret can be read
+      $totp_stored = (array_key_exists('totp', $change) ? (bool)$change['totp'] : CustomersAuthAccount::has_totp($account));
+      $totp = (array_key_exists('totp', $change) ? (bool)$change['totp'] : CustomersAuthTotp::readable($customer['customers_id'], $account));
       $email = (array_key_exists('email', $change) ? (bool)$change['email'] : self::email_login($customer, $account));
 
       // the level as required_level() sees it; without a passkey of this address the app is the only second factor
-      $strong = ($totp || ($local + $other > 0 && $passkey_method));
+      $strong = ($totp_stored || ($local + $other > 0 && $passkey_method));
       $login = ($passkey || (($password || $email) && (!$strong || $totp)));
       $confirm = ($passkey || ($password && (!$strong || $totp)) || ($password_method && $email && $totp));
       return ($login && (!$strong || $confirm));
@@ -225,7 +227,8 @@
       $strong = ($has_totp || ($passkey_method && CustomersAuthPasskey::count_all($customer['customers_id']) > 0));
 
       $ways['password'] = ($has_password && !$strong);
-      $ways['password_totp'] = ($has_password && $has_totp);
+      // the code of an app whose secret cannot be read confirms nothing
+      $ways['password_totp'] = ($has_password && CustomersAuthTotp::readable($customer['customers_id'], $account));
       $ways['passkey'] = ($passkey_method && CustomersAuthPasskey::count($customer['customers_id']) > 0 && CustomersAuthPasskey::show_ui($admin));
       return $ways;
     }

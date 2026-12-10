@@ -16,22 +16,20 @@
     // a constant keeps the language of the first mail, one request can send mails in several languages
     public static function texts($language) {
       static $texts = array();
-      if (!is_string($language) || preg_match('/^[a-z0-9_]+$/D', $language) !== 1 || !defined('DIR_FS_CATALOG')) {
+      if (!CustomersAuthTemplate::valid_language($language) || !defined('DIR_FS_CATALOG')) {
         return array();
       }
       if (!isset($texts[$language])) {
         $texts[$language] = array();
         $file = DIR_FS_CATALOG.'lang/'.$language.'/extra/customers_auth_mail.php';
-        $content = ((is_file($file) && function_exists('token_get_all')) ? file_get_contents($file) : false);
+        $content = (is_file($file) ? file_get_contents($file) : false);
         if (is_string($content)) {
           // define(<name>, <value>) of string literals in either quotes, a value may be joined with '.'
-          $tokens = array_values(array_filter(token_get_all($content), function ($token) {
-            return !(is_array($token) && in_array($token[0], array(T_WHITESPACE, T_COMMENT, T_DOC_COMMENT), true));
-          }));
-          for ($i = 0, $n = count($tokens); $i < $n; $i++) {
-            if (!is_array($tokens[$i]) || $tokens[$i][0] !== T_STRING || strtolower($tokens[$i][1]) !== 'define'
-                || !isset($tokens[$i + 3]) || $tokens[$i + 1] !== '(' || !is_array($tokens[$i + 2])
-                || $tokens[$i + 2][0] !== T_CONSTANT_ENCAPSED_STRING || $tokens[$i + 3] !== ','
+          $tokens = self::tokens($content);
+          for ($i = 0, $n = count($tokens); $i + 3 < $n; $i++) {
+            // a variable, a method or a function of that name is no call of define()
+            if (strtolower($tokens[$i]) !== 'define' || ($i > 0 && in_array(strtolower($tokens[$i - 1]), array('$', '>', ':', 'function'), true))
+                || $tokens[$i + 1] !== '(' || !self::is_literal($tokens[$i + 2]) || $tokens[$i + 3] !== ','
                 )
             {
               continue;
@@ -40,13 +38,13 @@
             $j = $i + 3;
             do {
               $j++;
-              if (!isset($tokens[$j]) || !is_array($tokens[$j]) || $tokens[$j][0] !== T_CONSTANT_ENCAPSED_STRING) {
+              if (!isset($tokens[$j]) || !self::is_literal($tokens[$j])) {
                 continue 2;
               }
-              $value .= self::literal($tokens[$j][1]);
+              $value .= self::literal($tokens[$j]);
               $j++;
             } while (isset($tokens[$j]) && $tokens[$j] === '.');
-            $name = self::literal($tokens[$i + 2][1]);
+            $name = self::literal($tokens[$i + 2]);
             if (isset($tokens[$j]) && $tokens[$j] === ')' && strpos($name, 'CUSTOMERS_AUTH_MAIL_') === 0) {
               $texts[$language][$name] = $value;
             }
@@ -57,7 +55,33 @@
     }
 
 
-    // the value of a PHP string literal without variables, as the tokenizer gives it
+    // the parts of PHP code that matter here: strings in either quotes, names and single characters, without the
+    // comments; no tokenizer, a shop may run without it
+    private static function tokens($content) {
+      if (preg_match_all('~\'(?:[^\'\\\\]|\\\\.)*+\'|"(?:[^"\\\\]|\\\\.)*+"|/\*.*?\*/|(?://|#)[^\r\n]*+|[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*+|\S~s', $content, $matches) === false) {
+        return array();
+      }
+      $tokens = array();
+      foreach ($matches[0] as $token) {
+        if ($token[0] !== '#' && strpos($token, '//') !== 0 && strpos($token, '/*') !== 0) {
+          $tokens[] = $token;
+        }
+      }
+      return $tokens;
+    }
+
+
+    // a whole string without variables: single quotes always, double quotes without $name, ${ or {$ outside an escape
+    private static function is_literal($token) {
+      $quote = $token[0];
+      if (($quote !== '\'' && $quote !== '"') || strlen($token) < 2 || substr($token, -1) !== $quote) {
+        return false;
+      }
+      return ($quote === '\'' || preg_match('/\$[A-Za-z_\x80-\xff{]|\{\$/', preg_replace('/\\\\./s', '', substr($token, 1, -1))) !== 1);
+    }
+
+
+    // the value of a PHP string literal without variables
     private static function literal($token) {
       $body = substr($token, 1, -1);
       if ($token[0] === '\'') {

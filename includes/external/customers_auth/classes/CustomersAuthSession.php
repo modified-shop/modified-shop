@@ -636,7 +636,7 @@
         return;
       }
       $language = (isset($_SESSION['language']) && is_string($_SESSION['language']) ? $_SESSION['language'] : 'english');
-      if (preg_match('/^[a-z0-9_]+$/D', $language) !== 1 || !defined('DIR_FS_CATALOG')) {
+      if (!CustomersAuthTemplate::valid_language($language) || !defined('DIR_FS_CATALOG')) {
         return;
       }
       $file = DIR_FS_CATALOG.'lang/'.$language.'/extra/customers_auth_session.php';

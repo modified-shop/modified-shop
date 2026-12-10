@@ -36,7 +36,7 @@
       }
 
       $languages = array();
-      if (self::valid_name($language)) {
+      if (self::valid_language($language)) {
         $languages[] = $language;
       }
       if ($language !== 'english') {
@@ -65,7 +65,7 @@
           && defined('CURRENT_TEMPLATE')
           && self::valid_template(CURRENT_TEMPLATE)
           && isset($_SESSION['language'])
-          && self::valid_name($_SESSION['language'])
+          && self::valid_language($_SESSION['language'])
           && is_file(DIR_FS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/buttons/'.$_SESSION['language'].'/'.$gif)
           )
       {
@@ -111,6 +111,12 @@
 
     private static function valid_name($name) {
       return (is_string($name) && preg_match('/^[a-z0-9_]+$/D', $name) === 1);
+    }
+
+
+    // a folder under lang/ as the language management of the shop allows it (pt-BR as well), no path parts
+    public static function valid_language($language) {
+      return (is_string($language) && preg_match('/^[A-Za-z0-9_.-]+$/D', $language) === 1 && strpos($language, '..') === false);
     }
 
 

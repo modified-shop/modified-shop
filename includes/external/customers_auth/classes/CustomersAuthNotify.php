@@ -73,7 +73,7 @@
 
     // the admin does not load the extra language files of the shop
     private static function load_language($language) {
-      if (!is_string($language) || preg_match('/^[a-z0-9_]+$/D', $language) !== 1 || !defined('DIR_FS_CATALOG')) {
+      if (!CustomersAuthTemplate::valid_language($language) || !defined('DIR_FS_CATALOG')) {
         return;
       }
       $file = DIR_FS_CATALOG.'lang/'.$language.'/extra/customers_auth_mail.php';

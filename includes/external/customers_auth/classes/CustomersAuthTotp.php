@@ -297,6 +297,14 @@
     }
 
 
+    // a stored app that signs in now: check_account() takes no code while its secret cannot be decrypted
+    public static function readable($customers_id, $account) {
+      return (CustomersAuthAccount::has_totp($account)
+              && CustomersAuthCrypto::decrypt((string)$account['totp_secret'], (string)(int)$customers_id) !== false
+              );
+    }
+
+
     // true when the pending secret can be read again
     public static function pending_valid($customers_id, $pending) {
       if (!is_array($pending) || !isset($pending['secret'], $pending['step'])) {

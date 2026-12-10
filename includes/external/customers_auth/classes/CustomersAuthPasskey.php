@@ -394,6 +394,17 @@
         if (!self::usable()) {
           return self::fail('unavailable');
         }
+        // nor does the switch of the method where the block is known already: off in both blocks, the admin block of
+        // a repair, the block of a known account
+        if ((!self::available(false) && !self::available(true)) || ($mode == 'repair' && !self::available(true))) {
+          return self::fail('unavailable');
+        }
+        if ($customers_id > 0) {
+          $known = self::regular_customer($customers_id);
+          if ($known !== false && !self::available(CustomersAuthPolicy::is_admin($known))) {
+            return self::fail('unavailable');
+          }
+        }
         if ($challenge === false || ($mode == 'confirm' && $customers_id < 1)) {
           return self::failed('challenge');
         }
@@ -729,10 +740,22 @@
               && $server['https'] === true
               && defined('ENABLE_SSL')
               && (ENABLE_SSL === true || ENABLE_SSL === 'true')
-              && extension_loaded('openssl')
+              && self::openssl_ready()
               && CustomersAuthSession::active()
               && CustomersAuthCrypto::available()
               );
+    }
+
+
+    // what the library and the check of a key call: its constructor stops without openssl_open or SHA-256, a signature
+    // needs the key functions and openssl_verify; a host can switch off single functions of a loaded extension
+    private static function openssl_ready() {
+      foreach (array('openssl_open', 'openssl_get_md_methods', 'openssl_get_curve_names', 'openssl_pkey_get_public', 'openssl_pkey_get_details', 'openssl_verify') as $function) {
+        if (!function_exists($function)) {
+          return false;
+        }
+      }
+      return in_array('SHA256', array_map('strtoupper', openssl_get_md_methods()), true);
     }
 
 
@@ -747,9 +770,10 @@
       }
 
       $host = trim($parts['host'], '.');
-      // the browser sends a domain with umlauts in its ASCII form (punycode); without intl it cannot be compared
+      // the browser sends a domain with umlauts in its ASCII form (punycode), nontransitional like the URL standard
+      // (ß stays ß, older ICU versions make ss of it by default); without intl it cannot be compared
       if (preg_match('/[^\x00-\x7F]/', $host) === 1) {
-        $host = (function_exists('idn_to_ascii') ? idn_to_ascii($host, IDNA_DEFAULT, INTL_IDNA_VARIANT_UTS46) : false);
+        $host = (function_exists('idn_to_ascii') ? idn_to_ascii($host, IDNA_NONTRANSITIONAL_TO_ASCII, INTL_IDNA_VARIANT_UTS46) : false);
         if (!is_string($host)) {
           return $server;
         }
