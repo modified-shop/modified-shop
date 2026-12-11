@@ -262,7 +262,7 @@ class main {
     $data_key = (int)$coID;
     
     // a version is selected explicitly, e.g. by the preview of the content manager
-    if ($group_index !== '') {
+    if (is_int($group_index) || (is_string($group_index) && ctype_digit($group_index))) {
       $group_check = '';
       $where .= " AND content_group_index = '" . (int)$group_index . "'";
       $data_key .= '_' . (int)$group_index;
