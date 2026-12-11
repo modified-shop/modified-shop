@@ -798,6 +798,13 @@
       if (!is_array($parts) || !isset($parts['host']) || !is_string($parts['host'])) {
         return $server;
       }
+      // a path (SSL proxy) means a host the shop shares with others, the passkeys would belong to all of them
+      if (isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment'])
+          || (isset($parts['path']) && $parts['path'] !== '' && $parts['path'] !== '/')
+          )
+      {
+        return $server;
+      }
 
       $host = $parts['host'];
       // the browser sends a domain with umlauts in its ASCII form (punycode), nontransitional like the URL standard
@@ -931,6 +938,10 @@
         return '';
       }
       $name = preg_replace('/[\x00-\x1F\x7F]+/', ' ', $name);
+      // characters beyond the BMP (emoji) fit only a utf8mb4 connection, utf8 would store them as ? or refuse the row
+      if (!defined('DB_SERVER_CHARSET') || strtolower((string)DB_SERVER_CHARSET) !== 'utf8mb4') {
+        $name = preg_replace('/[\x{10000}-\x{10FFFF}]/u', '', $name);
+      }
       $name = trim(preg_replace('/\s+/u', ' ', $name));
       // bytes, not characters: a connection in Latin-1 counts every byte as a character of the column
       if (function_exists('mb_strcut')) {

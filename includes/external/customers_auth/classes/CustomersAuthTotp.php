@@ -32,6 +32,8 @@
 
     // true while the attempt of this request is the last one before a pause
     private static $last_attempt = false;
+    // why the last setup code was refused: 'blocked' while a pause runs, 'invalid' or 'store'; '' after a success
+    private static $setup_error = '';
 
     const SETUP_KEY = 'customers_auth_totp_setup';
     // a secret that was shown is confirmed within this time, later the setup starts with a new one
@@ -113,10 +115,20 @@
     }
 
 
+    // the code without spaces, false when it has not the form of a code
+    private static function form($code) {
+      if (!is_string($code) && !is_int($code)) {
+        return false;
+      }
+      $code = preg_replace('/\s+/', '', (string)$code);
+      return (preg_match('/^[0-9]{'.self::DIGITS.'}$/D', $code) === 1 ? $code : false);
+    }
+
+
     // time step of the code, which must be greater than $last_step; false otherwise
     public static function match($secret_base32, $code, $last_step, $now = null) {
-      $code = preg_replace('/\s+/', '', (string)$code);
-      if (preg_match('/^[0-9]{'.self::DIGITS.'}$/D', $code) !== 1) {
+      $code = self::form($code);
+      if ($code === false) {
         return false;
       }
 
@@ -147,6 +159,11 @@
     // 'ok', 'invalid' or 'blocked'
     public static function check_account($customers_id, $code) {
       $customers_id = (int)$customers_id;
+      // a code in the wrong form is no guess: it takes no attempt
+      if (self::form($code) === false) {
+        self::$last_attempt = false;
+        return 'invalid';
+      }
       if (!self::reserve($customers_id)) {
         return 'blocked';
       }
@@ -243,6 +260,7 @@
             'totp_time' => time(),
             'totp_last_step' => $result['step'],
           )) !== true) {
+        self::$setup_error = 'store';
         return false;
       }
       self::succeeded($customers_id);
@@ -315,11 +333,18 @@
     }
 
 
+    // 'blocked' while the pause of the setup or of the IP runs, otherwise 'invalid' or 'store' after a refused code
+    public static function setup_error() {
+      return self::$setup_error;
+    }
+
+
     // the code must fit the secret of the setup; the secret leaves encrypted for $aad
     private static function verify_setup($customers_id, $code, $aad) {
+      self::$setup_error = 'invalid';
       // what can fail without a guess comes first, so no attempt is taken for it
       $secret = self::setup_secret($customers_id);
-      if ($secret === false) {
+      if ($secret === false || self::form($code) === false) {
         return false;
       }
       $stored = CustomersAuthCrypto::encrypt($secret, $aad);
@@ -327,16 +352,18 @@
         return false;
       }
 
-      if (!self::reserve($customers_id)) {
+      if (!self::reserve($customers_id, true)) {
+        self::$setup_error = 'blocked';
         return false;
       }
 
       $step = self::match($secret, $code, 0);
       if ($step === false) {
         // a mistyped code of the own new app is no sign of a stranger: no growing pause, no notice
-        self::failed($customers_id, false);
+        self::$setup_error = self::failed($customers_id, false, 'totp_setup');
         return false;
       }
+      self::$setup_error = '';
       return array('secret' => $stored, 'step' => $step);
     }
 
@@ -351,10 +378,15 @@
 
 
     // the IP pause is only read, the attempt of the account is taken before the check
-    private static function reserve($customers_id) {
+    // the setup counts on its own with a pause that does not grow: a pause of the login must not stop a new app in
+    // the recovery, and a mistyped code of the new app must not pause the login
+    private static function reserve($customers_id, $setup = false) {
       self::$last_attempt = false;
       if (CustomersAuthLimit::ip_blocked()) {
         return false;
+      }
+      if ($setup) {
+        return CustomersAuthLimit::reserve('totp_setup', 'account', $customers_id, self::ACCOUNT_MAX, self::SETUP_LIFETIME, self::ACCOUNT_PAUSE);
       }
       $pause = CustomersAuthLimit::grown_pause('totp', 'account', $customers_id, self::ACCOUNT_PAUSE, self::ACCOUNT_PAUSE_MAX);
       // without the pauses so far no attempt is taken
@@ -373,12 +405,13 @@
       CustomersAuthLimit::reset('totp', 'account', $customers_id);
       CustomersAuthLimit::reset('totp_pauses', 'account', $customers_id);
       CustomersAuthLimit::reset('totp_notice', 'account', $customers_id);
+      CustomersAuthLimit::reset('totp_setup', 'account', $customers_id);
     }
 
 
     // the attempt of the account is counted already; the IP counts now, a failure that starts a pause is already 'blocked'
-    private static function failed($customers_id, $count_pause = true) {
-      $account_blocked = CustomersAuthLimit::blocked('totp', 'account', $customers_id);
+    private static function failed($customers_id, $count_pause = true, $action = 'totp') {
+      $account_blocked = CustomersAuthLimit::blocked($action, 'account', $customers_id);
       if (self::$last_attempt === true && $count_pause === true) {
         CustomersAuthLimit::count_pause('totp', 'account', $customers_id, self::PAUSES_LIFETIME);
         // the owner hears of it once per row of pauses: whoever got this far has the first factor of the account.

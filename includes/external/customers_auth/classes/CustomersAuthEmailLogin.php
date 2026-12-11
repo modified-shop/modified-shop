@@ -393,6 +393,11 @@
       $invalid = array('result' => 'invalid', 'customers_id' => 0);
       self::$customer = false;
 
+      // a code in the wrong form is no guess: it takes no attempt
+      if (self::clean_code($code) === false) {
+        self::$error = 'code';
+        return $invalid;
+      }
       // the attempt of the account is taken before the check, so parallel requests cannot exceed the limit
       if (self::ip_blocked()
           || ($scope !== '' && !CustomersAuthLimit::reserve('email_code', 'account', $scope, self::CODE_MAX, self::CODE_WINDOW, self::CODE_PAUSE))
@@ -550,18 +555,27 @@
     }
 
 
-    // a request whose mail did not go out is void; the send counters stay, and a newer request is not touched
+    // a request whose mail did not go out is void; the send counters stay, and a newer request is not touched.
+    // The link finds the request, else the code: wrong codes in between may have emptied the code already
     private static function discard($customers_id, $type, $token_hash, $code_hash) {
+      if ($token_hash === '' && $code_hash === '') {
+        return;
+      }
       xtc_db_query("UPDATE ".TABLE_CUSTOMERS_AUTH_REQUESTS."
                        SET token_hash = '',
                            code_hash = '',
                            expires = NULL
                      WHERE customers_id = '".(int)$customers_id."'
                        AND request_type = '".$type."'
-                       AND token_hash = '".xtc_db_input($token_hash)."'
-                       AND code_hash = '".xtc_db_input($code_hash)."'", 'db_link', $query_info);
-      trigger_error('customers_auth: the mail of the request '.$type.' for the account '.(int)$customers_id.' was not sent, '
-                    .($query_info['success'] === true ? 'the request was dropped' : 'the request could not be dropped and holds until it expires'), E_USER_WARNING);
+                       AND ".($token_hash !== '' ? "token_hash = '".xtc_db_input($token_hash)."'" : "code_hash = '".xtc_db_input($code_hash)."'"), 'db_link', $query_info);
+      if ($query_info['success'] !== true) {
+        $result = 'the request could not be dropped and holds until it expires';
+      } elseif ($query_info['affected_rows'] === 1) {
+        $result = 'the request was dropped';
+      } else {
+        $result = 'a newer request or the wrong codes have replaced it already';
+      }
+      trigger_error('customers_auth: the mail of the request '.$type.' for the account '.(int)$customers_id.' was not sent, '.$result, E_USER_WARNING);
     }
 
 

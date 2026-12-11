@@ -176,6 +176,10 @@
     // 'ok', 'invalid' or 'blocked'
     public static function check($customers_id, $input) {
       $customers_id = (int)$customers_id;
+      // a code in the wrong form is no guess: it takes no attempt
+      if (self::normalize($input) === false) {
+        return 'invalid';
+      }
       // the attempt of the account is taken before the check, so parallel requests cannot exceed the limit
       if (CustomersAuthLimit::ip_blocked()
           || !CustomersAuthLimit::reserve('recovery', 'account', $customers_id, self::ACCOUNT_MAX, self::ACCOUNT_WINDOW, self::ACCOUNT_PAUSE)

@@ -92,7 +92,9 @@
                           AND (first_time IS NULL OR first_time < ".CustomersAuthTime::sql($now - 86400).")", 'db_link', $query_info);
     $ok = ($query_info['success'] === true && $ok);
 
-    $months = ((int)MODULE_CUSTOMERS_AUTH_LOG_MONTHS > 0) ? min(120, (int)MODULE_CUSTOMERS_AUTH_LOG_MONTHS) : 24;
+    // an update may run the task before the settings of the module exist
+    $months = (defined('MODULE_CUSTOMERS_AUTH_LOG_MONTHS') ? (int)MODULE_CUSTOMERS_AUTH_LOG_MONTHS : 0);
+    $months = (($months > 0) ? min(120, $months) : 24);
     xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS_AUTH_SUPPORT_LOG."
                         WHERE date_added < ".CustomersAuthTime::sql(customers_auth_cleanup_months_ago($now, $months)), 'db_link', $query_info);
     $ok = ($query_info['success'] === true && $ok);
