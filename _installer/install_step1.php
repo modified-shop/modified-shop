@@ -68,6 +68,7 @@
   $https_server = HTTPS_SERVER;
   $use_ssl = ((defined('ENABLE_SSL') && ENABLE_SSL == true) ? 'true' : 'false');
   $password_hmac = ((defined('PASSWORD_HMAC')) ? PASSWORD_HMAC : '');
+  $session_name = get_installer_session_name();
   $session = ini_get('session.save_handler');
   if ($session == 'files') {
     $session = 'mysql';

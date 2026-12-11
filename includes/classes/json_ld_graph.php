@@ -725,24 +725,37 @@
      * @return string
      */
     static function stripSession($path) {
-      $name = xtc_session_name();
-      if ($name === '' || strpos($path, $name.'=') === false) {
-        return $path;
-      }
-
-      $parts = explode('?', $path, 2);
+      // an anchor stays behind the query
+      $fragment = strstr($path, '#');
+      $parts = explode('?', (($fragment !== false) ? substr($path, 0, -strlen($fragment)) : $path), 2);
       if (count($parts) < 2) {
         return $path;
       }
 
-      $query = array();
-      foreach (explode('&', $parts[1]) as $pair) {
-        if ($pair !== '' && strpos($pair, $name.'=') !== 0) {
-          $query[] = $pair;
+      require_once(DIR_FS_INC.'get_session_name.inc.php');
+      // MODsid as well, a link a module adds to the trail may still carry it; compared decoded, as PHP reads %4DODsid as MODsid
+      // the shop links with &, PHP also splits at every character of arg_separator.input, e.g. ;
+      $separators = '&'.str_replace('&', '', (string)ini_get('arg_separator.input'));
+      $pairs = preg_split('/(['.preg_quote($separators, '/').'])/', $parts[1], -1, PREG_SPLIT_DELIM_CAPTURE);
+      $query = '';
+      $removed = false;
+      foreach ($pairs as $i => $pair) {
+        if ($i % 2 == 1) {
+          continue;
+        }
+        // as written too, xtc_href_link() appends a name from the session hook such as Shop+sid unencoded
+        $key = substr($pair, 0, strcspn($pair, '=['));
+        if (is_session_name($key) || is_session_name(ltrim(urldecode($key), ' '))) {
+          $removed = true;
+        } elseif ($pair !== '') {
+          $query .= (($query != '') ? $pairs[$i - 1] : '').$pair;
         }
       }
+      if ($removed === false) {
+        return $path;
+      }
 
-      return $parts[0].((count($query) > 0) ? '?'.implode('&', $query) : '');
+      return $parts[0].(($query != '') ? '?'.$query : '').(($fragment !== false) ? $fragment : '');
     }
 
     /**

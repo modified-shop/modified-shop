@@ -67,7 +67,8 @@
   require(DIR_WS_FUNCTIONS . 'sessions.php');
 
   // set the session name and save path
-  xtc_session_name('MODsid');
+  require_once(DIR_FS_INC.'get_session_name.inc.php');
+  xtc_session_name(get_session_name());
   if (STORE_SESSIONS == 'files') {
     define('SESSION_WRITE_DIRECTORY', sys_get_temp_dir());
     xtc_session_save_path(SESSION_WRITE_DIRECTORY);
