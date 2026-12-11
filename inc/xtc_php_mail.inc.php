@@ -25,10 +25,16 @@ function xtc_php_mail($from_email_address, $from_email_name,
                       $reply_address, $reply_address_name,
                       $path_to_attachments, $path_to_more_attachments,
                       $email_subject, $message_body_html, $message_body_plain,
-                      $send_priority = 5, $mail_priority = null, $prepared = false
+                      $send_priority = 5, $mail_priority = null, $prepared = false,
+                      $mail_options = array()
                      )
 {
   global $order, $main;
+
+  // confidential: the mail carries a link or code that signs in, no archive copy and no SMTP transcript may keep it.
+  // language: directory of the mail language, it replaces the language of the session and of a loaded order
+  $confidential = (is_array($mail_options) && isset($mail_options['confidential']) && $mail_options['confidential'] === true);
+  $mail_language = ((is_array($mail_options) && isset($mail_options['language']) && is_string($mail_options['language'])) ? $mail_options['language'] : '');
 
   // include needed function
   require_once(DIR_FS_INC.'xtc_not_null.inc.php');
@@ -59,7 +65,9 @@ function xtc_php_mail($from_email_address, $from_email_name,
      $where = " WHERE code = '".DEFAULT_LANGUAGE."'";
   }
   
-  if (isset($order) && is_object($order) && isset($order->info['language'])) {
+  if ($mail_language != '') {
+    $where = " WHERE directory = '".xtc_db_input($mail_language)."'";
+  } elseif (isset($order) && is_object($order) && isset($order->info['language'])) {
     $where = " WHERE directory = '".$order->info['language']."'";
     $customers_status = $order->info['status'];
   }
@@ -69,6 +77,9 @@ function xtc_php_mail($from_email_address, $from_email_name,
                                FROM ".TABLE_LANGUAGES." 
                                   ".$where);
     $lang_data = xtc_db_fetch_array($lang_query, true);
+  }
+  if ($mail_language != '' && !is_array($lang_data)) {
+    return false;
   }
 
   // the stored value may be an alias like "utf8", which the html functions and the mail header reject
@@ -233,7 +244,10 @@ function xtc_php_mail($from_email_address, $from_email_name,
 
   //Recipients
   $mail->setFrom($from_email_address, $from_email_name);
-  $mail->addAddress($to_email_address, $to_name);
+  // a confidential mail goes nowhere without its addressee
+  if (!$mail->addAddress($to_email_address, $to_name) && $confidential) {
+    return false;
+  }
   $mail->addReplyTo($reply_address, $reply_address_name);
 
   if ($forwarding_to != '') {
@@ -242,7 +256,7 @@ function xtc_php_mail($from_email_address, $from_email_name,
       $mail->addBCC(trim($forwarding_address));
     }
   }
-  if (defined('EMAIL_ARCHIVE_ADDRESS')) {
+  if (defined('EMAIL_ARCHIVE_ADDRESS') && !$confidential) {
     $email_archive_address = parse_multi_language_value(trim(EMAIL_ARCHIVE_ADDRESS), $lang_data['code']);
     if (trim($email_archive_address) != '') {
       $mail->addBCC(trim($email_archive_address));
@@ -303,6 +317,11 @@ function xtc_php_mail($from_email_address, $from_email_name,
   foreach(auto_include(DIR_FS_CATALOG.'includes/extra/php_mail/','php') as $file) require ($file);
   
   if ($sendmail === true) {
+    // the SMTP transcript logs each line of the message; set here, as the mail hooks set the level again
+    if ($confidential) {
+      $mail->SMTPDebug = 0;
+    }
+
     // SMTP fails Send() for a rejected bcc address too, while the addressee still gets the
     // mail, so only the result for the addressee decides. A callback set by a hook still runs.
     $recipient_sent = false;
