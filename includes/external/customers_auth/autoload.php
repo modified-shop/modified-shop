@@ -28,11 +28,13 @@
         return;
       }
 
-      // lbuchs/WebAuthn library in includes/external/lbuchs/WebAuthn/, the namespace is the path like for the other libraries
+      // lbuchs/WebAuthn 2.2.0 (MIT) in includes/external/WebAuthn/: src/ and LICENSE of
+      // https://codeload.github.com/lbuchs/WebAuthn/tar.gz/refs/tags/v2.2.0 (SHA-256 33eb82b72a1c22034a8e7bf0faf0b7c30eb125705e2ce1095121b0440329d38a),
+      // unchanged; an update replaces the folder. The prefix lbuchs\WebAuthn\ maps to the folder like PSR-4.
       if (strpos($class_path, 'lbuchs\\WebAuthn\\') === 0) {
         $relative = substr($class_path, strlen('lbuchs\\WebAuthn\\'));
         if (preg_match('/^[A-Za-z0-9_]+(\\\\[A-Za-z0-9_]+)*$/D', $relative)) {
-          $file = dirname(__DIR__).'/lbuchs/WebAuthn/'.str_replace('\\', '/', $relative).'.php';
+          $file = dirname(__DIR__).'/WebAuthn/'.str_replace('\\', '/', $relative).'.php';
           if (is_file($file)) {
             require_once($file);
           }

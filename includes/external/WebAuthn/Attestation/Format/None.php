@@ -9,10 +9,6 @@ class None extends FormatBase {
 
 
     public function __construct($AttestionObject, AuthenticatorData $authenticatorData) {
-        // PATCH 4 (customers_auth): attStmt of format none must be empty
-        if (!\is_array($AttestionObject) || !isset($AttestionObject['attStmt']) || !\is_array($AttestionObject['attStmt']) || \count($AttestionObject['attStmt']) !== 0) {
-            throw new WebAuthnException('invalid attestation statement: attStmt must be empty for format none', WebAuthnException::INVALID_DATA);
-        }
         parent::__construct($AttestionObject, $authenticatorData);
     }
 

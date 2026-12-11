@@ -288,8 +288,11 @@
           return self::fail('user_handle');
         }
 
+        self::check_client_data($client_data);
         $web = self::web();
         $data = $web->processCreate($client_data, $attestation, $challenge, true, true, true, true);
+        self::check_attestation($attestation);
+        self::check_backup_flags($data->isBackupEligible === true, $data->isBackedUp === true);
 
         if ($data->rpId !== self::rp_id()
             || $data->attestationFormat !== 'none'
@@ -505,8 +508,10 @@
         }
 
         // 6. signature, flags, origin, rp_id hash and counter
+        self::check_client_data($client_data);
         $web = self::web();
         $web->processGet($client_data, $auth_data, $signature, (string)$passkey['public_key'], $challenge, (int)$passkey['sign_count'], true, true);
+        self::check_backup_flags((ord($auth_data[32]) & 0x08) !== 0, (ord($auth_data[32]) & 0x10) !== 0);
 
         // the flag BE (byte 32, bit 3) is fixed when the passkey is made; a changed value is refused
         if (((ord($auth_data[32]) & 0x08) ? 1 : 0) !== (int)$passkey['backup_eligible']) {
@@ -874,12 +879,44 @@
     }
 
 
-    // WebAuthn server of the library: only attestation none and only the origin of the shop
+    // WebAuthn server of the library: only attestation none; check_client_data() holds the origin to the shop
     private static function web() {
       $name = (defined('STORE_NAME') && is_string(STORE_NAME) ? trim(html_entity_decode(self::utf8(STORE_NAME), ENT_QUOTES, 'UTF-8')) : '');
-      $web = new \lbuchs\WebAuthn\WebAuthn(($name !== '' ? $name : self::rp_id()), self::rp_id(), array('none'), true);
-      $web->setAllowedOrigins(array(self::origin()));
-      return $web;
+      return new \lbuchs\WebAuthn\WebAuthn(($name !== '' ? $name : self::rp_id()), self::rp_id(), array('none'), true);
+    }
+
+
+    // the checks below add to the library, which stays unchanged; a failure throws its exception like a wrong answer
+    // the origin must be the one of the shop, the library only compares the end of the host; no cross-origin frame.
+    // It runs before the library, which throws a TypeError for an Android origin without key hashes
+    private static function check_client_data($client_data) {
+      $client = json_decode($client_data);
+      if (!is_object($client) || !property_exists($client, 'origin') || $client->origin !== self::origin()) {
+        throw new \lbuchs\WebAuthn\WebAuthnException('invalid origin', \lbuchs\WebAuthn\WebAuthnException::INVALID_ORIGIN);
+      }
+      if (property_exists($client, 'crossOrigin') && $client->crossOrigin !== false) {
+        throw new \lbuchs\WebAuthn\WebAuthnException('invalid crossOrigin', \lbuchs\WebAuthn\WebAuthnException::INVALID_ORIGIN);
+      }
+    }
+
+
+    // the format none carries no statement: attStmt must be an empty map
+    private static function check_attestation($attestation) {
+      $object = \lbuchs\WebAuthn\CBOR\CborDecoder::decode($attestation);
+      if (!is_array($object) || !isset($object['fmt'], $object['attStmt']) || $object['fmt'] !== 'none'
+          || !is_array($object['attStmt']) || count($object['attStmt']) !== 0
+          )
+      {
+        throw new \lbuchs\WebAuthn\WebAuthnException('invalid attestation statement', \lbuchs\WebAuthn\WebAuthnException::INVALID_DATA);
+      }
+    }
+
+
+    // BS (backed up) only together with BE (backup eligible)
+    private static function check_backup_flags($eligible, $backed_up) {
+      if ($backed_up && !$eligible) {
+        throw new \lbuchs\WebAuthn\WebAuthnException('invalid backup flags: BS set without BE', \lbuchs\WebAuthn\WebAuthnException::INVALID_DATA);
+      }
     }
 
 

@@ -67,11 +67,6 @@ class AuthenticatorData {
         $flags = \unpack('Cflags', \substr($binary, 32, 1))['flags'];
         $this->_flags = $this->_readFlags($flags);
 
-        // PATCH 3 (customers_auth): BS (backup state) without BE (backup eligible) is not allowed
-        if ($this->_flags->isBackup && !$this->_flags->isBackupEligible) {
-            throw new WebAuthnException('invalid backup flags: BS set without BE', WebAuthnException::INVALID_DATA);
-        }
-
         // signature counter: 32-bit unsigned big-endian integer.
         $this->_signCount = \unpack('Nsigncount', \substr($binary, 33, 4))['signcount'];
 

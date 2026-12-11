@@ -53,13 +53,13 @@ $finder = (new PhpCsFixer\Finder())
     ->exclude([
         'includes/external/GuzzleHttp',
         'includes/external/htmlpurifier',
-        'includes/external/lbuchs',
         'includes/external/magnalister',
         'includes/external/nusoap',
         'includes/external/Phpfastcache',
         'includes/external/phpmailer',
         'includes/external/Psr',
         'includes/external/smarty',
+        'includes/external/WebAuthn',
     ]);
 
 return (new PhpCsFixer\Config())

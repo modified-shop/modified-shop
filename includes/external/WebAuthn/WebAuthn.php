@@ -31,8 +31,6 @@ class WebAuthn {
     private $_caFiles;
     private $_formats;
     private $_androidKeyHashes;
-    // PATCH 1 (customers_auth): exact origin list
-    private $_allowedOrigins = null;
 
     /**
      * Initialize a new WebAuthn server
@@ -90,22 +88,6 @@ class WebAuthn {
             }
         } else if (\is_file($path) && !\in_array(\realpath($path), $this->_caFiles)) {
             $this->_caFiles[] = \realpath($path);
-        }
-    }
-
-    /**
-     * PATCH 1 (customers_auth): set the exact origins that are accepted.
-     * If set, _checkOrigin() compares the origin of the client data with these entries
-     * and nothing else (no regex, no suffix match, no android key hashes).
-     * @param array<string> $origins e.g. ['https://shop.example', 'https://shop.example:8443']
-     * @return void
-     */
-    public function setAllowedOrigins(array $origins) {
-        $this->_allowedOrigins = [];
-        foreach ($origins as $origin) {
-            if (is_string($origin) && $origin !== '') {
-                $this->_allowedOrigins[] = $origin;
-            }
         }
     }
 
@@ -375,11 +357,6 @@ class WebAuthn {
             throw new WebAuthnException('invalid origin', WebAuthnException::INVALID_ORIGIN);
         }
 
-        // PATCH 2 (customers_auth): the ceremony must not run in a cross-origin frame
-        if (\property_exists($clientData, 'crossOrigin') && $clientData->crossOrigin !== false) {
-            throw new WebAuthnException('invalid crossOrigin', WebAuthnException::INVALID_ORIGIN);
-        }
-
         // Attestation
         $attestationObject = new Attestation\AttestationObject($attestationObject, $this->_formats);
 
@@ -496,11 +473,6 @@ class WebAuthn {
         // 9. Verify that the value of C.origin matches the Relying Party's origin.
         if (!\property_exists($clientData, 'origin') || !$this->_checkOrigin($clientData->origin)) {
             throw new WebAuthnException('invalid origin', WebAuthnException::INVALID_ORIGIN);
-        }
-
-        // PATCH 2 (customers_auth): the ceremony must not run in a cross-origin frame
-        if (\property_exists($clientData, 'crossOrigin') && $clientData->crossOrigin !== false) {
-            throw new WebAuthnException('invalid crossOrigin', WebAuthnException::INVALID_ORIGIN);
         }
 
         // 11. Verify that the rpIdHash in authData is the SHA-256 hash of the RP ID expected by the Relying Party.
@@ -649,11 +621,6 @@ class WebAuthn {
      * @throws WebAuthnException
      */
     private function _checkOrigin($origin) {
-        // PATCH 1 (customers_auth): exact match against the list, fail closed on anything else
-        if ($this->_allowedOrigins !== null) {
-            return \is_string($origin) && \in_array($origin, $this->_allowedOrigins, true);
-        }
-
         if (str_starts_with($origin, 'android:apk-key-hash:')) {
             return $this->_checkAndroidKeyHashes($origin);
         }
