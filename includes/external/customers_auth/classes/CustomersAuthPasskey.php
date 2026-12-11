@@ -144,6 +144,7 @@
 
       $customer = false;
       $passkeys = array();
+      $challenge_handle = '';
       if ($customers_id > 0) {
         try {
           $customer = self::regular_customer($customers_id);
@@ -180,6 +181,7 @@
           if ($handle === false) {
             return self::fail('user_handle');
           }
+          $challenge_handle = bin2hex($handle);
 
           $email = self::utf8($customer['customers_email_address']);
           $display = self::utf8(trim($customer['customers_firstname'].' '.$customer['customers_lastname']));
@@ -196,6 +198,10 @@
           // the passkeys this recovery holds already are excluded, a second one must not replace them
           $options['excludeCredentials'] = self::descriptors($recovery ? CustomersAuthRecovery::pending_passkeys($customers_id) : $passkeys);
         } else {
+          // a passkey with another handle than the account signs in nowhere, the browser must not offer it
+          if ($customers_id > 0) {
+            $passkeys = self::with_handle($passkeys, CustomersAuthAccount::get($customers_id));
+          }
           if ($customers_id > 0 && count($passkeys) < 1) {
             return self::fail('no_passkey');
           }
@@ -224,6 +230,7 @@
           'challenge' => self::b64u_encode($web->getChallenge()->getBinaryString()),
           'customers_id' => $customers_id,
           'time' => time(),
+          'user_handle' => $challenge_handle,
         );
         return $options;
       } catch (Throwable $e) {
@@ -246,7 +253,7 @@
       $customers_id = (int)$customers_id;
 
       // the challenge is gone after this call, whatever the result is
-      $challenge = self::take_challenge('register', $customers_id);
+      $challenge = self::take_challenge('register', $customers_id, $challenge_handle);
 
       try {
         if ($challenge === false) {
@@ -271,6 +278,13 @@
 
         $account = CustomersAuthAccount::ensure($customers_id);
         if (self::user_handle($account) === false) {
+          return self::fail('user_handle');
+        }
+        // the passkey keeps the handle the authenticator got with the options; it must still be the one of the account
+        // or, in a recovery, the one of the recovery
+        $recovery = (isset($_SESSION['customers_auth']['mode']) && $_SESSION['customers_auth']['mode'] == 'recovery');
+        $handle = ($recovery ? CustomersAuthRecovery::user_handle($customers_id) : self::user_handle($account));
+        if ($handle === false || $challenge_handle === '' || !hash_equals(bin2hex($handle), $challenge_handle)) {
           return self::fail('user_handle');
         }
 
@@ -308,6 +322,7 @@
 
         return array(
           'credential_hash' => $hash,
+          'user_handle' => $challenge_handle,
           'credential_id' => self::b64u_encode($raw_id),
           'public_key' => (string)$data->credentialPublicKey,
           'sign_count' => (is_int($sign_count) ? max(0, $sign_count) : 0),
@@ -330,17 +345,19 @@
       $customers_id = (int)$customers_id;
       try {
         if ($customers_id < 1 || !is_array($row)
-            || !isset($row['credential_hash'], $row['credential_id'], $row['public_key'], $row['sign_count'], $row['rp_id'], $row['name'], $row['transports'], $row['backup_eligible'], $row['date_added'])
+            || !isset($row['credential_hash'], $row['user_handle'], $row['credential_id'], $row['public_key'], $row['sign_count'], $row['rp_id'], $row['name'], $row['transports'], $row['backup_eligible'], $row['date_added'])
             || preg_match('/^[0-9a-f]{64}$/D', (string)$row['credential_hash']) !== 1
+            || preg_match('/^[0-9a-f]{64}$/D', (string)$row['user_handle']) !== 1
             ) {
           return self::fail('store');
         }
 
         // INSERT IGNORE: the unique key on credential_hash decides a race between two requests
         xtc_db_query("INSERT IGNORE INTO ".TABLE_CUSTOMERS_AUTH_PASSKEYS."
-                        (customers_id, credential_hash, credential_id, public_key, sign_count, rp_id, name, transports, backup_eligible, date_added, last_used)
+                        (customers_id, user_handle, credential_hash, credential_id, public_key, sign_count, rp_id, name, transports, backup_eligible, date_added, last_used)
                       VALUES
                         ('".$customers_id."',
+                         '".xtc_db_input((string)$row['user_handle'])."',
                          '".xtc_db_input((string)$row['credential_hash'])."',
                          '".xtc_db_input((string)$row['credential_id'])."',
                          '".xtc_db_input((string)$row['public_key'])."',
@@ -432,6 +449,7 @@
         // 1. passkey by hash of the credential id
         $passkey_query = xtc_db_query("SELECT passkey_id,
                                               customers_id,
+                                              user_handle,
                                               public_key,
                                               sign_count,
                                               rp_id,
@@ -476,8 +494,13 @@
         if (!empty($account['state'])) {
           return self::failed('state');
         }
+        // the passkey must carry the handle of the account also when the browser sends none: a passkey of an
+        // unfinished recovery does not sign in yet, one the recovery replaced no longer
         $handle = ($account['exists'] === true ? self::user_handle($account) : false);
-        if ($handle === false || ($user_handle !== '' && !hash_equals($handle, $user_handle))) {
+        if ($handle === false || !hash_equals(bin2hex($handle), (string)$passkey['user_handle'])
+            || ($user_handle !== '' && !hash_equals($handle, $user_handle))
+            )
+        {
           return self::failed('user_handle');
         }
 
@@ -648,18 +671,24 @@
     }
 
 
-    // the passkeys of the account for the current rp_id whose key the shop can check now (Ed25519 needs sodium);
-    // the others keep the level strong like passkeys of other domains, but sign in nowhere
+    // the passkeys of the account for the current rp_id with the handle of the account whose key the shop can check
+    // now (Ed25519 needs sodium); the others keep the level strong like passkeys of other domains, but sign in nowhere
     public static function usable_ids($customers_id) {
       $ids = array();
       if (self::rp_id() === '' || !self::openssl_ready()) {
+        return $ids;
+      }
+      $account = CustomersAuthAccount::get($customers_id);
+      $handle = ($account['exists'] === true ? self::user_handle($account) : false);
+      if ($handle === false) {
         return $ids;
       }
       $key_query = xtc_db_query("SELECT passkey_id,
                                         public_key
                                    FROM ".TABLE_CUSTOMERS_AUTH_PASSKEYS."
                                   WHERE customers_id = '".(int)$customers_id."'
-                                    AND rp_id = '".xtc_db_input(self::rp_id())."'");
+                                    AND rp_id = '".xtc_db_input(self::rp_id())."'
+                                    AND user_handle = '".xtc_db_input(bin2hex($handle))."'");
       while ($row = xtc_db_fetch_array($key_query)) {
         if (self::public_key_valid($row['public_key'])) {
           $ids[] = (int)$row['passkey_id'];
@@ -882,7 +911,8 @@
         return $rows;
       }
       $passkey_query = xtc_db_query("SELECT credential_id,
-                                            transports
+                                            transports,
+                                            user_handle
                                        FROM ".TABLE_CUSTOMERS_AUTH_PASSKEYS."
                                       WHERE customers_id = '".(int)$customers_id."'
                                         AND rp_id = '".xtc_db_input(self::rp_id())."'
@@ -899,6 +929,19 @@
 
 
     // allowCredentials/excludeCredentials entries
+    // the rows of account_passkeys() with the handle of the account
+    private static function with_handle($rows, $account) {
+      $handle = ((is_array($account) && $account['exists'] === true) ? self::user_handle($account) : false);
+      $kept = array();
+      foreach ($rows as $row) {
+        if ($handle !== false && hash_equals(bin2hex($handle), (string)$row['user_handle'])) {
+          $kept[] = $row;
+        }
+      }
+      return $kept;
+    }
+
+
     private static function descriptors($rows) {
       $list = array();
       foreach ($rows as $row) {
@@ -1051,8 +1094,10 @@
     }
 
 
-    // removes the challenge in every case; binary challenge or false when it is missing, old or of another account
-    private static function take_challenge($mode, $customers_id) {
+    // removes the challenge in every case; binary challenge or false when it is missing, old or of another account;
+    // $user_handle gets the handle a registration gave the authenticator (hex) or ''
+    private static function take_challenge($mode, $customers_id, &$user_handle = null) {
+      $user_handle = '';
       $entry = (isset($_SESSION[self::CHALLENGE_KEY][$mode]) ? $_SESSION[self::CHALLENGE_KEY][$mode] : false);
       self::drop_challenge($mode);
 
@@ -1066,6 +1111,9 @@
       $age = time() - (int)$entry['time'];
       if ($age < 0 || $age > self::CHALLENGE_LIFETIME) {
         return false;
+      }
+      if (isset($entry['user_handle']) && is_string($entry['user_handle']) && preg_match('/^[0-9a-f]{64}$/D', $entry['user_handle']) === 1) {
+        $user_handle = $entry['user_handle'];
       }
       return self::b64u_decode($entry['challenge'], 64);
     }

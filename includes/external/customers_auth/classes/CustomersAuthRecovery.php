@@ -503,9 +503,13 @@
         $admin = CustomersAuthPolicy::is_admin($customer);
         $use_totp = ($state['totp'] && CustomersAuthPolicy::method_enabled('totp', $admin));
         $use_passkeys = (CustomersAuthPolicy::method_enabled('passkey', $admin) ? $state['passkeys'] : array());
-        // a new passkey counts only where it signs in: the shop can use passkeys now and its domain is the current one
+        // a new passkey counts only where it signs in: the shop can use passkeys now, its domain is the current one and
+        // it carries the handle that the account takes in step 6
         foreach ($use_passkeys as $row) {
-          if (!CustomersAuthPasskey::available($admin) || CustomersAuthPasskey::rp_id() === '' || !isset($row['rp_id']) || (string)$row['rp_id'] !== CustomersAuthPasskey::rp_id()) {
+          if (!CustomersAuthPasskey::available($admin) || CustomersAuthPasskey::rp_id() === '' || !isset($row['rp_id']) || (string)$row['rp_id'] !== CustomersAuthPasskey::rp_id()
+              || $state['user_handle'] === '' || !isset($row['user_handle']) || !hash_equals($state['user_handle'], (string)$row['user_handle'])
+              )
+          {
             return self::fail('passkey');
           }
         }

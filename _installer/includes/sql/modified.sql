@@ -564,6 +564,7 @@ DROP TABLE IF EXISTS customers_auth_passkeys;
 CREATE TABLE customers_auth_passkeys (
   passkey_id INT(11) NOT NULL AUTO_INCREMENT,
   customers_id INT(11) NOT NULL,
+  user_handle CHAR(64) NOT NULL DEFAULT '',
   credential_hash CHAR(64) NOT NULL,
   credential_id TEXT NOT NULL,
   public_key TEXT NOT NULL,
