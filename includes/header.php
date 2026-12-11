@@ -41,6 +41,8 @@ if ($shop_is_offline) {
   }  
   header("HTTP/1.1 503 Service Temporarily Unavailable");
   header("Status: 503 Service Temporarily Unavailable");
+  // the end of a maintenance is rarely known, one hour is a hint for crawlers
+  header("Retry-After: 3600");
 }
 //SET 410 STATUS CODE
 elseif (isset($site_error) 
