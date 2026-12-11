@@ -10,13 +10,23 @@
    Released under the GNU General Public License
    ---------------------------------------------------------------------------------------*/
 
-  // the one lock connection of a request, opened once: a second lock on the session's connection would release the
-  // session lock on MySQL before 5.7.5, and a connection that is never persistent lets go of its locks with every
-  // end of the request; the checkout keeps the lock of its attempt on it as well
-  function xtc_order_lock_link() {
+  // the one lock connection of a request: a second lock on the session's connection would release the session lock on
+  // MySQL before 5.7.5, and a connection that is never persistent lets go of its locks with every end of the request;
+  // the checkout keeps the lock of its attempt on it as well. A failed attempt to open it is tried again by the next
+  // call, so one fault does not stop a run over many orders; $retire closes it, which lets go of all its locks
+  function xtc_order_lock_link($retire = false) {
     static $connected = null;
 
-    if ($connected === null) {
+    if ($retire === true) {
+      if ($connected === true) {
+        xtc_db_close('order_lock_link');
+      }
+      $GLOBALS['order_lock_link'] = null;
+      $connected = null;
+      return null;
+    }
+
+    if ($connected !== true) {
       $connected = is_object(xtc_db_connect(DB_SERVER, DB_SERVER_USERNAME, DB_SERVER_PASSWORD, DB_DATABASE, 'order_lock_link', false));
       // the connection waits idle while the request books and mails on its own connection, a short wait_timeout of the
       // server would close it and drop the locks; it ends with the request anyway. A server may cap or refuse the value,
@@ -60,8 +70,9 @@
         return true;
       }
       $depth = 0;
-      // without an answer the lock may be held or gone: the request locks no order any more, also not this one (-1);
-      // the state is set before the query, a query hook may end it with an exception after the server let go
+      // without an answer the lock may be held or gone: the request locks no order until its next lock has closed the
+      // connection (-1); the state is set before the query, a query hook may end it with an exception after the server
+      // let go
       $locked_id = -1;
       $release_query = xtc_db_query("SELECT RELEASE_LOCK('".xtc_db_input(xtc_order_lock_name($orders_id))."') AS order_unlock", 'order_lock_link');
       $release_lock = (($release_query !== false) ? xtc_db_fetch_array($release_query) : false);
@@ -75,6 +86,11 @@
     if ($orders_id < 1) {
       return false;
     }
+    if ($locked_id == -1) {
+      // a lock without its answer: closing the connection lets go of it, this lock takes a new one
+      xtc_order_lock_link(true);
+      $locked_id = 0;
+    }
     if ($locked_id != 0) {
       if ($locked_id != $orders_id) {
         return false;
@@ -87,7 +103,7 @@
     }
 
     // a lock without its answer may be held all the same, also when a query hook ends the query with an exception: until
-    // an answer tells otherwise the request locks no other order (-1)
+    // an answer tells otherwise or the next lock closes the connection, the request locks no other order (-1)
     $locked_id = -1;
     $lock_query = xtc_db_query("SELECT GET_LOCK('".xtc_db_input(xtc_order_lock_name($orders_id))."', ".max(0, (int)$timeout).") AS order_lock", 'order_lock_link');
     $lock = (($lock_query !== false) ? xtc_db_fetch_array($lock_query) : false);
