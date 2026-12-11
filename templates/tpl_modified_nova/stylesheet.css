@@ -8030,26 +8030,172 @@ p.underline {
 
 /* 45. START offline */
 #layout_offline {
-  max-width:700px;
-  margin:40px auto;
-  padding:30px;
-  border: 1px solid #e1e1e1;
+  display:flex;
+  flex-direction:column;
+  min-height:100vh;
+  min-height:100dvh;
+  background:#f5f5f5;
+  color:#222;
 }
-#layout_offline a[href$="login_admin.php"] {
-  margin: 20px 0 0 0;
-  background:#ccc;
-  color:#333;
-  padding: 5px 10px;
-  font-size:12px;
-  line-height:20px;
+/* keep a parse time below the page in the first screen */
+body:has(> #layout_offline) {
+  display:flex;
+  flex-direction:column;
+  min-height:100vh;
+  min-height:100dvh;
+}
+body:has(> #layout_offline) > #layout_offline {
+  flex:1 0 auto;
+  min-height:0;
+}
+#layout_offline .offline_header {
+  background:var(--header_bg, #fff);
+  border-bottom:1px solid #e1e1e1;
+}
+#layout_offline .offline_header_inner,
+#layout_offline .offline_footer_inner {
+  max-width:1080px;
+  margin:0 auto;
+  padding:16px 24px;
+  box-sizing:border-box;
+}
+#layout_offline .offline_header img {
+  display:block;
+  width:200px;
+  max-width:100%;
+  height:auto;
+}
+#layout_offline .offline_main {
+  flex:1 0 auto;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:clamp(16px, 4vh, 40px) 16px;
+}
+#layout_offline .offline_box {
+  width:100%;
+  max-width:600px;
+  box-sizing:border-box;
+  padding:clamp(24px, 5vh, 48px) 48px;
+  background:#fff;
+  border:1px solid #e1e1e1;
+  border-radius:12px;
+  text-align:center;
+}
+#layout_offline .offline_icon {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:64px;
+  height:64px;
+  margin:0 auto 16px auto;
+  border-radius:50%;
+  background:#f5f5f5;
+  color:#434343;
+}
+#layout_offline .offline_icon svg {
+  width:28px;
+  height:28px;
+}
+#layout_offline .offline_label {
+  margin:0 0 8px 0;
+  font-size:13px;
   font-weight:700;
+  letter-spacing:0.08em;
   text-transform:uppercase;
-  border-radius:4px;
+  color:#666;
 }
-#layout_offline a[href$="login_admin.php"]:hover {
-  background:#ddd;
-  color:#333;
-  text-decoration:none;
+#layout_offline h1 {
+  margin:0 0 12px 0;
+  padding:0;
+  border:0;
+  font-size:32px;
+  line-height:1.2;
+  font-weight:700;
+  color:#222;
+}
+#layout_offline .offline_msg {
+  font-size:17px;
+  line-height:1.55;
+  color:#4a4a4a;
+}
+#layout_offline .offline_msg p {
+  margin:0;
+}
+/* older messages: no own font, no empty lines, the login link is in the footer */
+#layout_offline .offline_msg font,
+#layout_offline .offline_msg span[style*="font-family"] {
+  font-family:inherit !important;
+}
+#layout_offline .offline_msg br + br,
+#layout_offline .offline_msg a[href$="login_admin.php"] {
+  display:none;
+}
+#layout_offline .offline_contact {
+  margin:20px 0 0 0;
+  padding:20px 0 0 0;
+  border-top:1px solid #e1e1e1;
+  font-size:15px;
+  line-height:1.5;
+  color:#4a4a4a;
+}
+#layout_offline .offline_footer {
+  background:#fff;
+  border-top:1px solid #e1e1e1;
+}
+#layout_offline .offline_footer_inner {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px 24px;
+  padding:14px 24px;
+  font-size:14px;
+}
+#layout_offline .offline_links {
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px 24px;
+}
+#layout_offline .offline_login {
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  color:#666;
+}
+#layout_offline .offline_login svg {
+  width:15px;
+  height:15px;
+}
+@media only screen and (max-width: 600px) {
+  #layout_offline .offline_header_inner { padding:12px 16px; }
+  #layout_offline .offline_header img { width:160px; margin:0 auto; }
+  #layout_offline .offline_main { padding:16px; }
+  #layout_offline .offline_box { padding:24px 20px; }
+  #layout_offline .offline_icon { width:48px; height:48px; margin-bottom:12px; }
+  #layout_offline .offline_icon svg { width:24px; height:24px; }
+  #layout_offline h1 { font-size:24px; }
+  #layout_offline .offline_msg { font-size:15px; }
+  #layout_offline .offline_contact { margin-top:16px; padding-top:16px; }
+  #layout_offline .offline_footer_inner { flex-direction:column; align-items:center; gap:8px; padding:12px 16px; }
+  #layout_offline .offline_links { justify-content:center; }
+}
+/* short screens: less space, a smaller icon, below 600px none */
+@media only screen and (max-height: 700px) {
+  #layout_offline .offline_header_inner { padding-top:10px; padding-bottom:10px; }
+  #layout_offline .offline_main { padding-top:12px; padding-bottom:12px; }
+  #layout_offline .offline_box { padding-top:20px; padding-bottom:20px; }
+  #layout_offline .offline_icon { width:40px; height:40px; margin-bottom:8px; }
+  #layout_offline .offline_icon svg { width:20px; height:20px; }
+  #layout_offline .offline_contact { margin-top:12px; padding-top:12px; }
+  #layout_offline .offline_footer_inner { padding-top:10px; padding-bottom:10px; }
+}
+@media only screen and (max-height: 600px) {
+  #layout_offline .offline_icon { display:none; }
+}
+@media only screen and (max-width: 600px) and (max-height: 700px) {
+  #layout_offline h1 { font-size:22px; }
+  #layout_offline .offline_msg { line-height:1.45; }
 }
 /* 45. END offline */
 

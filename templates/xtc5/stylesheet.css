@@ -2318,3 +2318,100 @@ ol#address_block_new li label .address {
 }
 /* END manufacturer contact */
 
+
+/* START offline */
+#layout_offline {
+  display:flex;
+  justify-content:center;
+  padding:clamp(16px, 4vh, 40px) 24px;
+}
+#layout_offline .offline_box {
+  width:600px;
+  box-sizing:border-box;
+  padding:clamp(24px, 4vh, 44px) 48px;
+  background:#fff;
+  border:1px solid #ccc;
+  text-align:center;
+}
+#layout_offline .offline_icon {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:64px;
+  height:64px;
+  box-sizing:border-box;
+  margin:0 auto 14px auto;
+  border:1px solid #ededed;
+  border-radius:50%;
+  background:#f8f8f8;
+  color:#893769;
+}
+#layout_offline .offline_icon svg {
+  width:28px;
+  height:28px;
+}
+#layout_offline .offline_label {
+  margin:0 0 8px 0;
+  font-size:13px;
+  font-weight:bold;
+  letter-spacing:0.06em;
+  text-transform:uppercase;
+  color:#893769;
+}
+#layout_offline h1 {
+  margin:0 0 12px 0;
+  padding:0;
+  border:0;
+  font-size:26px;
+  line-height:1.25;
+}
+#layout_offline .offline_msg {
+  font-size:15px;
+  line-height:1.6;
+}
+#layout_offline .offline_msg p {
+  margin:0;
+}
+/* older messages: no own font, no empty lines, the login link is in the footer */
+#layout_offline .offline_msg font,
+#layout_offline .offline_msg span[style*="font-family"] {
+  font-family:inherit !important;
+}
+#layout_offline .offline_msg br + br,
+#layout_offline .offline_msg a[href$="login_admin.php"] {
+  display:none;
+}
+#layout_offline .offline_contact {
+  margin:20px 0 0 0;
+  padding:18px 0 0 0;
+  border-top:1px solid #ccc;
+  font-size:14px;
+  line-height:1.5;
+}
+#layout_offline .offline_contact strong {
+  color:#333;
+}
+.offline_wrap .offline_footer {
+  padding:10px 16px;
+  background:#e2e2e2;
+  border-bottom:2px solid #ccc;
+  text-align:center;
+  font-size:13px;
+}
+.offline_wrap .offline_footer a {
+  margin:0 12px;
+  color:#555;
+  text-decoration:underline;
+}
+/* short screens: less space, a smaller icon, below 600px none */
+@media only screen and (max-height: 700px) {
+  #layout_offline { padding-top:12px; padding-bottom:12px; }
+  #layout_offline .offline_box { padding-top:20px; padding-bottom:20px; }
+  #layout_offline .offline_icon { width:40px; height:40px; margin-bottom:8px; }
+  #layout_offline .offline_icon svg { width:20px; height:20px; }
+  #layout_offline .offline_contact { margin-top:12px; padding-top:12px; }
+}
+@media only screen and (max-height: 600px) {
+  #layout_offline .offline_icon { display:none; }
+}
+/* END offline */
