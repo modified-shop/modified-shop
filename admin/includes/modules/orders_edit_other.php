@@ -112,7 +112,7 @@ defined( '_VALID_XTC' ) or die( 'Direct Access to this location is not allowed.'
         require_once(DIR_FS_LANGUAGES . $order->info['language'] . '/modules/payment/' . $payments[$i]);
       }
       $payment_modul = substr($payments[$i], 0, strrpos($payments[$i], '.'));
-      $payment_text = constant('MODULE_PAYMENT_'.strtoupper($payment_modul).'_TEXT_TITLE');
+      $payment_text = defined('MODULE_PAYMENT_'.strtoupper($payment_modul).'_TEXT_TITLE') ? constant('MODULE_PAYMENT_'.strtoupper($payment_modul).'_TEXT_TITLE') : $payment_modul;
 
       $sort = 99999;
       if (is_file(DIR_FS_CATALOG . DIR_WS_MODULES . 'payment/' . $payments[$i])) {
@@ -172,6 +172,10 @@ defined( '_VALID_XTC' ) or die( 'Direct Access to this location is not allowed.'
         require_once(DIR_FS_LANGUAGES . $order->info['language'] . '/modules/shipping/' . $shippings[$i]);
       }
       $shipping_modul = substr($shippings[$i], 0, strrpos($shippings[$i], '.'));
+      // saving the shipping stores this title in the order
+      if (!defined('MODULE_SHIPPING_'.strtoupper($shipping_modul).'_TEXT_TITLE')) {
+        continue;
+      }
       $shipping_text = constant('MODULE_SHIPPING_'.strtoupper($shipping_modul).'_TEXT_TITLE');
 
       $sort = 99999;

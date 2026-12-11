@@ -452,7 +452,7 @@
                           require_once(DIR_FS_LANGUAGES . $_SESSION['language'] . '/modules/payment/' . $payments[$i]);
                         }
                         $payment_modul = substr($payments[$i], 0, strrpos($payments[$i], '.'));
-                        $payment_text = constant('MODULE_PAYMENT_'.strtoupper($payment_modul).'_TEXT_TITLE');
+                        $payment_text = defined('MODULE_PAYMENT_'.strtoupper($payment_modul).'_TEXT_TITLE') ? constant('MODULE_PAYMENT_'.strtoupper($payment_modul).'_TEXT_TITLE') : $payment_modul;
 
                         $sort = 99999;
                         if (is_file(DIR_FS_CATALOG . DIR_WS_MODULES . 'payment/' . $payments[$i])) {
@@ -484,6 +484,10 @@
                           require_once(DIR_FS_LANGUAGES . $_SESSION['language'] . '/modules/shipping/' . $shippings[$i]);
                         }
                         $shipping_modul = substr($shippings[$i], 0, strrpos($shippings[$i], '.'));
+                        // the new order stores this title as shipping method
+                        if (!defined('MODULE_SHIPPING_'.strtoupper($shipping_modul).'_TEXT_TITLE')) {
+                          continue;
+                        }
                         $shipping_text = constant('MODULE_SHIPPING_'.strtoupper($shipping_modul).'_TEXT_TITLE');
 
                         $sort = 99999;
