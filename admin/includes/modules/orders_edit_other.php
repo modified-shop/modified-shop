@@ -206,6 +206,10 @@ defined( '_VALID_XTC' ) or die( 'Direct Access to this location is not allowed.'
     require_once(DIR_FS_LANGUAGES . $order->info['language'] . '/modules/shipping/' . $order_shipping .'.php');
     $order_shipping_text = constant('MODULE_SHIPPING_'.strtoupper($order_shipping).'_TEXT_TITLE').' ('.$order_shipping.')';
   }
+  // without the shipping of the order in the list the browser would preselect another one, saving only the price would replace it
+  if (count($shipping_array) > 0 && !in_array($order_shipping, array_column($shipping_array, 'id'), true)) {
+    array_unshift($shipping_array, array('id' => '', 'text' => TEXT_SELECT));
+  }
   ?>
   <table class="tableBoxCenter collapse">
     <tr class="dataTableHeadingRow">
