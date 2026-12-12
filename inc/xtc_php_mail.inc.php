@@ -25,10 +25,16 @@ function xtc_php_mail($from_email_address, $from_email_name,
                       $reply_address, $reply_address_name,
                       $path_to_attachments, $path_to_more_attachments,
                       $email_subject, $message_body_html, $message_body_plain,
-                      $send_priority = 5, $mail_priority = null, $prepared = false
+                      $send_priority = 5, $mail_priority = null, $prepared = false,
+                      $mail_options = array()
                      )
 {
   global $order, $main;
+
+  // confidential: the mail carries a link or code that signs in, no archive copy and no SMTP transcript may keep it.
+  // language: directory of the mail language, it replaces the language of the session and of a loaded order
+  $confidential = (is_array($mail_options) && isset($mail_options['confidential']) && $mail_options['confidential'] === true);
+  $mail_language = ((is_array($mail_options) && isset($mail_options['language']) && is_string($mail_options['language'])) ? $mail_options['language'] : '');
 
   // include needed function
   require_once(DIR_FS_INC.'xtc_not_null.inc.php');
@@ -59,7 +65,17 @@ function xtc_php_mail($from_email_address, $from_email_name,
      $where = " WHERE code = '".DEFAULT_LANGUAGE."'";
   }
   
-  if (isset($order) && is_object($order) && isset($order->info['language'])) {
+  if ($mail_language != '') {
+    // read without the cache, its key drops the spaces inside a value, so "eng lish" would share the entry of "english"
+    $where = '';
+    $lang_query = xtc_db_query("SELECT *
+                                  FROM ".TABLE_LANGUAGES."
+                                 WHERE directory = '".xtc_db_input($mail_language)."'");
+    $lang_data = xtc_db_fetch_array($lang_query);
+    if (!is_array($lang_data)) {
+      return false;
+    }
+  } elseif (isset($order) && is_object($order) && isset($order->info['language'])) {
     $where = " WHERE directory = '".$order->info['language']."'";
     $customers_status = $order->info['status'];
   }
@@ -82,16 +98,17 @@ function xtc_php_mail($from_email_address, $from_email_name,
     $main = new main($lang_data['languages_id']);
   }
   
-  // set parameters
-  $from_email_address = parse_multi_language_value($from_email_address, $lang_data['code']);
-  $from_email_name = parse_multi_language_value($from_email_name, $lang_data['code']);
-  $to_email_address = parse_multi_language_value($to_email_address, $lang_data['code']);
-  $to_name = parse_multi_language_value($to_name, $lang_data['code']);
-  $forwarding_to = parse_multi_language_value($forwarding_to, $lang_data['code']);
-  $reply_address = parse_multi_language_value($reply_address, $lang_data['code']);
-  $reply_address_name = parse_multi_language_value($reply_address_name, $lang_data['code']);
+  // set parameters, decoded in the charset of the mail as the session may use another one; a file path keeps its
+  // decoding, the names on the disk do not follow the mail
+  $from_email_address = parse_multi_language_value($from_email_address, $lang_data['code'], false, $lang_data['language_charset']);
+  $from_email_name = parse_multi_language_value($from_email_name, $lang_data['code'], false, $lang_data['language_charset']);
+  $to_email_address = parse_multi_language_value($to_email_address, $lang_data['code'], false, $lang_data['language_charset']);
+  $to_name = parse_multi_language_value($to_name, $lang_data['code'], false, $lang_data['language_charset']);
+  $forwarding_to = parse_multi_language_value($forwarding_to, $lang_data['code'], false, $lang_data['language_charset']);
+  $reply_address = parse_multi_language_value($reply_address, $lang_data['code'], false, $lang_data['language_charset']);
+  $reply_address_name = parse_multi_language_value($reply_address_name, $lang_data['code'], false, $lang_data['language_charset']);
   $path_to_attachments = parse_multi_language_value($path_to_attachments, $lang_data['code']);
-  $email_subject = parse_multi_language_value($email_subject, $lang_data['code']);
+  $email_subject = parse_multi_language_value($email_subject, $lang_data['code'], false, $lang_data['language_charset']);
       
   // load the signatures only, if the appropriate file(s) exists
   $html_signatur = '';
@@ -229,11 +246,15 @@ function xtc_php_mail($from_email_address, $from_email_name,
   }
 
   //Subject
-  $mail->Subject = encode_utf8($email_subject, $lang_data['language_charset']);
+  // the subject is in the charset of the mail already, a conversion to UTF-8 fits a UTF-8 mail only
+  $mail->Subject = (($lang_data['language_charset'] == 'UTF-8') ? encode_utf8($email_subject, $lang_data['language_charset']) : $email_subject);
 
   //Recipients
   $mail->setFrom($from_email_address, $from_email_name);
-  $mail->addAddress($to_email_address, $to_name);
+  // a confidential mail goes nowhere without its addressee
+  if (!$mail->addAddress($to_email_address, $to_name) && $confidential) {
+    return false;
+  }
   $mail->addReplyTo($reply_address, $reply_address_name);
 
   if ($forwarding_to != '') {
@@ -242,8 +263,8 @@ function xtc_php_mail($from_email_address, $from_email_name,
       $mail->addBCC(trim($forwarding_address));
     }
   }
-  if (defined('EMAIL_ARCHIVE_ADDRESS')) {
-    $email_archive_address = parse_multi_language_value(trim(EMAIL_ARCHIVE_ADDRESS), $lang_data['code']);
+  if (defined('EMAIL_ARCHIVE_ADDRESS') && !$confidential) {
+    $email_archive_address = parse_multi_language_value(trim(EMAIL_ARCHIVE_ADDRESS), $lang_data['code'], false, $lang_data['language_charset']);
     if (trim($email_archive_address) != '') {
       $mail->addBCC(trim($email_archive_address));
     }
@@ -303,6 +324,11 @@ function xtc_php_mail($from_email_address, $from_email_name,
   foreach(auto_include(DIR_FS_CATALOG.'includes/extra/php_mail/','php') as $file) require ($file);
   
   if ($sendmail === true) {
+    // the SMTP transcript logs each line of the message; set here, as the mail hooks set the level again
+    if ($confidential) {
+      $mail->SMTPDebug = 0;
+    }
+
     // SMTP fails Send() for a rejected bcc address too, while the addressee still gets the
     // mail, so only the result for the addressee decides. A callback set by a hook still runs.
     $recipient_sent = false;
@@ -321,7 +347,23 @@ function xtc_php_mail($from_email_address, $from_email_name,
     // the callback holds the mailer, left in place it would keep the mailer and its SMTP
     // connection alive past this call
     try {
-      $mail_sent = $mail->Send();
+      if ($confidential) {
+        // PHPMailer checks an address with an international domain only in preSend(), without the addressee the
+        // forwarding addresses alone would get the mail
+        $mail_sent = $mail->preSend();
+        if ($mail_sent) {
+          $to_addresses = array_map('strtolower', array_column($mail->getToAddresses(), 0));
+          if (!in_array(strtolower(trim($to_email_address)), $to_addresses)
+              && !in_array(strtolower($mail->punyencodeAddress(trim($to_email_address))), $to_addresses)
+              )
+          {
+            return false;
+          }
+          $mail_sent = $mail->postSend();
+        }
+      } else {
+        $mail_sent = $mail->Send();
+      }
     } finally {
       $mail->action_function = $hook_action_function;
     }
