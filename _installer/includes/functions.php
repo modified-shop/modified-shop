@@ -286,9 +286,12 @@
   }
   
   
-  function sql_update($file, $plain = false) {    
+  function sql_update($file, $plain = false, $encode = true) {
     if ($plain === false) {
-      $sql_file = file_get_contents($file);
+      $sql_file = @file_get_contents($file);
+      if ($sql_file === false) {
+        return array();
+      }
     } else {
       $sql_file = $file;
     }
@@ -296,7 +299,7 @@
     
     $sql_data_array = array();
     foreach ($sql_array as $sql) {
-      if (strpos(DB_SERVER_CHARSET, 'utf8') !== false) {
+      if ($encode === true && strpos(DB_SERVER_CHARSET, 'utf8') !== false) {
         $sql = encode_utf8($sql, 'ISO-8859-1', true);
       }
       $sql_data_array[] = trim($sql);
@@ -304,16 +307,47 @@
     
     return $sql_data_array;
   }
+
+
+  function installer_load_update_sql($sql_files) {
+    $sql_data_array = array();
+    foreach ($sql_files as $name) {
+      $path = DIR_FS_INSTALLER.'update/'.$name;
+      if (!is_file($path) || is_link($path) || !is_readable($path)) {
+        return array();
+      }
+      // as in the file: the runner encodes a statement for the connection when it runs it
+      $sql_data = sql_update($path, false, false);
+      if (empty($sql_data)) {
+        return array();
+      }
+      foreach ($sql_data as $sql) {
+        $sql_data_array[] = array('source' => $name, 'sql' => base64_encode($sql));
+      }
+    }
+    return $sql_data_array;
+  }
   
   
-  function execute_sql($sql) {
+  function execute_sql($sql, &$written = null) {
     static $database_tables;
+
+    // true once a write query is sent; a failed check query before it writes nothing
+    $written = false;
+
+    if ($sql === '') {
+      return true;
+    }
     
     if (!isset($database_tables)) {
-      $database_tables = array();
       $tables_query = xtc_db_query("SHOW TABLES");
+      if ($tables_query === false) {
+        return false;
+      }
+      $database_tables = array();
       while ($tables = xtc_db_fetch_array($tables_query)) {
-        $database_tables[] = $tables['Tables_in_'.DB_DATABASE];
+        // the column name carries the database name, whose case the server may change
+        $database_tables[] = reset($tables);
       }
     }
     
@@ -323,9 +357,15 @@
       
       if (in_array($table, $database_tables)) {
         $check_query = xtc_db_query("SHOW KEYS FROM `".$table."` WHERE Key_name = 'PRIMARY'");
+        if ($check_query === false) {
+          return false;
+        }
         if (xtc_db_num_rows($check_query) > 0) {
           $add_sql = "ALTER TABLE `".$table."` DROP PRIMARY KEY";
-          xtc_db_query($add_sql);
+          $written = true;
+          if (xtc_db_query($add_sql) === false) {
+            return false;
+          }
           installer_log('EXECUTED SQL: '.$add_sql);
         }
       }
@@ -335,11 +375,17 @@
       
       if (in_array($table, $database_tables)) {
         $check_query = xtc_db_query("SHOW KEYS FROM `".$table."` WHERE Key_name = '".$key."'");
+        if ($check_query === false) {
+          return false;
+        }
         if (xtc_db_num_rows($check_query) > 0) {
           $check = xtc_db_fetch_array($check_query);
           if (strtolower($check['Key_name']) == strtolower($key)) {
             $add_sql = "ALTER TABLE `".$table."` DROP INDEX `".$check['Key_name']."`";
-            xtc_db_query($add_sql);
+            $written = true;
+            if (xtc_db_query($add_sql) === false) {
+              return false;
+            }
             installer_log('EXECUTED SQL: '.$add_sql);
           }
         }
@@ -352,11 +398,17 @@
           $key = preg_replace("'[\r\n\s]+'", '', str_replace('`', '', $matches[3]));
         
           $check_query = xtc_db_query("SHOW KEYS FROM `".$table."` WHERE Key_name = '".$key."'");
+          if ($check_query === false) {
+            return false;
+          }
           if (xtc_db_num_rows($check_query) > 0) {
             $check = xtc_db_fetch_array($check_query);
             if (strtolower($check['Key_name']) == strtolower($key)) {
               $add_sql = "ALTER TABLE `".$table."` DROP INDEX `".$check['Key_name']."`";
-              xtc_db_query($add_sql);
+              $written = true;
+              if (xtc_db_query($add_sql) === false) {
+                return false;
+              }
               installer_log('EXECUTED SQL: '.$add_sql);
             }
           }
@@ -365,6 +417,9 @@
           $column = preg_replace("'[\r\n\s]+'", '', str_replace('`', '', $matches[2]));
         
           $check_query = xtc_db_query("SHOW COLUMNS FROM `".$table."` LIKE '".$column."'");
+          if ($check_query === false) {
+            return false;
+          }
           if (xtc_db_num_rows($check_query) > 0) {
             $execute = false;
           }
@@ -377,6 +432,9 @@
         $column = preg_replace("'[\r\n\s]+'", '', str_replace('`', '', $matches[2]));
 
         $check_query = xtc_db_query("SHOW COLUMNS FROM `".$table."` LIKE '".$column."'");
+        if ($check_query === false) {
+          return false;
+        }
         if (xtc_db_num_rows($check_query) < 1) {
           $execute = false;
         }      
@@ -389,9 +447,15 @@
           $column = preg_replace("'[\r\n\s]+'", '', str_replace('`', '', $matches[2]));
         
           $check_query = xtc_db_query("SHOW COLUMNS FROM `".$table."` LIKE '".$column."'");
+          if ($check_query === false) {
+            return false;
+          }
           if (xtc_db_num_rows($check_query) > 0) {
             $add_sql = "ALTER TABLE `".$table."` DROP `".$column."`";
-            xtc_db_query($add_sql);
+            $written = true;
+            if (xtc_db_query($add_sql) === false) {
+              return false;
+            }
             installer_log('EXECUTED SQL: '.$add_sql);
           }
           $execute = false;
@@ -400,11 +464,15 @@
     }
 
     if ($execute === true) {
-      xtc_db_query($sql);
+      $written = true;
+      if (xtc_db_query($sql) === false) {
+        return false;
+      }
       installer_log('EXECUTED SQL: '.$sql);
     } else {
       installer_log('NOT EXECUTED SQL: '.$sql);
-    }   
+    }
+    return true;
   }
   
   
@@ -644,12 +712,184 @@
   }
 
 
+  // While the runner works on update_3.3.0_to_3.3.1.sql this row marks the file unfinished in the database.
+  // It survives the installer session and comes back with a restored backup of the same state.
+  function installer_sql_update_marker($set) {
+    if ($set) {
+      $marker_query = xtc_db_query("INSERT INTO ".TABLE_CONFIGURATION." (configuration_key, configuration_value, configuration_group_id, sort_order, date_added)
+                                    SELECT 'INSTALLER_SQL_UPDATE_PENDING', 'update_3.3.0_to_3.3.1.sql', 6, 0, NOW() FROM DUAL
+                                     WHERE NOT EXISTS (SELECT 1 FROM ".TABLE_CONFIGURATION." WHERE configuration_key = 'INSTALLER_SQL_UPDATE_PENDING')");
+    } else {
+      $marker_query = xtc_db_query("DELETE FROM ".TABLE_CONFIGURATION." WHERE configuration_key = 'INSTALLER_SQL_UPDATE_PENDING'");
+    }
+    return ($marker_query !== false);
+  }
+
+
+  // The version row is the first statement of update_3.3.0_to_3.3.1.sql. A stopped run leaves the
+  // database on 3.3.1 without the changes of that file, so these checks follow its changes.
+  // Each check is one that a complete run of the file meets, else the file would be offered again and again.
+  // A statement without a visible effect (DELETE FROM whos_online) is covered by the marker row of the runner.
+  // true: complete, false: changes missing, null: the database could not be read
+  function installer_update_3_3_1_complete() {
+    // one answer per request, so all callers act on the same state
+    static $checked = false, $complete = null;
+    if ($checked) {
+      return $complete;
+    }
+    $checked = true;
+
+    // expected count => query; CREATE TABLE IF NOT EXISTS only ensures the table
+    $checks = array(
+      array(0, "SELECT COUNT(*) AS n
+                  FROM ".TABLE_CONFIGURATION."
+                 WHERE configuration_key = 'INSTALLER_SQL_UPDATE_PENDING'"),
+      array(1, "SELECT COUNT(*) AS n
+                  FROM information_schema.TABLES
+                 WHERE TABLE_SCHEMA = DATABASE()
+                   AND TABLE_NAME = 'orders_bookings'"),
+    );
+    $required = array(
+      'customers' => array('password_request_count'),
+      'orders_products_download' => array('download_check_count', 'download_check_time'),
+      'specials' => array('specials_sold_out'),
+    );
+    foreach ($required as $table => $fields) {
+      $checks[] = array(count($fields), "SELECT COUNT(*) AS n
+                                           FROM information_schema.COLUMNS
+                                          WHERE TABLE_SCHEMA = DATABASE()
+                                            AND TABLE_NAME = '".xtc_db_input($table)."'
+                                            AND COLUMN_NAME IN ('".implode("', '", array_map('xtc_db_input', $fields))."')");
+    }
+    // older shops may hold a key twice, the file leaves such rows in place
+    $checks[] = array(2, "SELECT COUNT(DISTINCT configuration_key) AS n
+                            FROM ".TABLE_CONFIGURATION."
+                           WHERE configuration_key IN ('SMTP_VERIFY_CERTIFICATE', 'ENTRY_PASSWORD_MAX_LENGTH')");
+    // the file corrects a password limit of 0 to 72 in every row
+    $checks[] = array(0, "SELECT COUNT(*) AS n
+                            FROM ".TABLE_CONFIGURATION."
+                           WHERE configuration_key = 'ENTRY_PASSWORD_MAX_LENGTH'
+                             AND configuration_value REGEXP '^0+$'");
+
+    // the last statements of the file remove the worldpay leftovers;
+    // an installed module entry counts only while the update statement of the file would still change it
+    $obsolete = array();
+    foreach (array('JUNIOR_STATUS', 'JUNIOR_ALLOWED', 'JUNIOR_INSTALLATION_ID', 'JUNIOR_CALLBACK_PASSWORD', 'JUNIOR_MD5_PASSWORD',
+                   'JUNIOR_TRANSACTION_METHOD', 'JUNIOR_TESTMODE', 'JUNIOR_ZONE', 'JUNIOR_PREPARE_ORDER_STATUS_ID',
+                   'JUNIOR_ORDER_STATUS_ID', 'JUNIOR_SORT_ORDER', 'STATUS', 'ID', 'MODE', 'ALLOWED', 'USEMD5', 'MD5KEY',
+                   'USEPREAUTH', 'PREAUTH', 'ZONE', 'SORT_ORDER', 'ORDER_STATUS_ID') as $suffix) {
+      $obsolete[] = "'MODULE_PAYMENT_WORLDPAY_".$suffix."'";
+    }
+    $checks[] = array(0, "SELECT COUNT(*) AS n
+                            FROM ".TABLE_CONFIGURATION."
+                           WHERE configuration_key IN (".implode(', ', $obsolete).")
+                              OR (configuration_key = 'MODULE_PAYMENT_INSTALLED'
+                                  AND (FIND_IN_SET('worldpay_junior.php', REPLACE(configuration_value, ';', ',')) > 0
+                                       OR FIND_IN_SET('worldpay.php', REPLACE(configuration_value, ';', ',')) > 0)
+                                  AND configuration_value <> TRIM(BOTH ';' FROM REPLACE(REPLACE(CONCAT(';', configuration_value, ';'), ';worldpay_junior.php;', ';'), ';worldpay.php;', ';')))");
+
+    foreach ($checks as $check) {
+      $check_query = xtc_db_query($check[1]);
+      $row = ($check_query !== false) ? xtc_db_fetch_array($check_query) : false;
+      if (!is_array($row) || !isset($row['n'])) {
+        return $complete = null;
+      }
+      if ((int)$row['n'] !== $check[0]) {
+        return $complete = false;
+      }
+    }
+    return $complete = true;
+  }
+
+
+  // the database is behind the shop or update_3.3.0_to_3.3.1.sql did not finish; null if that cannot be read
+  function installer_sql_update_needed($database_version) {
+    if (!is_string($database_version) || !preg_match('/^[0-9]+(?:\.[0-9]+)+$/D', $database_version)) {
+      return null;
+    }
+    $shop_version = get_shop_version();
+    if ($database_version === '3.3.1' && version_compare($shop_version, '3.3.1', '>=')) {
+      $complete = installer_update_3_3_1_complete();
+      if ($complete !== true) {
+        return ($complete === null) ? null : true;
+      }
+    }
+    return version_compare($database_version, $shop_version, '<');
+  }
+
+
+  function get_update_sql_files($database_version) {
+    $shop_version = get_shop_version();
+    if (!is_string($database_version) || !preg_match('/^[0-9]+(?:\.[0-9]+)+$/D', $database_version)) {
+      return array();
+    }
+
+    // an unfinished update_3.3.0_to_3.3.1.sql is offered again, together with the later files
+    $start_version = $database_version;
+    if ($database_version === '3.3.1') {
+      $complete = installer_update_3_3_1_complete();
+      if ($complete === null) {
+        return array();
+      }
+      if ($complete === false) {
+        $start_version = '3.3.0';
+      }
+    }
+    if (version_compare($start_version, $shop_version, '>=')) {
+      return array();
+    }
+
+    $names = installer_api_request('modified/version/update/'.$database_version);
+    if (!is_array($names)) {
+      return array();
+    }
+    $updates = array();
+    foreach ($names as $name) {
+      if (is_string($name) && preg_match('/^update_([0-9]+(?:\.[0-9]+)+)_to_([0-9]+(?:\.[0-9]+)+)\.sql$/D', $name, $match)) {
+        if (isset($updates[$match[1]]) && $updates[$match[1]] !== $match[2]) {
+          return array();
+        }
+        $updates[$match[1]] = $match[2];
+      }
+    }
+    if (version_compare($shop_version, '3.3.1', '>=') && !isset($updates['3.3.0'])) {
+      // The bundled maintenance step is also used after a complete API chain to 3.3.0.
+      $updates['3.3.0'] = '3.3.1';
+    }
+
+    $files = array();
+    $database_version = $start_version;
+    while (isset($updates[$database_version])) {
+      $next = $updates[$database_version];
+      $name = 'update_'.$database_version.'_to_'.$next.'.sql';
+      $path = DIR_FS_INSTALLER.'update/'.$name;
+      if (version_compare($next, $database_version, '<=') || version_compare($next, $shop_version, '>')
+          || !is_file($path) || is_link($path) || !is_readable($path)) {
+        return array();
+      }
+      $files[] = $name;
+      if ($next === $shop_version) {
+        return $files;
+      }
+      $database_version = $next;
+    }
+    return array();
+  }
+
+
   function get_database_version_installer() {
     $check_query = xtc_db_query("SHOW COLUMNS FROM ".TABLE_DATABASE_VERSION." LIKE 'id'");
     if (xtc_db_num_rows($check_query) < 1) {
       xtc_db_query("ALTER TABLE `".TABLE_DATABASE_VERSION."` ADD `id` INT(11) NOT NULL AUTO_INCREMENT PRIMARY KEY FIRST");
     }
-    return get_database_version();
+
+    // The version can change during an update, even when the shop uses a shared SQL cache.
+    $version_query = xtc_db_query("SELECT version FROM ".TABLE_DATABASE_VERSION." ORDER BY id DESC LIMIT 1");
+    $version = xtc_db_fetch_array($version_query);
+    return array(
+      'plain' => preg_replace('/[^0-9\.]/', '', $version['version']),
+      'full' => $version['version'],
+    );
   }
 
 
@@ -956,11 +1196,11 @@
 
 
   function installer_log($messages) {
-    error_log($messages."\n", 3, DIR_FS_LOG.'mod_installer_info_'.date('Y-m-d').'.log');
+    $filename = 'mod_installer_info_'.date('Y-m-d').'.log';
+    error_log($messages."\n", 3, DIR_FS_LOG.$filename);
+    return $filename;
   }
 
-
-  // MariaDB 10.6 and MySQL 8.0.29 report the utf8 alias under its real name utf8mb3
   function get_charset_names($charset) {
     if ($charset == 'utf8' || $charset == 'utf8mb3') {
       return array('utf8', 'utf8mb3');
