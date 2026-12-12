@@ -52,6 +52,11 @@
       break;
 
     case 'shipping_edit':
+      // an empty shipping list sends no module
+      if (!isset($_POST['shipping']) || $_POST['shipping'] == '') {
+        $messageStack->add_session(ERROR_INPUT_SHIPPING_TITLE, 'error');
+        xtc_redirect(xtc_href_link(FILENAME_ORDERS_EDIT, 'edit_action=other&oID='.(int)$_POST['oID']));
+      }
       orders_shipping_edit($_POST['oID'], $_POST);
       xtc_redirect(xtc_href_link(FILENAME_ORDERS_EDIT, 'edit_action=other&oID='.(int)$_POST['oID']));
       break;

@@ -455,7 +455,8 @@
                         $payment_text = defined('MODULE_PAYMENT_'.strtoupper($payment_modul).'_TEXT_TITLE') ? constant('MODULE_PAYMENT_'.strtoupper($payment_modul).'_TEXT_TITLE') : $payment_modul;
 
                         $sort = 99999;
-                        if (is_file(DIR_FS_CATALOG . DIR_WS_MODULES . 'payment/' . $payments[$i])) {
+                        // the constructor reads the title as well
+                        if (defined('MODULE_PAYMENT_'.strtoupper($payment_modul).'_TEXT_TITLE') && is_file(DIR_FS_CATALOG . DIR_WS_MODULES . 'payment/' . $payments[$i])) {
                           include_once(DIR_FS_CATALOG . DIR_WS_MODULES . 'payment/' . $payments[$i]);
                           if (class_exists($payment_modul)) {
                             $module = new $payment_modul();
