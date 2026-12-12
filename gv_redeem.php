@@ -67,6 +67,13 @@ if (isset($_GET['gv_no'])) {
 	xtc_redirect(FILENAME_DEFAULT);
 }
 
+// a guest account is deleted after the order or at logoff, its credit would be lost
+if ($error === false && (!isset($_SESSION['account_type']) || $_SESSION['account_type'] != '0')) {
+	$error = true;
+	$smarty->assign('error_message', GUEST_REDEEM_NOT_ALLOWED);
+	unset($_SESSION['gv_id']);
+}
+
 if ($error === false) {
 	// only the request that switches the code off redeems it, in the same statement as the credit and the receipt
 	require_once (DIR_FS_INC.'xtc_gv_redeem_code.inc.php');

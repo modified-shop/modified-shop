@@ -60,7 +60,9 @@
       $smarty->assign('ORDER_ID', $oID);
       // send no order link to guest accounts; marketplace imports mark them only by the group
       if ($order->info['account_type'] != '1'
-          && $order->customer['status'] != DEFAULT_CUSTOMERS_STATUS_ID_GUEST
+          && (in_array($order->info['orders_source'], array('shop', 'admin'))
+              || $order->customer['status'] != DEFAULT_CUSTOMERS_STATUS_ID_GUEST
+              )
           )
       {
         if (defined('RUN_MODE_ADMIN')) {
