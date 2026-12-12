@@ -61,7 +61,7 @@
                       if ($multi_form) echo xtc_draw_checkbox_field('select_all', '1', false, '', 'onclick="javascript:CheckAll(this.checked);"');   
                     ?>
                   </td>
-                  <td class="dataTableHeadingContent" style="width:40px;"><?php echo TABLE_HEADING_ACCOUNT_TYPE; ?></td>
+                  <td class="dataTableHeadingContent" style="width:40px;white-space:nowrap;"><?php echo TABLE_HEADING_ACCOUNT_TYPE.xtc_sorting(FILENAME_CUSTOMERS,'account_type'); ?></td>
                   <td class="dataTableHeadingContent" style="width:80px;"><?php echo TABLE_HEADING_CUSTOMERSCID.xtc_sorting(FILENAME_CUSTOMERS,'customers_cid'); ?></td>
                   <td class="dataTableHeadingContent"><?php echo TABLE_HEADING_LASTNAME.xtc_sorting(FILENAME_CUSTOMERS,'customers_lastname'); ?></td>
                   <td class="dataTableHeadingContent"><?php echo TABLE_HEADING_FIRSTNAME.xtc_sorting(FILENAME_CUSTOMERS,'customers_firstname'); ?></td>
@@ -151,6 +151,12 @@
                       break;
                     case 'customers_email_address' :
                       $sort = 'ORDER BY c.customers_email_address';
+                      break;
+                    case 'account_type' :
+                      $sort = 'ORDER BY c.account_type';
+                      break;
+                    case 'account_type-desc' :
+                      $sort = 'ORDER BY c.account_type DESC';
                       break;
                   }
                   $sort .= ', c.customers_id DESC';
