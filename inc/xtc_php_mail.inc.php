@@ -98,7 +98,8 @@ function xtc_php_mail($from_email_address, $from_email_name,
     $main = new main($lang_data['languages_id']);
   }
   
-  // set parameters, entities decoded in the charset of the mail, the session may use another one
+  // set parameters, decoded in the charset of the mail as the session may use another one; a file path keeps its
+  // decoding, the names on the disk do not follow the mail
   $from_email_address = parse_multi_language_value($from_email_address, $lang_data['code'], false, $lang_data['language_charset']);
   $from_email_name = parse_multi_language_value($from_email_name, $lang_data['code'], false, $lang_data['language_charset']);
   $to_email_address = parse_multi_language_value($to_email_address, $lang_data['code'], false, $lang_data['language_charset']);
@@ -106,7 +107,7 @@ function xtc_php_mail($from_email_address, $from_email_name,
   $forwarding_to = parse_multi_language_value($forwarding_to, $lang_data['code'], false, $lang_data['language_charset']);
   $reply_address = parse_multi_language_value($reply_address, $lang_data['code'], false, $lang_data['language_charset']);
   $reply_address_name = parse_multi_language_value($reply_address_name, $lang_data['code'], false, $lang_data['language_charset']);
-  $path_to_attachments = parse_multi_language_value($path_to_attachments, $lang_data['code'], false, $lang_data['language_charset']);
+  $path_to_attachments = parse_multi_language_value($path_to_attachments, $lang_data['code']);
   $email_subject = parse_multi_language_value($email_subject, $lang_data['code'], false, $lang_data['language_charset']);
       
   // load the signatures only, if the appropriate file(s) exists
@@ -245,7 +246,8 @@ function xtc_php_mail($from_email_address, $from_email_name,
   }
 
   //Subject
-  $mail->Subject = encode_utf8($email_subject, $lang_data['language_charset']);
+  // the subject is in the charset of the mail already, a conversion to UTF-8 fits a UTF-8 mail only
+  $mail->Subject = (($lang_data['language_charset'] == 'UTF-8') ? encode_utf8($email_subject, $lang_data['language_charset']) : $email_subject);
 
   //Recipients
   $mail->setFrom($from_email_address, $from_email_name);
@@ -262,7 +264,7 @@ function xtc_php_mail($from_email_address, $from_email_name,
     }
   }
   if (defined('EMAIL_ARCHIVE_ADDRESS') && !$confidential) {
-    $email_archive_address = parse_multi_language_value(trim(EMAIL_ARCHIVE_ADDRESS), $lang_data['code']);
+    $email_archive_address = parse_multi_language_value(trim(EMAIL_ARCHIVE_ADDRESS), $lang_data['code'], false, $lang_data['language_charset']);
     if (trim($email_archive_address) != '') {
       $mail->addBCC(trim($email_archive_address));
     }
