@@ -57,14 +57,14 @@ if (defined('MODULE_PAYMENT_MCP_SERVICE_STATUS')
             );
             $check = xtc_db_fetch_array($check_query);
             if (!is_array($check) || $check['mcp_status'] != 'new' || ($check['orders_status'] != 1 && $check['orders_status'] != MODULE_PAYMENT_MCP_SERVICE_ORDER_STATUS_PENDING_PAYMENT_ID)) {
-                micropayment_helper::unlockOrder();
+                micropayment_helper::unlockOrder($data['order_id']);
                 continue;
             }
             require_once(DIR_FS_INC.'xtc_remove_order.inc.php');
             xtc_remove_order((int)$data['order_id'], ((STOCK_LIMITED == 'true') ? 'on' : false), true, true);
             xtc_db_query(sprintf('DELETE FROM micropayment_orders WHERE order_id = "%s"',$data['order_id']));
             xtc_db_query(sprintf('DELETE FROM micropayment_log WHERE order_id = "%s"',$data['order_id']));
-            micropayment_helper::unlockOrder();
+            micropayment_helper::unlockOrder($data['order_id']);
         }
     }
     echo 'Incomplete orders which are ' . $age . ' days old have been removed.<a href="javascript:void(0);" onclick="self.close();return false;">Click here to return to your shop backend.</a>';

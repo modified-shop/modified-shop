@@ -105,7 +105,7 @@ class micropayment_method extends micropayment_helper
                             require_once(DIR_FS_INC.'xtc_remove_order.inc.php');
                             xtc_remove_order((int) $_GET['orderid'], ((STOCK_LIMITED == 'true') ? 'on' : false), true, true);
                         }
-                        self::unlockOrder();
+                        self::unlockOrder((int) $_GET['orderid']);
                     }
                     unset($_SESSION['tmp_oID']);
                 }

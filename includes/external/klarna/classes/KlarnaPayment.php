@@ -22,6 +22,7 @@ require_once(DIR_FS_EXTERNAL.'GuzzleHttp/Psr7/functions_include.php');
 
 require_once(DIR_FS_INC.'xtc_get_countries.inc.php');
 require_once(DIR_FS_INC.'xtc_get_products_image.inc.php');
+require_once(DIR_FS_INC.'xtc_order_lock.inc.php');
 
 // include needed classes
 require_once(DIR_FS_EXTERNAL.'klarna/classes/KlarnaPaymentBase.php');
@@ -582,38 +583,25 @@ class KlarnaPayment extends KlarnaPaymentBase {
 
 
   function lock_capture($oID) {
-    // own connection: before MySQL 5.7.5 a second lock frees the session lock, and the lock ends with the connection
-    if (!is_object(xtc_db_connect(DB_SERVER, DB_SERVER_USERNAME, DB_SERVER_PASSWORD, DB_DATABASE, 'klarna_lock_link', false))) {
-      return false;
-    }
-    
-    // named locks are server wide, the name carries the database
-    $lock_query = xtc_db_query("SELECT GET_LOCK('".xtc_db_input('MODkcp_'.md5(DB_DATABASE.'|'.TABLE_KLARNA_PAYMENTS).'_'.(int)$oID)."', 0) AS capture_lock", 'klarna_lock_link');
-    $lock = xtc_db_fetch_array($lock_query);
-    if (!is_array($lock) || $lock['capture_lock'] != '1') {
-      xtc_db_close('klarna_lock_link');
-      
-      return false;
-    }
-    
-    return true;
+    // the lock of the order, the checkout of this request may hold it already
+    return (xtc_order_lock($oID, 0) === true);
   }
 
 
-  function unlock_capture() {
-    xtc_db_close('klarna_lock_link');
+  function unlock_capture($oID = 0) {
+    xtc_order_unlock($oID);
   }
 
 
   function captureIfDue($oID, $order_id, $accepted_status, $first_attempt = false) {
-    // one capture run per order, a parallel call gives up and is retried later
+    // one capture run per order and none while its checkout runs elsewhere, a parallel call gives up and is retried later
     if ($this->lock_capture($oID) === false) {
       return false;
     }
     
     $result = $this->captureIfDueLocked($oID, $order_id, $accepted_status, $first_attempt);
     
-    $this->unlock_capture();
+    $this->unlock_capture($oID);
     
     return $result;
   }
