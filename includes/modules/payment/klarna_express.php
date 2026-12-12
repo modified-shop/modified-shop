@@ -1555,8 +1555,9 @@ fetch(cfg.ajax_url, {
 
     $customers_password_time = time();
 
+    // a guest keeps the visitor group, the payer approved the amount with its prices before the account exists
     $sql_data_array = array(
-      'customers_status' => ((DEFAULT_CUSTOMERS_STATUS_ID != 0) ? (int)DEFAULT_CUSTOMERS_STATUS_ID : 2),
+      'customers_status' => ((DEFAULT_CUSTOMERS_STATUS_ID_GUEST != 0) ? (int)DEFAULT_CUSTOMERS_STATUS_ID_GUEST : 1),
       'customers_gender' => '',
       'customers_firstname' => $address['firstname'],
       'customers_lastname' => $address['lastname'],

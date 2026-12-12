@@ -540,8 +540,9 @@ class PayPalCommon extends PayPalAuth {
 
     $password = xtc_create_password(8);
     
+    // a guest keeps the visitor group, the payer approved the amount with its prices before the account exists
     $sql_data_array = array(
-      'customers_status' => DEFAULT_CUSTOMERS_STATUS_ID,
+      'customers_status' => DEFAULT_CUSTOMERS_STATUS_ID_GUEST,
       'customers_gender' => $customer['info']['gender'],
       'customers_firstname' => $customer['customers']['customers_firstname'],
       'customers_lastname' => $customer['customers']['customers_lastname'],
@@ -557,6 +558,7 @@ class PayPalCommon extends PayPalAuth {
     if (ACCOUNT_OPTIONS == 'account' && $force_guest !== true) {
       $sql_data_array['account_type'] = '0';
       $sql_data_array['customers_cid'] = generate_customers_cid(true);
+      $sql_data_array['customers_status'] = DEFAULT_CUSTOMERS_STATUS_ID;
       $sql_data_array['password_request_time'] = 'now()';
       
       // send password with order mail
