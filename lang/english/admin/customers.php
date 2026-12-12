@@ -75,6 +75,7 @@ define('WARNING_CUSTOMERS_OWN_SESSION_VERSION', 'The change was saved, but the n
 define('TEXT_INFO_HEADING_STATUS_NEW_ORDER','New order');
 define('TEXT_INFO_PAYMENT','Payment:');
 define('TEXT_INFO_SHIPPING','Shipping:');
+define('TEXT_INFO_NO_SHIPPING','No shipping method available. Install a shipping module with a language file for this language to create an order.');
 define('TEXT_INFO_NEWSLETTER_AT_REGISTRATION', 'Newsletter at registration:');
 define('TEXT_INFO_NEWSLETTER_STATUS', 'Newsletter subscribed:');
 
