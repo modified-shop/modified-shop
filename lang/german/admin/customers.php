@@ -69,7 +69,8 @@ define('TEXT_INFO_DELETE', '<b>Diesen Adressbucheintrag l&ouml;schen?</b>');
 define('TEXT_INFO_DELETE_DEFAULT', '<b>Dieser Adressbucheintrag kann nicht gel&ouml;scht werden!</b>'); 
 
 define('TABLE_HEADING_AMOUNT','Guthaben');
-define('WARNING_CUSTOMER_ALREADY_EXISTS', 'Kundengruppe kann nicht ge&auml;ndert werden. Diese E-Mail Adresse wird bereits f&uuml;r einen Kundenaccount verwendet.');
+define('WARNING_CUSTOMER_ALREADY_EXISTS', 'Das Gastkonto kann nicht in ein Kundenkonto umgewandelt werden. Diese E-Mail-Adresse wird bereits f&uuml;r ein Kundenkonto verwendet.');
+define('TEXT_CONVERT_GUEST_ACCOUNT', 'Gastkonto in Kundenkonto umwandeln');
 define('WARNING_CUSTOMERS_OWN_SESSION_VERSION', 'Die &Auml;nderung wurde gespeichert, die neue Sitzungsversion konnte aber nicht best&auml;tigt werden. Sie m&uuml;ssen sich eventuell neu anmelden.');
 
 define('TEXT_INFO_HEADING_STATUS_NEW_ORDER','Neue Bestellung');

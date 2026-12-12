@@ -340,33 +340,35 @@
                                                        customers_lastname,
                                                        customers_email_address,
                                                        customers_status,
+                                                       account_type,
                                                        member_flag
                                                   FROM ".TABLE_CUSTOMERS."
                                                  WHERE customers_id = '".$customers_id."'");
             $check_status = xtc_db_fetch_array($check_status_query);
+
+            // the group does not change the account type: a guest account becomes a customer account on request, the admin status needs one too
+            if ($check_status['account_type'] == '1'
+                && ((isset($_POST['convert_account']) && $_POST['convert_account'] == '1') || (int)$_POST['customers_status'] == 0)
+                )
+            {
+              $check_existing_customer_query = xtc_db_query("SELECT customers_id
+                                                               FROM ".TABLE_CUSTOMERS."
+                                                              WHERE customers_email_address = '".xtc_db_input($check_status['customers_email_address'])."'
+                                                                AND account_type = '0'
+                                                                AND customers_id != '".$customers_id."'");
+              if (xtc_db_num_rows($check_existing_customer_query) > 0) {
+                $error = true;
+                $messageStack->add_session(WARNING_CUSTOMER_ALREADY_EXISTS, 'warning');
+              } else {
+                xtc_db_perform(TABLE_CUSTOMERS, array('account_type' => '0'), 'update', "customers_id = '".$customers_id."'");
+              }
+            }
+
             if ($check_status['customers_status'] != (int)$_POST['customers_status']) {
               $sql_data_array = array('customers_status' => (int)$_POST['customers_status']);
-          
-              $sql_add_data_array['account_type'] = '1';                        
-              if ($_POST['customers_status'] != DEFAULT_CUSTOMERS_STATUS_ID_GUEST) {
-                $sql_add_data_array['account_type'] = '0';
-              }
-          
-              // check existing account
-              if ($sql_add_data_array['account_type'] == '0') {
-                $check_existing_customer_query = xtc_db_query("SELECT customers_id
-                                                                 FROM ".TABLE_CUSTOMERS."
-                                                                WHERE customers_email_address = '".xtc_db_input($check_status['customers_email_address'])."'
-                                                                  AND account_type = '0'
-                                                                  AND customers_id != '".$customers_id."'");
-                if (xtc_db_num_rows($check_existing_customer_query) > 0) {
-                  $error = true;
-                  $messageStack->add_session(WARNING_CUSTOMER_ALREADY_EXISTS, 'warning');
-                }
-              }
-          
+
               if ($error === false) {
-                xtc_db_perform(TABLE_CUSTOMERS, array_merge($sql_data_array, $sql_add_data_array), 'update', "customers_id = '".$customers_id."'"); 
+                xtc_db_perform(TABLE_CUSTOMERS, $sql_data_array, 'update', "customers_id = '".$customers_id."'");
 
                 // update customers status in newsletters_recipients
                 xtc_db_perform(TABLE_NEWSLETTER_RECIPIENTS, $sql_data_array, 'update', "customers_id = '".$customers_id."'"); 
@@ -651,7 +653,12 @@
             $entry_password_error = false;
           }
         
-          if ($customers_status != DEFAULT_CUSTOMERS_STATUS_ID_GUEST) {
+          // only a customer account needs an address no other account uses
+          $check_account_query = xtc_db_query("SELECT account_type
+                                                 FROM ".TABLE_CUSTOMERS."
+                                                WHERE customers_id = '".(int)$customers_id."'");
+          $check_account = xtc_db_fetch_array($check_account_query);
+          if (!is_array($check_account) || $check_account['account_type'] != '1') {
             $check_email = xtc_db_query("SELECT customers_email_address
                                           FROM ".TABLE_CUSTOMERS."
                                          WHERE customers_email_address = '".xtc_db_input($customers_email_address)."'

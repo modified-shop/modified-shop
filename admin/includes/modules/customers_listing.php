@@ -61,7 +61,7 @@
                       if ($multi_form) echo xtc_draw_checkbox_field('select_all', '1', false, '', 'onclick="javascript:CheckAll(this.checked);"');   
                     ?>
                   </td>
-                  <td class="dataTableHeadingContent" style="width:40px;"><?php echo TABLE_HEADING_ACCOUNT_TYPE; ?></td>
+                  <td class="dataTableHeadingContent" style="width:40px;white-space:nowrap;"><?php echo TABLE_HEADING_ACCOUNT_TYPE.xtc_sorting(FILENAME_CUSTOMERS,'account_type'); ?></td>
                   <td class="dataTableHeadingContent" style="width:80px;"><?php echo TABLE_HEADING_CUSTOMERSCID.xtc_sorting(FILENAME_CUSTOMERS,'customers_cid'); ?></td>
                   <td class="dataTableHeadingContent"><?php echo TABLE_HEADING_LASTNAME.xtc_sorting(FILENAME_CUSTOMERS,'customers_lastname'); ?></td>
                   <td class="dataTableHeadingContent"><?php echo TABLE_HEADING_FIRSTNAME.xtc_sorting(FILENAME_CUSTOMERS,'customers_firstname'); ?></td>
@@ -151,6 +151,12 @@
                       break;
                     case 'customers_email_address' :
                       $sort = 'ORDER BY c.customers_email_address';
+                      break;
+                    case 'account_type' :
+                      $sort = 'ORDER BY c.account_type';
+                      break;
+                    case 'account_type-desc' :
+                      $sort = 'ORDER BY c.account_type DESC';
                       break;
                   }
                   $sort .= ', c.customers_id DESC';
@@ -341,6 +347,7 @@
                         }
                       }
                       $contents[] = array ('text' => '<br />'.xtc_draw_pull_down_menu('customers_status', $customers_statuses_array));
+                      $contents[] = array ('text' => xtc_draw_checkbox_field('convert_account', '1') . '&nbsp;' . TEXT_CONVERT_GUEST_ACCOUNT);
                       $contents[] = array ('align' => 'center', 'text' => '<br />'.xtc_draw_hidden_field('multi_customers_form', '1').'<input type="submit" class="button" value="'.BUTTON_UPDATE.'"><a class="button" href="'.xtc_href_link(FILENAME_CUSTOMERS, xtc_get_all_get_params(array ('cID', 'action')).'cID='.$cInfo->customers_id).'">'.BUTTON_CANCEL.'</a>');
                     }
                     break;
@@ -424,6 +431,9 @@
                       $heading[] = array ('text' => '<b>'.TEXT_INFO_HEADING_STATUS_CUSTOMER.'</b>');
                       $contents = array ('form' => xtc_draw_form('customers', FILENAME_CUSTOMERS, xtc_get_all_get_params(array ('cID', 'action')).'cID='.$cInfo->customers_id.'&action=statusconfirm'));
                       $contents[] = array ('text' => '<br />'.xtc_draw_pull_down_menu('customers_status', $customers_statuses_array, $cInfo->customers_status));
+                      if ($cInfo->account_type == '1') {
+                        $contents[] = array ('text' => xtc_draw_checkbox_field('convert_account', '1') . '&nbsp;' . TEXT_CONVERT_GUEST_ACCOUNT);
+                      }
                       $contents[] = array ('text' => '<table nowrap border="0" cellspacing="0" cellpadding="0"><tr><td style="border-bottom: 1px solid; border-color: #000000;" nowrap class="smallText" align="center"><b>'.TABLE_HEADING_NEW_VALUE.' </b></td><td style="border-bottom: 1px solid; border-color: #000000;" nowrap class="smallText" align="center"><b>'.TABLE_HEADING_DATE_ADDED.'</b></td></tr>');
 
                       if (xtc_db_num_rows($customers_history_query)) {
@@ -540,7 +550,7 @@
                       if (($cInfo->customers_id != 1 || ($cInfo->customers_id == 1 && $_SESSION['customer_id'] == 1)) && $cInfo->customers_status == 0) {
                         $contents[] = array ('align' => 'center', 'text' => '<a class="button" onclick="this.blur();" href="'.xtc_href_link(FILENAME_ACCOUNTING, xtc_get_all_get_params(array ('cID', 'action')).'cID='.$cInfo->customers_id).'">'.BUTTON_ACCOUNTING.'</a>');
                       }
-                      if ($cInfo->customers_status != DEFAULT_CUSTOMERS_STATUS_ID_GUEST && isset($admin_access['api_access']) && $admin_access['api_access'] == 1 && is_file(DIR_FS_ADMIN.'api_access.php')) {
+                      if ($cInfo->account_type != '1' && isset($admin_access['api_access']) && $admin_access['api_access'] == 1 && is_file(DIR_FS_ADMIN.'api_access.php')) {
                         $contents[] = array ('align' => 'center', 'text' => '<a class="button" onclick="this.blur();" href="'.xtc_href_link('api_access.php', xtc_get_all_get_params(array ('cID', 'action')).'cID='.$cInfo->customers_id).'">'.BUTTON_API_ACCESS.'</a>');
                       }
                       if (($cInfo->customers_id != 1 || ($cInfo->customers_id == 1 && $_SESSION['customer_id'] == 1)) && $account_locked === false) {
@@ -554,7 +564,7 @@
                                            'text' => '<a class="button" onclick="this.blur();" href="'.xtc_href_link(FILENAME_CUSTOMERS, xtc_get_all_get_params(array ('cID', 'action')).'cID='.$cInfo->customers_id.'&action=iplog').'">'.BUTTON_IPLOG.'</a>
                                                       <a class="button" onclick="this.blur();" href="'.xtc_href_link(FILENAME_CUSTOMERS, xtc_get_all_get_params(array ('cID', 'action')).'cID='.$cInfo->customers_id.'&action=new_order').'">'.BUTTON_NEW_ORDER.'</a>'
                                           );
-                      if (ACTIVATE_GIFT_SYSTEM == 'true' && $cInfo->customers_status != DEFAULT_CUSTOMERS_STATUS_ID_GUEST) {
+                      if (ACTIVATE_GIFT_SYSTEM == 'true' && $cInfo->account_type != '1') {
                         $contents[] = array ('align' => 'center', 'text' => '<a class="button" href="'.xtc_href_link(FILENAME_GV_MAIL, 'cID='.$cInfo->customers_id).'">'.BUTTON_SEND_COUPON.'</a>');
                       }
                       

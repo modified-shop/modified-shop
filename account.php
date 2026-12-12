@@ -32,7 +32,7 @@ require_once (DIR_FS_INC.'clear_checkout_session.inc.php');
 if (!isset($_SESSION['customer_id'])) { 
   xtc_redirect(xtc_href_link(FILENAME_LOGIN, '', 'SSL'));
 } elseif (isset($_SESSION['customer_id']) 
-          && $_SESSION['customers_status']['customers_status_id'] == DEFAULT_CUSTOMERS_STATUS_ID_GUEST
+          && $_SESSION['account_type'] == '1'
           && GUEST_ACCOUNT_EDIT != 'true'
           )
 { 
@@ -149,7 +149,7 @@ if (xtc_count_customer_orders() > 0) {
 }
 $smarty->assign('order_content', $order_content);
 
-if ((isset($_SESSION['customer_id']) && $_SESSION['customers_status']['customers_status_id'] != DEFAULT_CUSTOMERS_STATUS_ID_GUEST)) {
+if ((isset($_SESSION['customer_id']) && $_SESSION['account_type'] == '0')) {
   $smarty->assign('LINK_ORDERS', xtc_href_link(FILENAME_ACCOUNT_HISTORY, '', 'SSL'));
   if (isset($_SESSION['customer_id']) && $_SESSION['customer_id'] != '1') {
     $smarty->assign('LINK_DELETE', xtc_href_link(FILENAME_ACCOUNT_DELETE, '', 'SSL'));

@@ -58,8 +58,13 @@
       $smarty->assign('NAME', encode_htmlspecialchars($order->customer['name'], ENT_NOQUOTES));
       $smarty->assign('ORDER_NR', $order->info['order_id']);
       $smarty->assign('ORDER_ID', $oID);
-      //send no order link to customers with guest account
-      if ($order->customer['status'] != DEFAULT_CUSTOMERS_STATUS_ID_GUEST) {
+      // send no order link to guest accounts; marketplace imports mark them only by the group
+      if ($order->info['account_type'] != '1'
+          && (in_array($order->info['orders_source'], array('shop', 'admin'))
+              || $order->customer['status'] != DEFAULT_CUSTOMERS_STATUS_ID_GUEST
+              )
+          )
+      {
         if (defined('RUN_MODE_ADMIN')) {
           $order_link = xtc_catalog_href_link(FILENAME_CATALOG_ACCOUNT_HISTORY_INFO, 'order_id='.$oID, 'SSL');
         } else {

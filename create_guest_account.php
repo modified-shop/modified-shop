@@ -131,7 +131,7 @@ if (isset($_POST['action']) && ($_POST['action'] == 'process')) {
   if (ACCOUNT_COMPANY_VAT_CHECK == 'true') {
     if (!isset($vat)) $vat = '';
     require_once(DIR_WS_CLASSES.'vat_validation.php');
-    $vatID = new vat_validation($vat, '', '', (int)$country, true);
+    $vatID = new vat_validation($vat, '', '', (int)$country);
     $customers_status = $vatID->vat_info['status'];
     $customers_vat_id_status = isset($vatID->vat_info['vat_id_status']) ? $vatID->vat_info['vat_id_status'] : '';
     if (isset($vatID->vat_info['error']) && $vatID->vat_info['error']==1){
@@ -251,11 +251,12 @@ if (isset($_POST['action']) && ($_POST['action'] == 'process')) {
   if ($error == false) {
     $customers_password_time = time();
     
+    // a guest account gets its group like a customer account, account_type marks it as guest
     if (!isset($customers_status) || (int)$customers_status == 0) {
-      if (DEFAULT_CUSTOMERS_STATUS_ID_GUEST != 0) {
-        $customers_status = DEFAULT_CUSTOMERS_STATUS_ID_GUEST;
+      if (DEFAULT_CUSTOMERS_STATUS_ID != 0) {
+        $customers_status = DEFAULT_CUSTOMERS_STATUS_ID;
       } else {
-        $customers_status = 1;
+        $customers_status = 2;
       }
     }
 

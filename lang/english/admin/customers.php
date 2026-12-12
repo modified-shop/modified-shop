@@ -69,7 +69,8 @@ define('TEXT_INFO_DELETE', '<b>Delete this address book entry?</b>');
 define('TEXT_INFO_DELETE_DEFAULT', '<b>The address book entry can not be deleted!</b>'); 
 
 define('TABLE_HEADING_AMOUNT','Credit');
-define('WARNING_CUSTOMER_ALREADY_EXISTS', 'Customer group can not be changed. This email address is already in use for a customer account.');
+define('WARNING_CUSTOMER_ALREADY_EXISTS', 'The guest account can not be converted to a customer account. This email address is already in use for a customer account.');
+define('TEXT_CONVERT_GUEST_ACCOUNT', 'Convert guest account to customer account');
 define('WARNING_CUSTOMERS_OWN_SESSION_VERSION', 'The change was saved, but the new session version could not be confirmed. You may have to sign in again.');
 
 define('TEXT_INFO_HEADING_STATUS_NEW_ORDER','New order');

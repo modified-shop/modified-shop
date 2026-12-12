@@ -212,6 +212,11 @@ function CacheCheck() {
       || (isset($GLOBALS['disable_smarty_cache']) 
           && $GLOBALS['disable_smarty_cache'] === true
           )
+      // a guest account sees other buttons than a customer account of the same group, the cache id knows only the group
+      || (isset($_SESSION['customer_id'])
+          && isset($_SESSION['account_type'])
+          && $_SESSION['account_type'] == '1'
+          )
       )
   {
     return false;

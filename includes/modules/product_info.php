@@ -116,7 +116,7 @@ if (!is_object($product) || $product->isProduct() === false || $language_not_fou
     $info_smarty->assign('ADD_CART_BUTTON', xtc_image_submit('button_in_cart.gif', IMAGE_BUTTON_IN_CART));
 
     if (defined('MODULE_CHECKOUT_EXPRESS_STATUS') && MODULE_CHECKOUT_EXPRESS_STATUS == 'true') {
-      if (isset($_SESSION['customer_id']) && $_SESSION['customers_status']['customers_status_id'] != DEFAULT_CUSTOMERS_STATUS_ID_GUEST) {
+      if (isset($_SESSION['customer_id']) && $_SESSION['account_type'] == '0') {
         $express_query = xtc_db_query("SELECT *
                                          FROM ".TABLE_CUSTOMERS_CHECKOUT." 
                                         WHERE customers_id = '".(int)$_SESSION['customer_id']."'");
@@ -133,8 +133,8 @@ if (!is_object($product) || $product->isProduct() === false || $language_not_fou
 
     // check for gift
     if (preg_match('/^GIFT/', addslashes($product->data['products_model']))
-        && $_SESSION['customers_status']['customers_status_id'] == DEFAULT_CUSTOMERS_STATUS_ID_GUEST
-        && isset($_SESSION['customer_id']))
+        && isset($_SESSION['customer_id'])
+        && $_SESSION['account_type'] == '1')
     {
       $info_smarty->clear_assign('ADD_QTY');
       $info_smarty->clear_assign('ADD_CART_BUTTON');      
