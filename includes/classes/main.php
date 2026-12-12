@@ -245,9 +245,10 @@ class main {
    * getContentData
    *
    * @param integer $coID
+   * @param integer|string $group_index one version of the content group, without the customer group check
    * @return array
    */
-  function getContentData($coID, $language_id = '', $customers_status = '', $get_inactive = true, $add_select= '') {
+  function getContentData($coID, $language_id = '', $customers_status = '', $get_inactive = true, $add_select= '', $group_index = '') {
     global $_mod_captcha_class;
     static $content_data_array;
     
@@ -258,9 +259,17 @@ class main {
     $customers_status = $customers_status != '' ? $customers_status : $_SESSION['customers_status']['customers_status_id'];
     $group_check = (GROUP_CHECK == 'true') ? "AND group_ids LIKE '%c_" . (int)$customers_status . "_group%'" : '';
     $where = (($get_inactive === true) ? '' : " AND content_active = '1'");
+    $data_key = (int)$coID;
     
-    if (!isset($content_data_array[$language_id][$customers_status][$status][(int)$coID])) {
-      $content_data_array[$language_id][$customers_status][$status][(int)$coID] = array();
+    // a version is selected explicitly, e.g. by the preview of the content manager
+    if (is_int($group_index) || (is_string($group_index) && ctype_digit($group_index))) {
+      $group_check = '';
+      $where .= " AND content_group_index = '" . (int)$group_index . "'";
+      $data_key .= '_' . (int)$group_index;
+    }
+    
+    if (!isset($content_data_array[$language_id][$customers_status][$status][$data_key])) {
+      $content_data_array[$language_id][$customers_status][$status][$data_key] = array();
 
       $content_data_query = xtDBquery("SELECT ".$add_select."
                                               content_id,
@@ -301,11 +310,11 @@ class main {
         }
     
         //new module support
-        $content_data_array[$language_id][$customers_status][$status][(int)$coID] = $this->mainModules->getContentData($content_data, $coID, $language_id, $customers_status, $get_inactive, $add_select);
+        $content_data_array[$language_id][$customers_status][$status][$data_key] = $this->mainModules->getContentData($content_data, $coID, $language_id, $customers_status, $get_inactive, $add_select);
       }
     }
     
-    return $content_data_array[$language_id][$customers_status][$status][(int)$coID];    
+    return $content_data_array[$language_id][$customers_status][$status][$data_key];    
   }
 
   /**
