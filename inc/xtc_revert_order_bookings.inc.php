@@ -17,9 +17,12 @@
       return;
     }
 
-    // with the state column a record keeps its amount and its state says whether it was given back;
-    // without it a record given back keeps value 0
-    $tracked = (xtc_order_bookings_tracked() === true);
+    // without the columns a record given back keeps value 0; without an answer nothing is given back,
+    // value 0 would not tell a migrated record given back
+    $tracked = xtc_order_bookings_tracked();
+    if ($tracked === null) {
+      return;
+    }
 
     $bookings_where = '';
     if ((int)$orders_products_id > 0) {
@@ -34,7 +37,7 @@
                              last_modified = now()
                        WHERE orders_id = '".(int)$order_id."'
                          AND class = 'coupon'
-                         AND state IN ('".ORDER_BOOKING_STATE_WORKING."', '".ORDER_BOOKING_STATE_DONE."', '".ORDER_BOOKING_STATE_REVERTING."')");
+                         AND state IN ('".ORDER_BOOKING_STATE_WORKING."', '".ORDER_BOOKING_STATE_DONE."', '".ORDER_BOOKING_STATE_REVERTING."', '".ORDER_BOOKING_STATE_REVERT_UNCLEAR."')");
       }
       xtc_db_query("DELETE FROM ".TABLE_COUPON_REDEEM_TRACK."
                           WHERE order_id = '".(int)$order_id."'", 'db_link', $coupon_info);
@@ -75,16 +78,13 @@
         }
       }
 
-      // given back, nothing to give back, or in doubt when the statement failed
       $settle_state = ORDER_BOOKING_STATE_REVERT_UNCLEAR;
       switch ($bookings['class']) {
         case 'ot_gv':
           xtc_db_query("UPDATE ".TABLE_COUPON_GV_CUSTOMER."
                            SET amount = amount + ".number_format((float)$bookings['value'], 4, '.', '')."
                          WHERE customer_id = '".(int)$bookings['reference_id']."'", 'db_link', $gv_info);
-          if (is_array($gv_info) && $gv_info['affected_rows'] == 1) {
-            $settle_state = ORDER_BOOKING_STATE_REVERTED;
-          }
+          $settle_state = xtc_order_booking_outcome($gv_info);
           break;
 
         case 'specials':
@@ -110,6 +110,10 @@
             break;
           }
           $settle_state = ORDER_BOOKING_STATE_REVERTED;
+          if ($tracked === true) {
+            // the quantity is back, a failing hook below must not leave the record in its revert
+            xtc_order_booking_settle($bookings['orders_bookings_id'], $settle_state);
+          }
           // the mark only belongs to an inactive special
           xtc_db_query("UPDATE ".TABLE_SPECIALS."
                            SET specials_sold_out = '0'

@@ -1044,7 +1044,8 @@ CREATE TABLE orders_bookings (
   last_modified DATETIME DEFAULT NULL,
   PRIMARY KEY (orders_bookings_id),
   KEY idx_orders_id (orders_id),
-  KEY idx_state (state)
+  KEY idx_state (state),
+  KEY idx_class_reference (class, reference_id)
 );
 
 DROP TABLE IF EXISTS orders_products;

@@ -661,7 +661,7 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
         // do not decrement quantities if products_attributes_filename exists
         if (!$stock_download_check || !$stock_values['products_attributes_filename']) {
           // one statement, so two checkouts at the same time both take their units
-          $stock_booking = xtc_order_booking_query(array(array('orders_id' => $insert_id, 'class' => 'stock', 'reference_id' => xtc_get_prid($order->products[$i]['id']), 'value' => (int)$order->products[$i]['qty'])),
+          $stock_booking = xtc_order_booking_query(xtc_order_booking_rows($insert_id, 0, 'stock', xtc_get_prid($order->products[$i]['id']), (int)$order->products[$i]['qty']),
                                                    "UPDATE ".TABLE_PRODUCTS."
                                                        SET products_quantity = products_quantity - ".(int)$order->products[$i]['qty']."
                                                      WHERE products_id = '".xtc_get_prid($order->products[$i]['id'])."'");
@@ -795,7 +795,7 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
         // update attribute stock
         $attributes_booking = array('ids' => array());
         if ($update_attr_stock === true) {
-          $attributes_booking = xtc_order_booking_query(array(array('orders_id' => $insert_id, 'orders_products_id' => $order_products_id, 'class' => 'attributes_stock', 'reference_id' => 0, 'value' => (int)$order->products[$i]['qty'])),
+          $attributes_booking = xtc_order_booking_query(xtc_order_booking_rows($insert_id, $order_products_id, 'attributes_stock', 0, (int)$order->products[$i]['qty']),
                                   "UPDATE ".TABLE_PRODUCTS_ATTRIBUTES."
                                       SET attributes_stock = attributes_stock - '".$order->products[$i]['qty']."'
                                     WHERE products_id = '".xtc_get_prid($order->products[$i]['id'])."'

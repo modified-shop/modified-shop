@@ -10,8 +10,7 @@
    Released under the GNU General Public License
    ---------------------------------------------------------------------------------------*/
 
-  // the state of a booking: stored with the record and read by modules, the gaps leave room for later states.
-  // A booking keeps its amount, the state tells whether it holds it, gave it back or is in doubt
+  // a booking keeps its amount, its state says whether it holds it, gave it back or is in doubt; gaps leave room
   defined('ORDER_BOOKING_STATE_OPEN') or define('ORDER_BOOKING_STATE_OPEN', 10);
   defined('ORDER_BOOKING_STATE_WORKING') or define('ORDER_BOOKING_STATE_WORKING', 20);
   defined('ORDER_BOOKING_STATE_DONE') or define('ORDER_BOOKING_STATE_DONE', 30);
@@ -21,26 +20,29 @@
   defined('ORDER_BOOKING_STATE_REVERTED') or define('ORDER_BOOKING_STATE_REVERTED', 70);
   defined('ORDER_BOOKING_STATE_REVERT_UNCLEAR') or define('ORDER_BOOKING_STATE_REVERT_UNCLEAR', 80);
 
-  // the state comes with the database update; files uploaded before it keep the records as before, where value 0
-  // marks one given back. Null when the check itself failed
+  // without all three columns (the structure sync adds them one by one) records work as before, value 0 marks a
+  // revert. Null when the check failed
   function xtc_order_bookings_tracked() {
     static $tracked;
 
     if (!isset($tracked)) {
-      $columns_query = xtc_db_query("SHOW COLUMNS FROM ".TABLE_ORDERS_BOOKINGS." LIKE 'state'");
+      $columns = array();
+      $columns_query = xtc_db_query("SHOW COLUMNS FROM ".TABLE_ORDERS_BOOKINGS);
       if ($columns_query === false) {
         // no answer, the next call checks again
         return null;
       }
-      $tracked = (xtc_db_num_rows($columns_query) > 0);
+      while ($column = xtc_db_fetch_array($columns_query)) {
+        $columns[] = $column['Field'];
+      }
+      $tracked = (count(array_diff(array('state', 'date_added', 'last_modified'), $columns)) == 0);
     }
 
     return $tracked;
   }
 
-  // the record of a counter is written before the counter changes, so an abort between the two leaves it in progress
-  // and in sight. Value is the change in the direction of a sale: taken from a stock, a special or a balance, added
-  // to products_ordered; the order editor writes what it gives back with a minus
+  // the record comes before the counter, so an abort between them leaves it in progress and in sight;
+  // value counts in the direction of a sale, what the order editor gives back is negative
   function xtc_order_booking_start($orders_id, $class, $reference_id, $value, $orders_products_id = 0, $reference_date = null) {
     if ((int)$orders_id < 1 || xtc_order_bookings_tracked() !== true) {
       return false;
@@ -108,6 +110,18 @@
     );
   }
 
+  // the records of one statement for one target, none for a change of zero
+  function xtc_order_booking_rows($orders_id, $orders_products_id, $classes, $reference_id, $value) {
+    $bookings = array();
+    if ($value != 0) {
+      foreach ((array)$classes as $class) {
+        $bookings[] = array('orders_id' => $orders_id, 'orders_products_id' => $orders_products_id, 'class' => $class, 'reference_id' => $reference_id, 'value' => $value);
+      }
+    }
+
+    return $bookings;
+  }
+
   // the checkout books stock before it writes the position, so the records of a position get its id afterwards
   function xtc_order_booking_assign($booking_ids, $orders_products_id) {
     $booking_ids = array_values(array_filter(array_map('intval', (array)$booking_ids)));
@@ -135,8 +149,7 @@
                      AND reference_id = 0");
   }
 
-  // switches off the sold out products of an order one by one, so a restock knows which of them this order switched
-  // off. The status is a fixed value: its record follows the switch, an abort between them leaves the product off
+  // one product at a time, so a record names what this order switched off; it follows the fixed-value switch
   function xtc_order_disable_products($orders_id, $products_ids) {
     $products_ids = array_values(array_unique(array_filter(array_map('intval', (array)$products_ids))));
     if (count($products_ids) < 1) {
@@ -208,8 +221,7 @@
     return $booking_ids;
   }
 
-  // the state a statement that gives back leaves: given back, nothing left to give back (its target is gone), or in
-  // doubt when it failed
+  // 70 when the statement changed its target, 50 when the target is gone, 80 when it failed
   function xtc_order_booking_outcome($query_info) {
     if (!is_array($query_info) || $query_info['success'] !== true) {
       return ORDER_BOOKING_STATE_REVERT_UNCLEAR;
@@ -218,7 +230,7 @@
     return (($query_info['affected_rows'] > 0) ? ORDER_BOOKING_STATE_REVERTED : ORDER_BOOKING_STATE_CANCELLED);
   }
 
-  // given back, nothing left to give back, or in doubt
+  // only a record in its revert
   function xtc_order_booking_settle($booking_ids, $state) {
     $booking_ids = array_values(array_filter(array_map('intval', (array)$booking_ids)));
     if (count($booking_ids) < 1) {
@@ -232,24 +244,31 @@
                      AND state = '".ORDER_BOOKING_STATE_REVERTING."'");
   }
 
-  // a deleted special takes nothing back: its open records are closed before it goes, so a revert of an old order
-  // does not book onto a special that got its id again. $key is specials_id, or products_id for all of a product
+  // a deleted special takes nothing back, so a revert cannot book onto a special that got its id again;
+  // $key is specials_id, or products_id for all specials of a product
   function xtc_order_bookings_retire_specials($id, $key = 'specials_id') {
-    if ((int)$id < 1) {
+    if ((int)$id < 1 || xtc_order_bookings_tracked() !== true) {
       return;
     }
 
-    // without the state column the records stay as before the database update
-    if (xtc_order_bookings_tracked() !== true) {
-      return;
+    $specials_ids = array((int)$id);
+    if ($key == 'products_id') {
+      // a product without a special costs no statement on the bookings
+      $specials_ids = array();
+      $specials_query = xtc_db_query("SELECT specials_id FROM ".TABLE_SPECIALS." WHERE products_id = '".(int)$id."'");
+      while ($specials = xtc_db_fetch_array($specials_query)) {
+        $specials_ids[] = (int)$specials['specials_id'];
+      }
+      if (count($specials_ids) < 1) {
+        return;
+      }
     }
 
-    $specials_ids = (($key == 'products_id') ? "SELECT specials_id FROM ".TABLE_SPECIALS." WHERE products_id = '".(int)$id."'" : "'".(int)$id."'");
     xtc_db_query("UPDATE ".TABLE_ORDERS_BOOKINGS."
                      SET state = '".ORDER_BOOKING_STATE_CANCELLED."',
                          last_modified = now()
                    WHERE class = 'specials'
-                     AND state = '".ORDER_BOOKING_STATE_DONE."'
-                     AND reference_id IN (".$specials_ids.")");
+                     AND reference_id IN ('".implode("', '", $specials_ids)."')
+                     AND state = '".ORDER_BOOKING_STATE_DONE."'");
   }
 ?>

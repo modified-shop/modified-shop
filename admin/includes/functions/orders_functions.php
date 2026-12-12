@@ -571,8 +571,7 @@
 
     // Update Products Stock, recorded as a change of the position: what it gives back counts negative
     $edit_value = (int)sprintf('%d', $new_qty) * (-1);
-    xtc_order_booking_query((($edit_value != 0) ? array(array('orders_id' => $oID, 'orders_products_id' => $data_array['opID'], 'class' => 'stock', 'reference_id' => $data_array['products_id'], 'value' => $edit_value),
-                                                        array('orders_id' => $oID, 'orders_products_id' => $data_array['opID'], 'class' => 'products_ordered', 'reference_id' => $data_array['products_id'], 'value' => $edit_value)) : array()),
+    xtc_order_booking_query(xtc_order_booking_rows($oID, $data_array['opID'], array('stock', 'products_ordered'), $data_array['products_id'], $edit_value),
                             "UPDATE ".TABLE_PRODUCTS." 
                                 SET products_quantity = products_quantity + ".sprintf('%d', $new_qty).",
                                     products_ordered = products_ordered - ".sprintf('%d', $new_qty)."
@@ -585,7 +584,7 @@
                                                          WHERE orders_products_id = '".(int)$data_array['opID']."'");
       while ($delete_products_attributes = xtc_db_fetch_array($delete_products_attributes_query)) {
         $attributes_value = (int)$new_qty * (-1);
-        xtc_order_booking_query((($attributes_value != 0) ? array(array('orders_id' => $oID, 'orders_products_id' => $data_array['opID'], 'class' => 'attributes_stock', 'reference_id' => $delete_products_attributes['orders_products_attributes_id'], 'value' => $attributes_value)) : array()),
+        xtc_order_booking_query(xtc_order_booking_rows($oID, $data_array['opID'], 'attributes_stock', $delete_products_attributes['orders_products_attributes_id'], $attributes_value),
                                 "UPDATE " . TABLE_PRODUCTS_ATTRIBUTES . " 
                                     SET attributes_stock = attributes_stock + '".$new_qty."'
                                   WHERE products_id = '".(int)$data_array['products_id']."' 
@@ -700,8 +699,7 @@
     if ($data_array['products_quantity'] != 0) {
       // the specials below are not recorded, they are taken from every special of the product
       $insert_value = (int)sprintf('%d', (float)$data_array['products_quantity']);
-      xtc_order_booking_query(array(array('orders_id' => $oID, 'orders_products_id' => $orders_products_id, 'class' => 'stock', 'reference_id' => $data_array['products_id'], 'value' => $insert_value),
-                                    array('orders_id' => $oID, 'orders_products_id' => $orders_products_id, 'class' => 'products_ordered', 'reference_id' => $data_array['products_id'], 'value' => $insert_value)),
+      xtc_order_booking_query(xtc_order_booking_rows($oID, $orders_products_id, array('stock', 'products_ordered'), $data_array['products_id'], $insert_value),
                               "UPDATE ".TABLE_PRODUCTS." 
                                   SET products_quantity = products_quantity - ".sprintf('%d', (float)$data_array['products_quantity']).",
                                       products_ordered = products_ordered + ".sprintf('%d', (float)$data_array['products_quantity'])." 
@@ -744,7 +742,7 @@
                                                          WHERE op.orders_products_id = '".(int)$data_array['opID']."'");
       while ($delete_products_attributes = xtc_db_fetch_array($delete_products_attributes_query)) {
         $attributes_value = (int)sprintf('%d', (float)$delete_products_attributes['products_quantity']) * (-1);
-        xtc_order_booking_query((($attributes_value != 0) ? array(array('orders_id' => $oID, 'orders_products_id' => $data_array['opID'], 'class' => 'attributes_stock', 'reference_id' => $delete_products_attributes['orders_products_attributes_id'], 'value' => $attributes_value)) : array()),
+        xtc_order_booking_query(xtc_order_booking_rows($oID, $data_array['opID'], 'attributes_stock', $delete_products_attributes['orders_products_attributes_id'], $attributes_value),
                                 "UPDATE " . TABLE_PRODUCTS_ATTRIBUTES . " 
                                     SET attributes_stock = attributes_stock + ".sprintf('%d', (float)$delete_products_attributes['products_quantity'])."
                                   WHERE products_id = '".(int)$delete_products_attributes['products_id']."' 
@@ -759,8 +757,7 @@
     xtc_db_query("DELETE FROM ".TABLE_ORDERS_PRODUCTS." WHERE orders_id = '".(int)($oID)."' AND orders_products_id = '".(int)($data_array['opID'])."'");
 
     $delete_value = (int)sprintf('%d', (float)$data_array['del_qty']) * (-1);
-    xtc_order_booking_query((($delete_value != 0) ? array(array('orders_id' => $oID, 'orders_products_id' => $data_array['opID'], 'class' => 'stock', 'reference_id' => $data_array['products_id'], 'value' => $delete_value),
-                                                          array('orders_id' => $oID, 'orders_products_id' => $data_array['opID'], 'class' => 'products_ordered', 'reference_id' => $data_array['products_id'], 'value' => $delete_value)) : array()),
+    xtc_order_booking_query(xtc_order_booking_rows($oID, $data_array['opID'], array('stock', 'products_ordered'), $data_array['products_id'], $delete_value),
                             "UPDATE ".TABLE_PRODUCTS." 
                                 SET products_quantity = products_quantity + ".sprintf('%d', (float)$data_array['del_qty']).",
                                     products_ordered = products_ordered - ".sprintf('%d', (float)$data_array['del_qty'])."
@@ -769,8 +766,8 @@
     if ($bookings_exist === true) {
       require_once(DIR_FS_INC.'xtc_revert_order_bookings.inc.php');
       xtc_revert_order_bookings($oID, $data_array['opID']);
-      // with the state column the records stay and show what was given back
-      if (xtc_order_bookings_tracked() !== true) {
+      // with the columns the records stay and show what was given back, without an answer as well
+      if (xtc_order_bookings_tracked() === false) {
         xtc_db_query("DELETE FROM ".TABLE_ORDERS_BOOKINGS."
                             WHERE orders_id = '".(int)$oID."'
                               AND orders_products_id = '".(int)$data_array['opID']."'
@@ -1060,7 +1057,7 @@
     // Update Attributes Stock
     if (STOCK_LIMITED == 'true') {
       $attributes_value = (int)$products['products_quantity'];
-      xtc_order_booking_query((($attributes_value != 0) ? array(array('orders_id' => $oID, 'orders_products_id' => $data_array['opID'], 'class' => 'attributes_stock', 'reference_id' => $orders_products_attributes_id, 'value' => $attributes_value)) : array()),
+      xtc_order_booking_query(xtc_order_booking_rows($oID, $data_array['opID'], 'attributes_stock', $orders_products_attributes_id, $attributes_value),
                               "UPDATE " . TABLE_PRODUCTS_ATTRIBUTES . " 
                                   SET attributes_stock = attributes_stock - '".(float)$products['products_quantity']."' 
                                 WHERE products_id = '".(int)$products['products_id']."' 
@@ -1128,7 +1125,7 @@
                                                          WHERE orders_products_attributes_id = '".(int)$data_array['opAID']."'");
       $delete_products_attributes = xtc_db_fetch_array($delete_products_attributes_query);
       $attributes_value = (int)sprintf('%d', (float)$delete_products_attributes['products_quantity']) * (-1);
-      xtc_order_booking_query((($attributes_value != 0) ? array(array('orders_id' => $oID, 'orders_products_id' => $data_array['opID'], 'class' => 'attributes_stock', 'reference_id' => $delete_products_attributes['orders_products_attributes_id'], 'value' => $attributes_value)) : array()),
+      xtc_order_booking_query(xtc_order_booking_rows($oID, $data_array['opID'], 'attributes_stock', $delete_products_attributes['orders_products_attributes_id'], $attributes_value),
                               "UPDATE " . TABLE_PRODUCTS_ATTRIBUTES . " 
                                   SET attributes_stock = attributes_stock + ".sprintf('%d', (float)$delete_products_attributes['products_quantity'])."
                                 WHERE products_id = '".(int)$delete_products_attributes['products_id']."' 

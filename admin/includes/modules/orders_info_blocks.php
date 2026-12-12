@@ -571,9 +571,11 @@
                                                      ON o.orders_id = ob.orders_id
                                            LEFT JOIN ".TABLE_ORDERS_PRODUCTS." op
                                                      ON op.orders_products_id = ob.orders_products_id
+                                                        AND op.orders_id = ob.orders_id
                                                         AND ob.orders_products_id > 0
                                            LEFT JOIN ".TABLE_ORDERS_PRODUCTS_ATTRIBUTES." opa
                                                      ON opa.orders_products_attributes_id = ob.reference_id
+                                                        AND opa.orders_products_id = ob.orders_products_id
                                                         AND ob.class = 'attributes_stock'
                                                WHERE ob.orders_id = '".(int)$oID."'
                                                  AND (ob.date_added IS NULL OR ob.date_added >= o.date_purchased)
