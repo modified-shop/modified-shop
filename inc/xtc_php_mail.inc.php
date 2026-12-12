@@ -66,7 +66,15 @@ function xtc_php_mail($from_email_address, $from_email_name,
   }
   
   if ($mail_language != '') {
-    $where = " WHERE directory = '".xtc_db_input($mail_language)."'";
+    // read without the cache, its key drops the spaces inside a value, so "eng lish" would share the entry of "english"
+    $where = '';
+    $lang_query = xtc_db_query("SELECT *
+                                  FROM ".TABLE_LANGUAGES."
+                                 WHERE directory = '".xtc_db_input($mail_language)."'");
+    $lang_data = xtc_db_fetch_array($lang_query);
+    if (!is_array($lang_data)) {
+      return false;
+    }
   } elseif (isset($order) && is_object($order) && isset($order->info['language'])) {
     $where = " WHERE directory = '".$order->info['language']."'";
     $customers_status = $order->info['status'];
@@ -77,9 +85,6 @@ function xtc_php_mail($from_email_address, $from_email_name,
                                FROM ".TABLE_LANGUAGES." 
                                   ".$where);
     $lang_data = xtc_db_fetch_array($lang_query, true);
-  }
-  if ($mail_language != '' && !is_array($lang_data)) {
-    return false;
   }
 
   // the stored value may be an alias like "utf8", which the html functions and the mail header reject
@@ -93,16 +98,16 @@ function xtc_php_mail($from_email_address, $from_email_name,
     $main = new main($lang_data['languages_id']);
   }
   
-  // set parameters
-  $from_email_address = parse_multi_language_value($from_email_address, $lang_data['code']);
-  $from_email_name = parse_multi_language_value($from_email_name, $lang_data['code']);
-  $to_email_address = parse_multi_language_value($to_email_address, $lang_data['code']);
-  $to_name = parse_multi_language_value($to_name, $lang_data['code']);
-  $forwarding_to = parse_multi_language_value($forwarding_to, $lang_data['code']);
-  $reply_address = parse_multi_language_value($reply_address, $lang_data['code']);
-  $reply_address_name = parse_multi_language_value($reply_address_name, $lang_data['code']);
-  $path_to_attachments = parse_multi_language_value($path_to_attachments, $lang_data['code']);
-  $email_subject = parse_multi_language_value($email_subject, $lang_data['code']);
+  // set parameters, entities decoded in the charset of the mail, the session may use another one
+  $from_email_address = parse_multi_language_value($from_email_address, $lang_data['code'], false, $lang_data['language_charset']);
+  $from_email_name = parse_multi_language_value($from_email_name, $lang_data['code'], false, $lang_data['language_charset']);
+  $to_email_address = parse_multi_language_value($to_email_address, $lang_data['code'], false, $lang_data['language_charset']);
+  $to_name = parse_multi_language_value($to_name, $lang_data['code'], false, $lang_data['language_charset']);
+  $forwarding_to = parse_multi_language_value($forwarding_to, $lang_data['code'], false, $lang_data['language_charset']);
+  $reply_address = parse_multi_language_value($reply_address, $lang_data['code'], false, $lang_data['language_charset']);
+  $reply_address_name = parse_multi_language_value($reply_address_name, $lang_data['code'], false, $lang_data['language_charset']);
+  $path_to_attachments = parse_multi_language_value($path_to_attachments, $lang_data['code'], false, $lang_data['language_charset']);
+  $email_subject = parse_multi_language_value($email_subject, $lang_data['code'], false, $lang_data['language_charset']);
       
   // load the signatures only, if the appropriate file(s) exists
   $html_signatur = '';
@@ -340,7 +345,23 @@ function xtc_php_mail($from_email_address, $from_email_name,
     // the callback holds the mailer, left in place it would keep the mailer and its SMTP
     // connection alive past this call
     try {
-      $mail_sent = $mail->Send();
+      if ($confidential) {
+        // PHPMailer checks an address with an international domain only in preSend(), without the addressee the
+        // forwarding addresses alone would get the mail
+        $mail_sent = $mail->preSend();
+        if ($mail_sent) {
+          $to_addresses = array_map('strtolower', array_column($mail->getToAddresses(), 0));
+          if (!in_array(strtolower(trim($to_email_address)), $to_addresses)
+              && !in_array(strtolower($mail->punyencodeAddress(trim($to_email_address))), $to_addresses)
+              )
+          {
+            return false;
+          }
+          $mail_sent = $mail->postSend();
+        }
+      } else {
+        $mail_sent = $mail->Send();
+      }
     } finally {
       $mail->action_function = $hook_action_function;
     }
