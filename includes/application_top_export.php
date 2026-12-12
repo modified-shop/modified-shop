@@ -52,6 +52,9 @@ if (is_file(DIR_WS_INCLUDES.'error_reporting.php')) {
   require_once (DIR_WS_INCLUDES.'error_reporting.php');
 }
 
+// active content in shop texts only with a file in includes/extra/configure/, not with a configuration entry
+defined('ADMIN_ALLOW_SCRIPT_CONTENT') OR define('ADMIN_ALLOW_SCRIPT_CONTENT', false);
+
 // security inputfilter for GET/POST/COOKIE
 require_once (DIR_FS_INC.'html_encoding.php');
 require_once (DIR_WS_CLASSES.'class.inputfilter.php');
