@@ -10,8 +10,17 @@
    Released under the GNU General Public License
    ---------------------------------------------------------------------------------------*/
 
+  require_once(DIR_FS_INC.'xtc_order_booking.inc.php');
+
   function xtc_revert_order_bookings($order_id, $orders_products_id = 0) {
     if ((int)$order_id < 1) {
+      return;
+    }
+
+    // without the columns a record given back keeps value 0; without an answer nothing is given back,
+    // value 0 would not tell a migrated record given back
+    $tracked = xtc_order_bookings_tracked();
+    if ($tracked === null) {
       return;
     }
 
@@ -21,31 +30,61 @@
       $bookings_where = " AND orders_products_id = '".(int)$orders_products_id."'
                           AND class = 'specials'";
     } else {
+      if ($tracked === true) {
+        // removing the redemption can be repeated, so a record an abort left in progress is taken along
+        xtc_db_query("UPDATE ".TABLE_ORDERS_BOOKINGS."
+                         SET state = '".ORDER_BOOKING_STATE_REVERTING."',
+                             last_modified = now()
+                       WHERE orders_id = '".(int)$order_id."'
+                         AND class = 'coupon'
+                         AND state IN ('".ORDER_BOOKING_STATE_WORKING."', '".ORDER_BOOKING_STATE_DONE."', '".ORDER_BOOKING_STATE_REVERTING."', '".ORDER_BOOKING_STATE_REVERT_UNCLEAR."')");
+      }
       xtc_db_query("DELETE FROM ".TABLE_COUPON_REDEEM_TRACK."
-                          WHERE order_id = '".(int)$order_id."'");
+                          WHERE order_id = '".(int)$order_id."'", 'db_link', $coupon_info);
+      if ($tracked === true) {
+        // no redemption left to remove means none was written, a failed statement leaves it in doubt
+        xtc_db_query("UPDATE ".TABLE_ORDERS_BOOKINGS."
+                         SET state = '".xtc_order_booking_outcome($coupon_info)."',
+                             last_modified = now()
+                       WHERE orders_id = '".(int)$order_id."'
+                         AND class = 'coupon'
+                         AND state = '".ORDER_BOOKING_STATE_REVERTING."'");
+      }
+    }
+
+    if ($tracked === true) {
+      xtc_order_booking_doubt($order_id, array('ot_gv', 'specials'), $orders_products_id);
     }
 
     $bookings_query = xtc_db_query("SELECT *
                                       FROM ".TABLE_ORDERS_BOOKINGS."
                                      WHERE orders_id = '".(int)$order_id."'
                                        AND class IN ('ot_gv', 'specials')
-                                       AND value != 0
+                                       AND ".(($tracked === true) ? "state = '".ORDER_BOOKING_STATE_DONE."'" : "value != 0")."
                                            ".$bookings_where);
     while ($bookings = xtc_db_fetch_array($bookings_query)) {
-      // a record booked back keeps value 0, so neither a second run nor the order editor gives it twice
-      xtc_db_query("UPDATE ".TABLE_ORDERS_BOOKINGS."
-                       SET value = 0
-                     WHERE orders_bookings_id = '".(int)$bookings['orders_bookings_id']."'
-                       AND value != 0", 'db_link', $claim_info);
-      if (!is_array($claim_info) || $claim_info['affected_rows'] != 1) {
-        continue;
+      // a record given back is claimed first, so neither a second run nor the order editor gives it twice
+      if ($tracked === true) {
+        if (xtc_order_booking_claim($bookings['orders_bookings_id']) !== true) {
+          continue;
+        }
+      } else {
+        xtc_db_query("UPDATE ".TABLE_ORDERS_BOOKINGS."
+                         SET value = 0
+                       WHERE orders_bookings_id = '".(int)$bookings['orders_bookings_id']."'
+                         AND value != 0", 'db_link', $claim_info);
+        if (!is_array($claim_info) || $claim_info['affected_rows'] != 1) {
+          continue;
+        }
       }
 
+      $settle_state = ORDER_BOOKING_STATE_REVERT_UNCLEAR;
       switch ($bookings['class']) {
         case 'ot_gv':
           xtc_db_query("UPDATE ".TABLE_COUPON_GV_CUSTOMER."
                            SET amount = amount + ".number_format((float)$bookings['value'], 4, '.', '')."
-                         WHERE customer_id = '".(int)$bookings['reference_id']."'");
+                         WHERE customer_id = '".(int)$bookings['reference_id']."'", 'db_link', $gv_info);
+          $settle_state = xtc_order_booking_outcome($gv_info);
           break;
 
         case 'specials':
@@ -63,9 +102,17 @@
                          WHERE specials_id = '".(int)$bookings['reference_id']."'
                            AND NOT (status = '1' AND specials_quantity = 0)
                            AND specials_date_added <=> ".$reference_date, 'db_link', $specials_info);
-          // a special that got the id of the original again is left alone
+          // a special that got the id of the original again is left alone, a changed one takes nothing back
           if (!is_array($specials_info) || $specials_info['affected_rows'] != 1) {
+            if (is_array($specials_info) && $specials_info['success'] === true) {
+              $settle_state = ORDER_BOOKING_STATE_CANCELLED;
+            }
             break;
+          }
+          $settle_state = ORDER_BOOKING_STATE_REVERTED;
+          if ($tracked === true) {
+            // the quantity is back, a failing hook below must not leave the record in its revert
+            xtc_order_booking_settle($bookings['orders_bookings_id'], $settle_state);
           }
           // the mark only belongs to an inactive special
           xtc_db_query("UPDATE ".TABLE_SPECIALS."
@@ -83,6 +130,10 @@
             foreach(auto_include(DIR_FS_CATALOG.'includes/extra/modules/revert_order_bookings_specials/','php') as $file) require ($file);
           }
           break;
+      }
+
+      if ($tracked === true) {
+        xtc_order_booking_settle($bookings['orders_bookings_id'], $settle_state);
       }
     }
   }

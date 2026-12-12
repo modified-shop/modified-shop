@@ -552,6 +552,74 @@
     ?>
     <!-- EOC ORDER STATE BLOCK -->
 
+    <!-- BOC ORDER BOOKINGS BLOCK -->
+    <?php
+      // what the order took and whether it gave it back; a record in doubt needs the shop to check the counter
+      require_once(DIR_FS_INC.'xtc_order_booking.inc.php');
+      if (xtc_order_bookings_tracked() === true) {
+        // records kept from a removed order whose number came again are older than this order
+        $order_bookings_query = xtc_db_query("SELECT ob.class,
+                                                     ob.reference_id,
+                                                     ob.value,
+                                                     ob.state,
+                                                     ob.date_added,
+                                                     op.products_name,
+                                                     opa.products_options,
+                                                     opa.products_options_values
+                                                FROM ".TABLE_ORDERS_BOOKINGS." ob
+                                                JOIN ".TABLE_ORDERS." o
+                                                     ON o.orders_id = ob.orders_id
+                                           LEFT JOIN ".TABLE_ORDERS_PRODUCTS." op
+                                                     ON op.orders_products_id = ob.orders_products_id
+                                                        AND op.orders_id = ob.orders_id
+                                                        AND ob.orders_products_id > 0
+                                           LEFT JOIN ".TABLE_ORDERS_PRODUCTS_ATTRIBUTES." opa
+                                                     ON opa.orders_products_attributes_id = ob.reference_id
+                                                        AND opa.orders_products_id = ob.orders_products_id
+                                                        AND ob.class = 'attributes_stock'
+                                               WHERE ob.orders_id = '".(int)$oID."'
+                                                 AND (ob.date_added IS NULL OR ob.date_added >= o.date_purchased)
+                                            ORDER BY ob.orders_bookings_id");
+        if ($order_bookings_query !== false && xtc_db_num_rows($order_bookings_query) > 0) {
+          // a value without a name shows the stored one
+          $order_booking_name = function ($prefix, $value) {
+            $constant = $prefix.strtoupper($value);
+            return (defined($constant) ? constant($constant) : xtc_db_output($value));
+          };
+          ?>
+          <div id="order_bookings_block">
+          <div class="heading"><?php echo TEXT_ORDER_BOOKINGS; ?></div>
+          <table cellspacing="0" cellpadding="5" class="table borderall">
+            <tr>
+              <td class="smallText" align="center"><b><?php echo TABLE_HEADING_DATE_ADDED; ?></b></td>
+              <td class="smallText" align="center"><b><?php echo TABLE_HEADING_ORDER_BOOKING_CLASS; ?></b></td>
+              <td class="smallText" align="center"><b><?php echo TABLE_HEADING_ORDER_BOOKING_TARGET; ?></b></td>
+              <td class="smallText" align="center"><b><?php echo TABLE_HEADING_ORDER_BOOKING_VALUE; ?></b></td>
+              <td class="smallText" align="center"><b><?php echo TABLE_HEADING_ORDER_BOOKING_STATE; ?></b></td>
+            </tr>
+            <?php
+              $count = xtc_db_num_rows($order_bookings_query);
+              while ($order_booking = xtc_db_fetch_array($order_bookings_query)) {
+                $count--;
+                $class = ($count == 0) ? ' last_row' : '';
+                $order_booking_value = (($order_booking['class'] == 'ot_gv') ? number_format((float)$order_booking['value'], 2, '.', '').' '.DEFAULT_CURRENCY : (int)$order_booking['value']);
+                echo '                <tr>'.PHP_EOL;
+                echo '                  <td class="smallText'.$class.'" align="center">'.(xtc_not_null($order_booking['date_added']) ? xtc_datetime_short($order_booking['date_added']) : '&nbsp;').'</td>'.PHP_EOL;
+                echo '                  <td class="smallText'.$class.'">'.$order_booking_name('TEXT_ORDER_BOOKING_CLASS_', $order_booking['class']).'</td>'.PHP_EOL;
+                echo '                  <td class="smallText'.$class.'">'.((xtc_not_null($order_booking['products_name'])) ? xtc_db_output($order_booking['products_name']).' ' : '').((xtc_not_null($order_booking['products_options'])) ? '('.xtc_db_output($order_booking['products_options']).': '.xtc_db_output($order_booking['products_options_values']).')' : '#'.(int)$order_booking['reference_id']).'</td>'.PHP_EOL;
+                echo '                  <td class="smallText'.$class.'" align="right">'.$order_booking_value.'</td>'.PHP_EOL;
+                echo '                  <td class="smallText'.$class.'">'.$order_booking_name('TEXT_ORDER_BOOKING_STATE_', (int)$order_booking['state']).'</td>'.PHP_EOL;
+                echo '                </tr>'.PHP_EOL;
+              }
+            ?>
+          </table>
+          </div>
+          <?php
+        }
+      }
+    ?>
+    <!-- EOC ORDER BOOKINGS BLOCK -->
+
     <!-- BOC ORDER STATUS BLOCK -->
     <div id="order_status_block">
     <div class="heading"><?php echo TEXT_ORDER_STATUS; ?></div>

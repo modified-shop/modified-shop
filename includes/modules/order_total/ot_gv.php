@@ -205,12 +205,21 @@ class ot_gv {
       }
       $gv_deduction = number_format($gv_deduction, 4, '.', '');
       if ((float)$gv_deduction > 0) {
-        // the provider has the reduced total already, so the debit is taken as before this change
-        xtc_db_query("UPDATE ".TABLE_COUPON_GV_CUSTOMER."
-                         SET amount = amount - ".$gv_deduction."
-                       WHERE customer_id = '".(int)$_SESSION['customer_id']."'", 'db_link', $gv_query_info);
-        $gv_settled = (is_array($gv_query_info) && $gv_query_info['affected_rows'] == 1);
-        if ($gv_settled === true && $this->insert_booking($gv_deduction) === false) {
+        // with the state column the record comes first; without it nothing is debited and the shop gets the note below
+        require_once(DIR_FS_INC.'xtc_order_booking.inc.php');
+        $gv_tracked = (xtc_order_bookings_tracked() === true);
+        $gv_booking_id = (($gv_tracked === true) ? xtc_order_booking_start($insert_id, $this->code, (int)$_SESSION['customer_id'], $gv_deduction) : false);
+        $gv_settled = false;
+        if ($gv_tracked !== true || $gv_booking_id !== false) {
+          // the provider has the reduced total already, so the debit is taken as before this change
+          xtc_db_query("UPDATE ".TABLE_COUPON_GV_CUSTOMER."
+                           SET amount = amount - ".$gv_deduction."
+                         WHERE customer_id = '".(int)$_SESSION['customer_id']."'", 'db_link', $gv_query_info);
+          $gv_settled = (is_array($gv_query_info) && $gv_query_info['affected_rows'] == 1);
+        }
+        if ($gv_tracked === true) {
+          xtc_order_booking_finish($gv_booking_id, $gv_settled);
+        } elseif ($gv_settled === true && $this->insert_booking($gv_deduction) === false) {
           // without its record a repeated return would debit again, so the debit is undone
           xtc_db_query("UPDATE ".TABLE_COUPON_GV_CUSTOMER."
                            SET amount = amount + ".$gv_deduction."
@@ -257,6 +266,17 @@ class ot_gv {
       return 'error';
     }
 
+    // with the state column the record comes first, so no debit is ever without it
+    require_once(DIR_FS_INC.'xtc_order_booking.inc.php');
+    $gv_tracked = (xtc_order_bookings_tracked() === true);
+    $gv_booking_id = false;
+    if ($gv_tracked === true) {
+      $gv_booking_id = xtc_order_booking_start($insert_id, $this->code, (int)$_SESSION['customer_id'], $gv_deduction);
+      if ($gv_booking_id === false) {
+        return 'error';
+      }
+    }
+
     // one statement that only takes a balance still covering it, so no other checkout spends it twice
     xtc_db_query("UPDATE ".TABLE_COUPON_GV_CUSTOMER."
                      SET amount = amount - ".$gv_deduction."
@@ -264,14 +284,19 @@ class ot_gv {
                      AND amount >= ".$gv_deduction, 'db_link', $gv_query_info);
     // a failed statement debited nothing, no affected row means the balance does not cover it
     if (!is_array($gv_query_info) || $gv_query_info['success'] !== true) {
+      xtc_order_booking_finish($gv_booking_id, false);
       return 'error';
     }
     if ($gv_query_info['affected_rows'] != 1) {
+      xtc_order_booking_finish($gv_booking_id, false);
       return false;
     }
 
-    // without its booking a removed order could not give the debit back, so the debit is undone
-    if ($this->insert_booking($gv_deduction) === false) {
+    if ($gv_tracked === true) {
+      // a state that could not be written leaves the record in progress, the debit stands
+      xtc_order_booking_finish($gv_booking_id, true);
+    } elseif ($this->insert_booking($gv_deduction) === false) {
+      // without its booking a removed order could not give the debit back, so the debit is undone
       xtc_db_query("UPDATE ".TABLE_COUPON_GV_CUSTOMER."
                        SET amount = amount + ".$gv_deduction."
                      WHERE customer_id = '".(int)$_SESSION['customer_id']."'", 'db_link', $gv_undo_info);
@@ -319,6 +344,15 @@ class ot_gv {
       return self::$booked_deductions[(int)$_SESSION['tmp_oID']];
     }
 
+    // a confirmed debit only, a record in progress or given back counts as none
+    require_once(DIR_FS_INC.'xtc_order_booking.inc.php');
+    $booked_tracked = xtc_order_bookings_tracked();
+    if ($booked_tracked === null) {
+      // without an answer value 0 would not tell a record given back
+      return false;
+    }
+    $booked_where = (($booked_tracked === true) ? "ob.state = '".ORDER_BOOKING_STATE_DONE."'" : "ob.value != 0");
+
     // the deduction stored with the order, in the currency of the order;
     // class is compared with literals only, the bookings table can have another collation
     $booked_query = xtc_db_query("SELECT ot.value
@@ -329,7 +363,7 @@ class ot_gv {
                                    WHERE ob.orders_id = '".(int)$_SESSION['tmp_oID']."'
                                      AND ob.class = '".$this->code."'
                                      AND ob.reference_id = '".(int)$_SESSION['customer_id']."'
-                                     AND ob.value != 0");
+                                     AND ".$booked_where);
     if (xtc_db_num_rows($booked_query) < 1) {
       return false;
     }

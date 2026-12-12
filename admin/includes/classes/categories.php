@@ -29,6 +29,9 @@ defined('_VALID_XTC') or die('Direct Access to this location is not allowed.');
 //Neue Zusatzfelder koennen hier definiert werden: admin/includes/add_db_fields.php
 defined('ADD_PRODUCTS_FIELDS') or require_once (DIR_WS_INCLUDES.'add_db_fields.php');
 
+// a deleted special closes the open records of its orders
+require_once (DIR_FS_INC.'xtc_order_booking.inc.php');
+
 // holds functions for manipulating products & categories
 class categories {
 
@@ -540,7 +543,9 @@ class categories {
     xtc_db_query("DELETE FROM ".TABLE_PRODUCTS_IMAGES." WHERE products_id = '".(int)$product_id."'");
     xtc_db_query("DELETE FROM ".TABLE_PRODUCTS_TO_CATEGORIES." WHERE products_id = '".(int)$product_id."'");
     xtc_db_query("DELETE FROM ".TABLE_PRODUCTS_DESCRIPTION." WHERE products_id = '".(int)$product_id."'");
+    $specials_ids = xtc_order_bookings_product_specials($product_id);
     xtc_db_query("DELETE FROM ".TABLE_SPECIALS." WHERE products_id = '".(int)$product_id."'");
+    xtc_order_bookings_retire_specials($specials_ids);
     xtc_db_query("DELETE FROM ".TABLE_PRODUCTS_GEO_ZONES_TO_TAX_CLASS." WHERE products_id = '".(int)$product_id."'");
     
     xtc_db_query("DELETE pad 
@@ -1666,6 +1671,7 @@ class categories {
       $specials_products_id = $this->get_specials_products_id($products_data['specials_id']);
       xtc_db_query("DELETE FROM " . TABLE_SPECIALS . " 
                           WHERE specials_id = '" . xtc_db_input($products_data['specials_id']) . "'");
+      xtc_order_bookings_retire_specials($products_data['specials_id']);
       $this->specials_changed($products_data['specials_id'], 'delete', $specials_products_id);
     } elseif (isset($products_data['specials_price']) && !empty($products_data['specials_price'])) {
       if (!isset($products_data['specials_quantity']) || empty($products_data['specials_quantity'])) {

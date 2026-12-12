@@ -286,10 +286,12 @@
               && !xtc_not_null($oInfo->orders_date_finished)
               )
           {
+            // the revert checkbox gives back voucher balance and specials quantity, the stock has its own
+            require_once(DIR_FS_INC.'xtc_order_booking.inc.php');
             $bookings_query = xtc_db_query("SELECT orders_bookings_id
                                               FROM ".TABLE_ORDERS_BOOKINGS."
                                              WHERE orders_id = '".(int)$oInfo->orders_id."'
-                                               AND value != 0
+                                               AND ".((xtc_order_bookings_tracked() === true) ? "class IN ('ot_gv', 'specials') AND state = '".ORDER_BOOKING_STATE_DONE."'" : "value != 0")."
                                              LIMIT 1");
             $revert_open = (xtc_db_num_rows($bookings_query) > 0);
           }
