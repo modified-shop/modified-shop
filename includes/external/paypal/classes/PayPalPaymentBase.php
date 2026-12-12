@@ -1623,6 +1623,16 @@ class PayPalPaymentBase extends PayPalCommon {
           // as the removal above: only stock the checkout took, products switched on only where it switches them off
           if (STOCK_LIMITED == 'true') {
             xtc_restock_order((int)$orders_id, ((STOCK_CHECKOUT_UPDATE_PRODUCTS_STATUS == 'true') ? true : false));
+          } else {
+            // the checkout counts the sale also without stock management, only the count goes back
+            require_once(DIR_FS_INC.'xtc_update_products_ordered_count.inc.php');
+            $products_query = xtc_db_query("SELECT products_id,
+                                                   products_quantity
+                                              FROM ".TABLE_ORDERS_PRODUCTS."
+                                             WHERE orders_id = '".(int)$orders_id."'");
+            while ($products = xtc_db_fetch_array($products_query)) {
+              xtc_update_products_ordered_count($products['products_id'], (0 - (int)$products['products_quantity']));
+            }
           }
           xtc_revert_order_bookings((int)$orders_id);
           $this->LoggingManager->log('INFO', 'Restock Order ID: '.$orders_id);
