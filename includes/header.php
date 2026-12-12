@@ -152,6 +152,11 @@ foreach(auto_include(DIR_FS_CATALOG.'includes/extra/header/header_head/','php') 
 if ($shop_is_offline) {
   $smarty->assign('language', $_SESSION['language']);
   $smarty->assign('shop_offline_msg', xtc_get_shop_conf('SHOP_OFFLINE_MSG'));	
+  // same check as the offline exception for popup_content.php in 25_shopoffline.php
+  foreach (array('imprint_link' => 4, 'privacy_link' => 2) as $offline_link => $offline_coID) {
+    $offline_content_title = get_shop_offline_content_title($offline_coID);
+    $smarty->assign($offline_link, (($offline_content_title !== false) ? $main->getContentLink($offline_coID, $offline_content_title, $request_type, false) : ''));
+  }
   $smarty->display(CURRENT_TEMPLATE.'/offline.html');	
   include ('includes/application_bottom.php');
   exit();
