@@ -147,6 +147,8 @@ CREATE TABLE admin_access (
   dhl INT(1) NOT NULL DEFAULT 0,
   scheduled_tasks INT(1) NOT NULL DEFAULT 0,
   avalex INT(1) NOT NULL DEFAULT 0,
+  customers_auth INT(1) NOT NULL DEFAULT 0,
+  customers_auth_support INT(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (customers_id)
 );
 
@@ -528,6 +530,95 @@ CREATE TABLE customers (
   KEY idx_account_type (account_type),
   KEY idx_customers_default_address_id (customers_default_address_id),
   KEY idx_customers_date_added (customers_date_added)
+);
+
+DROP TABLE IF EXISTS customers_auth;
+CREATE TABLE customers_auth (
+  customers_id INT(11) NOT NULL,
+  user_handle CHAR(64) NOT NULL DEFAULT '',
+  password_removed TINYINT(1) NOT NULL DEFAULT 0,
+  email_link_off TINYINT(1) NOT NULL DEFAULT 0,
+  email_code_off TINYINT(1) NOT NULL DEFAULT 0,
+  totp_secret TEXT NOT NULL,
+  totp_time DATETIME DEFAULT NULL,
+  totp_last_step INT(10) UNSIGNED NOT NULL DEFAULT 0,
+  recovery_time DATETIME DEFAULT NULL,
+  recovery_confirmed TINYINT(1) NOT NULL DEFAULT 0,
+  state TINYINT(1) NOT NULL DEFAULT 0,
+  date_modified DATETIME DEFAULT NULL,
+  PRIMARY KEY (customers_id),
+  UNIQUE KEY idx_user_handle (user_handle)
+);
+
+DROP TABLE IF EXISTS customers_auth_limits;
+CREATE TABLE customers_auth_limits (
+  limit_key CHAR(64) NOT NULL,
+  fail_count INT(10) UNSIGNED NOT NULL DEFAULT 0,
+  first_time DATETIME DEFAULT NULL,
+  blocked_until DATETIME DEFAULT NULL,
+  PRIMARY KEY (limit_key),
+  KEY idx_first_time (first_time)
+);
+
+DROP TABLE IF EXISTS customers_auth_passkeys;
+CREATE TABLE customers_auth_passkeys (
+  passkey_id INT(11) NOT NULL AUTO_INCREMENT,
+  customers_id INT(11) NOT NULL,
+  user_handle CHAR(64) NOT NULL DEFAULT '',
+  credential_hash CHAR(64) NOT NULL,
+  credential_id TEXT NOT NULL,
+  public_key TEXT NOT NULL,
+  sign_count INT(10) UNSIGNED NOT NULL DEFAULT 0,
+  rp_id VARCHAR(255) NOT NULL DEFAULT '',
+  name VARCHAR(64) NOT NULL DEFAULT '',
+  transports VARCHAR(64) NOT NULL DEFAULT '',
+  backup_eligible TINYINT(1) NOT NULL DEFAULT 0,
+  date_added DATETIME NOT NULL,
+  last_used DATETIME DEFAULT NULL,
+  PRIMARY KEY (passkey_id),
+  UNIQUE KEY idx_credential_hash (credential_hash),
+  KEY idx_customers_id (customers_id)
+);
+
+DROP TABLE IF EXISTS customers_auth_recovery_codes;
+CREATE TABLE customers_auth_recovery_codes (
+  code_id INT(11) NOT NULL AUTO_INCREMENT,
+  customers_id INT(11) NOT NULL,
+  code_hash VARCHAR(255) NOT NULL DEFAULT '',
+  used_time DATETIME DEFAULT NULL,
+  PRIMARY KEY (code_id),
+  KEY idx_customers_id (customers_id)
+);
+
+DROP TABLE IF EXISTS customers_auth_requests;
+CREATE TABLE customers_auth_requests (
+  customers_id INT(11) NOT NULL,
+  request_type VARCHAR(32) NOT NULL,
+  token_hash CHAR(64) NOT NULL DEFAULT '',
+  code_hash CHAR(64) NOT NULL DEFAULT '',
+  expires DATETIME DEFAULT NULL,
+  code_fail_count TINYINT(3) UNSIGNED NOT NULL DEFAULT 0,
+  send_count TINYINT(3) UNSIGNED NOT NULL DEFAULT 0,
+  send_first DATETIME DEFAULT NULL,
+  send_last DATETIME DEFAULT NULL,
+  target_email VARCHAR(255) NOT NULL DEFAULT '',
+  PRIMARY KEY (customers_id, request_type),
+  KEY idx_token_hash (token_hash),
+  KEY idx_expires (expires)
+);
+
+DROP TABLE IF EXISTS customers_auth_support_log;
+CREATE TABLE customers_auth_support_log (
+  log_id INT(11) NOT NULL AUTO_INCREMENT,
+  customers_id INT(11) NOT NULL,
+  admin_id INT(11) NOT NULL,
+  action VARCHAR(32) NOT NULL DEFAULT '',
+  reason TEXT NOT NULL,
+  target_email VARCHAR(255) NOT NULL DEFAULT '',
+  date_added DATETIME NOT NULL,
+  PRIMARY KEY (log_id),
+  KEY idx_customers_id (customers_id),
+  KEY idx_date_added (date_added)
 );
 
 DROP TABLE IF EXISTS customers_basket;
@@ -1584,8 +1675,8 @@ INSERT INTO address_format VALUES (7, '$firstname $lastname$cr$streets, $city$cr
 INSERT INTO address_format VALUES (8, '$firstname $lastname$cr$streets$cr$city$cr$state$cr$postcode$cr$country','$postcode / $country');
 
 # add entry for admin_access
-INSERT INTO admin_access (customers_id, configuration, modules, countries, currencies, zones, geo_zones, tax_classes, tax_rates, accounting, backup, server_info, whos_online, languages, orders_status, shipping_status, module_export, customers, create_account, customers_status, customers_group, orders, campaigns, print_packingslip, print_order, popup_memo, coupon_admin, listproducts, listcategories, listmanufacturers, products_tags, gv_queue, gv_mail, gv_sent, gv_customers, validproducts, validcategories, validmanufacturers, mail, categories, products_attributes, manufacturers, reviews, specials, products_expected, stats_products_expected, stats_products_viewed, stats_products_purchased, stats_customers, stats_sales_report, stats_stock_warning, stats_campaigns, banner_manager, banner_statistics, module_newsletter, content_manager, content_preview, credits, orders_edit, csv_backend, products_vpe, cross_sell_groups, filemanager, cleverreach, shop_offline, janolaw, haendlerbund, check_update, it_recht_kanzlei, payone_config, payone_logs, protectedshops, parcel_carriers, supermailer, newsfeed, logs, shipcloud, trustedshops, blacklist_logs, paypal_info, paypal_module, newsletter_recipients, semknox, dhl, scheduled_tasks, avalex) VALUES ('1', 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
-INSERT INTO admin_access (customers_id, configuration, modules, countries, currencies, zones, geo_zones, tax_classes, tax_rates, accounting, backup, server_info, whos_online, languages, orders_status, shipping_status, module_export, customers, create_account, customers_status, customers_group, orders, campaigns, print_packingslip, print_order, popup_memo, coupon_admin, listproducts, listcategories, listmanufacturers, products_tags, gv_queue, gv_mail, gv_sent, gv_customers, validproducts, validcategories, validmanufacturers, mail, categories, products_attributes, manufacturers, reviews, specials, products_expected, stats_products_expected, stats_products_viewed, stats_products_purchased, stats_customers, stats_sales_report, stats_stock_warning, stats_campaigns, banner_manager, banner_statistics, module_newsletter, content_manager, content_preview, credits, orders_edit, csv_backend, products_vpe, cross_sell_groups, filemanager, cleverreach, shop_offline, janolaw, haendlerbund, check_update, it_recht_kanzlei, payone_config, payone_logs, protectedshops, parcel_carriers, supermailer, newsfeed, logs, shipcloud, trustedshops, blacklist_logs, paypal_info, paypal_module, newsletter_recipients, semknox, dhl, scheduled_tasks, avalex) VALUES ('groups', 8, 8, 7, 7, 7, 7, 7, 7, 2, 5, 5, 5, 7, 8, 8, 8, 2, 2, 2, 2, 2, 8, 2, 2, 2, 6, 6, 6, 6, 3, 6, 6, 6, 6, 6, 6, 6, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 1, 2, 5, 8, 8, 3, 9, 8, 9, 9, 1, 9, 9, 9, 9, 5, 9, 1, 5, 9, 9, 5, 9, 9, 5, 9, 9, 5, 9);
+INSERT INTO admin_access (customers_id, configuration, modules, countries, currencies, zones, geo_zones, tax_classes, tax_rates, accounting, backup, server_info, whos_online, languages, orders_status, shipping_status, module_export, customers, create_account, customers_status, customers_group, orders, campaigns, print_packingslip, print_order, popup_memo, coupon_admin, listproducts, listcategories, listmanufacturers, products_tags, gv_queue, gv_mail, gv_sent, gv_customers, validproducts, validcategories, validmanufacturers, mail, categories, products_attributes, manufacturers, reviews, specials, products_expected, stats_products_expected, stats_products_viewed, stats_products_purchased, stats_customers, stats_sales_report, stats_stock_warning, stats_campaigns, banner_manager, banner_statistics, module_newsletter, content_manager, content_preview, credits, orders_edit, csv_backend, products_vpe, cross_sell_groups, filemanager, cleverreach, shop_offline, janolaw, haendlerbund, check_update, it_recht_kanzlei, payone_config, payone_logs, protectedshops, parcel_carriers, supermailer, newsfeed, logs, shipcloud, trustedshops, blacklist_logs, paypal_info, paypal_module, newsletter_recipients, semknox, dhl, scheduled_tasks, avalex, customers_auth, customers_auth_support) VALUES ('1', 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
+INSERT INTO admin_access (customers_id, configuration, modules, countries, currencies, zones, geo_zones, tax_classes, tax_rates, accounting, backup, server_info, whos_online, languages, orders_status, shipping_status, module_export, customers, create_account, customers_status, customers_group, orders, campaigns, print_packingslip, print_order, popup_memo, coupon_admin, listproducts, listcategories, listmanufacturers, products_tags, gv_queue, gv_mail, gv_sent, gv_customers, validproducts, validcategories, validmanufacturers, mail, categories, products_attributes, manufacturers, reviews, specials, products_expected, stats_products_expected, stats_products_viewed, stats_products_purchased, stats_customers, stats_sales_report, stats_stock_warning, stats_campaigns, banner_manager, banner_statistics, module_newsletter, content_manager, content_preview, credits, orders_edit, csv_backend, products_vpe, cross_sell_groups, filemanager, cleverreach, shop_offline, janolaw, haendlerbund, check_update, it_recht_kanzlei, payone_config, payone_logs, protectedshops, parcel_carriers, supermailer, newsfeed, logs, shipcloud, trustedshops, blacklist_logs, paypal_info, paypal_module, newsletter_recipients, semknox, dhl, scheduled_tasks, avalex, customers_auth, customers_auth_support) VALUES ('groups', 8, 8, 7, 7, 7, 7, 7, 7, 2, 5, 5, 5, 7, 8, 8, 8, 2, 2, 2, 2, 2, 8, 2, 2, 2, 6, 6, 6, 6, 3, 6, 6, 6, 6, 6, 6, 6, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 1, 2, 5, 8, 8, 3, 9, 8, 9, 9, 1, 9, 9, 9, 9, 5, 9, 1, 5, 9, 9, 5, 9, 9, 5, 9, 9, 5, 9, 2, 2);
 
 # banner
 INSERT INTO banners VALUES (1, 1, 'modified eCommerce Shopsoftware', 'http://www.modified-shop.org', 1, 'modified_banner.jpg', 'modified_banner_mobile.jpg', '', '', 'banner', '', 1, '1', NULL, NULL, NULL, NOW(), NULL, 1);
@@ -1788,6 +1879,22 @@ INSERT INTO configuration (configuration_id, configuration_key, configuration_va
 INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'SESSION_FORCE_COOKIE_USE', 'True', 6, 2, NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'True\', \'False\'),');
 INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'CRONJOB_NEXT_EVENT_TIME', '0', 6, 0, NULL, NOW(), NULL, NULL);
 INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'WHOS_ONLINE_TASK_ACTIVE_UNTIL', '0', 6, 0, NULL, NOW(), NULL, NULL);
+INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'MODULE_CUSTOMERS_AUTH_STATUS', 'false', 6, 1, NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'true\', \'false\'),');
+INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'MODULE_CUSTOMERS_AUTH_PASSWORD', 'true', 6, 2, NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'true\', \'false\'),');
+INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'MODULE_CUSTOMERS_AUTH_TOTP', 'true', 6, 3, NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'true\', \'false\'),');
+INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'MODULE_CUSTOMERS_AUTH_PASSKEY', 'true', 6, 4, NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'true\', \'false\'),');
+INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'MODULE_CUSTOMERS_AUTH_EMAIL_LINK', 'false', 6, 5, NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'true\', \'false\'),');
+INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'MODULE_CUSTOMERS_AUTH_EMAIL_CODE', 'false', 6, 6, NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'true\', \'false\'),');
+INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'MODULE_CUSTOMERS_AUTH_STRONG_REQUIRED', 'false', 6, 7, NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'true\', \'false\'),');
+INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'MODULE_CUSTOMERS_AUTH_STRONG_GROUPS', '', 6, 8, NULL, NOW(), NULL, NULL);
+INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'MODULE_CUSTOMERS_AUTH_ADMIN_PASSWORD', 'true', 6, 9, NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'true\', \'false\'),');
+INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'MODULE_CUSTOMERS_AUTH_ADMIN_TOTP', 'true', 6, 10, NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'true\', \'false\'),');
+INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'MODULE_CUSTOMERS_AUTH_ADMIN_PASSKEY', 'true', 6, 11, NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'true\', \'false\'),');
+INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'MODULE_CUSTOMERS_AUTH_ADMIN_EMAIL_LINK', 'false', 6, 12, NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'true\', \'false\'),');
+INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'MODULE_CUSTOMERS_AUTH_ADMIN_EMAIL_CODE', 'false', 6, 13, NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'true\', \'false\'),');
+INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'MODULE_CUSTOMERS_AUTH_ADMIN_STRONG_REQUIRED', 'false', 6, 14, NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'true\', \'false\'),');
+INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'MODULE_CUSTOMERS_AUTH_ADMIN_LOCK', '15', 6, 15, NULL, NOW(), NULL, NULL);
+INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'MODULE_CUSTOMERS_AUTH_LOG_MONTHS', '24', 6, 16, NULL, NOW(), NULL, NULL);
 INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'IMAGE_MANIPULATOR', 'image_manipulator.php', 6, 1, NULL, NOW(), NULL, NULL);
 
 # configuration_group_id 7, Shipping/Packaging
@@ -2419,6 +2526,7 @@ INSERT INTO scheduled_tasks VALUES (6, 0, 0, 1, 'd', 0, 1, 'currencies_update');
 INSERT INTO scheduled_tasks VALUES (7, 0, 0, 1, 'd', 0, 1, 'customers_ip_maintenance');
 INSERT INTO scheduled_tasks VALUES (8, 0, 0, 1, 'd', 1, 0, 'guest_account_maintenance');
 INSERT INTO scheduled_tasks VALUES (9, 0, 0, 5, 'm', 0, 1, 'whos_online_maintenance');
+INSERT INTO scheduled_tasks VALUES (10, 0, 0, 1, 'h', 1, 1, 'customers_auth_cleanup');
 
 # shipping status
 INSERT INTO shipping_status VALUES (1, 1, '3-4 Days', '', 1);

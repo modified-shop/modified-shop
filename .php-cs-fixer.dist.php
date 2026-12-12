@@ -59,6 +59,7 @@ $finder = (new PhpCsFixer\Finder())
         'includes/external/phpmailer',
         'includes/external/Psr',
         'includes/external/smarty',
+        'includes/external/WebAuthn',
     ]);
 
 return (new PhpCsFixer\Config())

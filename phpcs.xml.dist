@@ -32,6 +32,7 @@
     <exclude-pattern>*/includes/external/phpmailer/*</exclude-pattern>
     <exclude-pattern>*/includes/external/Psr/*</exclude-pattern>
     <exclude-pattern>*/includes/external/smarty/*</exclude-pattern>
+    <exclude-pattern>*/includes/external/WebAuthn/*</exclude-pattern>
 
     <!-- Basis: kompletter PSR-12 Standard -->
     <rule ref="PSR12"/>
