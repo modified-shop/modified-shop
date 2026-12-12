@@ -48,6 +48,7 @@ if (isset($_GET['oID'])
 		if (isset($_GET['PayerID']) && $_GET['PayerID'] != '' 
 		    && isset($_GET['token']) && $_GET['token'] != '' 
 		    && isset($_GET['paymentId']) && $_GET['paymentId'] != '' 
+		    && isset($_SESSION['paypal']['paymentId'])
 		    && $_GET['paymentId'] == $_SESSION['paypal']['paymentId']		
 		    ) 
 		{
@@ -64,23 +65,32 @@ if (isset($_GET['oID'])
       }
     } else {
       $payment_data = $paypal->get_payment_data($_GET['oID']);
+      // a payment PayPal cannot be asked about now still blocks a second one
+      $payment_started = (count($payment_data) > 0 || $paypal->has_payment_started($_GET['oID']));
+      // only an executed payment is paid, a kept order may hold one PayPal shows as not executed; an answer without its id is not readable
+      $payment_done = (isset($payment_data['state'], $payment_data['id']) && $payment_data['state'] === 'approved' && is_string($payment_data['id']) && $payment_data['id'] != '');
       
       if (!isset($_GET['payment_error'])
-          && count($payment_data) < 1
+          && !$payment_started
           )
       {
         $redirect = $paypal->payment_redirect(false, true, true);
         xtc_redirect($redirect);
       } else {
+        // the cart page shows the notice without the account setting of the module and keeps the session with its cart;
+        // the notice goes in the link, the link of the order mail may open without the session cookie
+        if ($payment_started && !$payment_done) {
+          xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=payment_unconfirmed', 'SSL'));
+        }
         if (isset($_SESSION['customer_id'])) {
-          if (count($payment_data) > 0) {
+          if ($payment_started) {
             $messageStack->add_session('paypallink', TEXT_PAYPAL_ERROR_ALREADY_PAID);          
           } else {
             $messageStack->add_session('paypallink', MODULE_PAYMENT_PAYPALLINK_TEXT_ERROR_MESSAGE);
           }
           xtc_redirect(xtc_href_link(FILENAME_ACCOUNT_HISTORY_INFO, 'order_id='.(int)$_GET['oID'], 'SSL'));
         } else {
-          if (count($payment_data) > 0) {
+          if ($payment_started) {
             $messageStack->add_session('logoff', TEXT_PAYPAL_ERROR_ALREADY_PAID);          
           } else {
             $messageStack->add_session('logoff', MODULE_PAYMENT_PAYPALLINK_TEXT_ERROR_MESSAGE);

@@ -316,6 +316,10 @@ if (xtc_not_null($action) && basename($PHP_SELF) != FILENAME_COOKIE_USAGE) {
         $_SESSION['payment_nonce'] = md5(uniqid((string)rand(), true));
         require_once(DIR_FS_EXTERNAL.'paypal/classes/PayPalPayment.php');
         $paypal_cart = new PayPalPayment('paypalcart');
+        // a page opened before the kept order still offers the button, the session takes no second payment
+        if ($paypal_cart->is_payment_forbidden()) {
+          xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=payment_unconfirmed', 'SSL'));
+        }
         $paypal_cart->payment_redirect(true);
       }
       break;

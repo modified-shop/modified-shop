@@ -48,6 +48,7 @@ if (isset($_GET['oID'])
 		if (isset($_GET['PayerID']) && $_GET['PayerID'] != '' 
 		    && isset($_GET['token']) && $_GET['token'] != '' 
 		    && isset($_GET['paymentId']) && $_GET['paymentId'] != '' 
+		    && isset($_SESSION['paypal']['paymentId'])
 		    && $_GET['paymentId'] == $_SESSION['paypal']['paymentId']		
 		    ) 
 		{
@@ -75,8 +76,12 @@ if (isset($_GET['oID'])
       require (DIR_WS_INCLUDES.'header.php');
 
       $payment_data = $paypal->get_payment_data($_GET['oID']);
+      // a payment PayPal cannot be asked about now still blocks a second one
+      $payment_started = (count($payment_data) > 0 || $paypal->has_payment_started($_GET['oID']));
+      // only an executed payment is paid, a kept order may hold one PayPal shows as not executed; an answer without its id is not readable
+      $payment_done = (isset($payment_data['state'], $payment_data['id']) && $payment_data['state'] === 'approved' && is_string($payment_data['id']) && $payment_data['id'] != '');
       
-      if (count($payment_data) < 1) {
+      if (!$payment_started) {
         $approval = $paypal->payment_redirect(false, true, true);
 
         $javascript = '<script type="text/javascript">
@@ -102,12 +107,15 @@ if (isset($_GET['oID'])
 
         $smarty->assign('BUTTON_CONTINUE', '<a href="#" onclick="ppp.doCheckout(); return false;">'.xtc_image_button('button_continue.gif', IMAGE_BUTTON_CONTINUE).'</a>');
       } else {
-        $smarty->assign('error_message',  TEXT_PAYPAL_ERROR_ALREADY_PAID);
+        $smarty->assign('error_message',  (($payment_done) ? TEXT_PAYPAL_ERROR_ALREADY_PAID : TEXT_PAYPAL_PAYMENT_UNCONFIRMED_ERROR));
       }
       
       $cancel_link = xtc_href_link(FILENAME_LOGOFF, '', 'SSL');
       if (isset($_SESSION['customer_id'])) {
         $cancel_link = xtc_href_link(FILENAME_ACCOUNT_HISTORY_INFO, 'order_id='.(int)$_GET['oID'], 'SSL');
+      } elseif ($payment_started && !$payment_done) {
+        // the logoff page empties the cart of the guest, a blocked payment that is not confirmed leaves it alone
+        $cancel_link = xtc_href_link(FILENAME_SHOPPING_CART, '', 'SSL');
       }
       $smarty->assign('BUTTON_BACK', '<a href="'.$cancel_link.'">'.xtc_image_button('button_back.gif', IMAGE_BUTTON_BACK).'</a>');
     

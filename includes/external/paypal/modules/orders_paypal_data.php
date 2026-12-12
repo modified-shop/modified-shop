@@ -93,7 +93,7 @@ if (isset($order) && is_object($order)) {
               </dl>
               <dl class="pp_transaction">
                 <dt><?php echo TEXT_PAYPAL_TRANSACTION_ACCOUNT_OWNER; ?></dt>
-                <dd><?php echo $paypal_api_text($paypal->decode_utf8($admin_info_data['address']['name'])); ?></dd>
+                <dd><?php echo $paypal_api_text((isset($admin_info_data['address']['name'])) ? $paypal->decode_utf8($admin_info_data['address']['name']) : ''); ?></dd>
               </dl>
               <dl class="pp_transaction">
                 <dt><?php echo TEXT_PAYPAL_TRANSACTION_EMAIL; ?></dt>
@@ -182,6 +182,11 @@ if (isset($order) && is_object($order)) {
             <?php } ?>
       
             <?php
+            // the capture and refund boxes below read them also for a payment without transactions
+            $status_array = array();
+            $type_array = array();
+            $amount_array = array();
+
             if (isset($admin_info_data['transactions'])
                 && count($admin_info_data['transactions']) > 0
                 )
@@ -190,9 +195,6 @@ if (isset($order) && is_object($order)) {
               <div class="pp_txstatus pp_box">
               <div class="pp_boxheading"><?php echo TEXT_PAYPAL_TRANSACTIONS_STATUS; ?></div>
               <?php
-              $status_array = array();
-              $type_array = array();
-              $amount_array = array();
         
               for ($t=0, $z=count($admin_info_data['transactions']); $t<$z; $t++) {
                 for ($i=0, $n=count($admin_info_data['transactions'][$t]['relatedResource']); $i<$n; $i++) {
@@ -282,7 +284,9 @@ if (isset($order) && is_object($order)) {
             if (!isset($count['capture'])) $count['capture'] = 0;
             if (!isset($count['refund'])) $count['refund'] = 0;
       
+            // a payment without its authorization has nothing to capture yet
             if ($admin_info_data['intent'] == 'authorize' 
+                && in_array('authorization', $type_array, true)
                 && (!isset($amount_array['capture'])
                     || $admin_info_data['total'] > $amount_array['capture']
                     )
