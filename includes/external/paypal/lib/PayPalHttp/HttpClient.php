@@ -217,6 +217,15 @@ class HttpClient
                 $headers
             );
         } else {
+            // PayPal compresses error answers too, the callers read them as JSON
+            $responseHeaders = $this->prepareHeaders($headers);
+            if (array_key_exists("content-encoding", $responseHeaders) && $responseHeaders["content-encoding"] === "gzip") {
+                $decodedBody = @gzdecode($body);
+                if ($decodedBody !== false) {
+                    $body = $decodedBody;
+                }
+            }
+
             throw new HttpException($body, $statusCode, $headers);
         }
     }
