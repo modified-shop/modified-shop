@@ -1039,8 +1039,12 @@ CREATE TABLE orders_bookings (
   reference_id INT(11) NOT NULL,
   reference_date DATETIME DEFAULT NULL,
   value DECIMAL(15,4) NOT NULL,
+  state INT(3) NOT NULL DEFAULT 30,
+  date_added DATETIME DEFAULT NULL,
+  last_modified DATETIME DEFAULT NULL,
   PRIMARY KEY (orders_bookings_id),
-  KEY idx_orders_id (orders_id)
+  KEY idx_orders_id (orders_id),
+  KEY idx_state (state)
 );
 
 DROP TABLE IF EXISTS orders_products;

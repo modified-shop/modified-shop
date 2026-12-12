@@ -10,7 +10,16 @@
    Released under the GNU General Public License
    ---------------------------------------------------------------------------------------*/
 
+  require_once(DIR_FS_INC.'xtc_order_booking.inc.php');
+
   function xtc_restock_order($order_id, $reactivate_product = true) {
+    // the counters are given back as before, recomputed from the positions; the records of a position follow the
+    // statement that gives its counters back, one an abort left in progress stays in doubt
+    $tracked = (xtc_order_bookings_tracked() === true);
+    if ($tracked === true) {
+      xtc_order_booking_doubt($order_id, (($reactivate_product) ? array('stock', 'attributes_stock', 'products_ordered', 'products_status') : array('stock', 'attributes_stock', 'products_ordered')));
+    }
+
     $order_query = xtc_db_query("SELECT orders_products_id, 
                                         products_id, 
                                         products_quantity 
@@ -18,7 +27,8 @@
                                   WHERE orders_id = '".(int)$order_id."'");
     while ($order = xtc_db_fetch_array($order_query)) {
       $products_update = true;
-      $orders_attributes_query = xtc_db_query("SELECT pa.orders_products_options_id,
+      $orders_attributes_query = xtc_db_query("SELECT pa.orders_products_attributes_id,
+                                                      pa.orders_products_options_id,
                                                       pa.orders_products_options_values_id,
                                                       opd.orders_products_filename
                                                  FROM ".TABLE_ORDERS_PRODUCTS_ATTRIBUTES." pa
@@ -29,23 +39,34 @@
       if (xtc_db_num_rows($orders_attributes_query) > 0) {
         while ($orders_attributes = xtc_db_fetch_array($orders_attributes_query)) {
           if ($orders_attributes['orders_products_filename'] == '') {
+            $attributes_ids = (($tracked === true) ? xtc_order_booking_claim_position($order_id, 'attributes_stock', $order['orders_products_id'], $orders_attributes['orders_products_attributes_id']) : array());
             xtc_db_query("UPDATE ".TABLE_PRODUCTS_ATTRIBUTES."
                              SET attributes_stock = attributes_stock + ".$order['products_quantity']." 
                            WHERE options_id = '" . $orders_attributes['orders_products_options_id'] . "'
                              AND options_values_id = '" . $orders_attributes['orders_products_options_values_id'] . "'
-                             AND products_id = '" . $order['products_id'] . "'");
+                             AND products_id = '" . $order['products_id'] . "'", 'db_link', $attributes_info);
+            xtc_order_booking_settle($attributes_ids, xtc_order_booking_outcome($attributes_info));
           } else {
             $products_update = false;
           }
         }
       }
       if ($products_update) {
+        $products_ids = array();
+        if ($tracked === true) {
+          $products_ids = xtc_order_booking_claim_position($order_id, array('stock', 'products_ordered'), $order['orders_products_id']);
+          if ($reactivate_product) {
+            // the order switches a product off without a position
+            $products_ids = array_merge($products_ids, xtc_order_booking_claim_position($order_id, 'products_status', 0, $order['products_id']));
+          }
+        }
         $set_sql = ($reactivate_product ? ' products_status = 1, ' : '');
         xtc_db_query("UPDATE ".TABLE_PRODUCTS."
                          SET ".$set_sql."
                              products_quantity = products_quantity + ".$order['products_quantity'].", 
                              products_ordered = products_ordered - ".$order['products_quantity']." 
-                       WHERE products_id = '".$order['products_id']."'");
+                       WHERE products_id = '".$order['products_id']."'", 'db_link', $products_info);
+        xtc_order_booking_settle($products_ids, xtc_order_booking_outcome($products_info));
       }
     }
   }

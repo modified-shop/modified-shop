@@ -58,6 +58,7 @@
 
       case 'deleteconfirm':
         $specials_products_id = $catfunc->get_specials_products_id($sID);
+        xtc_order_bookings_retire_specials($sID);
         xtc_db_query("DELETE FROM " . TABLE_SPECIALS . " WHERE specials_id = '" . xtc_db_prepare_input($sID) . "'");
         $catfunc->specials_changed($sID, 'delete', $specials_products_id);
         xtc_redirect(xtc_href_link(FILENAME_SPECIALS, xtc_get_all_get_params(array('action', 'sID'))));
@@ -79,6 +80,7 @@
         if (is_array($_POST['multi_products_confirm'])) {
           foreach ($_POST['multi_products_confirm'] as $product_id) {
             $specials_products_id = $catfunc->get_specials_products_id($product_id);
+            xtc_order_bookings_retire_specials($product_id);
             xtc_db_query("DELETE FROM " . TABLE_SPECIALS . " WHERE specials_id = '" . (int)$product_id . "'");
             $catfunc->specials_changed($product_id, 'delete', $specials_products_id);
           }

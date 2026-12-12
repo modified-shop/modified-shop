@@ -431,7 +431,11 @@ class ot_coupon {
          'customer_id' => (int)$_SESSION['customer_id'],
          'order_id' => $insert_id
       );
-      xtc_db_perform(TABLE_COUPON_REDEEM_TRACK, $sql_data_array);
+      // with the state column the redemption gets its record first, a revert removes the redemption again
+      require_once(DIR_FS_INC.'xtc_order_booking.inc.php');
+      $coupon_booking_id = xtc_order_booking_start($insert_id, 'coupon', (int)$_SESSION['cc_id'], 1);
+      $coupon_redeemed = xtc_db_perform(TABLE_COUPON_REDEEM_TRACK, $sql_data_array);
+      xtc_order_booking_finish($coupon_booking_id, ($coupon_redeemed !== false));
     }
     unset ($_SESSION['cc_id']);
   }

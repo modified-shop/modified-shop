@@ -30,7 +30,11 @@
     xtc_db_query("DELETE FROM ".TABLE_ORDERS_TRACKING." WHERE orders_id = '".(int)$order_id."'");
     xtc_db_query("DELETE FROM ".TABLE_BANKTRANSFER." WHERE orders_id = '".(int)$order_id."'");
     xtc_db_query("DELETE FROM ".TABLE_COUPON_GV_QUEUE." WHERE order_id = '".(int)$order_id."'");
-    xtc_db_query("DELETE FROM ".TABLE_ORDERS_BOOKINGS." WHERE orders_id = '".(int)$order_id."'");
+    // a record in doubt or in progress stays as evidence for the shop, also without its order
+    require_once(DIR_FS_INC.'xtc_order_booking.inc.php');
+    xtc_db_query("DELETE FROM ".TABLE_ORDERS_BOOKINGS."
+                        WHERE orders_id = '".(int)$order_id."'
+                              ".((xtc_order_bookings_tracked() === true) ? "AND state NOT IN ('".ORDER_BOOKING_STATE_WORKING."', '".ORDER_BOOKING_STATE_UNCLEAR."', '".ORDER_BOOKING_STATE_REVERTING."', '".ORDER_BOOKING_STATE_REVERT_UNCLEAR."')" : ''));
     xtc_db_query("DELETE FROM ".TABLE_ORDERS_STATE_LOG." WHERE orders_id = '".(int)$order_id."'");
 
     // these tables come with the withdraw module and can be missing

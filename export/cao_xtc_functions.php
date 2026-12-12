@@ -1232,6 +1232,7 @@ function clear_string($value)
 require_once(DIR_FS_INC .'xtc_random_charcode.inc.php');
 require_once(DIR_FS_INC .'xtc_password_time_update.inc.php');
 require_once(DIR_FS_INC .'xtc_encrypt_password.inc.php');
+require_once(DIR_FS_INC .'xtc_order_booking.inc.php');
 
 function xtc_RandomString($length)
 {
@@ -1340,6 +1341,8 @@ function xtc_remove_product($product_id)
           xtc_db_query("DELETE FROM ".TABLE_PRODUCTS_IMAGES_DESCRIPTION." WHERE image_id = '".(int)$mo_images_values['image_id']."'");
         }
 
+        // the open records of the deleted specials take nothing back
+        xtc_order_bookings_retire_specials($product_id, 'products_id');
         xtc_db_query("DELETE FROM ".TABLE_SPECIALS." WHERE products_id = '".(int)$product_id."'");
         xtc_db_query("DELETE FROM ".TABLE_PRODUCTS." WHERE products_id = '".(int)$product_id."'");
         xtc_db_query("DELETE FROM ".TABLE_PRODUCTS_XSELL." WHERE products_id = '".(int)$product_id."'");
@@ -2149,6 +2152,7 @@ function ProductsSpecialPriceErase ()
   $ProdID  = xtc_db_prepare_input($_POST['prodid']);
   if (isset($ProdID))
   {
+    xtc_order_bookings_retire_specials($ProdID, 'products_id');
     xtc_db_query("delete from " . TABLE_SPECIALS . " where products_id = '" . (int)$ProdID . "'");
     print_xml_status (0, $_POST['action'], 'OK', '', '', '');
   }
