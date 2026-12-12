@@ -33,7 +33,7 @@ function get_address_iso_code($address_id) {
 if (!isset($_SESSION['customer_id'])) { 
   xtc_redirect(xtc_href_link(FILENAME_LOGIN, '', 'SSL'));
 } elseif (isset($_SESSION['customer_id']) 
-          && $_SESSION['customers_status']['customers_status_id'] == DEFAULT_CUSTOMERS_STATUS_ID_GUEST
+          && $_SESSION['account_type'] == '1'
           && GUEST_ACCOUNT_EDIT != 'true'
           )
 { 

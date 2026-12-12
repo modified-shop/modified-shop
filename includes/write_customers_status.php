@@ -57,6 +57,16 @@
         // additional 
         $_SESSION['customers_status']['customers_status_id'] = $customer_status['customers_status'];
         $_SESSION['customers_status']['customers_status'] = $customer_status['customers_status'];
+
+        // a guest account may not use the payment and shipping modules the visitors may not use either
+        if ($customer_status['account_type'] == '1' && $customer_status['customers_status'] != DEFAULT_CUSTOMERS_STATUS_ID_GUEST) {
+          $visitor_status = get_customers_status_by_id(DEFAULT_CUSTOMERS_STATUS_ID_GUEST);
+          if (is_array($visitor_status)) {
+            foreach (array('customers_status_payment_unallowed', 'customers_status_shipping_unallowed') as $unallowed_key) {
+              $_SESSION['customers_status'][$unallowed_key] = implode(',', array_filter(array(trim((string)$_SESSION['customers_status'][$unallowed_key]), trim((string)$visitor_status[$unallowed_key])), 'strlen'));
+            }
+          }
+        }
       }
     } else {
       unset($_SESSION['customer_id']);

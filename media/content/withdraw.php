@@ -196,7 +196,7 @@
 
             // owning the order while logged in identifies the customer just as well as the double opt-in does
             $verified = (isset($_SESSION['customer_id'])
-                         && $_SESSION['customers_status']['customers_status_id'] != DEFAULT_CUSTOMERS_STATUS_ID_GUEST
+                         && $_SESSION['account_type'] == '0'
                          && (int)$orders['customers_id'] === (int)$_SESSION['customer_id']);
 
             $_SESSION['withdraw'][(int)$orders_id] = array(
@@ -217,7 +217,7 @@
         // a logged in customer opening his own order is already identified, no double opt-in needed
         if (isset($_REQUEST['oID'])
             && isset($_SESSION['customer_id'])
-            && $_SESSION['customers_status']['customers_status_id'] != DEFAULT_CUSTOMERS_STATUS_ID_GUEST
+            && $_SESSION['account_type'] == '0'
             )
         {
           $orders_query = xtc_db_query("SELECT *

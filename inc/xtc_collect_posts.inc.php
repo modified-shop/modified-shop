@@ -56,7 +56,7 @@
       if ($gv_result['coupon_type'] == 'G') {
         
         // check if customer is guest
-        if ($_SESSION['customers_status']['customers_status_id'] != DEFAULT_CUSTOMERS_STATUS_ID_GUEST) {                         
+        if (isset($_SESSION['account_type']) && $_SESSION['account_type'] == '0') {
           $gv_amount = $gv_result['coupon_amount'];
           
           // only the request that switches the code off redeems it, in the same statement as the credit and the receipt

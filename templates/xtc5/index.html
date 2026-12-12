@@ -11,7 +11,7 @@
       {if isset($account)}
         <li><a href="{$account}">{#link_account#}</a></li>
       {/if}
-      {if $smarty.session.customers_status.customers_status_id == '1'}
+      {if !isset($smarty.session.customer_id) || (isset($smarty.session.account_type) && $smarty.session.account_type == '1')}
         <li><a href="{$create_account}">{#new_customer#}</a></li>
       {/if}
       <li><a href="{$checkout}">{#link_checkout#}</a></li>

@@ -168,7 +168,7 @@ if (isset($_SESSION['customer_id'])) {
 }
 $smarty->assign('index',xtc_href_link(FILENAME_DEFAULT));
 if ((isset($_SESSION['customer_id']) 
-     && $_SESSION['customers_status']['customers_status_id'] != DEFAULT_CUSTOMERS_STATUS_ID_GUEST
+     && $_SESSION['account_type'] == '0'
      ) || GUEST_ACCOUNT_EDIT == 'true'
     ) 
 {

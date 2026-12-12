@@ -81,8 +81,8 @@ define('SHOW_COUNTS_DESC' , 'Z&auml;hlt rekursiv die Anzahl der verschiedenen Ar
 
 define('DEFAULT_CUSTOMERS_STATUS_ID_ADMIN_TITLE' , 'Kundenstatus(Kundengruppe) f&uuml;r Administratoren im Frontend');
 define('DEFAULT_CUSTOMERS_STATUS_ID_ADMIN_DESC' , 'W&auml;hlen Sie den Kundenstatus(Gruppe), mit welchen Kundengruppen-Berechtigungen der Admin das Frontend sieht.');
-define('DEFAULT_CUSTOMERS_STATUS_ID_GUEST_TITLE' , 'Kundenstatus(Kundengruppe) f&uuml;r G&auml;ste');
-define('DEFAULT_CUSTOMERS_STATUS_ID_GUEST_DESC' , 'W&auml;hlen Sie den Kundenstatus(Gruppe) f&uuml;r G&auml;ste anhand der jeweiligen ID!');
+define('DEFAULT_CUSTOMERS_STATUS_ID_GUEST_TITLE' , 'Kundengruppe f&uuml;r Besucher');
+define('DEFAULT_CUSTOMERS_STATUS_ID_GUEST_DESC' , 'Kundengruppe der Besucher, die nicht angemeldet sind. Gastkonten bekommen ihre Gruppe wie Kundenkonten. Die Zahl- und Versandarten, die diese Gruppe nicht nutzen darf, sind auch f&uuml;r Gastkonten gesperrt.');
 define('DEFAULT_CUSTOMERS_STATUS_ID_TITLE' , 'Kundenstatus f&uuml;r Neukunden');
 define('DEFAULT_CUSTOMERS_STATUS_ID_DESC' , 'W&auml;hlen Sie den Kundenstatus(Gruppe) f&uuml;r Neukunden anhand der jeweiligen ID!<br />TIPP: Sie k&ouml;nnen im Men&uuml; Kundengruppen weitere Gruppen einrichten und z.B. Aktionswochen machen: Diese Woche 10% Rabatt f&uuml;r alle Neukunden?');
 

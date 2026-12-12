@@ -978,7 +978,7 @@ fetch(cfg.ajax_url, {
 
     // the guest account the callback creates cannot buy vouchers
     if (!isset($_SESSION['customer_id'])
-        || $_SESSION['customers_status']['customers_status_id'] == DEFAULT_CUSTOMERS_STATUS_ID_GUEST
+        || $_SESSION['account_type'] == '1'
         )
     {
       foreach ($products as $product) {
@@ -1556,7 +1556,7 @@ fetch(cfg.ajax_url, {
     $customers_password_time = time();
 
     $sql_data_array = array(
-      'customers_status' => ((DEFAULT_CUSTOMERS_STATUS_ID_GUEST != 0) ? (int)DEFAULT_CUSTOMERS_STATUS_ID_GUEST : 1),
+      'customers_status' => ((DEFAULT_CUSTOMERS_STATUS_ID != 0) ? (int)DEFAULT_CUSTOMERS_STATUS_ID : 2),
       'customers_gender' => '',
       'customers_firstname' => $address['firstname'],
       'customers_lastname' => $address['lastname'],
