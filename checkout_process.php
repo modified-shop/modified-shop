@@ -720,21 +720,26 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
         $specials = xtc_db_fetch_array($specials_query);
         if ($specials['specials_quantity'] != 0) {
           // the record comes first, without the state column it follows the update as before
+          $specials_tracked = xtc_order_bookings_tracked();
           $specials_booking_id = xtc_order_booking_start($insert_id, 'specials', $specials['specials_id'], (int)$order->products[$i]['qty'], $order_products_id, $specials['specials_date_added']);
 
-          // one statement, so two checkouts at the same time both take their units
-          // specials_sold_out marks a special the checkout switched off, assigned first to read the old values
-          xtc_db_query("UPDATE ".TABLE_SPECIALS." 
-                           SET specials_sold_out = IF(status = '1' AND specials_quantity - ".(int)$order->products[$i]['qty']." < 1, '1', specials_sold_out),
-                               status = IF(specials_quantity - ".(int)$order->products[$i]['qty']." < 1, '0', status),
-                               specials_quantity = specials_quantity - ".(int)$order->products[$i]['qty']."
-                         WHERE specials_id = '".(int)$specials['specials_id']."' ", 'db_link', $specials_query_info);
+          // with the columns no quantity is taken without its record, a revert gives back only through it
+          $specials_booked = false;
+          if ($specials_tracked !== true || $specials_booking_id !== false) {
+            // one statement, so two checkouts at the same time both take their units
+            // specials_sold_out marks a special the checkout switched off, assigned first to read the old values
+            xtc_db_query("UPDATE ".TABLE_SPECIALS."
+                             SET specials_sold_out = IF(status = '1' AND specials_quantity - ".(int)$order->products[$i]['qty']." < 1, '1', specials_sold_out),
+                                 status = IF(specials_quantity - ".(int)$order->products[$i]['qty']." < 1, '0', status),
+                                 specials_quantity = specials_quantity - ".(int)$order->products[$i]['qty']."
+                           WHERE specials_id = '".(int)$specials['specials_id']."' ", 'db_link', $specials_query_info);
+            $specials_booked = (is_array($specials_query_info) && $specials_query_info['affected_rows'] == 1);
+          }
 
           // a removed order gives the quantity back
-          $specials_booked = (is_array($specials_query_info) && $specials_query_info['affected_rows'] == 1);
           if ($specials_booking_id !== false) {
             xtc_order_booking_finish($specials_booking_id, $specials_booked);
-          } elseif ($specials_booked && xtc_order_bookings_tracked() !== true) {
+          } elseif ($specials_booked && $specials_tracked !== true) {
             $booking_data_array = array(
               'orders_id' => $insert_id,
               'orders_products_id' => $order_products_id,
@@ -793,15 +798,16 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
         }
         
         // update attribute stock
-        $attributes_booking = array('ids' => array());
+        $attributes_booking = array('applied' => false, 'ids' => array());
         if ($update_attr_stock === true) {
+          // its record stays in progress until it names the option row written below
           $attributes_booking = xtc_order_booking_query(xtc_order_booking_rows($insert_id, $order_products_id, 'attributes_stock', 0, (int)$order->products[$i]['qty']),
                                   "UPDATE ".TABLE_PRODUCTS_ATTRIBUTES."
                                       SET attributes_stock = attributes_stock - '".$order->products[$i]['qty']."'
                                     WHERE products_id = '".xtc_get_prid($order->products[$i]['id'])."'
                                       AND options_values_id = '".$order->products[$i]['attributes'][$j]['value_id']."'
                                       AND options_id = '".$order->products[$i]['attributes'][$j]['option_id']."'
-                                  ");
+                                  ", true);
         }
 
         // attributes
@@ -823,7 +829,7 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
         foreach(auto_include(DIR_FS_CATALOG.'includes/extra/checkout/checkout_process_attributes/','php') as $file) require ($file);
         xtc_db_perform(TABLE_ORDERS_PRODUCTS_ATTRIBUTES, $sql_data_array);
         if (count($attributes_booking['ids']) > 0) {
-          xtc_order_booking_reference($attributes_booking['ids'], xtc_db_insert_id());
+          xtc_order_booking_reference($attributes_booking['ids'], xtc_db_insert_id(), $attributes_booking['applied']);
         }
 
         // attributes download

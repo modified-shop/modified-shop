@@ -346,7 +346,12 @@ class ot_gv {
 
     // a confirmed debit only, a record in progress or given back counts as none
     require_once(DIR_FS_INC.'xtc_order_booking.inc.php');
-    $booked_where = ((xtc_order_bookings_tracked() === true) ? "ob.state = '".ORDER_BOOKING_STATE_DONE."'" : "ob.value != 0");
+    $booked_tracked = xtc_order_bookings_tracked();
+    if ($booked_tracked === null) {
+      // without an answer value 0 would not tell a record given back
+      return false;
+    }
+    $booked_where = (($booked_tracked === true) ? "ob.state = '".ORDER_BOOKING_STATE_DONE."'" : "ob.value != 0");
 
     // the deduction stored with the order, in the currency of the order;
     // class is compared with literals only, the bookings table can have another collation
