@@ -72,7 +72,8 @@ function xtc_php_mail($from_email_address, $from_email_name,
                                   FROM ".TABLE_LANGUAGES."
                                  WHERE directory = '".xtc_db_input($mail_language)."'");
     $lang_data = xtc_db_fetch_array($lang_query);
-    if (!is_array($lang_data)) {
+    // the collation may ignore case and trailing spaces, only the registered directory counts
+    if (!is_array($lang_data) || $lang_data['directory'] !== $mail_language) {
       return false;
     }
   } elseif (isset($order) && is_object($order) && isset($order->info['language'])) {
@@ -258,8 +259,14 @@ function xtc_php_mail($from_email_address, $from_email_name,
   $mail->addReplyTo($reply_address, $reply_address_name);
 
   if ($forwarding_to != '') {
+    // PHPMailer adds an international domain only in preSend() and keeps the first address of a mailbox, so a
+    // forwarding to the addressee in another form would take its place
+    $to_mailbox = array(strtolower(trim($to_email_address)), strtolower($mail->punyencodeAddress(trim($to_email_address))));
     $forwarding = explode(',', $forwarding_to);
     foreach ($forwarding as $forwarding_address) {
+      if ($confidential && in_array(strtolower($mail->punyencodeAddress(trim($forwarding_address))), $to_mailbox)) {
+        continue;
+      }
       $mail->addBCC(trim($forwarding_address));
     }
   }
