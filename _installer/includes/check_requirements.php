@@ -243,7 +243,7 @@
       )
   {  
     // no $error here, an update of an existing shop must not be blocked
-    $db_server_version = get_database_server_version();
+    $db_server_version = get_database_server_version_installer();
     $requirement_array[] = array(
       'name' => strtoupper($db_server_version['name']),
       'version' => $db_server_version['version'],
