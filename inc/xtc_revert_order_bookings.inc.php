@@ -12,17 +12,20 @@
 
   require_once(DIR_FS_INC.'xtc_order_booking.inc.php');
 
+  // false when something stays booked because its record could not be claimed, a second revert gives it back
   function xtc_revert_order_bookings($order_id, $orders_products_id = 0) {
     if ((int)$order_id < 1) {
-      return;
+      return true;
     }
 
     // without the columns a record given back keeps value 0; without an answer nothing is given back,
     // value 0 would not tell a migrated record given back
     $tracked = xtc_order_bookings_tracked();
     if ($tracked === null) {
-      return;
+      return false;
     }
+
+    $reverted = true;
 
     $bookings_where = '';
     if ($tracked === true) {
@@ -35,6 +38,7 @@
                           AND class = 'specials'";
     } else {
       $coupon_fresh = array();
+      $coupon_claimed = true;
       if ($tracked === true) {
         // a record not yet in its revert had no redemption when none is found; one already in it may have lost it in
         // the attempt that ended
@@ -54,24 +58,30 @@
                        WHERE orders_id = '".(int)$order_id."'
                              ".$bookings_where."
                          AND class = 'coupon'
-                         AND state IN ('".ORDER_BOOKING_STATE_WORKING."', '".ORDER_BOOKING_STATE_DONE."', '".ORDER_BOOKING_STATE_REVERTING."', '".ORDER_BOOKING_STATE_REVERT_UNCLEAR."')");
+                         AND state IN ('".ORDER_BOOKING_STATE_WORKING."', '".ORDER_BOOKING_STATE_DONE."', '".ORDER_BOOKING_STATE_REVERTING."', '".ORDER_BOOKING_STATE_REVERT_UNCLEAR."')", 'db_link', $coupon_claim_info);
+        // a redemption whose record did not move stays, so the record still tells it is booked
+        $coupon_claimed = (is_array($coupon_claim_info) && $coupon_claim_info['success'] === true);
       }
-      // a redemption kept from a removed order whose number came again is older than this order, without the order
-      // none is removed, as with the records
-      xtc_db_query("DELETE FROM ".TABLE_COUPON_REDEEM_TRACK."
-                          WHERE order_id = '".(int)$order_id."'
-                                ".(($tracked === true) ? "AND redeem_date >= (SELECT COALESCE(date_purchased, '1000-01-01 00:00:00') FROM ".TABLE_ORDERS." WHERE orders_id = '".(int)$order_id."')" : ''), 'db_link', $coupon_info);
-      if ($tracked === true) {
-        // no redemption left to remove means none was written, a failed statement leaves it in doubt
-        xtc_order_booking_settle($coupon_fresh, xtc_order_booking_outcome($coupon_info));
-        // for one already in its revert a missing redemption may be the removal of the attempt that ended
-        xtc_db_query("UPDATE ".TABLE_ORDERS_BOOKINGS."
-                         SET state = '".((xtc_order_booking_outcome($coupon_info) == ORDER_BOOKING_STATE_REVERTED) ? ORDER_BOOKING_STATE_REVERTED : ORDER_BOOKING_STATE_REVERT_UNCLEAR)."',
-                             last_modified = now()
-                       WHERE orders_id = '".(int)$order_id."'
-                             ".$bookings_where."
-                         AND class = 'coupon'
-                         AND state = '".ORDER_BOOKING_STATE_REVERTING."'");
+      if ($coupon_claimed === false) {
+        $reverted = false;
+      } else {
+        // a redemption kept from a removed order whose number came again is older than this order, without the order
+        // none is removed, as with the records
+        xtc_db_query("DELETE FROM ".TABLE_COUPON_REDEEM_TRACK."
+                            WHERE order_id = '".(int)$order_id."'
+                                  ".(($tracked === true) ? "AND redeem_date >= (SELECT COALESCE(date_purchased, '1000-01-01 00:00:00') FROM ".TABLE_ORDERS." WHERE orders_id = '".(int)$order_id."')" : ''), 'db_link', $coupon_info);
+        if ($tracked === true) {
+          // no redemption left to remove means none was written, a failed statement leaves it in doubt
+          xtc_order_booking_settle($coupon_fresh, xtc_order_booking_outcome($coupon_info));
+          // for one already in its revert a missing redemption may be the removal of the attempt that ended
+          xtc_db_query("UPDATE ".TABLE_ORDERS_BOOKINGS."
+                           SET state = '".((xtc_order_booking_outcome($coupon_info) == ORDER_BOOKING_STATE_REVERTED) ? ORDER_BOOKING_STATE_REVERTED : ORDER_BOOKING_STATE_REVERT_UNCLEAR)."',
+                               last_modified = now()
+                         WHERE orders_id = '".(int)$order_id."'
+                               ".$bookings_where."
+                           AND class = 'coupon'
+                           AND state = '".ORDER_BOOKING_STATE_REVERTING."'");
+        }
       }
     }
 
@@ -85,10 +95,14 @@
                                        AND class IN ('ot_gv', 'specials')
                                        AND ".(($tracked === true) ? "state = '".ORDER_BOOKING_STATE_DONE."'" : "value != 0")."
                                            ".$bookings_where);
-    while ($bookings = xtc_db_fetch_array($bookings_query)) {
+    if ($bookings_query === false) {
+      $reverted = false;
+    }
+    while ($bookings_query !== false && $bookings = xtc_db_fetch_array($bookings_query)) {
       // a record given back is claimed first, so neither a second run nor the order editor gives it twice
       if ($tracked === true) {
         if (xtc_order_booking_claim($bookings['orders_bookings_id']) !== true) {
+          $reverted = false;
           continue;
         }
       } else {
@@ -97,6 +111,9 @@
                        WHERE orders_bookings_id = '".(int)$bookings['orders_bookings_id']."'
                          AND value != 0", 'db_link', $claim_info);
         if (!is_array($claim_info) || $claim_info['affected_rows'] != 1) {
+          if (!is_array($claim_info) || $claim_info['success'] !== true) {
+            $reverted = false;
+          }
           continue;
         }
       }
@@ -159,5 +176,7 @@
         xtc_order_booking_settle($bookings['orders_bookings_id'], $settle_state);
       }
     }
+
+    return $reverted;
   }
 ?>

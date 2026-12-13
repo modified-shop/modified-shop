@@ -1366,14 +1366,17 @@
    *
    * @param mixed $order_id
    * @param bool $restock
-   * @return
+   * @return bool false when something stays booked for a second storno
    */
   function xtc_reverse_order($order_id, $restock, $order_status_id, $activate = true, $revert = false) {
-    if ($restock == 'on') {
-      xtc_restock_order($order_id, $activate);
+    // as in the delete: the revert first, it can be repeated as a whole, the restock only after it, so a second storno
+    // does not give a counter without records twice
+    $reversed = true;
+    if ($revert === true && xtc_revert_order_bookings($order_id) === false) {
+      $reversed = false;
     }
-    if ($revert === true) {
-      xtc_revert_order_bookings($order_id);
+    if ($reversed === true && $restock == 'on' && xtc_restock_order($order_id, $activate) === false) {
+      $reversed = false;
     }
     $check_query = xtc_db_query("SELECT orders_status 
                                    FROM ".TABLE_ORDERS." 
@@ -1395,6 +1398,8 @@
     xtc_db_query("UPDATE ".TABLE_ORDERS_TOTAL." SET text = '0.00' WHERE orders_id = '".(int)$order_id."'");
     xtc_db_query("UPDATE ".TABLE_ORDERS_PRODUCTS_DOWNLOAD." SET download_count = '0' WHERE orders_id = '".(int)$order_id."'");    
     xtc_db_query("UPDATE ".TABLE_COUPON_GV_QUEUE." SET amount = '0.0000' WHERE order_id = '".(int)$order_id."'");
+
+    return $reversed;
   }
 
   /**

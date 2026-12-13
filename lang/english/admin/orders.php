@@ -230,3 +230,5 @@ define('TEXT_ORDER_BOOKING_STATE_50', 'cancelled');
 define('TEXT_ORDER_BOOKING_STATE_60', 'reverting');
 define('TEXT_ORDER_BOOKING_STATE_70', 'reverted');
 define('TEXT_ORDER_BOOKING_STATE_80', 'revert unclear');
+define('ERROR_ORDER_NOT_REMOVED', 'Error: The order was not deleted because not all bookings could be reverted. Please delete the order again.');
+define('WARNING_ORDER_NOT_REVERSED', 'Warning: Not all bookings of the order could be reverted. Please cancel the order again.');

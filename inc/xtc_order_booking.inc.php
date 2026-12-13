@@ -220,24 +220,33 @@
     return (is_array($claim_info) && $claim_info['affected_rows'] == 1);
   }
 
-  // claims the records a statement for one position gives back, of one target when given; returns their ids. False
-  // when it cannot tell: the selection failed or a record could not be claimed, those it claimed are booked again and
-  // the caller skips the statement, so counter and record still agree
+  // claims the booked records of one counter of a position, of one target when given; returns their ids, none when no
+  // record is booked: the counter goes back from its position, as for an order from before the update, which may have
+  // a record of an order editor change only. Null when none is booked and one is in or after its revert: given back or
+  // in doubt about it, so nothing goes back again. False when it cannot tell: the selection failed or a record could not
+  // be claimed, those it claimed are booked again and the caller skips the statement, so counter and record still agree
   function xtc_order_booking_claim_position($orders_id, $classes, $orders_products_id, $reference_id = null) {
     $booking_ids = array();
-    $bookings_query = xtc_db_query("SELECT orders_bookings_id
+    $bookings_query = xtc_db_query("SELECT orders_bookings_id,
+                                           state
                                       FROM ".TABLE_ORDERS_BOOKINGS."
                                      WHERE orders_id = '".(int)$orders_id."'
                                        AND ".xtc_order_bookings_since_order($orders_id)."
                                        AND orders_products_id = '".(int)$orders_products_id."'
                                        AND class IN ('".implode("', '", array_map('xtc_db_input', (array)$classes))."')
-                                       AND state = '".ORDER_BOOKING_STATE_DONE."'
                                            ".(($reference_id !== null) ? "AND reference_id = '".(int)$reference_id."'" : ''));
     if ($bookings_query === false) {
       return false;
     }
     $claimed = true;
+    $reverted = false;
     while ($bookings = xtc_db_fetch_array($bookings_query)) {
+      if (in_array((int)$bookings['state'], array(ORDER_BOOKING_STATE_REVERTING, ORDER_BOOKING_STATE_REVERTED, ORDER_BOOKING_STATE_REVERT_UNCLEAR))) {
+        $reverted = true;
+      }
+      if ($bookings['state'] != ORDER_BOOKING_STATE_DONE) {
+        continue;
+      }
       if (xtc_order_booking_claim($bookings['orders_bookings_id']) === true) {
         $booking_ids[] = (int)$bookings['orders_bookings_id'];
       } else {
@@ -247,6 +256,9 @@
     if ($claimed === false) {
       xtc_order_booking_settle($booking_ids, ORDER_BOOKING_STATE_DONE);
       return false;
+    }
+    if ($reverted === true && count($booking_ids) < 1) {
+      return null;
     }
 
     return $booking_ids;

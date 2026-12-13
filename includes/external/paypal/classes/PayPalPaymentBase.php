@@ -1626,24 +1626,36 @@ class PayPalPaymentBase extends PayPalCommon {
             xtc_restock_order((int)$orders_id, ((STOCK_CHECKOUT_UPDATE_PRODUCTS_STATUS == 'true') ? true : false));
           } elseif (!defined('MODULE_PRODUCTS_PURCHASED_HISTORY_STATUS') || MODULE_PRODUCTS_PURCHASED_HISTORY_STATUS != 'false') {
             // the checkout counts the sale also without stock management, only the count goes back; its records
-            // follow the statement as in the restock
-            $ordered_tracked = (xtc_order_bookings_tracked() === true);
+            // follow the statement as in the restock, all claimed before a count changes
+            $ordered_tracked = xtc_order_bookings_tracked();
             if ($ordered_tracked === true) {
               xtc_order_booking_doubt((int)$orders_id, array('products_ordered'));
             }
+            $ordered_claims = array();
+            $ordered_claimed = true;
             $products_query = xtc_db_query("SELECT orders_products_id,
                                                    products_id,
                                                    products_quantity
                                               FROM ".TABLE_ORDERS_PRODUCTS."
                                              WHERE orders_id = '".(int)$orders_id."'");
             while ($products = xtc_db_fetch_array($products_query)) {
-              $ordered_ids = (($ordered_tracked === true) ? xtc_order_booking_claim_position((int)$orders_id, 'products_ordered', $products['orders_products_id']) : array());
-              if ($ordered_ids !== false) {
-                xtc_db_query("UPDATE ".TABLE_PRODUCTS."
-                                 SET products_ordered = products_ordered - ".(int)$products['products_quantity']."
-                               WHERE products_id = '".(int)$products['products_id']."'", 'db_link', $ordered_info);
-                xtc_order_booking_settle($ordered_ids, xtc_order_booking_outcome($ordered_info));
+              // without an answer nothing goes back
+              $ordered_ids = (($ordered_tracked === true) ? xtc_order_booking_claim_position((int)$orders_id, 'products_ordered', $products['orders_products_id']) : (($ordered_tracked === null) ? false : array()));
+              if ($ordered_ids === false) {
+                $ordered_claimed = false;
+              } elseif ($ordered_ids !== null) {
+                $ordered_claims[] = array('ids' => $ordered_ids, 'products' => $products);
               }
+            }
+            foreach ($ordered_claims as $ordered_claim) {
+              if ($ordered_claimed === false) {
+                xtc_order_booking_settle($ordered_claim['ids'], ORDER_BOOKING_STATE_DONE);
+                continue;
+              }
+              xtc_db_query("UPDATE ".TABLE_PRODUCTS."
+                               SET products_ordered = products_ordered - ".(int)$ordered_claim['products']['products_quantity']."
+                             WHERE products_id = '".(int)$ordered_claim['products']['products_id']."'", 'db_link', $ordered_info);
+              xtc_order_booking_settle($ordered_claim['ids'], xtc_order_booking_outcome($ordered_info));
             }
           }
           xtc_revert_order_bookings((int)$orders_id);

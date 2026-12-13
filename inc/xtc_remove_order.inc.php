@@ -13,12 +13,15 @@
   require_once(DIR_FS_INC.'xtc_restock_order.inc.php');
   require_once(DIR_FS_INC.'xtc_revert_order_bookings.inc.php');
 
+  // false when the revert or the restock left something booked for a second attempt; the order then stays, without it
+  // nothing would be left to give back from. The revert first, it can be repeated as a whole, the restock gives back
+  // nothing when a record cannot be claimed
   function xtc_remove_order($order_id, $restock = false, $activate = true, $revert = false) {
-    if ($restock == 'on') {
-      xtc_restock_order($order_id, $activate);
+    if ($revert === true && xtc_revert_order_bookings($order_id) === false) {
+      return false;
     }
-    if ($revert === true) {
-      xtc_revert_order_bookings($order_id);
+    if ($restock == 'on' && xtc_restock_order($order_id, $activate) === false) {
+      return false;
     }
     // read before its row goes: records older than the order are kept ones of a removed order with this number
     $order_date_query = xtc_db_query("SELECT date_purchased FROM ".TABLE_ORDERS." WHERE orders_id = '".(int)$order_id."'");
@@ -73,5 +76,7 @@
         xtc_db_query("DELETE FROM ".$guarantee_table." WHERE orders_id = '".(int)$order_id."'");
       }
     }
+
+    return true;
   }
 ?>

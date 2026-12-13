@@ -230,3 +230,5 @@ define('TEXT_ORDER_BOOKING_STATE_50', 'aufgehoben');
 define('TEXT_ORDER_BOOKING_STATE_60', 'R&uuml;ckbuchung in Arbeit');
 define('TEXT_ORDER_BOOKING_STATE_70', 'zur&uuml;ckgebucht');
 define('TEXT_ORDER_BOOKING_STATE_80', 'R&uuml;ckbuchung ungekl&auml;rt');
+define('ERROR_ORDER_NOT_REMOVED', 'Fehler: Die Bestellung wurde nicht gel&ouml;scht, weil nicht alle Buchungen zur&uuml;ckgebucht werden konnten. Bitte l&ouml;schen Sie die Bestellung erneut.');
+define('WARNING_ORDER_NOT_REVERSED', 'Hinweis: Nicht alle Buchungen der Bestellung konnten zur&uuml;ckgebucht werden. Bitte stornieren Sie die Bestellung erneut.');
