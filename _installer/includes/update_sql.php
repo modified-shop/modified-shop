@@ -29,9 +29,11 @@
   function installer_remove_abandoned_sql_plans() {
     // every statement of a running plan renews the time of its file, see installer_read_sql_plan()
     $limit = time() - 86400;
-    $files = glob(DIR_FS_INSTALLER.'update/modified-sql-*.php');
-    foreach (is_array($files) ? $files : array() as $path) {
-      if (preg_match('/^modified-sql-[a-f0-9]{32}\.php$/D', basename($path)) && is_file($path) && !is_link($path)) {
+    // not glob(): it would read characters like [ ] * ? in the installation path as a pattern
+    $files = @scandir(DIR_FS_INSTALLER.'update/');
+    foreach (is_array($files) ? $files : array() as $file) {
+      $path = DIR_FS_INSTALLER.'update/'.$file;
+      if (preg_match('/^modified-sql-[a-f0-9]{32}\.php$/D', $file) && is_file($path) && !is_link($path)) {
         $time = @filemtime($path);
         if ($time !== false && $time < $limit) {
           @unlink($path);
