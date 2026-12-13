@@ -3577,12 +3577,11 @@ body:has(> #layout_offline) > .parseTime {
 #layout_offline .offline_msg p {
   margin:0;
 }
-/* older messages: no own font, no empty lines, the login link is in the footer */
+/* older messages: no own font, the login link is in the footer */
 #layout_offline .offline_msg font,
 #layout_offline .offline_msg span[style*="font-family"] {
   font-family:inherit !important;
 }
-#layout_offline .offline_msg br + br,
 #layout_offline .offline_msg a[href$="login_admin.php"] {
   display:none;
 }

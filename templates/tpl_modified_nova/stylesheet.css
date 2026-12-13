@@ -8122,12 +8122,11 @@ body:has(> #layout_offline) > #layout_offline {
 #layout_offline .offline_msg p {
   margin:0;
 }
-/* older messages: no own font, no empty lines, the login link is in the footer */
+/* older messages: no own font, the login link is in the footer */
 #layout_offline .offline_msg font,
 #layout_offline .offline_msg span[style*="font-family"] {
   font-family:inherit !important;
 }
-#layout_offline .offline_msg br + br,
 #layout_offline .offline_msg a[href$="login_admin.php"] {
   display:none;
 }
@@ -8138,6 +8137,9 @@ body:has(> #layout_offline) > #layout_offline {
   font-size:15px;
   line-height:1.5;
   color:#4a4a4a;
+}
+#layout_offline .offline_contact a {
+  overflow-wrap:anywhere;
 }
 #layout_offline .offline_footer {
   background:#fff;

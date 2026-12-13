@@ -2372,12 +2372,11 @@ ol#address_block_new li label .address {
 #layout_offline .offline_msg p {
   margin:0;
 }
-/* older messages: no own font, no empty lines, the login link is in the footer */
+/* older messages: no own font, the login link is in the footer */
 #layout_offline .offline_msg font,
 #layout_offline .offline_msg span[style*="font-family"] {
   font-family:inherit !important;
 }
-#layout_offline .offline_msg br + br,
 #layout_offline .offline_msg a[href$="login_admin.php"] {
   display:none;
 }
@@ -2402,6 +2401,25 @@ ol#address_block_new li label .address {
   margin:0 12px;
   color:#555;
   text-decoration:underline;
+}
+/* fill the visible height, the parse time stays in the first screen */
+body:has(> .offline_wrap) {
+  display:flex;
+  flex-direction:column;
+  min-height:100vh;
+  min-height:100dvh;
+  box-sizing:border-box;
+  margin:0;
+  padding:20px 0;
+}
+body:has(> .offline_wrap) > .offline_wrap {
+  flex:1 0 auto;
+  display:flex;
+  flex-direction:column;
+}
+.offline_wrap #layout_offline {
+  flex:1 0 auto;
+  align-items:center;
 }
 /* short screens: less space, a smaller icon, below 600px none */
 @media only screen and (max-height: 700px) {

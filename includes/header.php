@@ -158,7 +158,10 @@ if ($shop_is_offline) {
   $smarty->assign('store_name', encode_htmlspecialchars(TITLE));
   $smarty->assign('offline_login_link', xtc_href_link('login_admin.php', '', 'SSL'));
   require_once(DIR_FS_INC.'parse_multi_language_value.inc.php');
-  $smarty->assign('offline_contact_email', encode_htmlspecialchars(parse_multi_language_value(CONTACT_US_EMAIL_ADDRESS, $_SESSION['language_code'])));
+  $offline_contact_email = parse_multi_language_value(CONTACT_US_EMAIL_ADDRESS, $_SESSION['language_code']);
+  $smarty->assign('offline_contact_email', encode_htmlspecialchars($offline_contact_email));
+  // a # or ? in the address would end the recipient of the mailto link
+  $smarty->assign('offline_contact_mailto', str_replace('%40', '@', rawurlencode($offline_contact_email)));
   // same check as the offline exception for popup_content.php in 25_shopoffline.php
   foreach (array('imprint_link' => 4, 'privacy_link' => 2) as $offline_link => $offline_coID) {
     $offline_content_title = get_shop_offline_content_title($offline_coID);
