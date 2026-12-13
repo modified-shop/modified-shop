@@ -12,7 +12,8 @@
 
   require_once(DIR_FS_INC.'xtc_order_booking.inc.php');
 
-  // false when something stays booked because its record could not be claimed, a second revert gives it back
+  // false when something stays booked because its record could not be claimed or the redemption not removed, a second
+  // revert gives it back; also when a statement failed, its record stays in doubt and the order in sight
   function xtc_revert_order_bookings($order_id, $orders_products_id = 0) {
     if ((int)$order_id < 1) {
       return true;
@@ -70,6 +71,11 @@
         xtc_db_query("DELETE FROM ".TABLE_COUPON_REDEEM_TRACK."
                             WHERE order_id = '".(int)$order_id."'
                                   ".(($tracked === true) ? "AND redeem_date >= (SELECT COALESCE(date_purchased, '1000-01-01 00:00:00') FROM ".TABLE_ORDERS." WHERE orders_id = '".(int)$order_id."')" : ''), 'db_link', $coupon_info);
+        // the removal can be repeated, a second revert takes the records in doubt along; without the order it finds
+        // no date to tell its redemption
+        if (!is_array($coupon_info) || $coupon_info['success'] !== true) {
+          $reverted = false;
+        }
         if ($tracked === true) {
           // no redemption left to remove means none was written, a failed statement leaves it in doubt
           xtc_order_booking_settle($coupon_fresh, xtc_order_booking_outcome($coupon_info));
@@ -125,6 +131,9 @@
                            SET amount = amount + ".number_format((float)$bookings['value'], 4, '.', '')."
                          WHERE customer_id = '".(int)$bookings['reference_id']."'", 'db_link', $gv_info);
           $settle_state = xtc_order_booking_outcome($gv_info);
+          if ($settle_state == ORDER_BOOKING_STATE_REVERT_UNCLEAR) {
+            $reverted = false;
+          }
           break;
 
         case 'specials':
@@ -146,6 +155,8 @@
           if (!is_array($specials_info) || $specials_info['affected_rows'] != 1) {
             if (is_array($specials_info) && $specials_info['success'] === true) {
               $settle_state = ORDER_BOOKING_STATE_CANCELLED;
+            } else {
+              $reverted = false;
             }
             break;
           }

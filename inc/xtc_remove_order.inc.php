@@ -13,9 +13,9 @@
   require_once(DIR_FS_INC.'xtc_restock_order.inc.php');
   require_once(DIR_FS_INC.'xtc_revert_order_bookings.inc.php');
 
-  // false when the revert or the restock left something booked for a second attempt; the order then stays, without it
-  // nothing would be left to give back from. The revert first, it can be repeated as a whole, the restock gives back
-  // nothing when a record cannot be claimed
+  // false when the revert or the restock left something booked for a second attempt or a failed statement in doubt; the
+  // order then stays, without it nothing would be left to give back from and its records out of sight. The revert first,
+  // it can be repeated as a whole, then the restock, which leaves a counter booked whose record it cannot claim
   function xtc_remove_order($order_id, $restock = false, $activate = true, $revert = false) {
     if ($revert === true && xtc_revert_order_bookings($order_id) === false) {
       return false;

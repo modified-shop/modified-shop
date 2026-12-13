@@ -12,13 +12,14 @@
 
   require_once(DIR_FS_INC.'xtc_order_booking.inc.php');
 
-  // false when nothing was given back because a record could not be claimed or the columns not checked; a second
-  // restock gives it all
+  // false when a counter stayed booked because its records could not be claimed or written, the positions not read or the
+  // columns not checked, a second restock gives back what is left; also when a statement failed, its records stay in
+  // doubt and the order in sight. Without the columns only when the positions could not be read: without records a
+  // second restock would give back again what this one gave
   function xtc_restock_order($order_id, $reactivate_product = true) {
-    // the counters are given back as before, recomputed from the positions; the records of a position follow the
-    // statement that gives its counters back, one an abort left in progress stays in doubt. A counter with records
-    // given back and none booked is left alone, so a second restock does not give it twice. Without an answer
-    // nothing is given back, as in the revert
+    // the counters are given back as before, recomputed from the positions, until their first revert; each counter
+    // follows its own records, claimed right before its statement, so an abort leaves only that one in doubt. After a
+    // revert only what was booked since goes back. Without an answer nothing is given back, as in the revert
     $tracked = xtc_order_bookings_tracked();
     if ($tracked === null) {
       return false;
@@ -27,9 +28,7 @@
       xtc_order_booking_doubt($order_id, (($reactivate_product) ? array('stock', 'attributes_stock', 'products_ordered', 'products_status') : array('stock', 'attributes_stock', 'products_ordered')));
     }
 
-    // every record is claimed before a counter changes, so a counter without records is not given back twice either
-    $restock = array();
-    $claimed = true;
+    $restocked = true;
     $order_query = xtc_db_query("SELECT orders_products_id, 
                                         products_id, 
                                         products_quantity 
@@ -51,22 +50,23 @@
                                                   AND pa.orders_products_id = '" . $order['orders_products_id'] . "'");
       // without its options a position could give back stock a download never took
       if ($orders_attributes_query === false) {
-        $claimed = false;
+        $restocked = false;
         continue;
       }
       if (xtc_db_num_rows($orders_attributes_query) > 0) {
         while ($orders_attributes = xtc_db_fetch_array($orders_attributes_query)) {
           if ($orders_attributes['orders_products_filename'] == '') {
-            $attributes_ids = (($tracked === true) ? xtc_order_booking_claim_position($order_id, 'attributes_stock', $order['orders_products_id'], $orders_attributes['orders_products_attributes_id']) : array());
-            if ($attributes_ids === false) {
-              $claimed = false;
-            } elseif ($attributes_ids !== null) {
-              $restock[] = array('ids' => $attributes_ids,
-                                 'sql' => "UPDATE ".TABLE_PRODUCTS_ATTRIBUTES."
-                                              SET attributes_stock = attributes_stock + ".$order['products_quantity']." 
-                                            WHERE options_id = '" . $orders_attributes['orders_products_options_id'] . "'
-                                              AND options_values_id = '" . $orders_attributes['orders_products_options_values_id'] . "'
-                                              AND products_id = '" . $order['products_id'] . "'");
+            $attributes_claim = (($tracked === true) ? xtc_order_booking_claim_counter($order_id, 'attributes_stock', $order['orders_products_id'], $orders_attributes['orders_products_attributes_id'], $order['products_quantity'], true) : array('ids' => array(), 'value' => (int)$order['products_quantity']));
+            if ($attributes_claim === false) {
+              $restocked = false;
+              continue;
+            }
+            if (xtc_order_booking_give_back($attributes_claim, "UPDATE ".TABLE_PRODUCTS_ATTRIBUTES."
+                                                                   SET attributes_stock = attributes_stock ".sprintf('%+d', $attributes_claim['value'])." 
+                                                                 WHERE options_id = '" . $orders_attributes['orders_products_options_id'] . "'
+                                                                   AND options_values_id = '" . $orders_attributes['orders_products_options_values_id'] . "'
+                                                                   AND products_id = '" . $order['products_id'] . "'") == ORDER_BOOKING_STATE_REVERT_UNCLEAR) {
+              $restocked = false;
             }
           } else {
             $products_update = false;
@@ -74,64 +74,58 @@
         }
       }
       if ($products_update) {
-        // the checkout books stock and sales count one by one, so each counter follows its own records
-        $products_claims = array('stock' => array(), 'products_ordered' => array());
+        $status_sql = '';
         if ($reactivate_product) {
-          $products_claims['products_status'] = array();
-        }
-        if ($tracked === true) {
-          $products_claims['stock'] = xtc_order_booking_claim_position($order_id, 'stock', $order['orders_products_id']);
-          $products_claims['products_ordered'] = xtc_order_booking_claim_position($order_id, 'products_ordered', $order['orders_products_id']);
-          if ($reactivate_product) {
-            // the order switches a product off without a position
-            $products_claims['products_status'] = xtc_order_booking_claim_position($order_id, 'products_status', 0, $order['products_id']);
+          // the order switches a product off without a position; without a record of its own the product comes back on
+          // with its counters, as before
+          $status_claim = (($tracked === true) ? xtc_order_booking_claim_counter($order_id, 'products_status', 0, $order['products_id'], null, true) : array('ids' => array(), 'value' => 0, 'reverted' => false));
+          if ($status_claim === false) {
+            $restocked = false;
+          } elseif (count($status_claim['ids']) > 0) {
+            xtc_db_query("UPDATE ".TABLE_PRODUCTS."
+                             SET products_status = 1
+                           WHERE products_id = '".$order['products_id']."'", 'db_link', $status_info);
+            $status_state = xtc_order_booking_outcome($status_info);
+            // a product already on again changes no row, only one that is gone is no target
+            if ($status_state == ORDER_BOOKING_STATE_CANCELLED) {
+              $status_query = xtc_db_query("SELECT products_id FROM ".TABLE_PRODUCTS." WHERE products_id = '".$order['products_id']."'");
+              $status_state = (($status_query === false) ? ORDER_BOOKING_STATE_REVERT_UNCLEAR : ((xtc_db_num_rows($status_query) > 0) ? ORDER_BOOKING_STATE_REVERTED : ORDER_BOOKING_STATE_CANCELLED));
+            }
+            xtc_order_booking_settle($status_claim['ids'], $status_state);
+            if ($status_state == ORDER_BOOKING_STATE_REVERT_UNCLEAR) {
+              $restocked = false;
+            }
+          } elseif ($status_claim['reverted'] === false) {
+            $status_sql = "products_status = 1, ";
           }
         }
-        $products_ids = array();
-        $set_sql = array();
-        if ($products_claims['stock'] !== null) {
-          $set_sql[] = "products_quantity = products_quantity + ".$order['products_quantity'];
-        }
-        if ($products_claims['products_ordered'] !== null) {
-          $set_sql[] = "products_ordered = products_ordered - ".$order['products_quantity'];
-        }
-        // without a record of its own the product comes back on with its counters, as before
-        if ($reactivate_product && $products_claims['products_status'] !== null && (count((array)$products_claims['products_status']) > 0 || count($set_sql) > 0)) {
-          array_unshift($set_sql, "products_status = 1");
-        }
-        foreach ($products_claims as $claim_ids) {
-          if ($claim_ids === false) {
-            $claimed = false;
-          } elseif (is_array($claim_ids)) {
-            $products_ids = array_merge($products_ids, $claim_ids);
+        // the checkout books stock and sales count one by one, so each counter has a statement of its own
+        foreach (array('stock' => 'products_quantity', 'products_ordered' => 'products_ordered') as $class => $column) {
+          $products_claim = (($tracked === true) ? xtc_order_booking_claim_counter($order_id, $class, $order['orders_products_id'], $order['products_id'], $order['products_quantity']) : array('ids' => array(), 'value' => (int)$order['products_quantity']));
+          if ($products_claim === false) {
+            $restocked = false;
+            continue;
+          }
+          if (count($products_claim['ids']) < 1 && $products_claim['value'] == 0) {
+            continue;
+          }
+          if (xtc_order_booking_give_back($products_claim, "UPDATE ".TABLE_PRODUCTS."
+                                                               SET ".$status_sql.$column." = ".$column." ".sprintf('%+d', (($class == 'stock') ? $products_claim['value'] : -$products_claim['value']))."
+                                                             WHERE products_id = '".$order['products_id']."'") == ORDER_BOOKING_STATE_REVERT_UNCLEAR) {
+            $restocked = false;
+          }
+          if ($products_claim['value'] != 0) {
+            $status_sql = '';
           }
         }
-        if (count($set_sql) > 0 || count($products_ids) > 0) {
-          $restock[] = array('ids' => $products_ids,
-                             'sql' => "UPDATE ".TABLE_PRODUCTS."
-                                          SET ".implode(', ', $set_sql)."
-                                        WHERE products_id = '".$order['products_id']."'",
-                             // a product already on again changes no row, it is no target gone
-                             'status_only' => ($set_sql == array("products_status = 1")));
+        // without records the product comes back on as before, also for a position of quantity 0
+        if ($status_sql != '' && $tracked !== true) {
+          xtc_db_query("UPDATE ".TABLE_PRODUCTS."
+                           SET products_status = 1
+                         WHERE products_id = '".$order['products_id']."'");
         }
       }
     }
 
-    if ($claimed === false) {
-      // the counters stay as they are and their records booked, the next restock tries again
-      foreach ($restock as $restock_target) {
-        xtc_order_booking_settle($restock_target['ids'], ORDER_BOOKING_STATE_DONE);
-      }
-      return false;
-    }
-    foreach ($restock as $restock_target) {
-      xtc_db_query($restock_target['sql'], 'db_link', $restock_info);
-      $restock_state = xtc_order_booking_outcome($restock_info);
-      if (!empty($restock_target['status_only']) && $restock_state == ORDER_BOOKING_STATE_CANCELLED) {
-        $restock_state = ORDER_BOOKING_STATE_REVERTED;
-      }
-      xtc_order_booking_settle($restock_target['ids'], $restock_state);
-    }
-
-    return true;
+    return (($tracked === true) ? $restocked : true);
   }

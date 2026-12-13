@@ -1369,8 +1369,8 @@
    * @return bool false when something stays booked for a second storno
    */
   function xtc_reverse_order($order_id, $restock, $order_status_id, $activate = true, $revert = false) {
-    // as in the delete: the revert first, it can be repeated as a whole, the restock only after it, so a second storno
-    // does not give a counter without records twice
+    // as in the delete: the revert first, it can be repeated as a whole, then the restock; what stays booked goes back
+    // with a second storno
     $reversed = true;
     if ($revert === true && xtc_revert_order_bookings($order_id) === false) {
       $reversed = false;
