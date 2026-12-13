@@ -116,6 +116,11 @@
       {$UPDATE_ERROR}
     {/if}
 
+    {if isset($SQL_UPDATE_NOTICE)}
+      <br />
+      <div class="warningmessage"><p>{$SQL_UPDATE_NOTICE}</p></div>
+    {/if}
+
     {if isset($FINISH_INFO)}
       <br />
       <div class="infomessage">

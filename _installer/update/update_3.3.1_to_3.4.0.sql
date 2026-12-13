@@ -268,6 +268,20 @@ UPDATE `configuration`
    AND (FIND_IN_SET('worldpay_junior.php', REPLACE(`configuration_value`, ';', ',')) > 0
      OR FIND_IN_SET('worldpay.php', REPLACE(`configuration_value`, ';', ',')) > 0);
 
+#GTB - 2026-12-13 - customer sign-in: admin rights for its settings and its support page, like a new installation (#3966)
+ALTER TABLE `admin_access` ADD `customers_auth` INT(1) NOT NULL DEFAULT 0 AFTER `avalex`;
+ALTER TABLE `admin_access` ADD `customers_auth_support` INT(1) NOT NULL DEFAULT 0 AFTER `customers_auth`;
+UPDATE `admin_access` SET `customers_auth` = 1, `customers_auth_support` = 1 WHERE `customers_id` = 1 LIMIT 1;
+UPDATE `admin_access` SET `customers_auth` = 2, `customers_auth_support` = 2 WHERE `customers_id` = 'groups' LIMIT 1;
+
+#GTB - 2026-12-13 - customer sign-in: hourly cleanup task, active like in a new installation, a second run keeps the merchant's choice (#3966)
+INSERT INTO `scheduled_tasks`
+  (`time_next`, `time_offset`, `time_regularity`, `time_unit`, `status`, `edit`, `tasks`)
+VALUES
+  (0, 0, 1, 'h', 1, 1, 'customers_auth_cleanup')
+ON DUPLICATE KEY UPDATE
+  `edit` = VALUES(`edit`);
+
 #GTB - 2026-12-12 - a booking of an order keeps its amount, its state tells whether it holds it, gave it back or is in doubt
 ALTER TABLE `orders_bookings` ADD `state` INT(3) NOT NULL DEFAULT 30 AFTER `value`, ADD `date_added` DATETIME DEFAULT NULL AFTER `state`, ADD `last_modified` DATETIME DEFAULT NULL AFTER `date_added`, ADD INDEX `idx_state` (`state`), ADD INDEX `idx_class_reference` (`class`, `reference_id`);
 UPDATE `orders_bookings` SET `state` = 70 WHERE `value` = 0;

@@ -349,7 +349,7 @@
         $modulelist[$step - 1]['BUTTON'] = '<i class="fas fa-clock fa-spin"></i>';
 
         if (($_GET['action'] ?? '') === 'sql_update_process') {
-          echo json_encode(installer_process_sql_plan($_GET['sql_plan'] ?? null));
+          echo json_encode(installer_process_sql_plan($_GET['sql_plan'] ?? null, true));
           exit();
         }
 
@@ -396,7 +396,7 @@
           ';
 
         ob_start();
-        $process = 'update';
+        $process = 'sql_update';
         require(DIR_FS_INSTALLER.'templates/javascript/jquery.database.js.php');
         $javascript .= ob_get_contents();
         ob_end_clean();
@@ -457,6 +457,10 @@
       case 'finish':
         $smarty->assign('BUTTON_BACK', '<a href="'.xtc_href_link(DIR_WS_INSTALLER, 'action=shop', $request_type).'">'.BUTTON_SHOP.'</a>');
         $smarty->assign('FINISH_INFO', TEXT_AUTOUPDATER_FINISH_INFO);
+        if (isset($_SESSION['installer_sql_update']['sql_notice'])) {
+          $smarty->assign('SQL_UPDATE_NOTICE', $_SESSION['installer_sql_update']['sql_notice']);
+          unset($_SESSION['installer_sql_update']['sql_notice']);
+        }
 
         $notes = installer_api_request('modified/version/notes/'.$_SESSION['dbversion']);
         if (is_array($notes) && count($notes) > 0) {

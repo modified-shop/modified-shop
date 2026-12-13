@@ -152,7 +152,7 @@
   }
 
 
-  function installer_process_sql_plan($plan) {
+  function installer_process_sql_plan($plan, $keep_notice = false) {
     $sql_update = $_SESSION['installer_sql_update'] ?? array();
     if (!isset($sql_update['start'], $sql_update['num_tables'], $sql_update['sql_plan'], $sql_update['sql_hash'])
         || !is_string($plan) || !hash_equals($sql_update['sql_plan'], $plan)) {
@@ -239,6 +239,10 @@
         return array('error' => sprintf(ERROR_SQL_UPDATE_FAILED, installer_log('FAILED SQL: MARKER FOR '.$entry['source'])), 'retry' => true);
       }
 
+      if ($executed === false) {
+        $sql_update['sql_failed'] = ($sql_update['sql_failed'] ?? 0) + 1;
+        $sql_update['sql_failed_log'] = $log_filename;
+      }
       $sql_update['sql_database_version'] = $updated_version;
       $sql_update['start'] ++;
       if ($sql_update['start'] == $sql_update['num_tables']) {
@@ -254,6 +258,10 @@
           return array('error' => $sql_update['sql_error']);
         }
         $_SESSION['visited']['sql_update'] = 'sql_update';
+        // the autoupdate goes on to its next step at once and shows the notice on its finish page
+        if ($keep_notice && isset($sql_update['sql_failed'])) {
+          $sql_update['sql_notice'] = sprintf(TEXT_SQL_UPDATE_FAILED_SKIPPED, $sql_update['sql_failed'], $sql_update['sql_failed_log']);
+        }
       }
       $_SESSION['installer_sql_update'] = $sql_update;
     } elseif (isset($sql_update['sql_error'])) {
@@ -261,10 +269,14 @@
     }
 
     $sec = time() - $sql_update['starttime'];
-    return array(
+    $response = array(
       'aufruf' => $sql_update['start'],
       'nr' => $sql_update['start'],
       'num_tables' => $sql_update['num_tables'],
       'time' => sprintf('%d:%02d Min.', floor($sec/60), $sec % 60),
     );
+    if ($sql_update['start'] == $sql_update['num_tables'] && isset($sql_update['sql_failed'])) {
+      $response['notice'] = sprintf(TEXT_SQL_UPDATE_FAILED_SKIPPED, $sql_update['sql_failed'], $sql_update['sql_failed_log']);
+    }
+    return $response;
   }

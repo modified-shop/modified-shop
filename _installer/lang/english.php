@@ -134,6 +134,8 @@
   define('TEXT_INFO_WAIT', 'Please wait!');
   define('TEXT_INFO_FINISH', 'FINISH!');
   define('TEXT_INFO_UPDATE', 'Datasets updated: ');
+  define('TEXT_INFO_SQL_UPDATE', 'Statements processed: ');
+  define('TEXT_INFO_DO_SQL_UPDATE_OK', 'The database was successfully updated!');
   define('TEXT_INFO_RESTORE', 'Tables restored: ');
   define('TEXT_INFO_CONVERT', 'Tables converted: ');
   define('TEXT_INFO_BACKUP', 'Tables backed up: ');
@@ -231,6 +233,7 @@
   define('ERROR_DATABASE_ENGINE_NOT_VALID', 'The specified database engine is not compatible with the character set!');
   define('ERROR_MODULES_PAYMENT', 'Unfortunately we could not find this type of payment...');
   define('ERROR_SQL_UPDATE_NO_FILE', 'Unfortunately we could not find any SQL update file...');
+  define('TEXT_SQL_UPDATE_FAILED_SKIPPED', 'The SQL update has finished. Update files before 3.3.0 allow failed statements. Failed statements: %d. Check the installer log at log/%s.');
   define('ERROR_SQL_UPDATE_FAILED', 'An SQL statement failed. Check the installer log at log/%s. '.TEXT_UPDATE_REOPEN_SHOP);
   define('ERROR_SQL_UPDATE_INCOMPLETE', 'The last SQL update ran to the end but did not bring the database to the expected state. Without a correction a new run would only repeat the same statements. Check the installer log at log/%s, correct the cause and then start the SQL update again. '.TEXT_UPDATE_REOPEN_SHOP);
   define('ERROR_SQL_UPDATE_QUEUE_WRITE', 'The SQL update queue could not be written. Check the permissions and available disk space in the installer update directory, then try again.');
