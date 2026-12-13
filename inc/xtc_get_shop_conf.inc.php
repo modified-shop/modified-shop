@@ -76,6 +76,25 @@
   }
   
   
+  // no database cache, so a deactivated legal page closes at once; getContentData() would also run a content file
+  function get_shop_offline_content_title($coID) {
+    $content_query = xtc_db_query("SELECT content_title
+                                     FROM ".TABLE_CONTENT_MANAGER."
+                                    WHERE content_group = '".(int)$coID."'
+                                          ".((GROUP_CHECK == 'true') ? "AND group_ids LIKE '%c_".(int)$_SESSION['customers_status']['customers_status_id']."_group%'" : '')."
+                                      AND content_active = '1'
+                                      AND trim(content_title) != ''
+                                      AND languages_id = '".(int)$_SESSION['languages_id']."'
+                                    LIMIT 1");
+    if (xtc_db_num_rows($content_query) > 0) {
+      $content = xtc_db_fetch_array($content_query);
+      return $content['content_title'];
+    }
+    
+    return false;
+  }
+  
+  
   function get_shop_configuration() {
     static $configuration_array;
     

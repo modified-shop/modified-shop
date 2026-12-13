@@ -19,6 +19,7 @@
       && is_object($product) 
       && $product->isProduct() === true
       && (empty($product->data['shopvote_last_imported']) || time() - strtotime($product->data['shopvote_last_imported']) >= 86400)
+      && empty($shop_is_offline)
       )
   {
     // include needed classes

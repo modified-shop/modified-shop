@@ -262,7 +262,9 @@ class main {
     if (!isset($content_data_array[$language_id][$customers_status][$status][(int)$coID])) {
       $content_data_array[$language_id][$customers_status][$status][(int)$coID] = array();
 
-      $content_data_query = xtDBquery("SELECT ".$add_select."
+      // while offline no cache, so the legal pages show the record the offline exception checked
+      $content_data_cache = empty($GLOBALS['shop_is_offline']);
+      $content_data_sql = "SELECT ".$add_select."
                                               content_id,
                                               content_title,
                                               content_heading,
@@ -274,9 +276,10 @@ class main {
                                               " . $where . "
                                           AND trim(content_title) != ''
                                           AND languages_id='" . (int)$language_id . "'
-                                        LIMIT 1");
-      if (xtc_db_num_rows($content_data_query, true) > 0) {
-        $content_data = xtc_db_fetch_array($content_data_query, true);
+                                        LIMIT 1";
+      $content_data_query = (($content_data_cache === true) ? xtDBquery($content_data_sql) : xtc_db_query($content_data_sql));
+      if (xtc_db_num_rows($content_data_query, $content_data_cache) > 0) {
+        $content_data = xtc_db_fetch_array($content_data_query, $content_data_cache);
         $content_data['content_body'] = '';
         
         // check if content data is a file
