@@ -246,7 +246,7 @@
           ';
 
           ob_start();
-          $process = 'update';
+          $process = 'sql_update';
           require(DIR_FS_INSTALLER.'templates/javascript/jquery.database.js.php');
           $javascript .= ob_get_contents();
           ob_end_clean();
