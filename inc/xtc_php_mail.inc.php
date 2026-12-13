@@ -71,9 +71,16 @@ function xtc_php_mail($from_email_address, $from_email_name,
     $lang_query = xtc_db_query("SELECT *
                                   FROM ".TABLE_LANGUAGES."
                                  WHERE directory = '".xtc_db_input($mail_language)."'");
-    $lang_data = xtc_db_fetch_array($lang_query);
-    // the collation may ignore case and trailing spaces, only the registered directory counts
-    if (!is_array($lang_data) || $lang_data['directory'] !== $mail_language) {
+    // the collation may ignore case and trailing spaces, so "ENGLISH" can find "english" too; only the row with
+    // exactly this directory counts
+    $lang_data = false;
+    while ($lang_row = xtc_db_fetch_array($lang_query)) {
+      if ($lang_row['directory'] === $mail_language) {
+        $lang_data = $lang_row;
+        break;
+      }
+    }
+    if (!is_array($lang_data)) {
       return false;
     }
   } elseif (isset($order) && is_object($order) && isset($order->info['language'])) {
