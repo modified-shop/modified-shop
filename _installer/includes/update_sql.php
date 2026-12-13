@@ -26,6 +26,21 @@
   }
 
 
+  function installer_remove_abandoned_sql_plans() {
+    // every statement of a running plan renews the time of its file, see installer_read_sql_plan()
+    $limit = time() - 86400;
+    $files = glob(DIR_FS_INSTALLER.'update/modified-sql-*.php');
+    foreach (is_array($files) ? $files : array() as $path) {
+      if (preg_match('/^modified-sql-[a-f0-9]{32}\.php$/D', basename($path)) && is_file($path) && !is_link($path)) {
+        $time = @filemtime($path);
+        if ($time !== false && $time < $limit) {
+          @unlink($path);
+        }
+      }
+    }
+  }
+
+
   function installer_discard_sql_plan($keep_pending = false) {
     $plan = $_SESSION['installer_sql_update']['sql_plan'] ?? '';
     if (preg_match('/^[a-f0-9]{32}$/D', $plan)) {
@@ -68,6 +83,7 @@
       unset($_SESSION['installer_sql_update'], $_SESSION['visited']['sql_update'], $_SESSION['visited']['system_updates'], $_SESSION['visited']['updatenow']);
       return sprintf(ERROR_SQL_UPDATE_INCOMPLETE, installer_log('SQL UPDATE PLAN REPEATS THE FINISHED PLAN AT '.$version[1]));
     }
+    installer_remove_abandoned_sql_plans();
 
     try {
       $plan = bin2hex(random_bytes(16));
@@ -140,6 +156,8 @@
       return null;
     }
     if (isset($sql_update['sql_key'])) {
+      // a plan in use is not abandoned
+      @touch($path);
       $prefix = '<?php http_response_code(404); exit; // ';
       $data = base64_decode(substr($queue, strlen($prefix)), true);
       if ($data === false || strlen($data) <= 28 || !function_exists('openssl_decrypt')) {
