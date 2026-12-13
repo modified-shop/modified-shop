@@ -77,7 +77,11 @@ class Encoder
             throw new \Exception(sprintf("Unable to deserialize response with Content-Type: %s. Supported encodings are: %s", $contentType, implode(", ", $this->supportedEncodings())));
         }
 
-        if (array_key_exists("content-encoding", $headers) && $headers["content-encoding"] === "gzip") {
+        if (array_key_exists("content-encoding", $headers) && strtolower($headers["content-encoding"]) === "gzip") {
+            // an Exception reaches the recovery paths of the callers, an undefined-function Error does not
+            if (!function_exists("gzdecode")) {
+                throw new \Exception("Unable to deserialize gzip compressed response without gzdecode()");
+            }
             $responseBody = gzdecode($responseBody);
         }
 
