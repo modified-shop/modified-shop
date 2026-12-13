@@ -693,8 +693,10 @@
       $sql_data_array['products_vpe_value'] = $product['products_vpe_value'];
     }
     
-    xtc_db_perform(TABLE_ORDERS_PRODUCTS, $sql_data_array);
-    $orders_products_id = xtc_db_insert_id();
+    // the id of this insert, a query hook may write behind it on the same connection
+    $products_insert_info = null;
+    xtc_db_perform(TABLE_ORDERS_PRODUCTS, $sql_data_array, 'insert', '', 'db_link', $products_insert_info);
+    $orders_products_id = ((is_array($products_insert_info) && isset($products_insert_info['insert_id'])) ? $products_insert_info['insert_id'] : xtc_db_insert_id());
 
     if ($data_array['products_quantity'] != 0) {
       // the specials below are not recorded, they are taken from every special of the product
@@ -1044,8 +1046,9 @@
       'attributes_model' => xtc_db_prepare_input($products_attributes['attributes_model']),
       'attributes_ean' => xtc_db_prepare_input($products_attributes['attributes_ean']),
     );
-    xtc_db_perform(TABLE_ORDERS_PRODUCTS_ATTRIBUTES, $sql_data_array);
-    $orders_products_attributes_id = xtc_db_insert_id();
+    $attributes_insert_info = null;
+    xtc_db_perform(TABLE_ORDERS_PRODUCTS_ATTRIBUTES, $sql_data_array, 'insert', '', 'db_link', $attributes_insert_info);
+    $orders_products_attributes_id = ((is_array($attributes_insert_info) && isset($attributes_insert_info['insert_id'])) ? $attributes_insert_info['insert_id'] : xtc_db_insert_id());
 
     $products_query = xtc_db_query("SELECT op.products_id, 
                                            op.products_quantity

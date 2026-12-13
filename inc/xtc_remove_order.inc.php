@@ -34,17 +34,17 @@
     xtc_db_query("DELETE FROM ".TABLE_BANKTRANSFER." WHERE orders_id = '".(int)$order_id."'");
     xtc_db_query("DELETE FROM ".TABLE_COUPON_GV_QUEUE." WHERE order_id = '".(int)$order_id."'");
     // a record in doubt or in progress stays as evidence for the shop, also without its order, and so does one the
-    // revert could not claim; without an answer all stay
+    // revert could not claim; without an answer all stay, also without the order date
     require_once(DIR_FS_INC.'xtc_order_booking.inc.php');
     $bookings_tracked = xtc_order_bookings_tracked();
-    if ($bookings_tracked !== null) {
+    if ($bookings_tracked === false || ($bookings_tracked === true && is_array($order_date))) {
       $bookings_keep = '';
       if ($bookings_tracked === true) {
         $bookings_keep = "AND state NOT IN ('".ORDER_BOOKING_STATE_WORKING."', '".ORDER_BOOKING_STATE_UNCLEAR."', '".ORDER_BOOKING_STATE_REVERTING."', '".ORDER_BOOKING_STATE_REVERT_UNCLEAR."')";
         if ($revert === true) {
           $bookings_keep .= " AND NOT (class IN ('ot_gv', 'specials') AND state = '".ORDER_BOOKING_STATE_DONE."')";
         }
-        if (is_array($order_date) && xtc_not_null($order_date['date_purchased'])) {
+        if (xtc_not_null($order_date['date_purchased'])) {
           $bookings_keep .= " AND (date_added IS NULL OR date_added >= '".xtc_db_input($order_date['date_purchased'])."')";
         }
       }

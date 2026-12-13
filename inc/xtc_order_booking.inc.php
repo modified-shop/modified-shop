@@ -41,9 +41,10 @@
   }
 
   // records kept from a removed order whose number came again are older than this order, records from before the
-  // update carry no date; only with the columns
+  // update carry no date. An order without a date has no limit, without the order no dated record counts; only with
+  // the columns
   function xtc_order_bookings_since_order($orders_id, $alias = '') {
-    return "(".$alias."date_added IS NULL OR ".$alias."date_added >= (SELECT date_purchased FROM ".TABLE_ORDERS." WHERE orders_id = '".(int)$orders_id."'))";
+    return "(".$alias."date_added IS NULL OR ".$alias."date_added >= (SELECT COALESCE(date_purchased, '1000-01-01 00:00:00') FROM ".TABLE_ORDERS." WHERE orders_id = '".(int)$orders_id."'))";
   }
 
   // the record comes before the counter, so an abort between them leaves it in progress and in sight;
@@ -60,16 +61,17 @@
       'reference_id' => (int)$reference_id,
       'value' => $value,
       'state' => ORDER_BOOKING_STATE_WORKING,
-      'date_added' => 'now()',
       'last_modified' => 'now()',
     );
     if ($reference_date !== null && xtc_not_null($reference_date)) {
       $sql_data_array['reference_date'] = $reference_date;
     }
-    xtc_db_query("INSERT INTO ".TABLE_ORDERS_BOOKINGS." (".implode(', ', array_keys($sql_data_array)).")
+    // never before its order: when the clock goes back an hour, a record written after it would count as older
+    xtc_db_query("INSERT INTO ".TABLE_ORDERS_BOOKINGS." (".implode(', ', array_keys($sql_data_array)).", date_added)
                        VALUES (".implode(', ', array_map(function ($value) {
                                    return (($value === 'now()') ? 'now()' : "'".xtc_db_input($value)."'");
-                                 }, $sql_data_array)).")", 'db_link', $start_info);
+                                 }, $sql_data_array)).",
+                               GREATEST(now(), COALESCE((SELECT date_purchased FROM ".TABLE_ORDERS." WHERE orders_id = '".(int)$orders_id."'), now())))", 'db_link', $start_info);
     if (!is_array($start_info) || $start_info['success'] !== true) {
       return false;
     }
@@ -333,13 +335,16 @@
 
     $specials_gone = array_values(array_diff($claim['specials'], $specials_left));
     if (count($specials_gone) > 0) {
-      // also a record the claim missed and one an earlier delete that ended left in its revert
+      // also a booked record the claim missed; one in its revert only when this claim moved it, another may have
+      // been given back by a revert that ended
+      $claimed_gone = array_keys(array_intersect($claim['bookings'], $specials_gone));
       xtc_db_query("UPDATE ".TABLE_ORDERS_BOOKINGS."
                        SET state = '".ORDER_BOOKING_STATE_CANCELLED."',
                            last_modified = now()
                      WHERE class = 'specials'
                        AND reference_id IN ('".implode("', '", $specials_gone)."')
-                       AND state IN ('".ORDER_BOOKING_STATE_DONE."', '".ORDER_BOOKING_STATE_REVERTING."')");
+                       AND (state = '".ORDER_BOOKING_STATE_DONE."'".((count($claimed_gone) > 0) ? "
+                            OR (state = '".ORDER_BOOKING_STATE_REVERTING."' AND orders_bookings_id IN ('".implode("', '", $claimed_gone)."'))" : '').")");
     }
     if (count($specials_left) > 0 && $claim['exact'] === true) {
       xtc_order_booking_settle(array_keys(array_intersect($claim['bookings'], $specials_left)), ORDER_BOOKING_STATE_DONE);

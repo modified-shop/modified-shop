@@ -44,8 +44,11 @@
                          AND class = 'coupon'
                          AND state IN ('".ORDER_BOOKING_STATE_WORKING."', '".ORDER_BOOKING_STATE_DONE."', '".ORDER_BOOKING_STATE_REVERTING."', '".ORDER_BOOKING_STATE_REVERT_UNCLEAR."')");
       }
+      // a redemption kept from a removed order whose number came again is older than this order, without the order
+      // none is removed, as with the records
       xtc_db_query("DELETE FROM ".TABLE_COUPON_REDEEM_TRACK."
-                          WHERE order_id = '".(int)$order_id."'", 'db_link', $coupon_info);
+                          WHERE order_id = '".(int)$order_id."'
+                                ".(($tracked === true) ? "AND redeem_date >= (SELECT COALESCE(date_purchased, '1000-01-01 00:00:00') FROM ".TABLE_ORDERS." WHERE orders_id = '".(int)$order_id."')" : ''), 'db_link', $coupon_info);
       if ($tracked === true) {
         // no redemption left to remove means none was written, a failed statement leaves it in doubt
         xtc_db_query("UPDATE ".TABLE_ORDERS_BOOKINGS."

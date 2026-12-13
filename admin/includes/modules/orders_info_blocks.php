@@ -578,7 +578,7 @@
                                                         AND opa.orders_products_id = ob.orders_products_id
                                                         AND ob.class = 'attributes_stock'
                                                WHERE ob.orders_id = '".(int)$oID."'
-                                                 AND (ob.date_added IS NULL OR ob.date_added >= o.date_purchased)
+                                                 AND (ob.date_added IS NULL OR o.date_purchased IS NULL OR ob.date_added >= o.date_purchased)
                                             ORDER BY ob.orders_bookings_id");
         if ($order_bookings_query !== false && xtc_db_num_rows($order_bookings_query) > 0) {
           // a value without a name shows the stored one

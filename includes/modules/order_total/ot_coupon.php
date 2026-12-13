@@ -433,6 +433,15 @@ class ot_coupon {
       );
       // with the state column the redemption gets its record first, a revert removes the redemption again
       require_once(DIR_FS_INC.'xtc_order_booking.inc.php');
+      if (xtc_order_bookings_tracked() === true) {
+        // a revert takes only redemptions from the order date on, so this one is never dated before its order,
+        // also when the clock goes back an hour
+        $redeem_date_query = xtc_db_query("SELECT GREATEST(now(), COALESCE(date_purchased, now())) AS redeem_date FROM ".TABLE_ORDERS." WHERE orders_id = '".(int)$insert_id."'");
+        $redeem_date = (($redeem_date_query !== false) ? xtc_db_fetch_array($redeem_date_query) : false);
+        if (is_array($redeem_date)) {
+          $sql_data_array['redeem_date'] = $redeem_date['redeem_date'];
+        }
+      }
       $coupon_booking_id = xtc_order_booking_start($insert_id, 'coupon', (int)$_SESSION['cc_id'], 1);
       $coupon_redeemed = xtc_db_perform(TABLE_COUPON_REDEEM_TRACK, $sql_data_array);
       xtc_order_booking_finish($coupon_booking_id, ($coupon_redeemed !== false));
