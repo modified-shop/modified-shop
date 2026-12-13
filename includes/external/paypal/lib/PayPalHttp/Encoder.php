@@ -78,11 +78,15 @@ class Encoder
         }
 
         if (array_key_exists("content-encoding", $headers) && strtolower($headers["content-encoding"]) === "gzip") {
-            // an Exception reaches the recovery paths of the callers, an undefined-function Error does not
+            // an Exception reaches the recovery paths of the callers, an undefined-function Error or a null result does not
             if (!function_exists("gzdecode")) {
                 throw new \Exception("Unable to deserialize gzip compressed response without gzdecode()");
             }
-            $responseBody = gzdecode($responseBody);
+            $decodedBody = gzdecode($responseBody);
+            if ($decodedBody === false) {
+                throw new \Exception("Unable to decode gzip compressed response");
+            }
+            $responseBody = $decodedBody;
         }
 
         return $serializer->decode($responseBody);
