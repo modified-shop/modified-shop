@@ -1342,9 +1342,9 @@ function xtc_remove_product($product_id)
         }
 
         // the open records of the deleted specials take nothing back
-        $specials_ids = xtc_order_bookings_product_specials($product_id);
+        $specials_claim = xtc_order_bookings_claim_specials(xtc_order_bookings_product_specials($product_id));
         xtc_db_query("DELETE FROM ".TABLE_SPECIALS." WHERE products_id = '".(int)$product_id."'");
-        xtc_order_bookings_retire_specials($specials_ids);
+        xtc_order_bookings_retire_specials($specials_claim);
         xtc_db_query("DELETE FROM ".TABLE_PRODUCTS." WHERE products_id = '".(int)$product_id."'");
         xtc_db_query("DELETE FROM ".TABLE_PRODUCTS_XSELL." WHERE products_id = '".(int)$product_id."'");
         xtc_db_query("DELETE FROM ".TABLE_PRODUCTS_XSELL." WHERE xsell_id = '".(int)$product_id."'");
@@ -2153,9 +2153,9 @@ function ProductsSpecialPriceErase ()
   $ProdID  = xtc_db_prepare_input($_POST['prodid']);
   if (isset($ProdID))
   {
-    $specials_ids = xtc_order_bookings_product_specials($ProdID);
+    $specials_claim = xtc_order_bookings_claim_specials(xtc_order_bookings_product_specials($ProdID));
     xtc_db_query("delete from " . TABLE_SPECIALS . " where products_id = '" . (int)$ProdID . "'");
-    xtc_order_bookings_retire_specials($specials_ids);
+    xtc_order_bookings_retire_specials($specials_claim);
     print_xml_status (0, $_POST['action'], 'OK', '', '', '');
   }
     else

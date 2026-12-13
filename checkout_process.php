@@ -703,8 +703,10 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
     }
     
     foreach(auto_include(DIR_FS_CATALOG.'includes/extra/checkout/checkout_process_products/','php') as $file) require ($file);
-    xtc_db_perform(TABLE_ORDERS_PRODUCTS, $sql_data_array);
-    $order_products_id = xtc_db_insert_id();
+    // the id of this insert, a query hook may write behind it on the same connection
+    $products_insert_info = null;
+    xtc_db_perform(TABLE_ORDERS_PRODUCTS, $sql_data_array, 'insert', '', 'db_link', $products_insert_info);
+    $order_products_id = ((is_array($products_insert_info) && isset($products_insert_info['insert_id'])) ? $products_insert_info['insert_id'] : xtc_db_insert_id());
     xtc_order_booking_assign($position_bookings, $order_products_id);
 
     // update specials quantity
@@ -719,27 +721,23 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
       if (xtc_db_num_rows($specials_query)) {
         $specials = xtc_db_fetch_array($specials_query);
         if ($specials['specials_quantity'] != 0) {
-          // the record comes first, without the state column it follows the update as before
-          $specials_tracked = xtc_order_bookings_tracked();
+          // the record comes first, without the state column it follows the update as before;
+          // taken also without its record: the order editor gives a position without one back to every special
           $specials_booking_id = xtc_order_booking_start($insert_id, 'specials', $specials['specials_id'], (int)$order->products[$i]['qty'], $order_products_id, $specials['specials_date_added']);
 
-          // with the columns no quantity is taken without its record, a revert gives back only through it
-          $specials_booked = false;
-          if ($specials_tracked !== true || $specials_booking_id !== false) {
-            // one statement, so two checkouts at the same time both take their units
-            // specials_sold_out marks a special the checkout switched off, assigned first to read the old values
-            xtc_db_query("UPDATE ".TABLE_SPECIALS."
-                             SET specials_sold_out = IF(status = '1' AND specials_quantity - ".(int)$order->products[$i]['qty']." < 1, '1', specials_sold_out),
-                                 status = IF(specials_quantity - ".(int)$order->products[$i]['qty']." < 1, '0', status),
-                                 specials_quantity = specials_quantity - ".(int)$order->products[$i]['qty']."
-                           WHERE specials_id = '".(int)$specials['specials_id']."' ", 'db_link', $specials_query_info);
-            $specials_booked = (is_array($specials_query_info) && $specials_query_info['affected_rows'] == 1);
-          }
+          // one statement, so two checkouts at the same time both take their units
+          // specials_sold_out marks a special the checkout switched off, assigned first to read the old values
+          xtc_db_query("UPDATE ".TABLE_SPECIALS." 
+                           SET specials_sold_out = IF(status = '1' AND specials_quantity - ".(int)$order->products[$i]['qty']." < 1, '1', specials_sold_out),
+                               status = IF(specials_quantity - ".(int)$order->products[$i]['qty']." < 1, '0', status),
+                               specials_quantity = specials_quantity - ".(int)$order->products[$i]['qty']."
+                         WHERE specials_id = '".(int)$specials['specials_id']."' ", 'db_link', $specials_query_info);
 
           // a removed order gives the quantity back
+          $specials_booked = (is_array($specials_query_info) && $specials_query_info['affected_rows'] == 1);
           if ($specials_booking_id !== false) {
             xtc_order_booking_finish($specials_booking_id, $specials_booked);
-          } elseif ($specials_booked && $specials_tracked !== true) {
+          } elseif ($specials_booked && xtc_order_bookings_tracked() !== true) {
             $booking_data_array = array(
               'orders_id' => $insert_id,
               'orders_products_id' => $order_products_id,
@@ -827,9 +825,10 @@ if (isset($_SESSION['tmp_oID']) && is_numeric($_SESSION['tmp_oID'])) {
         );
 
         foreach(auto_include(DIR_FS_CATALOG.'includes/extra/checkout/checkout_process_attributes/','php') as $file) require ($file);
-        xtc_db_perform(TABLE_ORDERS_PRODUCTS_ATTRIBUTES, $sql_data_array);
+        // the id of this insert, a query hook may write behind it on the same connection
+        xtc_db_perform(TABLE_ORDERS_PRODUCTS_ATTRIBUTES, $sql_data_array, 'insert', '', 'db_link', $attributes_insert_info);
         if (count($attributes_booking['ids']) > 0) {
-          xtc_order_booking_reference($attributes_booking['ids'], xtc_db_insert_id(), $attributes_booking['applied']);
+          xtc_order_booking_reference($attributes_booking['ids'], ((is_array($attributes_insert_info)) ? $attributes_insert_info['insert_id'] : 0), $attributes_booking['applied']);
         }
 
         // attributes download

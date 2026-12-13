@@ -40,6 +40,12 @@
     return $tracked;
   }
 
+  // records kept from a removed order whose number came again are older than this order, records from before the
+  // update carry no date; only with the columns
+  function xtc_order_bookings_since_order($orders_id, $alias = '') {
+    return "(".$alias."date_added IS NULL OR ".$alias."date_added >= (SELECT date_purchased FROM ".TABLE_ORDERS." WHERE orders_id = '".(int)$orders_id."'))";
+  }
+
   // the record comes before the counter, so an abort between them leaves it in progress and in sight;
   // value counts in the direction of a sale, what the order editor gives back is negative
   function xtc_order_booking_start($orders_id, $class, $reference_id, $value, $orders_products_id = 0, $reference_date = null) {
@@ -158,16 +164,7 @@
       return;
     }
 
-    $disable_query = false;
-    if ((int)$orders_id > 0 && xtc_order_bookings_tracked() === true) {
-      // only a product still on gets a record, so the others cost none
-      $disable_query = xtc_db_query("SELECT products_id
-                                       FROM ".TABLE_PRODUCTS."
-                                      WHERE products_id IN (".implode(', ', $products_ids).")
-                                        AND products_quantity < 1
-                                        AND products_status = '1'");
-    }
-    if ($disable_query === false) {
+    if ((int)$orders_id < 1 || xtc_order_bookings_tracked() !== true) {
       xtc_db_query("UPDATE ".TABLE_PRODUCTS."
                        SET products_status = '0'
                      WHERE products_id IN (".implode(', ', $products_ids).")
@@ -175,11 +172,24 @@
       return;
     }
 
-    while ($disable = xtc_db_fetch_array($disable_query)) {
-      xtc_order_booking_query(xtc_order_booking_rows($orders_id, 0, 'products_status', $disable['products_id'], 1),
+    // only a product still on gets a record, so the others cost none; without that answer each gets one
+    $disable_query = xtc_db_query("SELECT products_id
+                                     FROM ".TABLE_PRODUCTS."
+                                    WHERE products_id IN (".implode(', ', $products_ids).")
+                                      AND products_quantity < 1
+                                      AND products_status = '1'");
+    if ($disable_query !== false) {
+      $products_ids = array();
+      while ($disable = xtc_db_fetch_array($disable_query)) {
+        $products_ids[] = (int)$disable['products_id'];
+      }
+    }
+
+    foreach ($products_ids as $products_id) {
+      xtc_order_booking_query(xtc_order_booking_rows($orders_id, 0, 'products_status', $products_id, 1),
                               "UPDATE ".TABLE_PRODUCTS."
                                   SET products_status = '0'
-                                WHERE products_id = '".(int)$disable['products_id']."'
+                                WHERE products_id = '".(int)$products_id."'
                                   AND products_quantity < 1
                                   AND products_status = '1'");
     }
@@ -191,6 +201,7 @@
                      SET state = IF(state = '".ORDER_BOOKING_STATE_WORKING."', '".ORDER_BOOKING_STATE_UNCLEAR."', '".ORDER_BOOKING_STATE_REVERT_UNCLEAR."'),
                          last_modified = now()
                    WHERE orders_id = '".(int)$orders_id."'
+                     AND ".xtc_order_bookings_since_order($orders_id)."
                      AND class IN ('".implode("', '", array_map('xtc_db_input', $classes))."')
                      AND state IN ('".ORDER_BOOKING_STATE_WORKING."', '".ORDER_BOOKING_STATE_REVERTING."')
                          ".(((int)$orders_products_id > 0) ? "AND orders_products_id = '".(int)$orders_products_id."'" : ''));
@@ -213,6 +224,7 @@
     $bookings_query = xtc_db_query("SELECT orders_bookings_id
                                       FROM ".TABLE_ORDERS_BOOKINGS."
                                      WHERE orders_id = '".(int)$orders_id."'
+                                       AND ".xtc_order_bookings_since_order($orders_id)."
                                        AND orders_products_id = '".(int)$orders_products_id."'
                                        AND class IN ('".implode("', '", array_map('xtc_db_input', (array)$classes))."')
                                        AND state = '".ORDER_BOOKING_STATE_DONE."'
@@ -267,30 +279,70 @@
     return $specials_ids;
   }
 
-  // after the delete: a special that is gone takes nothing back, so a revert cannot book onto a special that got
-  // its id again. One the delete left stays booked
-  function xtc_order_bookings_retire_specials($specials_ids) {
-    $specials_ids = array_values(array_filter(array_map('intval', (array)$specials_ids)));
+  // before the delete: the booked records of the specials go into their revert, so a request that ends before they are
+  // closed leaves them in doubt, not booked. Returns what xtc_order_bookings_retire_specials() needs after the delete
+  function xtc_order_bookings_claim_specials($specials_ids) {
+    $claim = array('specials' => array(), 'bookings' => array(), 'exact' => false);
+    $specials_ids = array_values(array_unique(array_filter(array_map('intval', (array)$specials_ids))));
     if (count($specials_ids) < 1 || xtc_order_bookings_tracked() !== true) {
+      return $claim;
+    }
+    $claim['specials'] = $specials_ids;
+
+    $bookings_query = xtc_db_query("SELECT orders_bookings_id,
+                                           reference_id
+                                      FROM ".TABLE_ORDERS_BOOKINGS."
+                                     WHERE class = 'specials'
+                                       AND reference_id IN ('".implode("', '", $specials_ids)."')
+                                       AND state = '".ORDER_BOOKING_STATE_DONE."'");
+    if ($bookings_query === false) {
+      return $claim;
+    }
+    while ($bookings = xtc_db_fetch_array($bookings_query)) {
+      $claim['bookings'][(int)$bookings['orders_bookings_id']] = (int)$bookings['reference_id'];
+    }
+    if (count($claim['bookings']) > 0) {
+      xtc_db_query("UPDATE ".TABLE_ORDERS_BOOKINGS."
+                       SET state = '".ORDER_BOOKING_STATE_REVERTING."',
+                           last_modified = now()
+                     WHERE orders_bookings_id IN ('".implode("', '", array_keys($claim['bookings']))."')
+                       AND state = '".ORDER_BOOKING_STATE_DONE."'", 'db_link', $claim_info);
+      // only when every record moved are all records in their revert this request's own
+      $claim['exact'] = (is_array($claim_info) && $claim_info['affected_rows'] == count($claim['bookings']));
+    }
+
+    return $claim;
+  }
+
+  // after the delete: the records of a special that is gone are closed, so a revert cannot book onto a special that
+  // got its id again. Those of a special the delete left go back to booked, unless another request moved one of them
+  function xtc_order_bookings_retire_specials($claim) {
+    if (!is_array($claim) || !isset($claim['specials']) || count($claim['specials']) < 1) {
       return;
     }
 
-    $specials_query = xtc_db_query("SELECT specials_id FROM ".TABLE_SPECIALS." WHERE specials_id IN ('".implode("', '", $specials_ids)."')");
+    // without an answer the records stay in their revert, in doubt
+    $specials_query = xtc_db_query("SELECT specials_id FROM ".TABLE_SPECIALS." WHERE specials_id IN ('".implode("', '", $claim['specials'])."')");
     if ($specials_query === false) {
       return;
     }
+    $specials_left = array();
     while ($specials = xtc_db_fetch_array($specials_query)) {
-      $specials_ids = array_diff($specials_ids, array((int)$specials['specials_id']));
-    }
-    if (count($specials_ids) < 1) {
-      return;
+      $specials_left[] = (int)$specials['specials_id'];
     }
 
-    xtc_db_query("UPDATE ".TABLE_ORDERS_BOOKINGS."
-                     SET state = '".ORDER_BOOKING_STATE_CANCELLED."',
-                         last_modified = now()
-                   WHERE class = 'specials'
-                     AND reference_id IN ('".implode("', '", $specials_ids)."')
-                     AND state = '".ORDER_BOOKING_STATE_DONE."'");
+    $specials_gone = array_values(array_diff($claim['specials'], $specials_left));
+    if (count($specials_gone) > 0) {
+      // also a record the claim missed and one an earlier delete that ended left in its revert
+      xtc_db_query("UPDATE ".TABLE_ORDERS_BOOKINGS."
+                       SET state = '".ORDER_BOOKING_STATE_CANCELLED."',
+                           last_modified = now()
+                     WHERE class = 'specials'
+                       AND reference_id IN ('".implode("', '", $specials_gone)."')
+                       AND state IN ('".ORDER_BOOKING_STATE_DONE."', '".ORDER_BOOKING_STATE_REVERTING."')");
+    }
+    if (count($specials_left) > 0 && $claim['exact'] === true) {
+      xtc_order_booking_settle(array_keys(array_intersect($claim['bookings'], $specials_left)), ORDER_BOOKING_STATE_DONE);
+    }
   }
 ?>

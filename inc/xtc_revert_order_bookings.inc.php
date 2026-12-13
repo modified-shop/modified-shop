@@ -25,9 +25,13 @@
     }
 
     $bookings_where = '';
+    if ($tracked === true) {
+      // a kept record of a removed order whose number came again is not this order's
+      $bookings_where .= " AND ".xtc_order_bookings_since_order($order_id);
+    }
     if ((int)$orders_products_id > 0) {
       // a single position only gives back its specials quantity
-      $bookings_where = " AND orders_products_id = '".(int)$orders_products_id."'
+      $bookings_where .= " AND orders_products_id = '".(int)$orders_products_id."'
                           AND class = 'specials'";
     } else {
       if ($tracked === true) {
@@ -36,6 +40,7 @@
                          SET state = '".ORDER_BOOKING_STATE_REVERTING."',
                              last_modified = now()
                        WHERE orders_id = '".(int)$order_id."'
+                             ".$bookings_where."
                          AND class = 'coupon'
                          AND state IN ('".ORDER_BOOKING_STATE_WORKING."', '".ORDER_BOOKING_STATE_DONE."', '".ORDER_BOOKING_STATE_REVERTING."', '".ORDER_BOOKING_STATE_REVERT_UNCLEAR."')");
       }
@@ -47,6 +52,7 @@
                          SET state = '".xtc_order_booking_outcome($coupon_info)."',
                              last_modified = now()
                        WHERE orders_id = '".(int)$order_id."'
+                             ".$bookings_where."
                          AND class = 'coupon'
                          AND state = '".ORDER_BOOKING_STATE_REVERTING."'");
       }

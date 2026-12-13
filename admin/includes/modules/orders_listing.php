@@ -291,7 +291,7 @@
             $bookings_query = xtc_db_query("SELECT orders_bookings_id
                                               FROM ".TABLE_ORDERS_BOOKINGS."
                                              WHERE orders_id = '".(int)$oInfo->orders_id."'
-                                               AND ".((xtc_order_bookings_tracked() === true) ? "class IN ('ot_gv', 'specials') AND state = '".ORDER_BOOKING_STATE_DONE."'" : "value != 0")."
+                                               AND ".((xtc_order_bookings_tracked() === true) ? "class IN ('ot_gv', 'specials') AND state = '".ORDER_BOOKING_STATE_DONE."' AND ".xtc_order_bookings_since_order($oInfo->orders_id) : "value != 0")."
                                              LIMIT 1");
             $revert_open = (xtc_db_num_rows($bookings_query) > 0);
           }

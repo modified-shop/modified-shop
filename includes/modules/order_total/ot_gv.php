@@ -180,7 +180,9 @@ class ot_gv {
     global $insert_id;
 
     // book_credit() debits before the payment, only an order written before that still needs it here;
-    // the stored order decides, not the session
+    // the stored order decides, not the session. A record kept from a removed order whose number came again is not its own
+    require_once(DIR_FS_INC.'xtc_order_booking.inc.php');
+    $gv_own_where = ((xtc_order_bookings_tracked() === true) ? " AND ".xtc_order_bookings_since_order($insert_id, 'ob.') : '');
     $gv_query = xtc_db_query("SELECT ot.value,
                                      o.currency,
                                      o.currency_value,
@@ -191,6 +193,7 @@ class ot_gv {
                            LEFT JOIN ".TABLE_ORDERS_BOOKINGS." ob
                                      ON ob.orders_id = ot.orders_id
                                         AND ob.class = '".$this->code."'
+                                            ".$gv_own_where."
                                WHERE ot.orders_id = '".(int)$insert_id."'
                                  AND ot.class = '".$this->code."'
                                  AND o.customers_id = '".(int)$_SESSION['customer_id']."'
@@ -351,7 +354,7 @@ class ot_gv {
       // without an answer value 0 would not tell a record given back
       return false;
     }
-    $booked_where = (($booked_tracked === true) ? "ob.state = '".ORDER_BOOKING_STATE_DONE."'" : "ob.value != 0");
+    $booked_where = (($booked_tracked === true) ? "ob.state = '".ORDER_BOOKING_STATE_DONE."' AND ".xtc_order_bookings_since_order($_SESSION['tmp_oID'], 'ob.') : "ob.value != 0");
 
     // the deduction stored with the order, in the currency of the order;
     // class is compared with literals only, the bookings table can have another collation

@@ -543,9 +543,9 @@ class categories {
     xtc_db_query("DELETE FROM ".TABLE_PRODUCTS_IMAGES." WHERE products_id = '".(int)$product_id."'");
     xtc_db_query("DELETE FROM ".TABLE_PRODUCTS_TO_CATEGORIES." WHERE products_id = '".(int)$product_id."'");
     xtc_db_query("DELETE FROM ".TABLE_PRODUCTS_DESCRIPTION." WHERE products_id = '".(int)$product_id."'");
-    $specials_ids = xtc_order_bookings_product_specials($product_id);
+    $specials_claim = xtc_order_bookings_claim_specials(xtc_order_bookings_product_specials($product_id));
     xtc_db_query("DELETE FROM ".TABLE_SPECIALS." WHERE products_id = '".(int)$product_id."'");
-    xtc_order_bookings_retire_specials($specials_ids);
+    xtc_order_bookings_retire_specials($specials_claim);
     xtc_db_query("DELETE FROM ".TABLE_PRODUCTS_GEO_ZONES_TO_TAX_CLASS." WHERE products_id = '".(int)$product_id."'");
     
     xtc_db_query("DELETE pad 
@@ -1669,9 +1669,10 @@ class categories {
   function saveSpecialsData($products_data) {
     if(isset($products_data['specials_delete'])) {
       $specials_products_id = $this->get_specials_products_id($products_data['specials_id']);
+      $specials_claim = xtc_order_bookings_claim_specials($products_data['specials_id']);
       xtc_db_query("DELETE FROM " . TABLE_SPECIALS . " 
                           WHERE specials_id = '" . xtc_db_input($products_data['specials_id']) . "'");
-      xtc_order_bookings_retire_specials($products_data['specials_id']);
+      xtc_order_bookings_retire_specials($specials_claim);
       $this->specials_changed($products_data['specials_id'], 'delete', $specials_products_id);
     } elseif (isset($products_data['specials_price']) && !empty($products_data['specials_price'])) {
       if (!isset($products_data['specials_quantity']) || empty($products_data['specials_quantity'])) {

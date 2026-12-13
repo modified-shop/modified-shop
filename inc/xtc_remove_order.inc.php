@@ -20,6 +20,9 @@
     if ($revert === true) {
       xtc_revert_order_bookings($order_id);
     }
+    // read before its row goes: records older than the order are kept ones of a removed order with this number
+    $order_date_query = xtc_db_query("SELECT date_purchased FROM ".TABLE_ORDERS." WHERE orders_id = '".(int)$order_id."'");
+    $order_date = (($order_date_query !== false) ? xtc_db_fetch_array($order_date_query) : false);
     xtc_db_query("DELETE FROM ".TABLE_ORDERS." WHERE orders_id = '".(int)$order_id."'");
     xtc_db_query("DELETE FROM ".TABLE_ORDERS_PRODUCTS." WHERE orders_id = '".(int)$order_id."'");
     xtc_db_query("DELETE FROM ".TABLE_ORDERS_PRODUCTS_ATTRIBUTES." WHERE orders_id = '".(int)$order_id."'");
@@ -30,13 +33,24 @@
     xtc_db_query("DELETE FROM ".TABLE_ORDERS_TRACKING." WHERE orders_id = '".(int)$order_id."'");
     xtc_db_query("DELETE FROM ".TABLE_BANKTRANSFER." WHERE orders_id = '".(int)$order_id."'");
     xtc_db_query("DELETE FROM ".TABLE_COUPON_GV_QUEUE." WHERE order_id = '".(int)$order_id."'");
-    // a record in doubt or in progress stays as evidence for the shop, also without its order; without an answer all stay
+    // a record in doubt or in progress stays as evidence for the shop, also without its order, and so does one the
+    // revert could not claim; without an answer all stay
     require_once(DIR_FS_INC.'xtc_order_booking.inc.php');
     $bookings_tracked = xtc_order_bookings_tracked();
     if ($bookings_tracked !== null) {
+      $bookings_keep = '';
+      if ($bookings_tracked === true) {
+        $bookings_keep = "AND state NOT IN ('".ORDER_BOOKING_STATE_WORKING."', '".ORDER_BOOKING_STATE_UNCLEAR."', '".ORDER_BOOKING_STATE_REVERTING."', '".ORDER_BOOKING_STATE_REVERT_UNCLEAR."')";
+        if ($revert === true) {
+          $bookings_keep .= " AND NOT (class IN ('ot_gv', 'specials') AND state = '".ORDER_BOOKING_STATE_DONE."')";
+        }
+        if (is_array($order_date) && xtc_not_null($order_date['date_purchased'])) {
+          $bookings_keep .= " AND (date_added IS NULL OR date_added >= '".xtc_db_input($order_date['date_purchased'])."')";
+        }
+      }
       xtc_db_query("DELETE FROM ".TABLE_ORDERS_BOOKINGS."
                           WHERE orders_id = '".(int)$order_id."'
-                                ".(($bookings_tracked === true) ? "AND state NOT IN ('".ORDER_BOOKING_STATE_WORKING."', '".ORDER_BOOKING_STATE_UNCLEAR."', '".ORDER_BOOKING_STATE_REVERTING."', '".ORDER_BOOKING_STATE_REVERT_UNCLEAR."')" : ''));
+                                ".$bookings_keep);
     }
     xtc_db_query("DELETE FROM ".TABLE_ORDERS_STATE_LOG." WHERE orders_id = '".(int)$order_id."'");
 

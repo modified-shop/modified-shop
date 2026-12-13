@@ -725,7 +725,8 @@
                                       FROM ".TABLE_ORDERS_BOOKINGS."
                                      WHERE orders_id = '".(int)$oID."'
                                        AND orders_products_id = '".(int)$data_array['opID']."'
-                                       AND class = 'specials'");
+                                       AND class = 'specials'
+                                           ".((xtc_order_bookings_tracked() === true) ? "AND ".xtc_order_bookings_since_order($oID) : ''));
     if ($bookings_query === false) {
       return;
     }
