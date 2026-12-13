@@ -61,7 +61,8 @@ if (defined('MODULE_PAYMENT_MCP_SERVICE_STATUS')
                 continue;
             }
             require_once(DIR_FS_INC.'xtc_remove_order.inc.php');
-            // an order the delete keeps stays in the list, so the next run tries again
+            // an order the delete keeps stays in the list, so the next run tries again; one with records in doubt stays
+            // for the shop to check
             if (xtc_remove_order((int)$data['order_id'], ((STOCK_LIMITED == 'true') ? 'on' : false), ((STOCK_CHECKOUT_UPDATE_PRODUCTS_STATUS == 'true') ? true : false), true) !== false) {
                 xtc_db_query(sprintf('DELETE FROM micropayment_orders WHERE order_id = "%s"',$data['order_id']));
                 xtc_db_query(sprintf('DELETE FROM micropayment_log WHERE order_id = "%s"',$data['order_id']));

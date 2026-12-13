@@ -15,8 +15,13 @@
 
   // false when the revert or the restock left something booked for a second attempt or a failed statement in doubt; the
   // order then stays, without it nothing would be left to give back from and its records out of sight. The revert first,
-  // it can be repeated as a whole, then the restock, which leaves a counter booked whose record it cannot claim
-  function xtc_remove_order($order_id, $restock = false, $activate = true, $revert = false) {
+  // it can be repeated as a whole, then the restock, which leaves a counter booked whose record it cannot claim.
+  // An order with a record in progress or in doubt stays as well unless $checked: a payment module or a cleanup run
+  // would delete it with nobody to look at them, the admin deletes it after the message of a first attempt
+  function xtc_remove_order($order_id, $restock = false, $activate = true, $revert = false, $checked = false) {
+    if ($checked !== true && xtc_order_bookings_unsettled($order_id) !== false) {
+      return false;
+    }
     if ($revert === true && xtc_revert_order_bookings($order_id) === false) {
       return false;
     }

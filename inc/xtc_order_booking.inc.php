@@ -197,6 +197,26 @@
     }
   }
 
+  // whether a record of the order is in progress or in doubt, null when it cannot tell; none without the columns
+  function xtc_order_bookings_unsettled($orders_id) {
+    $tracked = xtc_order_bookings_tracked();
+    if ($tracked !== true) {
+      return (($tracked === false) ? false : null);
+    }
+
+    $unsettled_query = xtc_db_query("SELECT orders_bookings_id
+                                       FROM ".TABLE_ORDERS_BOOKINGS."
+                                      WHERE orders_id = '".(int)$orders_id."'
+                                        AND ".xtc_order_bookings_since_order($orders_id)."
+                                        AND state IN ('".ORDER_BOOKING_STATE_WORKING."', '".ORDER_BOOKING_STATE_UNCLEAR."', '".ORDER_BOOKING_STATE_REVERTING."', '".ORDER_BOOKING_STATE_REVERT_UNCLEAR."')
+                                      LIMIT 1");
+    if ($unsettled_query === false) {
+      return null;
+    }
+
+    return (xtc_db_num_rows($unsettled_query) > 0);
+  }
+
   // a revert or a restock does not repeat a record an abort left in progress: its counter may have changed or not
   function xtc_order_booking_doubt($orders_id, $classes, $orders_products_id = 0) {
     xtc_db_query("UPDATE ".TABLE_ORDERS_BOOKINGS."
@@ -221,13 +241,15 @@
   }
 
   // claims the booked records of one counter of a position, of one target with $by_reference, and tells what goes
-  // back: before its first revert the quantity of the position, as for an order from before the update; after it only
-  // what the records booked since, so a change of the order editor after a cancellation does not go back twice. A
-  // counter with a quantity but no booked record and no revert gets a record in its revert first, so an abort leaves it
-  // in sight and a second attempt does not give it again. False when it cannot tell: the selection failed or the records
-  // could not be claimed or written; the caller skips the statement
+  // back: the quantity of the position, as for an order from before the update, while its records are booked or in
+  // doubt from the checkout; once one went back, or for a quantity booked nothing or found no target, only what is
+  // still booked, so nothing goes back twice, nothing that was never taken and nothing onto a target created again. A
+  // switch-off that changed nothing does not keep the product off. A counter with a quantity but no booked record gets
+  // a record in its revert first, so an abort leaves it in sight and a second attempt does not give it again. False
+  // when it cannot tell: the selection failed or the records could not be claimed or written; the caller skips the
+  // statement
   function xtc_order_booking_claim_counter($orders_id, $class, $orders_products_id, $reference_id, $quantity = null, $by_reference = false) {
-    $claim = array('ids' => array(), 'value' => 0, 'reverted' => false);
+    $claim = array('ids' => array(), 'value' => 0, 'by_records' => false);
     $bookings_query = xtc_db_query("SELECT orders_bookings_id,
                                            state,
                                            value
@@ -242,8 +264,9 @@
     }
     $booked = 0;
     while ($bookings = xtc_db_fetch_array($bookings_query)) {
-      if (in_array((int)$bookings['state'], array(ORDER_BOOKING_STATE_REVERTING, ORDER_BOOKING_STATE_REVERTED, ORDER_BOOKING_STATE_REVERT_UNCLEAR))) {
-        $claim['reverted'] = true;
+      if (in_array((int)$bookings['state'], array(ORDER_BOOKING_STATE_REVERTING, ORDER_BOOKING_STATE_REVERTED, ORDER_BOOKING_STATE_REVERT_UNCLEAR))
+          || ($quantity !== null && $bookings['state'] == ORDER_BOOKING_STATE_CANCELLED)) {
+        $claim['by_records'] = true;
       }
       if ($bookings['state'] == ORDER_BOOKING_STATE_DONE) {
         $claim['ids'][] = (int)$bookings['orders_bookings_id'];
@@ -263,7 +286,7 @@
         return false;
       }
     }
-    if ($claim['reverted'] === true) {
+    if ($claim['by_records'] === true) {
       $claim['value'] = $booked;
     } elseif ($quantity !== null) {
       $claim['value'] = (int)$quantity;

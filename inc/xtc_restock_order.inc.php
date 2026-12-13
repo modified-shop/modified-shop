@@ -13,22 +13,36 @@
   require_once(DIR_FS_INC.'xtc_order_booking.inc.php');
 
   // false when a counter stayed booked because its records could not be claimed or written, the positions not read or the
-  // columns not checked, a second restock gives back what is left; also when a statement failed, its records stay in
-  // doubt and the order in sight. Without the columns only when the positions could not be read: without records a
-  // second restock would give back again what this one gave
+  // columns not checked, a second restock gives back what is left; also when a statement failed or the checkout left a
+  // counter without its position, its records stay in doubt and the order in sight. Without the columns only when the
+  // positions could not be read: without records a second restock would give back again what this one gave
   function xtc_restock_order($order_id, $reactivate_product = true) {
-    // the counters are given back as before, recomputed from the positions, until their first revert; each counter
-    // follows its own records, claimed right before its statement, so an abort leaves only that one in doubt. After a
-    // revert only what was booked since goes back. Without an answer nothing is given back, as in the revert
+    // the counters are given back as before, recomputed from the positions, until a record of theirs booked nothing,
+    // found no target or went back, from then on only what is still booked; each counter follows its own records,
+    // claimed right before its statement, so an abort leaves only that one in doubt. Without an answer nothing is given
+    // back, as in the revert
     $tracked = xtc_order_bookings_tracked();
     if ($tracked === null) {
       return false;
     }
+    $restocked = true;
     if ($tracked === true) {
       xtc_order_booking_doubt($order_id, (($reactivate_product) ? array('stock', 'attributes_stock', 'products_ordered', 'products_status') : array('stock', 'attributes_stock', 'products_ordered')));
+      // the checkout books a position before it writes it, an abort between them leaves its records without one; they
+      // may also belong to a position written without its id, so nothing goes back for them
+      xtc_db_query("UPDATE ".TABLE_ORDERS_BOOKINGS."
+                       SET state = '".ORDER_BOOKING_STATE_REVERT_UNCLEAR."',
+                           last_modified = now()
+                     WHERE orders_id = '".(int)$order_id."'
+                       AND ".xtc_order_bookings_since_order($order_id)."
+                       AND orders_products_id = 0
+                       AND class IN ('stock', 'attributes_stock', 'products_ordered')
+                       AND state = '".ORDER_BOOKING_STATE_DONE."'", 'db_link', $unassigned_info);
+      if (!is_array($unassigned_info) || $unassigned_info['success'] !== true || $unassigned_info['affected_rows'] > 0) {
+        $restocked = false;
+      }
     }
 
-    $restocked = true;
     $order_query = xtc_db_query("SELECT orders_products_id, 
                                         products_id, 
                                         products_quantity 
@@ -78,7 +92,7 @@
         if ($reactivate_product) {
           // the order switches a product off without a position; without a record of its own the product comes back on
           // with its counters, as before
-          $status_claim = (($tracked === true) ? xtc_order_booking_claim_counter($order_id, 'products_status', 0, $order['products_id'], null, true) : array('ids' => array(), 'value' => 0, 'reverted' => false));
+          $status_claim = (($tracked === true) ? xtc_order_booking_claim_counter($order_id, 'products_status', 0, $order['products_id'], null, true) : array('ids' => array(), 'value' => 0, 'by_records' => false));
           if ($status_claim === false) {
             $restocked = false;
           } elseif (count($status_claim['ids']) > 0) {
@@ -95,7 +109,7 @@
             if ($status_state == ORDER_BOOKING_STATE_REVERT_UNCLEAR) {
               $restocked = false;
             }
-          } elseif ($status_claim['reverted'] === false) {
+          } elseif ($status_claim['by_records'] === false) {
             $status_sql = "products_status = 1, ";
           }
         }

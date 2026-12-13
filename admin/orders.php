@@ -254,10 +254,15 @@ switch ($action) {
     break;
 
   case 'deleteconfirm':
-    if (xtc_remove_order($oID, ((isset($_POST['restock'])) ? $_POST['restock'] : false), ((STOCK_CHECKOUT_UPDATE_PRODUCTS_STATUS == 'true') ? true : false), (isset($_POST['revert']) && $_POST['revert'] == 'on')) === false) {
+    // records in doubt stop the first delete of an order with the message, also when a payment module kept it; the next
+    // delete of that order goes on
+    $remove_checked = isset($_SESSION['orders_remove_checked'][(int)$oID]);
+    if (xtc_remove_order($oID, ((isset($_POST['restock'])) ? $_POST['restock'] : false), ((STOCK_CHECKOUT_UPDATE_PRODUCTS_STATUS == 'true') ? true : false), (isset($_POST['revert']) && $_POST['revert'] == 'on'), $remove_checked) === false) {
+      $_SESSION['orders_remove_checked'][(int)$oID] = true;
       $messageStack->add_session(ERROR_ORDER_NOT_REMOVED, 'error');
       xtc_redirect(xtc_href_link(FILENAME_ORDERS, xtc_get_all_get_params(array('action'))));
     }
+    unset($_SESSION['orders_remove_checked'][(int)$oID]);
     xtc_redirect(xtc_href_link(FILENAME_ORDERS, xtc_get_all_get_params(array ('oID', 'action'))));
     break;
 

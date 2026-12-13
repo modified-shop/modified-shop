@@ -1615,8 +1615,12 @@ class PayPalPaymentBase extends PayPalCommon {
       if ($_SESSION['customer_id'] == $check['customers_id']) {
         if ($this->get_config('PAYPAL_REMOVE_ORDER_TMP') == '1') {
           require_once(DIR_FS_INC.'xtc_remove_order.inc.php');
-          xtc_remove_order((int)$orders_id, ((STOCK_LIMITED == 'true') ? 'on' : false), ((STOCK_CHECKOUT_UPDATE_PRODUCTS_STATUS == 'true') ? true : false), true);
-          $this->LoggingManager->log('INFO', 'Remove Order ID: '.$orders_id);
+          if (xtc_remove_order((int)$orders_id, ((STOCK_LIMITED == 'true') ? 'on' : false), ((STOCK_CHECKOUT_UPDATE_PRODUCTS_STATUS == 'true') ? true : false), true) !== false) {
+            $this->LoggingManager->log('INFO', 'Remove Order ID: '.$orders_id);
+          } else {
+            // records in doubt or something left booked keep the order for the shop
+            $this->LoggingManager->log('INFO', 'Keep Order ID: '.$orders_id);
+          }
         } else {
           require_once(DIR_FS_INC.'xtc_restock_order.inc.php');
           require_once(DIR_FS_INC.'xtc_revert_order_bookings.inc.php');
