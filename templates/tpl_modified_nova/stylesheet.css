@@ -8199,6 +8199,15 @@ body:has(> #layout_offline) > #layout_offline {
   #layout_offline h1 { font-size:22px; }
   #layout_offline .offline_msg { line-height:1.45; }
 }
+/* small phones such as 320x568: tighter still, so the page and the parse time fit */
+@media only screen and (max-width: 600px) and (max-height: 600px) {
+  #layout_offline .offline_header_inner { padding-top:6px; padding-bottom:6px; }
+  #layout_offline .offline_main { padding-top:6px; padding-bottom:6px; }
+  #layout_offline .offline_box { padding-top:14px; padding-bottom:14px; }
+  #layout_offline h1 { margin-bottom:8px; }
+  #layout_offline .offline_contact { margin-top:10px; padding-top:10px; }
+  #layout_offline .offline_footer_inner { padding-top:6px; padding-bottom:6px; }
+}
 /* 45. END offline */
 
 
