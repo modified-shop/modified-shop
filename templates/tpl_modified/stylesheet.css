@@ -3496,10 +3496,11 @@ ul.upcoming_list li {
   background:#f4f4f4;
   color:#555;
 }
-/* keep a parse time below the page in the first screen */
+/* keep a parse time below the page in the first screen, and the login in a window narrower than the shop */
 body:has(> #layout_offline) {
   display:flex;
   flex-direction:column;
+  min-width:0;
   min-height:100vh;
   min-height:100dvh;
 }
@@ -3518,6 +3519,7 @@ body:has(> #layout_offline) > .parseTime {
 #layout_offline .offline_header_inner,
 #layout_offline .offline_footer_inner {
   width:1000px;
+  max-width:calc(100% - 32px);
   margin:0 auto;
   padding:10px 0;
 }
@@ -3577,12 +3579,12 @@ body:has(> #layout_offline) > .parseTime {
 #layout_offline .offline_msg p {
   margin:0;
 }
-/* older messages: no own font, the login link is in the footer */
+/* older messages: no own font, the login link of the installer message is in the footer */
 #layout_offline .offline_msg font,
 #layout_offline .offline_msg span[style*="font-family"] {
   font-family:inherit !important;
 }
-#layout_offline .offline_msg a[href$="login_admin.php"] {
+#layout_offline .offline_msg a[href="login_admin.php"] {
   display:none;
 }
 #layout_offline .offline_contact {
@@ -3620,6 +3622,11 @@ body:has(> #layout_offline) > .parseTime {
 #layout_offline .offline_login svg {
   width:15px;
   height:15px;
+}
+/* the links of the shop have no outline, the maintenance page shows one for the keyboard */
+#layout_offline a:focus-visible {
+  outline:2px solid currentColor;
+  outline-offset:2px;
 }
 /* short screens: less space, a smaller icon, below 600px none */
 @media only screen and (max-height: 700px) {

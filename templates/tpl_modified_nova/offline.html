@@ -1,6 +1,6 @@
 {config_load file="$language/lang_$language.conf" section="index"}
 {config_load file="lang_`$language`.custom"}
-<div id="layout_offline">
+<div id="layout_offline" class="layout_wrap theme_{$smarty.const.THEME_COLOR}">
   <div class="offline_header">
     <div class="offline_header_inner"><img src="{$tpl_path}img/logo_head.png" alt="{$store_name}" /></div>
   </div>
@@ -10,7 +10,7 @@
       <div class="offline_label">{#offline_label#}</div>
       <h1>{#offline_heading#}</h1>
       {* older messages: a run of line breaks becomes one *}
-      <div class="offline_msg">{$shop_offline_msg|regex_replace:'/<br[^>]*>(\s*<br[^>]*>)+/i':'<br />'}</div>
+      <div class="offline_msg">{$shop_offline_msg|regex_replace:'/<br(\s[^>]*)?\/?>(\s*<br(\s[^>]*)?\/?>)+/i':'<br />'}</div>
       {if $offline_contact_email}
       <div class="offline_contact">
         <strong>{#offline_contact_heading#}</strong><br />
@@ -22,7 +22,7 @@
   <div class="offline_footer">
     <div class="offline_footer_inner">
       {if $imprint_link || $privacy_link}<div class="offline_links">{$imprint_link}{$privacy_link}</div>{/if}
-      <a class="offline_login" href="{$offline_login_link}"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>{#link_login#}</a>
+      <a class="offline_login" href="{$offline_login_link}"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>{#offline_login#}</a>
     </div>
   </div>
 </div>

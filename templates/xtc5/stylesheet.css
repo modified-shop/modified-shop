@@ -2372,12 +2372,12 @@ ol#address_block_new li label .address {
 #layout_offline .offline_msg p {
   margin:0;
 }
-/* older messages: no own font, the login link is in the footer */
+/* older messages: no own font, the login link of the installer message is in the footer */
 #layout_offline .offline_msg font,
 #layout_offline .offline_msg span[style*="font-family"] {
   font-family:inherit !important;
 }
-#layout_offline .offline_msg a[href$="login_admin.php"] {
+#layout_offline .offline_msg a[href="login_admin.php"] {
   display:none;
 }
 #layout_offline .offline_contact {
@@ -2401,6 +2401,11 @@ ol#address_block_new li label .address {
   margin:0 12px;
   color:#555;
   text-decoration:underline;
+}
+/* the links of the shop have no outline, the maintenance page shows one for the keyboard */
+.offline_wrap a:focus-visible {
+  outline:2px solid currentColor;
+  outline-offset:2px;
 }
 /* fill the visible height, the parse time stays in the first screen */
 body:has(> .offline_wrap) {

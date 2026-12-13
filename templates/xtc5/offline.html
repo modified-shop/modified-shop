@@ -9,7 +9,7 @@
       <div class="offline_label">{#offline_label#}</div>
       <h1>{#offline_heading#}</h1>
       {* older messages: a run of line breaks becomes one *}
-      <div class="offline_msg">{$shop_offline_msg|regex_replace:'/<br[^>]*>(\s*<br[^>]*>)+/i':'<br />'}</div>
+      <div class="offline_msg">{$shop_offline_msg|regex_replace:'/<br(\s[^>]*)?\/?>(\s*<br(\s[^>]*)?\/?>)+/i':'<br />'}</div>
       {if $offline_contact_email}
       <div class="offline_contact">
         <strong>{#offline_contact_heading#}</strong><br />
@@ -21,6 +21,6 @@
   <div class="offline_footer">
     {if $imprint_link}{$imprint_link}{/if}
     {if $privacy_link}{$privacy_link}{/if}
-    <a class="offline_login" href="{$offline_login_link}">{#link_login#}</a>
+    <a class="offline_login" href="{$offline_login_link}">{#offline_login#}</a>
   </div>
 </div>
