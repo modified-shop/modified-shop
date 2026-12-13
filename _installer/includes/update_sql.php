@@ -262,7 +262,8 @@
         installer_discard_sql_plan(true);
         return array('error' => ERROR_SQL_UPDATE_DATABASE_UNKNOWN);
       }
-      if ($executed === false && $entry['source'] === 'update_3.3.0_to_3.3.1.sql') {
+      if ($executed === false
+          && in_array($entry['source'], array('update_3.3.0_to_3.3.1.sql', 'update_3.3.1_to_3.3.2.sql'), true)) {
         return array('error' => sprintf(ERROR_SQL_UPDATE_FAILED, $log_filename), 'retry' => true);
       }
 
