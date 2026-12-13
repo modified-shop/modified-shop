@@ -95,6 +95,7 @@ class MagnaCompatibleConfigure extends MagnaCompatibleBase {
 		if (!empty($replace)) {
 			$fC = str_replace(array_keys($replace), array_values($replace), $fC);
 		}
+		$fC = magnaAuthenticateCronFormLinks($fC);
 		$fC = json_decode($fC, true);
 		if (!empty($unset)) {
 			foreach ($unset as $key) {
