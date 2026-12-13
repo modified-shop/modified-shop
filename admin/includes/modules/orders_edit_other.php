@@ -112,10 +112,11 @@ defined( '_VALID_XTC' ) or die( 'Direct Access to this location is not allowed.'
         require_once(DIR_FS_LANGUAGES . $order->info['language'] . '/modules/payment/' . $payments[$i]);
       }
       $payment_modul = substr($payments[$i], 0, strrpos($payments[$i], '.'));
-      $payment_text = constant('MODULE_PAYMENT_'.strtoupper($payment_modul).'_TEXT_TITLE');
+      $payment_text = defined('MODULE_PAYMENT_'.strtoupper($payment_modul).'_TEXT_TITLE') ? constant('MODULE_PAYMENT_'.strtoupper($payment_modul).'_TEXT_TITLE') : $payment_modul;
 
       $sort = 99999;
-      if (is_file(DIR_FS_CATALOG . DIR_WS_MODULES . 'payment/' . $payments[$i])) {
+      // the constructor reads the title as well
+      if (defined('MODULE_PAYMENT_'.strtoupper($payment_modul).'_TEXT_TITLE') && is_file(DIR_FS_CATALOG . DIR_WS_MODULES . 'payment/' . $payments[$i])) {
         include_once(DIR_FS_CATALOG . DIR_WS_MODULES . 'payment/' . $payments[$i]);
         if (class_exists($payment_modul)) {
           $module = new $payment_modul();
@@ -138,6 +139,9 @@ defined( '_VALID_XTC' ) or die( 'Direct Access to this location is not allowed.'
   $order_payment_text = $order->info['payment_class'];
   if (is_file(DIR_FS_LANGUAGES . $order->info['language'] . '/modules/payment/' . $order->info['payment_class'] .'.php')) {
     require_once(DIR_FS_LANGUAGES . $order->info['language'] . '/modules/payment/' . $order->info['payment_class'] .'.php');
+  }
+  // the payment list offers modules without a title as well
+  if (defined('MODULE_PAYMENT_'.strtoupper($order->info['payment_class']).'_TEXT_TITLE')) {
     $order_payment_text = constant('MODULE_PAYMENT_'.strtoupper($order->info['payment_class']).'_TEXT_TITLE').' ('.$order->info['payment_class'].')';
   }
   ?>
@@ -172,6 +176,10 @@ defined( '_VALID_XTC' ) or die( 'Direct Access to this location is not allowed.'
         require_once(DIR_FS_LANGUAGES . $order->info['language'] . '/modules/shipping/' . $shippings[$i]);
       }
       $shipping_modul = substr($shippings[$i], 0, strrpos($shippings[$i], '.'));
+      // saving the shipping stores this title in the order
+      if (!defined('MODULE_SHIPPING_'.strtoupper($shipping_modul).'_TEXT_TITLE')) {
+        continue;
+      }
       $shipping_text = constant('MODULE_SHIPPING_'.strtoupper($shipping_modul).'_TEXT_TITLE');
 
       $sort = 99999;
@@ -199,7 +207,13 @@ defined( '_VALID_XTC' ) or die( 'Direct Access to this location is not allowed.'
   $order_shipping_text = $order_shipping = $order_shipping[0];
   if (is_file(DIR_FS_LANGUAGES . $order->info['language'] . '/modules/shipping/' . $order_shipping .'.php')) {
     require_once(DIR_FS_LANGUAGES . $order->info['language'] . '/modules/shipping/' . $order_shipping .'.php');
+  }
+  if (defined('MODULE_SHIPPING_'.strtoupper($order_shipping).'_TEXT_TITLE')) {
     $order_shipping_text = constant('MODULE_SHIPPING_'.strtoupper($order_shipping).'_TEXT_TITLE').' ('.$order_shipping.')';
+  }
+  // without the shipping of the order in the list the browser would preselect another one, saving only the price would replace it
+  if (count($shipping_array) > 0 && !in_array($order_shipping, array_column($shipping_array, 'id'), true)) {
+    array_unshift($shipping_array, array('id' => '', 'text' => TEXT_SELECT));
   }
   ?>
   <table class="tableBoxCenter collapse">
@@ -219,7 +233,7 @@ defined( '_VALID_XTC' ) or die( 'Direct Access to this location is not allowed.'
         echo xtc_draw_input_field('value', ((isset($order_total['value'])) ? $order_total['value'] : ''), 'class="txta-r"', false, 'text', false);
       ?>
       </td>
-      <td class="dataTableContent"><?php echo '<input type="submit" class="button" onclick="this.blur();" value="' . BUTTON_SAVE . '"/>'; ?></td>
+      <td class="dataTableContent"><?php echo '<input type="submit" class="button" onclick="this.blur();" value="' . BUTTON_SAVE . '"' . ((count($shipping_array) > 0) ? '' : ' disabled="disabled"') . '/>'; ?></td>
     </tr>
   </form>
 </table>
