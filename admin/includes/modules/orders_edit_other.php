@@ -139,6 +139,9 @@ defined( '_VALID_XTC' ) or die( 'Direct Access to this location is not allowed.'
   $order_payment_text = $order->info['payment_class'];
   if (is_file(DIR_FS_LANGUAGES . $order->info['language'] . '/modules/payment/' . $order->info['payment_class'] .'.php')) {
     require_once(DIR_FS_LANGUAGES . $order->info['language'] . '/modules/payment/' . $order->info['payment_class'] .'.php');
+  }
+  // the payment list offers modules without a title as well
+  if (defined('MODULE_PAYMENT_'.strtoupper($order->info['payment_class']).'_TEXT_TITLE')) {
     $order_payment_text = constant('MODULE_PAYMENT_'.strtoupper($order->info['payment_class']).'_TEXT_TITLE').' ('.$order->info['payment_class'].')';
   }
   ?>
@@ -204,6 +207,8 @@ defined( '_VALID_XTC' ) or die( 'Direct Access to this location is not allowed.'
   $order_shipping_text = $order_shipping = $order_shipping[0];
   if (is_file(DIR_FS_LANGUAGES . $order->info['language'] . '/modules/shipping/' . $order_shipping .'.php')) {
     require_once(DIR_FS_LANGUAGES . $order->info['language'] . '/modules/shipping/' . $order_shipping .'.php');
+  }
+  if (defined('MODULE_SHIPPING_'.strtoupper($order_shipping).'_TEXT_TITLE')) {
     $order_shipping_text = constant('MODULE_SHIPPING_'.strtoupper($order_shipping).'_TEXT_TITLE').' ('.$order_shipping.')';
   }
   // without the shipping of the order in the list the browser would preselect another one, saving only the price would replace it
