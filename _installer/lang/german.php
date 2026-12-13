@@ -52,7 +52,7 @@
   define('TEXT_INFO_DONATIONS_IMG_ALT', 'Unterst&uuml;tzen Sie dieses Projekt mit Ihrer Spende');
   define('BUTTON_DONATE', '<a href="https://www.modified-shop.org/spenden" target="_blank"><img src="https://www.modified-shop.org/images/content/btn_donateCC_LS.png" alt="' . TEXT_INFO_DONATIONS_IMG_ALT . '" border="0" /></a>');
   define('TEXT_START_TITLE', 'Willkommen zur modified eCommerce Shopsoftware Installation');
-  define('TEXT_START', 'Die modified eCommerce Shopsoftware ist eine Open-Source e-commerce L&ouml;sung, die st&auml;ndig vom modified eCommerce Shopsoftware Team und einer grossen Gemeinschaft weiterentwickelt wird.<br /> Ihre out-of-the-box Installation erlaubt es dem Shop-Besitzer seinen Online-Shop mit einem Minimum an Aufwand und Kosten zu installieren, zu betreiben und zu verwalten.<br /><br />Die modified eCommerce Shopsoftware ist auf jedem System lauff&auml;hig, welches eine PHP Umgebung (ab PHP '.PHP_VERSION_MIN.') und MySQL (ab MySQL 5.0.0) zur Verf&uuml;gung stellt, wie zum Beispiel Linux, Solaris, BSD, und Microsoft Windows.');
+  define('TEXT_START', 'Die modified eCommerce Shopsoftware ist eine Open-Source e-commerce L&ouml;sung, die st&auml;ndig vom modified eCommerce Shopsoftware Team und einer grossen Gemeinschaft weiterentwickelt wird.<br /> Ihre out-of-the-box Installation erlaubt es dem Shop-Besitzer seinen Online-Shop mit einem Minimum an Aufwand und Kosten zu installieren, zu betreiben und zu verwalten.<br /><br />Die modified eCommerce Shopsoftware ist auf jedem System lauff&auml;hig, welches eine PHP Umgebung (ab PHP '.PHP_VERSION_MIN.') und MySQL (ab MySQL '.DB_MYSQL_VERSION_MIN.') oder MariaDB (ab MariaDB '.DB_MARIADB_VERSION_MIN.') zur Verf&uuml;gung stellt, wie zum Beispiel Linux, Solaris, BSD, und Microsoft Windows.');
   define('TEXT_DONATE', 'Die modified eCommerce Shopsoftware ist ein OpenSource-Projekt &ndash; wir stecken jede Menge Arbeit und Freizeit in dieses Projekt und w&uuml;rden uns daher &uuml;ber eine <b>Spende</b> als kleine Anerkennung freuen.<br /><br />' . BUTTON_DONATE);
   define('TEXT_COPYRIGHT', '<span class="magenta">mod</span><span class="darkgrey">ified</span> eCommerce Shopsoftware &copy; 2009 - '.date('Y'));
   define('TEXT_AUTOUPDATER_HEADING', 'Aktualisierung');
@@ -229,6 +229,8 @@
   define('ERROR_DATABASE_NOT_EMPTY', '<b>ACHTUNG:</b> Die angegebene Datenbank enth&auml;lt bereits Tabellen!');
   define('ERROR_DATABASE_COLLATION_NOT_AVAILABLE', 'Der angegebene Datenbank Zeichensatz ist nicht verf&uuml;gbar!');
   define('ERROR_DATABASE_ENGINE_NOT_VALID', 'Die angegebene Datenbank Engine ist nicht mit dem Zeichensatz kompatibel!');
+  define('ERROR_DATABASE_VERSION_NOT_VALID', 'Die Datenbank (%s %s) ist zu alt. Eine Neuinstallation ben&ouml;tigt mindestens %s %s.');
+  define('WARNING_DATABASE_VERSION_OLD', '<b>Hinweis:</b> Die Datenbank (%s %s) ist zu alt und wird nicht mehr unterst&uuml;tzt. Das Update ist weiterhin m&ouml;glich. Bitte aktualisieren Sie die Datenbank auf mindestens %s %s.');
   define('ERROR_MODULES_PAYMENT', 'Leider konnten wir diese Zahlart nicht finden...');
   define('ERROR_SQL_UPDATE_NO_FILE', 'Leider konnten wir keine SQL-Update-Datei finden...');
   define('ERROR_SQL_UPDATE_FAILED', 'Eine SQL-Anweisung ist fehlgeschlagen. Pr&uuml;fen Sie das Installer-Protokoll unter log/%s. '.TEXT_UPDATE_REOPEN_SHOP);

@@ -707,6 +707,9 @@
   if ($error === true) {
     $smarty->clear_assign('LINK_SQL_MANUELL');
   }
+  if (isset($db_server_version) && $db_server_version['valid'] === false) {
+    $messageStack->add('update', sprintf(WARNING_DATABASE_VERSION_OLD, $db_server_version['name'], $db_server_version['version'], $db_server_version['name'], $db_server_version['min']));
+  }
   
   if ($messageStack->size('update') > 0) {
     $smarty->assign('error_message', $messageStack->output('update'));

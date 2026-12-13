@@ -242,6 +242,16 @@
       && $db_link->connect_errno == 0
       )
   {  
+    // no $error here, an update of an existing shop must not be blocked
+    $db_server_version = get_database_server_version();
+    $requirement_array[] = array(
+      'name' => strtoupper($db_server_version['name']),
+      'version' => $db_server_version['version'],
+      'version_min' => $db_server_version['min'],
+      'version_max' => '',
+      'status' => $db_server_version['valid']
+    );
+    
     xtc_db_query("DROP TABLE IF EXISTS `engine`");
     xtc_db_query("CREATE TABLE IF NOT EXISTS `engine` (`type` VARCHAR( 16 ) NOT NULL)");
     
