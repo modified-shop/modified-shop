@@ -1858,6 +1858,9 @@
     function redirectOrder($links, $action) {
       foreach ($links as $link) {
         if ($link->rel == $action) {
+          if ($action === 'payer-action' && !empty($this->paypal_order_locks) && isset($link->href) && is_string($link->href) && $link->href !== '') {
+            $this->release_paypal_order_locks();
+          }
           xtc_redirect($link->href);
           break;
         }
