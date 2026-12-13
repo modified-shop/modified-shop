@@ -34,7 +34,19 @@
       $bookings_where .= " AND orders_products_id = '".(int)$orders_products_id."'
                           AND class = 'specials'";
     } else {
+      $coupon_fresh = array();
       if ($tracked === true) {
+        // a record not yet in its revert had no redemption when none is found; one already in it may have lost it in
+        // the attempt that ended
+        $coupon_query = xtc_db_query("SELECT orders_bookings_id
+                                        FROM ".TABLE_ORDERS_BOOKINGS."
+                                       WHERE orders_id = '".(int)$order_id."'
+                                             ".$bookings_where."
+                                         AND class = 'coupon'
+                                         AND state IN ('".ORDER_BOOKING_STATE_WORKING."', '".ORDER_BOOKING_STATE_DONE."')");
+        while ($coupon_query !== false && $coupon_booking = xtc_db_fetch_array($coupon_query)) {
+          $coupon_fresh[] = (int)$coupon_booking['orders_bookings_id'];
+        }
         // removing the redemption can be repeated, so a record an abort left in progress is taken along
         xtc_db_query("UPDATE ".TABLE_ORDERS_BOOKINGS."
                          SET state = '".ORDER_BOOKING_STATE_REVERTING."',
@@ -51,8 +63,10 @@
                                 ".(($tracked === true) ? "AND redeem_date >= (SELECT COALESCE(date_purchased, '1000-01-01 00:00:00') FROM ".TABLE_ORDERS." WHERE orders_id = '".(int)$order_id."')" : ''), 'db_link', $coupon_info);
       if ($tracked === true) {
         // no redemption left to remove means none was written, a failed statement leaves it in doubt
+        xtc_order_booking_settle($coupon_fresh, xtc_order_booking_outcome($coupon_info));
+        // for one already in its revert a missing redemption may be the removal of the attempt that ended
         xtc_db_query("UPDATE ".TABLE_ORDERS_BOOKINGS."
-                         SET state = '".xtc_order_booking_outcome($coupon_info)."',
+                         SET state = '".((xtc_order_booking_outcome($coupon_info) == ORDER_BOOKING_STATE_REVERTED) ? ORDER_BOOKING_STATE_REVERTED : ORDER_BOOKING_STATE_REVERT_UNCLEAR)."',
                              last_modified = now()
                        WHERE orders_id = '".(int)$order_id."'
                              ".$bookings_where."

@@ -599,10 +599,16 @@
             </tr>
             <?php
               $count = xtc_db_num_rows($order_bookings_query);
+              // a voucher amount as debited, with at least the places of the default currency
+              $order_booking_places = ((isset($currencies->currencies[DEFAULT_CURRENCY])) ? (int)$currencies->currencies[DEFAULT_CURRENCY]['decimal_places'] : 2);
               while ($order_booking = xtc_db_fetch_array($order_bookings_query)) {
                 $count--;
                 $class = ($count == 0) ? ' last_row' : '';
-                $order_booking_value = (($order_booking['class'] == 'ot_gv') ? number_format((float)$order_booking['value'], 2, '.', '').' '.DEFAULT_CURRENCY : (int)$order_booking['value']);
+                $order_booking_value = (int)$order_booking['value'];
+                if ($order_booking['class'] == 'ot_gv') {
+                  for ($order_booking_shown = $order_booking_places; $order_booking_shown < 4 && round((float)$order_booking['value'], $order_booking_shown) != (float)$order_booking['value']; $order_booking_shown++);
+                  $order_booking_value = number_format((float)$order_booking['value'], $order_booking_shown, '.', '').' '.DEFAULT_CURRENCY;
+                }
                 echo '                <tr>'.PHP_EOL;
                 echo '                  <td class="smallText'.$class.'" align="center">'.(xtc_not_null($order_booking['date_added']) ? xtc_datetime_short($order_booking['date_added']) : '&nbsp;').'</td>'.PHP_EOL;
                 echo '                  <td class="smallText'.$class.'">'.$order_booking_name('TEXT_ORDER_BOOKING_CLASS_', $order_booking['class']).'</td>'.PHP_EOL;

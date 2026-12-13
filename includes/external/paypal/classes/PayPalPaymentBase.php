@@ -1638,10 +1638,12 @@ class PayPalPaymentBase extends PayPalCommon {
                                              WHERE orders_id = '".(int)$orders_id."'");
             while ($products = xtc_db_fetch_array($products_query)) {
               $ordered_ids = (($ordered_tracked === true) ? xtc_order_booking_claim_position((int)$orders_id, 'products_ordered', $products['orders_products_id']) : array());
-              xtc_db_query("UPDATE ".TABLE_PRODUCTS."
-                               SET products_ordered = products_ordered - ".(int)$products['products_quantity']."
-                             WHERE products_id = '".(int)$products['products_id']."'", 'db_link', $ordered_info);
-              xtc_order_booking_settle($ordered_ids, xtc_order_booking_outcome($ordered_info));
+              if ($ordered_ids !== false) {
+                xtc_db_query("UPDATE ".TABLE_PRODUCTS."
+                                 SET products_ordered = products_ordered - ".(int)$products['products_quantity']."
+                               WHERE products_id = '".(int)$products['products_id']."'", 'db_link', $ordered_info);
+                xtc_order_booking_settle($ordered_ids, xtc_order_booking_outcome($ordered_info));
+              }
             }
           }
           xtc_revert_order_bookings((int)$orders_id);

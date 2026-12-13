@@ -220,7 +220,9 @@
     return (is_array($claim_info) && $claim_info['affected_rows'] == 1);
   }
 
-  // claims the records a statement for one position gives back, of one target when given; returns their ids
+  // claims the records a statement for one position gives back, of one target when given; returns their ids. False
+  // when it cannot tell: the selection failed or a record could not be claimed, those it claimed are booked again and
+  // the caller skips the statement, so counter and record still agree
   function xtc_order_booking_claim_position($orders_id, $classes, $orders_products_id, $reference_id = null) {
     $booking_ids = array();
     $bookings_query = xtc_db_query("SELECT orders_bookings_id
@@ -232,12 +234,19 @@
                                        AND state = '".ORDER_BOOKING_STATE_DONE."'
                                            ".(($reference_id !== null) ? "AND reference_id = '".(int)$reference_id."'" : ''));
     if ($bookings_query === false) {
-      return $booking_ids;
+      return false;
     }
+    $claimed = true;
     while ($bookings = xtc_db_fetch_array($bookings_query)) {
       if (xtc_order_booking_claim($bookings['orders_bookings_id']) === true) {
         $booking_ids[] = (int)$bookings['orders_bookings_id'];
+      } else {
+        $claimed = false;
       }
+    }
+    if ($claimed === false) {
+      xtc_order_booking_settle($booking_ids, ORDER_BOOKING_STATE_DONE);
+      return false;
     }
 
     return $booking_ids;
