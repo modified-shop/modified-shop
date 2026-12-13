@@ -8048,6 +8048,10 @@ body:has(> #layout_offline) > #layout_offline {
   flex:1 0 auto;
   min-height:0;
 }
+/* the parse time below the footer, without covering its links */
+body:has(> #layout_offline) > .parseTime {
+  margin-top:0;
+}
 #layout_offline .offline_header {
   background:var(--header_bg, #fff);
   border-bottom:1px solid #e1e1e1;
