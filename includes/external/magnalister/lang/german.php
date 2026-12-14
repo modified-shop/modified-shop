@@ -337,6 +337,8 @@ define('ML_TEXT_GENERIC_SAFE_MODE', 'Auf Ihrem System ist die Safe-Mode Beschr&a
 	und bitten Sie ihn, den Safe-Mode dauerhaft abzuschalten, um das Update per Knopfdruck auszuf&uuml;hren.<br /><br />
 	Wenn Sie w&uuml;nschen, k&ouml;nnen wir Ihnen das manuelle Update f&uuml;r eine Unkostenpauschale aufspielen (siehe
 	<a href="'.MAGNA_PUBLIC_SERVER.'frontend/installation_pricing.php" title="magnalister Seite">Preisliste</a>).');
+define('ML_TEXT_UPDATEDEBUG_CONFIRM', 'Sie haben den Wechsel auf die Debug-Version des magnalisters aufgerufen. Sie dient der Fehlersuche durch den magnalister-Support. Nach dem Wechsel installiert das n&auml;chste Update die Debug-Version. Bitte nur best&auml;tigen, wenn der magnalister-Support Sie darum gebeten hat.');
+define('ML_BUTTON_LABEL_UPDATEDEBUG_CONFIRM', 'Auf Debug-Version wechseln');
 define('ML_TEXT_NEW_VERSION', 'Eine neue Version (%s) des magnalisters ist verf&uuml;gbar.
 	Um den magnalister zu aktualisieren, klicken Sie bitte #hier#.<br/>
 	<b>Wichtig:</b> Erstellen Sie zuvor ein Backup Ihres Shops (Dateien und Datenbank).
@@ -1368,6 +1370,7 @@ define('ML_EBAY_PRICE_FOR_EBAY_SHORT', 'Preis f&uuml;r eBay');
 define('ML_EBAY_CALCULATED', 'berechnet');
 define('ML_EBAY_PRICE_CALCULATED', 'Berechneter Preis <small>(gem. Konfig)</small>');
 define('ML_EBAY_STRIKE_PRICES', 'Streichpreise');
+define('ML_EBAY_ERROR_CHINESE_PRICE_CONSTANT_MIN', 'Der feste Startpreis muss mindestens 1 betragen. eBay akzeptiert keine niedrigeren Startpreise. Es wurde 1.00 gespeichert.');
 define('ML_EBAY_STRIKEPRICE_CALCULATED', 'Berechneter Streichpreis <small>(gem. Konfig)</small>');
 define('ML_EBAY_USE_STRIKE_PRICES', 'Streichpreise anwenden');
 define('ML_EBAY_PRICE_FOR_EBAY', 'Preis f&uuml;r eBay');
@@ -1407,6 +1410,7 @@ define('ML_EBAY_START_TIME', 'Im Normalfall ist ein eBay-Artikel sofort nach dem
 define('ML_EBAY_ONLY_B2B_CATS', '<b>Hinweis</b>: Sie haben in der Konfiguration ausgew&auml;hlt, dass Sie nur an Gesch&auml;ftskunden verkaufen wollen. Daher werden nur Kategorien angezeigt, die das erlauben.');
 define('ML_EBAY_NOTE_VARIATIONS_ENABLED', '<div class="successBox"><b>Hinweis</b>: F&uuml;r diese Kategorie werden Varianten hochgeladen, soweit erw&uuml;nscht (Konfig-Einstellung) und vorhanden.</div>');
 define('ML_EBAY_NOTE_VARIATIONS_DISABLED', '<div class="errorBox"><b class="error">Hinweis</b>: F&uuml;r diese Kategorie sieht eBay keine Varianten vor, es wird nur der Stammartikel hochgeladen.</div>');
+define('ML_EBAY_NOTE_VARIATIONS_OFF_IN_CONFIG', '<div class="noticeBox"><b>Hinweis</b>: In der eBay-Konfiguration ist &quot;Varianten &uuml;bermitteln&quot; ausgeschaltet. Die Varianten dieses Artikels werden deshalb nicht an eBay &uuml;bermittelt, es wird nur der Stammartikel hochgeladen. Gematchte Variantenmerkmale (z.B. Gr&ouml;&szlig;e) fehlen dann im Angebot.</div>');
 define('ML_EBAY_NOTE_PRODUCT_REQUIRED_SHORT', '<b>Hinweis</b>: F&uuml;r diese Kategorie ist eine Angabe der eBay Produkt ID Pflicht, Details siehe Info-Icon.');
 define('ML_EBAY_NOTE_PRODUCT_REQUIRED', 'eBay verlangt f&uuml;r diese Kategorie eine Zuordnung zu auf eBay existierenden Produkten (Matching) anhand einer ePID.<ul><li>magnalister f&uuml;gt dieses Matching automatisch anhand der am Produkt und auch seiner Varianten hinterlegten EAN hinzu.</li><li>Sollte im eBay-Katalog noch kein passendes Produkt und ePID erkannt werden, wird das Produkt automatisch nach dem Hochladen als neues Produkt bei eBay beantragt. &Uuml;berpr&uuml;fen Sie den Status danach im Inventar-Reiter und auch dem Fehlerlog.</li></ul>');
 define('ML_EBAY_NOTE_PRODUCT_MATCHED', '<div class="successBox"><b class="error">Hinweis</b>: F&uuml;r diese Kategorie ist eine Angabe der eBay Produkt ID Pflicht. Die Produkt ID wurde bereits zugeordnet.</div>');
@@ -1432,6 +1436,10 @@ define('ML_EBAY_SHIPPING_DISCOUNT', 'Regeln f&uuml;r Versand zum Sonderpreis anw
 define('ML_EBAY_LABEL_EBAYERROR', 'eBay Fehler %s');
 define('ML_EBAY_LABEL_PREPARED_SUCCESS', 'Artikel wurden erfolgreich vorbereitet und k&ouml;nnen hochgeladen werden.');
 define('ML_EBAY_LABEL_PREPARED_SUCCESS_MULTI', 'Artikel wurden erfolgreich vorbereitet und k&ouml;nnen hochgeladen werden.');
+define('ML_EBAY_LABEL_PREPARE_SAVE_PROGRESS', '%1$s von %2$s Artikeln gespeichert. Bitte warten, es geht automatisch weiter &hellip;');
+define('ML_EBAY_LABEL_USE_SHOP_TITLE', 'Produkttitel aus dem Web-Shop verwenden');
+define('ML_EBAY_LABEL_USE_SHOP_DESCRIPTION', 'Produktbeschreibung aus dem Web-Shop verwenden');
+define('ML_EBAY_INFO_USE_SHOP_TITLE_DESCRIPTION', 'Titel und Beschreibung werden erst beim Hochladen aus dem Shop und den eBay-Vorlagen (Konfiguration) erzeugt. Sie werden dann nicht in der Vorbereitung gespeichert.');
 
 define('ML_EBAY_LABEL_ADDITEM_COSTS', 'Das Speichern der Vorbereitung war erfolgreich. Die Einstellgeb&uuml;hr f&uuml;r den getesteten Artikel betr&auml;gt: %01.2f Euro.');
 
@@ -1935,6 +1943,8 @@ define('ML_INTERNAL_EMPTY_RESPONSE', 'Antwort von magnalister-Servern ohne Inhal
 define('ML_INTERNAL_INVALID_RESPONSE', 'Antwort von magnalister-Servern ung&uuml;ltig. Bitte wenden Sie sich an unseren Support.');
 define('ML_INTERNAL_API_CALL_UNSUCCESSFULL', 'Keine Antwort von magnalister-Schnittstelle. Bitte wenden Sie sich an unseren Support.');
 define('ML_INTERNAL_API_TIMEOUT', 'Die erlaubte Ausf&uuml;hrungszeit der Funktion wurde &uuml;berschritten. Bitte versuchen Sie es in wenigen Minuten erneut.');
+define('ML_INTERNAL_API_TLS_ERROR', 'Die sichere Verbindung (HTTPS) zum magnalister-Server %s ist fehlgeschlagen: %s. magnalister sendet Daten nur &uuml;ber eine gepr&uuml;fte, verschl&uuml;sselte Verbindung. Bitte lassen Sie von Ihrem Hoster pr&uuml;fen, ob der Server TLS 1.2 unterst&uuml;tzt, cURL oder die PHP-Erweiterung openssl verf&uuml;gbar ist und die Serverzeit stimmt.');
+define('ML_INTERNAL_API_CONNECTION_ERROR', 'Die Verbindung zum magnalister-Server %s ist fehlgeschlagen: %s. Bitte versuchen Sie es in wenigen Minuten erneut.');
 
 define('ML_RATE_FREETRIAL', 'Testzeitraum');
 define('ML_RATE_ROOKIE', 'Rookie');
@@ -2656,6 +2666,12 @@ define('ML_TEMU_ERROR_TOKEN_EXPIRING', 'Ihr Temu API-Token l&auml;uft in %s Tage
 define('ML_TEMU_ERROR_NOT_AUTHED', 'Nicht mit Temu verbunden. Bitte verbinden Sie Ihr Konto in der Konfiguration.');
 define('ML_TEMU_ERROR_NO_CATEGORY', 'Bitte w&auml;hlen Sie eine Temu-Kategorie.');
 define('ML_TEMU_ERROR_NO_TITLE', 'Bitte geben Sie einen Produkttitel ein.');
+define('ML_TEMU_NOTICE_COMPLIANCE_FIELDS_ADDED', 'Temu verlangt in dieser Kategorie weitere Compliance-Angaben. Die Vorbereitung wurde gespeichert; die neuen Felder werden unten angezeigt. Bitte f&uuml;llen Sie sie aus und speichern Sie erneut.');
+define('ML_TEMU_BUTTON_UPLOAD_COMPLIANCE_ONLY', 'Nur Compliance hochladen');
+define('ML_TEMU_CHECKIN_NOTE_ADD', 'L&auml;dt die ausgew&auml;hlten, vorbereiteten Produkte mit allen Daten zu Temu hoch: Inhalte, Bilder, Attribute, Preis, Bestand und Compliance-Daten. Produkte, die noch nicht auf Temu sind, werden angelegt, Produkte, die bereits auf Temu sind, werden aktualisiert.');
+define('ML_TEMU_UPLOAD_COMPLIANCE_ONLY_INFO', 'Sendet nur die Compliance-Daten (GPSR, Governance-Attribute, Zertifikate, Echtfotos, Bedienungsanleitung) der ausgew&auml;hlten Produkte, die bereits auf Temu sind. Inhalte, Preis, Bestand und Verkaufsstatus bleiben unver&auml;ndert. Nutzen Sie diese Funktion, wenn Temu Compliance-Angaben anfordert oder abgelehnt hat.');
+define('ML_TEMU_COMPLIANCE_UPLOAD_HEADLINE', 'Compliance-Daten werden gesendet');
+define('ML_TEMU_CHECKIN_NOTICES_HEADLINE', 'Compliance-Hinweise');
 define('ML_TEMU_VARMATCH_SAVE_FAILED', 'Das Speichern der Attribut-Zuordnung ist fehlgeschlagen &mdash; Ihre &Auml;nderungen wurden NICHT gespeichert. Bitte versuchen Sie es erneut.');
 define('ML_TEMU_CONNECT_BUTTON', 'Mit Temu verbinden');
 define('ML_TEMU_DISCONNECT_BUTTON', 'Von Temu trennen');
@@ -2782,6 +2798,17 @@ define('ML_TEMU_INV_STATUS_PENDING_DELETION',     'L&ouml;schung ausstehend');
 define('ML_TEMU_INV_PRICE_STATUS_PRICE_PENDING',  'Preis&auml;nderung in Pr&uuml;fung');
 define('ML_TEMU_INV_PRICE_STATUS_PRICE_REJECTED', 'Preis&auml;nderung abgelehnt');
 
+// Colour price of clothing variants (same price for every size of a colour)
+define('ML_TEMU_PRICEALIGN_BADGE', 'Farbpreis %s (%s)'); // price, mode text
+define('ML_TEMU_PRICEALIGN_MODE_HIGHEST', 'h&ouml;chster der Farbe');
+define('ML_TEMU_PRICEALIGN_MODE_LOWEST', 'niedrigster der Farbe');
+define('ML_TEMU_PRICEALIGN_BADGE_SIZES', 'Gr&ouml;&szlig;en dieser Farbe auf Temu: %s'); // SKU list
+define('ML_TEMU_PRICEALIGN_NOTICES_HEADLINE', 'Hinweise');
+define('ML_TEMU_PRICEALIGN_NOTICE_NOT_ALIGNED', 'Die Farbpreise von %s wurden nicht angeglichen: %s. Jede Gr&ouml;&szlig;e beh&auml;lt ihren eigenen Preis.'); // product, reason
+define('ML_TEMU_PRICEALIGN_REASON_CATEGORY_UNKNOWN', 'der Typ der Temu-Kategorie %s ist nicht bekannt');
+define('ML_TEMU_PRICEALIGN_REASON_INVENTORY', 'der Temu-Bestand konnte nicht gelesen werden');
+define('ML_TEMU_PRICEALIGN_REASON_VARIANTS', 'die Varianten des Produkts konnten nicht gelesen werden');
+
 define('ML_TEMU_NOTE_ACTIVE_AT_RISK', 'Aktiv, aber gef&auml;hrdet');
 define('ML_TEMU_NOTE_CLOSE', 'Geschlossen');
 define('ML_TEMU_NOTE_BLOCK', 'Gesperrt');
@@ -2815,8 +2842,20 @@ define('ML_TEMU_ORDERSTATUS_CANCELLED_DESC', '<h3>Wichtige Hinweise zu Temu-Stor
 define('ML_TEMU_CONFIG_ORDERSTATUS_INCOMPLETE_HEADING', 'Die Bestellstatus-Synchronisation ist aktiv, aber die Versandkonfiguration ist unvollst&auml;ndig. Versandbest&auml;tigungen werden NICHT an Temu &uuml;bermittelt, bis die folgenden Einstellungen konfiguriert sind:');
 define('ML_TEMU_CONFIG_ORDERSTATUS_CARRIER_REQUIRED', 'Versanddienstleister (&bdquo;Carrier&ldquo; im Bereich Selbstversand) &mdash; in jedem Versandmodus erforderlich.');
 define('ML_TEMU_CONFIG_ORDERSTATUS_WAREHOUSE_REQUIRED', 'Lager (&bdquo;Warehouse ID&ldquo; in den allgemeinen Versandeinstellungen).');
+define('ML_TEMU_CONFIG_ORDERSTATUS_WAREHOUSE_UNAVAILABLE', 'Lager &mdash; die Liste konnte nicht von Temu geladen werden. Bitte pr&uuml;fen Sie die Verbindung zu Ihrem Temu-Konto und laden Sie die Seite neu.');
+define('ML_TEMU_CONFIG_ORDERSTATUS_WAREHOUSE_NONE_IN_ACCOUNT', 'Lager &mdash; in diesem Temu-Konto ist noch kein Lager hinterlegt. Bitte legen Sie zuerst im Temu Seller Center ein Lager an.');
+define('ML_TEMU_WAREHOUSE_GROUP_OTHER_COUNTRY', 'Weitere L&auml;nder');
 define('ML_TEMU_CONFIG_ORDERSTATUS_LOGISTICSTYPE_REQUIRED', 'Buy-Shipping-Versandtyp (&bdquo;Preferred Logistics Type&ldquo;) &mdash; erforderlich, solange Buy Shipping aktiviert ist.');
 
 // Amazon: confirmation shown before the FBA VID report VAT option is switched on
 define('ML_AMAZON_FBA_VIDR_CONFIRM', '<p><b>USt-Daten f&uuml;r FBA-Bestellungen (VID-Report)</b></p><p>Voraussetzung: Das Amazon VCS-Programm muss in Ihrem Seller Central aktiviert sein.</p><p>Bei FBA-Bestellungen liefert Amazon die Bestelldaten in der Regel ohne Angaben zur Umsatzsteuer. Die tats&auml;chlichen Steuers&auml;tze, die USt-IdNr. des K&auml;ufers und der Firmenname stehen erst im VAT Invoice Data Report (VIDR), den Amazon zeitversetzt bereitstellt.</p><p>Mit dieser Option ruft magnalister den VID-Report automatisch ab. Eine FBA-Bestellung wird erst dann zum Import freigegeben, wenn die passenden Report-Daten vorliegen; die Steuerdaten daraus werden in die Bestellung &uuml;bernommen.</p><p><b>Wichtig:</b></p><ul><li>Ist VCS in Ihrem Seller Central nicht aktiviert, erstellt Amazon keinen VID-Report.</li><li>Der Import einer FBA-Bestellung verz&ouml;gert sich, bis Amazon die Report-Daten liefert.</li><li>Liegen nach 48 Stunden keine VID-Daten vor, wird die Bestellung trotzdem importiert &ndash; dann ohne die Steuerdaten aus dem Report.</li><li>Die Option wirkt nur auf FBA-Bestellungen (AFN), nicht auf selbst versandte Bestellungen (MFN).</li></ul><p>M&ouml;chten Sie das automatische Abrufen der VID-Report-Daten aktivieren?</p>');
 define('ML_AMAZON_FBA_VIDR_ACTIVATE_BUTTON', 'Aktivieren');
+
+// Global configuration, "Berechnung der Varianten": option labels for Gambio GX 4.5 and newer
+define('ML_GLOBAL_CONFIG_OPTIONS_GAMBIO45_ATTRIBUTES', 'verwende Zusatzoptionen');
+define('ML_GLOBAL_CONFIG_OPTIONS_GAMBIO45_PROPERTIES', 'verwende Gambio-Varianten');
+define('ML_GLOBAL_CONFIG_OPTIONS_GAMBIO45_DESC', 'Je nach Auswahl werden f&uuml;r die Ermittlung von Produkt-Varianten die Gambio-Zusatzoptionen (fr&uuml;her &quot;Attribute&quot;) oder die Gambio-Varianten (fr&uuml;her &quot;Eigenschaften&quot;) genommen.<br /><br />
+				      <strong>Wir empfehlen dringend, die Gambio-Varianten zu verwenden.</strong> Seit Gambio GX 4.5 fehlen den Zusatzoptionen einige Felder, die die fr&uuml;heren Attribute noch hatten, darunter die EAN und der Grundpreis. Diese Angaben k&ouml;nnen dann nicht an die Marktpl&auml;tze &uuml;bermittelt werden.<br /><br />
+				      Diese Funktion wirkt sich ma&szlig;geblich bei der Weiterverarbeitung
+				      &uuml;ber eine Warenwirtschaft, sowie bei Abgleich der Shop- und Marketplace-Inventare aus.<br /><br />
+				      <strong>Vorsicht!</strong> Durch die Umstellung &auml;ndern sich die Nummernkreise. Sollten Sie bereits Artikelvarianten auf den Marktpl&auml;tzen gelistet haben, k&ouml;nnen die alten Nummernkreise nicht mehr verwendet werden. Damit Lager- und Preisabgleiche funktionieren, m&uuml;ssen Sie die Angebote auf den Marktpl&auml;tzen l&ouml;schen und nach der Umstellung neu hochladen! (betrifft nur Artikel mit Varianten)');

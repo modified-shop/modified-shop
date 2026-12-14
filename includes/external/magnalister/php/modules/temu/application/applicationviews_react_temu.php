@@ -1555,6 +1555,13 @@ function handleTemuSaveCategoryIndependentMatching() {
             $helper->saveCategoryIndependentMatching($attributesData);
             $response['success'] = true;
         }
+    } elseif (isset($_POST['ml']['actionType']) && $_POST['ml']['actionType'] === 'delete'
+        && isset($_POST['ml']['attributeKey']) && $_POST['ml']['attributeKey'] !== ''
+    ) {
+        // Single delete: the React form sends no attributeData for a removal. A null value
+        // makes saveCategoryIndependentMatching() drop the key from the stored matching.
+        $helper->saveCategoryIndependentMatching(array($_POST['ml']['attributeKey'] => null));
+        $response['success'] = true;
     } elseif (isset($_POST['ml']['attributeKey']) && isset($_POST['ml']['attributeData'])) {
         // Single save
         $key = $_POST['ml']['attributeKey'];

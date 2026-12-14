@@ -157,11 +157,12 @@ class TemuHelper extends AttributesMatchingHelper {
 		if (!empty($aDetail)) {
 			return $aDetail;
 		}
-		// Fallback: top-level ERRORS[] (may carry a SKU in DETAILS/ERRORDATA).
+		// Fallback: top-level ERRORS[] (may carry a SKU in DETAILS/ERRORDATA). Warnings and notices
+		// are not errors: the service reports missing compliance that way while the product is valid.
 		$aOut = array();
 		if (!empty($result['ERRORS']) && is_array($result['ERRORS'])) {
 			foreach ($result['ERRORS'] as $err) {
-				if (!is_array($err)) {
+				if (!is_array($err) || self::isWarningOrNotice($err)) {
 					continue;
 				}
 				$sMsg = isset($err['ERRORMESSAGE']) ? $err['ERRORMESSAGE']
@@ -182,6 +183,71 @@ class TemuHelper extends AttributesMatchingHelper {
 		return $aOut;
 	}
 
+	/**
+	 * true for an ERRORS[] entry the service sent as a warning or a notice.
+	 *
+	 * @param array $err One ERRORS[] entry
+	 * @return bool
+	 */
+	protected static function isWarningOrNotice($err) {
+		if (!isset($err['ERRORLEVEL'])) {
+			return false;
+		}
+		$sLevel = strtoupper((string)$err['ERRORLEVEL']);
+		return ($sLevel === 'WARNING') || ($sLevel === 'NOTICE');
+	}
+
+	/**
+	 * Collect the warnings of a marketplace API result: the top-level ERRORS[] entries with
+	 * ERRORLEVEL WARNING. The service reports the compliance items a product still misses this
+	 * way (GPSR, certificates, actual photos, …): the product is valid, Temu only asks for more.
+	 * They never fail a preparation; the caller shows them as notices.
+	 *
+	 * @param array  $result
+	 * @param string $sDefaultOrigin Origin to use when the entry carries no APIACTION.
+	 * @return array list of ['sku' => string, 'message' => string, 'origin' => string]; the message
+	 *               starts with "[SKU] " when the entry names a SKU its text does not contain
+	 */
+	public static function collectApiWarnings($result, $sDefaultOrigin = '') {
+		if (!is_array($result) || empty($result['ERRORS']) || !is_array($result['ERRORS'])) {
+			return array();
+		}
+		$aOut = array();
+		foreach ($result['ERRORS'] as $err) {
+			if (!is_array($err) || !isset($err['ERRORLEVEL']) || (strtoupper((string)$err['ERRORLEVEL']) !== 'WARNING')) {
+				continue;
+			}
+			$sMsg = isset($err['ERRORMESSAGE']) ? (string)$err['ERRORMESSAGE']
+				: (isset($err['ErrorMessage']) ? (string)$err['ErrorMessage'] : '');
+			if ($sMsg === '') {
+				continue;
+			}
+			$sSku = '';
+			if (isset($err['ERRORDATA']['SKU'])) {
+				$sSku = (string)$err['ERRORDATA']['SKU'];
+			} elseif (isset($err['DETAILS']['SKU'])) {
+				$sSku = (string)$err['DETAILS']['SKU'];
+			}
+			if (($sSku !== '') && (strpos($sMsg, $sSku) === false)) {
+				$sMsg = '['.$sSku.'] '.$sMsg;
+			}
+			$aOut[] = array(
+				'sku'     => $sSku,
+				'message' => $sMsg,
+				'origin'  => !empty($err['APIACTION']) ? $err['APIACTION'] : $sDefaultOrigin,
+			);
+		}
+		return $aOut;
+	}
+
+	/**
+	 * Write the errors of an upload reply to the Error Log.
+	 *
+	 * @param array $result
+	 * @param int   $mpID
+	 * @return array The warnings of the reply (collectApiWarnings()), which are not written: the
+	 *               upload shows them at its end
+	 */
 	public static function processCheckinErrors($result, $mpID) {
 		foreach (self::collectApiErrors($result, 'AddItems') as $aErr) {
 			MagnaDB::gi()->insert(TABLE_MAGNA_COMPAT_ERRORLOG, array(
@@ -192,16 +258,81 @@ class TemuHelper extends AttributesMatchingHelper {
 				'additionaldata' => serialize($aErr['sku'] !== '' ? array('SKU' => $aErr['sku']) : array()),
 			));
 		}
-		return array();
+		return self::collectApiWarnings($result, 'AddItems');
 	}
 
+	/**
+	 * Read the per-product results of "Upload compliance only" (UploadCompliance DATA.Results).
+	 *
+	 * @param mixed $aResults MasterSKU => array('Status' => sent|queued|skipped|failed, 'Message' => string)
+	 * @return array array(
+	 *     'sent'   => string[] SKUs sent to Temu,
+	 *     'queued' => SKU => message, Temu is still working on the product (a notice),
+	 *     'failed' => SKU => message, skipped or failed (an error; an unknown status counts as failed))
+	 *     Each message starts with "[SKU] " unless it already names the SKU.
+	 */
+	public static function readComplianceResults($aResults) {
+		$aOut = array('sent' => array(), 'queued' => array(), 'failed' => array());
+		if (!is_array($aResults)) {
+			return $aOut;
+		}
+		foreach ($aResults as $mSku => $aResult) {
+			$sSku = (string)$mSku; // a numeric SKU arrives as an integer key
+			$sStatus = (is_array($aResult) && isset($aResult['Status'])) ? (string)$aResult['Status'] : '';
+			if ($sStatus === 'sent') {
+				$aOut['sent'][] = $sSku;
+				continue;
+			}
+			$sMessage = (is_array($aResult) && isset($aResult['Message'])) ? trim((string)$aResult['Message']) : '';
+			if (($sMessage === '') || (strpos($sMessage, $sSku) === false)) {
+				$sMessage = trim('['.$sSku.'] '.$sMessage);
+			}
+			$aOut[($sStatus === 'queued') ? 'queued' : 'failed'][$sSku] = $sMessage;
+		}
+		return $aOut;
+	}
+
+	/**
+	 * The master SKUs of one selected product's upload data: a single item, or one item per variant.
+	 *
+	 * @param mixed $mSubmit The product's 'submit' data of the upload
+	 * @return string[] Each master SKU once
+	 */
+	public static function masterSkusOfSubmit($mSubmit) {
+		if (!is_array($mSubmit)) {
+			return array();
+		}
+		$aItems = isset($mSubmit['SKU']) ? array($mSubmit) : $mSubmit;
+		$aSkus = array();
+		foreach ($aItems as $aItem) {
+			if (!is_array($aItem)) {
+				continue;
+			}
+			$sSku = !empty($aItem['MasterSKU']) ? (string)$aItem['MasterSKU'] : (isset($aItem['SKU']) ? (string)$aItem['SKU'] : '');
+			if (($sSku !== '') && !in_array($sSku, $aSkus, true)) {
+				$aSkus[] = $sSku;
+			}
+		}
+		return $aSkus;
+	}
+
+	/**
+	 * Warehouses offered by the connected Temu account, grouped by country.
+	 *
+	 * Returns FALSE when the list could not be read at all, which an empty array must
+	 * not stand for: an unreadable list and an account without warehouses leave the
+	 * merchant with the same empty dropdown, and the configuration page has to be able
+	 * to tell them apart instead of asking the merchant to pick from nothing.
+	 *
+	 * @param int|null $mpID Marketplace id, taken from the session when omitted
+	 * @return array|false Country name => (warehouse id => label), or false on an API error
+	 */
 	public static function getWarehouses($mpID = null) {
 		if ($mpID === null) { global $_MagnaSession; $mpID = $_MagnaSession['mpID']; }
 		try {
 			$result = MagnaConnector::gi()->submitRequestCached(array(
 				'ACTION' => 'GetWarehouseList', 'SUBSYSTEM' => 'Temu', 'MARKETPLACEID' => $mpID,
 			), 30 * 60);
-			$aWarehouses = array();
 			// API returns the list nested under DATA.Warehouses; fall back to a flat DATA list.
 			$aList = array();
 			if (isset($result['DATA']['Warehouses']) && is_array($result['DATA']['Warehouses'])) {
@@ -209,15 +340,59 @@ class TemuHelper extends AttributesMatchingHelper {
 			} elseif (isset($result['DATA']) && is_array($result['DATA'])) {
 				$aList = $result['DATA'];
 			}
-			foreach ($aList as $wh) {
-				if (!is_array($wh) || empty($wh['WarehouseId'])) continue;
-				$label = isset($wh['WarehouseName']) && $wh['WarehouseName'] !== ''
-					? $wh['WarehouseName']
-					: $wh['WarehouseId'];
-				$aWarehouses[$wh['WarehouseId']] = $label;
+			return self::groupWarehousesByCountry($aList);
+		} catch (MagnaException $e) {
+			// Not critical in itself - the configuration page turns this into a message
+			// telling the merchant the list could not be read, rather than leaving an
+			// empty dropdown that looks like they simply forgot to choose.
+			$e->setCriticalStatus(false);
+			return false;
+		}
+	}
+
+	/**
+	 * Groups the API's warehouse list into option groups by the country each warehouse
+	 * ships from.
+	 *
+	 * A Temu mall can hold warehouses in several countries and the same warehouse name
+	 * may exist in more than one of them, so a flat list makes it easy to confirm
+	 * shipments from the wrong warehouse. The configurator renders a nested array as an
+	 * option group; the option value stays the warehouse id, so configurations saved
+	 * before this grouping keep working unchanged.
+	 *
+	 * Insertion order is kept rather than sorted again: the API already orders the list
+	 * with the seller's own market first and the rest by country.
+	 *
+	 * @param array $aList DATA.Warehouses as the API sends it
+	 * @return array Country name => (warehouse id => label)
+	 */
+	private static function groupWarehousesByCountry($aList) {
+		if (!is_array($aList)) return array();
+
+		$aGrouped = array();
+		foreach ($aList as $wh) {
+			if (!is_array($wh) || empty($wh['WarehouseId'])) continue;
+			$sWarehouseId = $wh['WarehouseId'];
+			$sGroup = isset($wh['CountryName']) && $wh['CountryName'] !== ''
+				? $wh['CountryName']
+				: ML_TEMU_WAREHOUSE_GROUP_OTHER_COUNTRY;
+			$aGrouped[$sGroup][$sWarehouseId] = isset($wh['WarehouseName']) && $wh['WarehouseName'] !== ''
+				? $wh['WarehouseName']
+				: $sWarehouseId;
+		}
+
+		// Warehouses sharing a name inside one country would be indistinguishable
+		// options; where that happens the id is what tells them apart.
+		foreach ($aGrouped as $sGroup => $aItems) {
+			$aCounts = array_count_values($aItems);
+			foreach ($aItems as $sWarehouseId => $sLabel) {
+				if ($aCounts[$sLabel] > 1) {
+					$aGrouped[$sGroup][$sWarehouseId] = $sLabel.' ('.$sWarehouseId.')';
+				}
 			}
-			return $aWarehouses;
-		} catch (MagnaException $e) { return array(); }
+		}
+
+		return $aGrouped;
 	}
 
 	public static function getCarriers($mpID = null) {
@@ -435,27 +610,13 @@ class TemuHelper extends AttributesMatchingHelper {
 			return array($aBaseItem);
 		}
 
-		// Resolve shop-attribute / UseShopValues / database_value variation dims once (same resolver
-		// the category attributes and the base item use) so the per-variant resolver below receives
-		// real values instead of dropping the dimension from every child SKU. Temu combos share the
-		// master product, so a product-level resolution is correct here — it mirrors how category
-		// attributes are resolved once for the base item and inherited by every variant.
-		$aVariationDims = self::resolveVariationDimsShopValues(
-			$aVariationDims,
-			self::getProductDataForMatching($mpID, $pID),
-			new AttributesMatchingHelper($mpID)
-		);
-
-		// Category variation_details for specId/specName routing — fetched once (cached) and reused
-		// for every variant. Empty on failure ⇒ routeSpecDetails() keeps legacy specId placement.
-		$aVariationDetails = self::getVariationDetails(
-			$mpID, isset($aPrepare['PrimaryCategory']) ? $aPrepare['PrimaryCategory'] : ''
-		);
+		// Per-variant SpecDetails, keyed like $aVariants.
+		$aVariantSpecs = self::buildVariantSpecList($mpID, $pID, $aPrepare, $aVariants, $aVariationDims, true);
 
 		$aVariationImages = self::getVariationImageUrls($aVariationPictures);
 
 		$aItems = array();
-		foreach ($aVariants as $aVariation) {
+		foreach ($aVariants as $mVariantKey => $aVariation) {
 			if (!is_array($aVariation)) {
 				continue;
 			}
@@ -481,16 +642,7 @@ class TemuHelper extends AttributesMatchingHelper {
 			}
 
 			// Per-variant SpecDetails (replaces the representative one from the base item).
-			$aVarValByDim = TemuVariantSpecResolver::variantValueByDim(
-				isset($aVariation['Variation']) ? $aVariation['Variation'] : array(),
-				$aVariationDims
-			);
-			// Same value normalisation buildSpecDetails() applies, so a variant sends the
-			// identical type a simple product would ("1.5" → 1.5, "true" → true).
-			$aSpec = TemuVariantSpecResolver::resolve(
-				$aVariationDims, $aVarValByDim, $aVariationDetails,
-				array('TemuHelper', 'normalizeAttributeValue')
-			);
+			$aSpec = isset($aVariantSpecs[$mVariantKey]) ? $aVariantSpecs[$mVariantKey] : array();
 			if (!empty($aSpec)) {
 				$aItem['SpecDetails'] = $aSpec;
 			} else {
@@ -507,6 +659,91 @@ class TemuHelper extends AttributesMatchingHelper {
 			return array($aBaseItem);
 		}
 		return $aItems;
+	}
+
+	/**
+	 * Per-variant SpecDetails as the upload sends them, without building the rest of the
+	 * payload (no descriptions, images or category attributes). Used where a variant's
+	 * colour is needed outside the upload.
+	 *
+	 * @param int        $mpID
+	 * @param int        $pID
+	 * @param array      $aPrepare          parent prepare row (TABLE_MAGNA_TEMU_PREPARE)
+	 * @param array|null $aVariants         MLProduct variant list (each: MarketplaceSku, Variation[])
+	 * @param bool       $blPurgeVariations rebuild the stored variations when the product is
+	 *                                      loaded for the shop-value resolution (upload default)
+	 * @return array MarketplaceSku => SpecDetails list (empty list = no spec for that variant);
+	 *               empty when there are no variants or no variation_dim_* matching.
+	 *               Variants without a MarketplaceSku are left out.
+	 */
+	public static function buildVariantSpecDetails($mpID, $pID, $aPrepare, $aVariants, $blPurgeVariations = true) {
+		if (empty($aVariants) || !is_array($aVariants)) {
+			return array();
+		}
+		$aVariationDims = self::extractVariationDims($mpID, $pID);
+		if (empty($aVariationDims)) {
+			return array();
+		}
+		$aSpecs = self::buildVariantSpecList($mpID, $pID, $aPrepare, $aVariants, $aVariationDims, $blPurgeVariations);
+		$aOut = array();
+		foreach ($aVariants as $mVariantKey => $aVariation) {
+			if (!is_array($aVariation) || !isset($aVariation['MarketplaceSku'])
+				|| (string)$aVariation['MarketplaceSku'] === ''
+			) {
+				continue;
+			}
+			$aOut[(string)$aVariation['MarketplaceSku']] = isset($aSpecs[$mVariantKey]) ? $aSpecs[$mVariantKey] : array();
+		}
+		return $aOut;
+	}
+
+	/**
+	 * Per-variant SpecDetails for the given variation dimensions, keyed like $aVariants
+	 * (non-array entries are skipped). Shared by the upload and buildVariantSpecDetails().
+	 *
+	 * @param int   $mpID
+	 * @param int   $pID
+	 * @param array $aPrepare
+	 * @param array $aVariants
+	 * @param array $aVariationDims    variation_dim_<id> => matching entry (not empty)
+	 * @param bool  $blPurgeVariations see getProductDataForMatching()
+	 * @return array variant key => SpecDetails list (possibly empty)
+	 */
+	protected static function buildVariantSpecList($mpID, $pID, $aPrepare, $aVariants, $aVariationDims, $blPurgeVariations) {
+		// Resolve shop-attribute / UseShopValues / database_value variation dims once (same resolver
+		// the category attributes and the base item use) so the per-variant resolver below receives
+		// real values instead of dropping the dimension from every child SKU. Temu combos share the
+		// master product, so a product-level resolution is correct here — it mirrors how category
+		// attributes are resolved once for the base item and inherited by every variant.
+		$aVariationDims = self::resolveVariationDimsShopValues(
+			$aVariationDims,
+			self::getProductDataForMatching($mpID, $pID, $blPurgeVariations),
+			new AttributesMatchingHelper($mpID)
+		);
+
+		// Category variation_details for specId/specName routing — fetched once (cached) and reused
+		// for every variant. Empty on failure ⇒ routeSpecDetails() keeps legacy specId placement.
+		$aVariationDetails = self::getVariationDetails(
+			$mpID, isset($aPrepare['PrimaryCategory']) ? $aPrepare['PrimaryCategory'] : ''
+		);
+
+		$aSpecs = array();
+		foreach ($aVariants as $mVariantKey => $aVariation) {
+			if (!is_array($aVariation)) {
+				continue;
+			}
+			$aVarValByDim = TemuVariantSpecResolver::variantValueByDim(
+				isset($aVariation['Variation']) ? $aVariation['Variation'] : array(),
+				$aVariationDims
+			);
+			// Same value normalisation buildSpecDetails() applies, so a variant sends the
+			// identical type a simple product would ("1.5" → 1.5, "true" → true).
+			$aSpecs[$mVariantKey] = TemuVariantSpecResolver::resolve(
+				$aVariationDims, $aVarValByDim, $aVariationDetails,
+				array('TemuHelper', 'normalizeAttributeValue')
+			);
+		}
+		return $aSpecs;
 	}
 
 	/**
@@ -681,6 +918,61 @@ class TemuHelper extends AttributesMatchingHelper {
 		return TemuVariantSpecResolver::routeSpecDetails($aRaw, $aVariationDetails);
 	}
 
+	/** Lifetime of the cached category details (GetCategoryDetails), in seconds. */
+	const CATEGORY_DETAILS_TTL = 86400;
+
+	/**
+	 * The GetCategoryDetails request of the cached category readers. One builder for all of them,
+	 * so they and purgeCategoryDetailsCache() share the same cache entry.
+	 *
+	 * @param int|string $mpID
+	 * @param string     $categoryId
+	 * @return array
+	 */
+	protected static function categoryDetailsRequest($mpID, $categoryId) {
+		return self::withComplianceFlag(array(
+			'ACTION'        => 'GetCategoryDetails',
+			'SUBSYSTEM'     => 'Temu',
+			'MARKETPLACEID' => (int)$mpID,
+			'DATA'          => array('CategoryID' => $categoryId),
+		));
+	}
+
+	/**
+	 * Tell the service that this plugin shows Temu's compliance items: it then offers them with
+	 * the category details, checks them at verify and upload (as warnings) and accepts "Upload
+	 * compliance only". Older plugins never send the flag and get none of it. Every Temu request
+	 * of category details, verify and upload carries it.
+	 *
+	 * @param array $aRequest
+	 * @return array
+	 */
+	public static function withComplianceFlag($aRequest) {
+		$aRequest['COMPLIANCE'] = 1;
+		return $aRequest;
+	}
+
+	/**
+	 * Fetch the category details again. Called when the service added a compliance field to the
+	 * category (VerifyAddItems DATA.ComplianceFieldsAdded): the cached attribute list would
+	 * otherwise drop the value of the new field on save and upload for up to a day.
+	 *
+	 * @param int|string $mpID
+	 * @param string     $categoryId
+	 * @return bool false when there is no category or the request failed
+	 */
+	public static function purgeCategoryDetailsCache($mpID, $categoryId) {
+		if (empty($categoryId)) {
+			return false;
+		}
+		try {
+			$result = MagnaConnector::gi()->submitRequestCached(self::categoryDetailsRequest($mpID, $categoryId), self::CATEGORY_DETAILS_TTL, true);
+		} catch (Exception $e) {
+			return false;
+		}
+		return is_array($result) && empty($result['ERRORS']);
+	}
+
 	/**
 	 * Return the set of valid category-specific attribute keys (prop_*, variation_dim_*)
 	 * for a Temu category, as a lookup map [key => true]. Sourced from the cached
@@ -695,12 +987,7 @@ class TemuHelper extends AttributesMatchingHelper {
 			return null;
 		}
 		try {
-			$result = MagnaConnector::gi()->submitRequestCached(array(
-				'ACTION'        => 'GetCategoryDetails',
-				'SUBSYSTEM'     => 'Temu',
-				'MARKETPLACEID' => (int)$mpID,
-				'DATA'          => array('CategoryID' => $categoryId),
-			), 86400);
+			$result = MagnaConnector::gi()->submitRequestCached(self::categoryDetailsRequest($mpID, $categoryId), self::CATEGORY_DETAILS_TTL);
 		} catch (Exception $e) {
 			return null; // fail open on API/timeout error
 		}
@@ -741,12 +1028,7 @@ class TemuHelper extends AttributesMatchingHelper {
 			return array();
 		}
 		try {
-			$result = MagnaConnector::gi()->submitRequestCached(array(
-				'ACTION'        => 'GetCategoryDetails',
-				'SUBSYSTEM'     => 'Temu',
-				'MARKETPLACEID' => (int)$mpID,
-				'DATA'          => array('CategoryID' => $categoryId),
-			), 86400);
+			$result = MagnaConnector::gi()->submitRequestCached(self::categoryDetailsRequest($mpID, $categoryId), self::CATEGORY_DETAILS_TTL);
 		} catch (Exception $e) {
 			return array(); // fail open on API/timeout error
 		}
@@ -772,12 +1054,7 @@ class TemuHelper extends AttributesMatchingHelper {
 			return array();
 		}
 		try {
-			$result = MagnaConnector::gi()->submitRequestCached(array(
-				'ACTION'        => 'GetCategoryDetails',
-				'SUBSYSTEM'     => 'Temu',
-				'MARKETPLACEID' => (int)$mpID,
-				'DATA'          => array('CategoryID' => $categoryId),
-			), 86400);
+			$result = MagnaConnector::gi()->submitRequestCached(self::categoryDetailsRequest($mpID, $categoryId), self::CATEGORY_DETAILS_TTL);
 		} catch (Exception $e) {
 			return array(); // fail open — routing keeps legacy specId placement
 		}
@@ -923,17 +1200,19 @@ class TemuHelper extends AttributesMatchingHelper {
 	 *   BasePrice=> array('Value'=>float,'Unit'=>string) when VPE enabled+configured; array() otherwise.
 	 *   Title, EAN, ProductId, ProductsModel, ManufacturerId are always present at the top level.
 	 *
-	 * @param int $mpID
-	 * @param int $pID
+	 * @param int  $mpID
+	 * @param int  $pID
+	 * @param bool $blPurgeVariations rebuild the stored variations (magnalister_variations) on load;
+	 *                                the upload keeps the default
 	 * @return array
 	 */
-	public static function getProductDataForMatching($mpID, $pID) {
+	public static function getProductDataForMatching($mpID, $pID, $blPurgeVariations = true) {
 		$iLang = getDBConfigValue('temu.lang', $mpID,
 			isset($_SESSION['magna']['selected_language']) ? $_SESSION['magna']['selected_language'] : 2);
 
 		$aOptionsTmp = array(
 			'sameVariationsToAttributes' => true,
-			'purgeVariations'            => true,
+			'purgeVariations'            => (bool)$blPurgeVariations,
 		);
 		if (getDBConfigValue('general.options', '0', 'old') == 'gambioProperties') {
 			$aOptionsTmp['useGambioProperties'] = true;
@@ -950,12 +1229,12 @@ class TemuHelper extends AttributesMatchingHelper {
 	protected function getAttributesFromMP($category, $additionalData = null, $customIdentifier = '') {
 		$data = array();
 		try {
-			$result = MagnaConnector::gi()->submitRequest(array(
+			$result = MagnaConnector::gi()->submitRequest(self::withComplianceFlag(array(
 				'ACTION' => 'GetCategoryDetails',
 				'SUBSYSTEM' => 'Temu',
 				'MARKETPLACEID' => $this->mpId,
 				'DATA' => array('CategoryID' => $category),
-			));
+			)));
 			if (!empty($result['DATA'])) {
 				$data = $result['DATA'];
 

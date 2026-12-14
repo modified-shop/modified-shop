@@ -94,8 +94,10 @@ abstract class MLProductListEbayAbstract extends MLProductList {
 			} else {
 				$aStrikePriceConf = array();
 			}
+			// auctions have no strike prices (rows prepared before may still have a strike price config)
 			if (    !empty($aStrikePriceConf)
-			     && $aStrikePriceConf['ebay.strike.price.kind'] != 'DontUse') {
+			     && $aStrikePriceConf['ebay.strike.price.kind'] != 'DontUse'
+			     && $sListingsType != 'Chinese') {
 				$fStrikePrice = makePrice($aRow['products_id'], 'StrikePrice');
 				if ($fStrikePrice > $fPrice) {
 					$textEBayPrice .= '<br /><span style="text-decoration:line-through; color:red">'.$this->getPrice()->setPrice($fStrikePrice)->format().'</span';
