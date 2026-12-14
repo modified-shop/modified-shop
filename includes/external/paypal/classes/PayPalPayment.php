@@ -1297,11 +1297,18 @@ class PayPalPayment extends PayPalPaymentBase {
 
   // a payment link pays a completed order: a payment that is not made leaves it as it is, the link page offers the payment again
   function return_to_payment_link($orders_id) {
+    global $messageStack;
+
     if (!in_array($this->code, array('paypallink', 'paypalpluslink'))) {
       return;
     }
 
     $this->unset_session_payment();
+    // the link page logs a guest off, which empties the cart of the session: the guest gets the notice in the cart
+    if ($this->code == 'paypallink' && !isset($_SESSION['customer_id'])) {
+      $messageStack->add_session('shopping_cart', MODULE_PAYMENT_PAYPALLINK_TEXT_ERROR_MESSAGE);
+      xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, '', 'SSL'));
+    }
     $check_query = xtc_db_query("SELECT customers_email_address
                                    FROM ".TABLE_ORDERS."
                                   WHERE orders_id = '".(int)$orders_id."'");
@@ -1492,8 +1499,9 @@ class PayPalPayment extends PayPalPaymentBase {
   // the webhook completes an order whose checkout saved no transaction: the transaction, the capture the automatic policy
   // still owes and the instructions of PayPal Plus; false when PayPal or the shop cannot be read or written now, PayPal
   // delivers the event again; with a saved transaction only the missing instructions are added; an event that reports a
-  // transaction ($transaction_event) stays open until its transaction is saved, a read that lists none yet is behind
-  function complete_kept_payment($orders_id, $paypal_id, $payment_id, $saved_transaction_id = '', $transaction_event = false) {
+  // transaction ($transaction_event) stays open until its transaction is saved, a read that lists none yet is behind;
+  // the capture an event reports ($event_capture_id) is kept without a second capture
+  function complete_kept_payment($orders_id, $paypal_id, $payment_id, $saved_transaction_id = '', $transaction_event = false, $event_capture_id = '') {
     try {
       $payment = Payment::get($payment_id, $this->apiContext());
     } catch (Throwable $ex) {
@@ -1541,14 +1549,19 @@ class PayPalPayment extends PayPalPaymentBase {
     }
 
     $transaction_id = '';
-    if (in_array($payment->getIntent(), array('authorize', 'order'), true) && $this->get_config('PAYPAL_CAPTURE_MANUELL') == '0') {
+    if (in_array($payment->getIntent(), array('authorize', 'order'), true) && $this->get_config('PAYPAL_CAPTURE_MANUELL') == '0'
+        && $this->is_transaction_id($event_capture_id)
+        )
+    {
+      // the read may not list the capture of the event yet
+      $transaction_id = $event_capture_id;
+    } elseif (in_array($payment->getIntent(), array('authorize', 'order'), true) && $this->get_config('PAYPAL_CAPTURE_MANUELL') == '0') {
       // an authorization PayPal has captured already is not captured again, its capture is kept
-      $this->capture_sent = false;
       $this->capture_refused = false;
       $transaction_id = $this->capture_payment($payment, $orders_id);
-      if ($transaction_id == '' && $this->capture_sent === true && $this->capture_refused !== true) {
-        // the capture may be made without its answer: the authorization is not saved, the next delivery reads the payment
-        // and keeps the capture PayPal lists, or captures the authorization it still lists as open
+      if ($transaction_id == '' && $this->capture_refused !== true) {
+        // only a refused capture saves the authorization: a capture made without its answer, or one PayPal does not list yet
+        // next to the captured authorization, leaves the event open; the next delivery reads the payment again
         return false;
       }
     }
@@ -1734,6 +1747,11 @@ class PayPalPayment extends PayPalPaymentBase {
         $capture->setIsFinalCapture($final);
         $capture->setAmount($this->amount);
 
+        // an automatic capture takes the whole authorization once: a repeated request returns the capture of the first one
+        if (!defined('RUN_MODE_ADMIN') && $this->is_transaction_id($resource->getId())) {
+          $apiContext->setRequestId(md5('capture'.$resource->getId()));
+        }
+
         try {
           // capture
           $this->capture_sent = true;
@@ -1752,8 +1770,9 @@ class PayPalPayment extends PayPalPaymentBase {
         } catch (Exception $ex) {
           $this->LoggingManager->log('DEBUG', 'Capture', array('exception' => $ex));
           $success = false;
-          // AUTHORIZATION_ALREADY_COMPLETED reports a capture made before, a read lists it
-          $this->capture_refused = !in_array($this->get_refusal_name($ex), array('', 'AUTHORIZATION_ALREADY_COMPLETED', 'RATE_LIMIT_REACHED'), true);
+          // AUTHORIZATION_ALREADY_COMPLETED and ORDER_ALREADY_COMPLETED report a capture made before, a read lists it;
+          // DUPLICATE_REQUEST_ID and a conflict (409) answer a capture repeated with its request id while PayPal may still process the first one
+          $this->capture_refused = ($ex->getCode() != 409 && !in_array($this->get_refusal_name($ex), array('', 'AUTHORIZATION_ALREADY_COMPLETED', 'ORDER_ALREADY_COMPLETED', 'RATE_LIMIT_REACHED', 'DUPLICATE_REQUEST_ID'), true));
 
           if (defined('RUN_MODE_ADMIN') && $ex instanceof \PayPal\Exception\PayPalConnectionException) {
             $error_json = $ex->getData();

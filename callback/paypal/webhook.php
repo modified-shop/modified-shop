@@ -467,8 +467,10 @@ if (is_array($request)
         // owes and the instructions of PayPal Plus; the event stays open until they are saved, an event of a completed
         // sale or capture or of a created authorization also until its transaction is saved
         $transaction_event = in_array($request['event_type'], array('PAYMENT.SALE.COMPLETED', 'PAYMENT.CAPTURE.COMPLETED', 'PAYMENT.AUTHORIZATION.CREATED'), true);
+        // the resource of a capture event is the capture of this payment, its parent_payment found the order
+        $event_capture_id = ((in_array($request['event_type'], array('PAYMENT.CAPTURE.COMPLETED', 'PAYMENT.CAPTURE.PENDING'), true) && isset($request['resource']['id']) && is_string($request['resource']['id'])) ? $request['resource']['id'] : '');
         if (($check['transaction_id'] == '' || $paypal->is_kept_without_instructions($check['orders_id'], $check['payment_id']) === true)
-            && $paypal->complete_kept_payment($check['orders_id'], $check['paypal_id'], $check['payment_id'], $check['transaction_id'], $transaction_event) !== true
+            && $paypal->complete_kept_payment($check['orders_id'], $check['paypal_id'], $check['payment_id'], $check['transaction_id'], $transaction_event, $event_capture_id) !== true
             )
         {
           $recovery_pending = true;
