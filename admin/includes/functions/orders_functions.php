@@ -761,9 +761,23 @@
 
     foreach(auto_include(DIR_FS_ADMIN.'includes/extra/modules/orders/orders_functions/product_delete/','php') as $file) require ($file);
 
-    // the stock follows the position: it goes back only once the position is gone, so a restock does not give it again
+    // the stock follows the position: it goes back only once the position is gone, so a restock does not give it again;
+    // its records come first, so an abort after the delete leaves them in progress and in sight
+    $attributes_bookings = array();
+    foreach ($delete_products_attributes_array as $key => $delete_products_attributes) {
+      $attributes_value = (int)sprintf('%d', (float)$delete_products_attributes['products_quantity']) * (-1);
+      $attributes_bookings[$key] = xtc_order_booking_begin(xtc_order_booking_rows($oID, $data_array['opID'], 'attributes_stock', $delete_products_attributes['orders_products_attributes_id'], $attributes_value));
+    }
+    $delete_value = (int)sprintf('%d', (float)$data_array['del_qty']) * (-1);
+    $products_bookings = xtc_order_booking_begin(xtc_order_booking_rows($oID, $data_array['opID'], array('stock', 'products_ordered'), $data_array['products_id'], $delete_value));
+
     xtc_db_query("DELETE FROM ".TABLE_ORDERS_PRODUCTS." WHERE orders_id = '".(int)($oID)."' AND orders_products_id = '".(int)($data_array['opID'])."'", 'db_link', $position_delete_info);
     if (!is_array($position_delete_info) || $position_delete_info['success'] !== true || $position_delete_info['affected_rows'] < 1) {
+      // the position stays, so its records gave nothing
+      foreach ($attributes_bookings as $booking_ids) {
+        xtc_order_booking_run($booking_ids, false);
+      }
+      xtc_order_booking_run($products_bookings, false);
       return;
     }
     xtc_db_query("DELETE FROM ".TABLE_ORDERS_PRODUCTS_ATTRIBUTES." WHERE orders_products_id = '".(int)($data_array['opID'])."'");
@@ -772,23 +786,21 @@
 
     // Update Attributes Stock
     if (STOCK_LIMITED == 'true') {
-      foreach ($delete_products_attributes_array as $delete_products_attributes) {
-        $attributes_value = (int)sprintf('%d', (float)$delete_products_attributes['products_quantity']) * (-1);
-        xtc_order_booking_query(xtc_order_booking_rows($oID, $data_array['opID'], 'attributes_stock', $delete_products_attributes['orders_products_attributes_id'], $attributes_value),
-                                "UPDATE " . TABLE_PRODUCTS_ATTRIBUTES . " 
-                                    SET attributes_stock = attributes_stock + ".sprintf('%d', (float)$delete_products_attributes['products_quantity'])."
-                                  WHERE products_id = '".(int)$delete_products_attributes['products_id']."' 
-                                    AND options_id = '".(int)$delete_products_attributes['orders_products_options_id']."'
-                                    AND options_values_id = '".(int)$delete_products_attributes['orders_products_options_values_id']."'");
+      foreach ($delete_products_attributes_array as $key => $delete_products_attributes) {
+        xtc_order_booking_run($attributes_bookings[$key],
+                              "UPDATE " . TABLE_PRODUCTS_ATTRIBUTES . "
+                                  SET attributes_stock = attributes_stock + ".sprintf('%d', (float)$delete_products_attributes['products_quantity'])."
+                                WHERE products_id = '".(int)$delete_products_attributes['products_id']."'
+                                  AND options_id = '".(int)$delete_products_attributes['orders_products_options_id']."'
+                                  AND options_values_id = '".(int)$delete_products_attributes['orders_products_options_values_id']."'");
       }
     }
 
-    $delete_value = (int)sprintf('%d', (float)$data_array['del_qty']) * (-1);
-    xtc_order_booking_query(xtc_order_booking_rows($oID, $data_array['opID'], array('stock', 'products_ordered'), $data_array['products_id'], $delete_value),
-                            "UPDATE ".TABLE_PRODUCTS." 
-                                SET products_quantity = products_quantity + ".sprintf('%d', (float)$data_array['del_qty']).",
-                                    products_ordered = products_ordered - ".sprintf('%d', (float)$data_array['del_qty'])."
-                              WHERE products_id = ".(int)$data_array['products_id']);
+    xtc_order_booking_run($products_bookings,
+                          "UPDATE ".TABLE_PRODUCTS."
+                              SET products_quantity = products_quantity + ".sprintf('%d', (float)$data_array['del_qty']).",
+                                  products_ordered = products_ordered - ".sprintf('%d', (float)$data_array['del_qty'])."
+                            WHERE products_id = ".(int)$data_array['products_id']);
 
     if ($bookings_exist === true) {
       require_once(DIR_FS_INC.'xtc_revert_order_bookings.inc.php');
@@ -1159,24 +1171,30 @@
       $delete_products_attributes = xtc_db_fetch_array($delete_products_attributes_query);
     }
 
-    // the stock follows the option: it goes back only once the option is gone, so a restock does not give it again
+    // the stock follows the option: it goes back only once the option is gone, so a restock does not give it again;
+    // its record comes first, so an abort after the delete leaves it in progress and in sight
+    $attributes_bookings = array();
+    if (is_array($delete_products_attributes)) {
+      $attributes_value = (int)sprintf('%d', (float)$delete_products_attributes['products_quantity']) * (-1);
+      $attributes_bookings = xtc_order_booking_begin(xtc_order_booking_rows($oID, $data_array['opID'], 'attributes_stock', $delete_products_attributes['orders_products_attributes_id'], $attributes_value));
+    }
     xtc_db_query("DELETE FROM ".TABLE_ORDERS_PRODUCTS_ATTRIBUTES." WHERE orders_products_attributes_id = '".(int)($data_array['opAID'])."'", 'db_link', $attributes_delete_info);
 
-    // Update Attributes Stock
+    // Update Attributes Stock, nothing when the option stayed
+    $attributes_sql = false;
     if (is_array($delete_products_attributes)
         && is_array($attributes_delete_info)
         && $attributes_delete_info['success'] === true
         && $attributes_delete_info['affected_rows'] > 0
         )
     {
-      $attributes_value = (int)sprintf('%d', (float)$delete_products_attributes['products_quantity']) * (-1);
-      xtc_order_booking_query(xtc_order_booking_rows($oID, $data_array['opID'], 'attributes_stock', $delete_products_attributes['orders_products_attributes_id'], $attributes_value),
-                              "UPDATE " . TABLE_PRODUCTS_ATTRIBUTES . " 
-                                  SET attributes_stock = attributes_stock + ".sprintf('%d', (float)$delete_products_attributes['products_quantity'])."
-                                WHERE products_id = '".(int)$delete_products_attributes['products_id']."' 
-                                  AND options_id = '".(int)$delete_products_attributes['orders_products_options_id']."'
-                                  AND options_values_id = '".(int)$delete_products_attributes['orders_products_options_values_id']."'");
+      $attributes_sql = "UPDATE " . TABLE_PRODUCTS_ATTRIBUTES . "
+                            SET attributes_stock = attributes_stock + ".sprintf('%d', (float)$delete_products_attributes['products_quantity'])."
+                          WHERE products_id = '".(int)$delete_products_attributes['products_id']."'
+                            AND options_id = '".(int)$delete_products_attributes['orders_products_options_id']."'
+                            AND options_values_id = '".(int)$delete_products_attributes['orders_products_options_values_id']."'";
     }
+    xtc_order_booking_run($attributes_bookings, $attributes_sql);
 
     orders_product_downloads_cleanup($data_array['opID']);
 

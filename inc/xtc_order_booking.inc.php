@@ -98,9 +98,38 @@
   // A failed statement changed nothing; returns whether it changed a row. $open leaves the records in progress
   // for the caller to finish
   function xtc_order_booking_query($bookings, $sql, $open = false) {
+    return xtc_order_booking_run(xtc_order_booking_begin($bookings), $sql, $open);
+  }
+
+  // the records of a statement written ahead of it, for one that runs only once a row of the order is gone: an abort
+  // in between leaves them in progress and in sight
+  function xtc_order_booking_begin($bookings) {
     $booking_ids = array();
     foreach ($bookings as $booking) {
       $booking_ids[] = xtc_order_booking_start($booking['orders_id'], $booking['class'], $booking['reference_id'], $booking['value'], ((isset($booking['orders_products_id'])) ? $booking['orders_products_id'] : 0));
+    }
+
+    return $booking_ids;
+  }
+
+  // the statement of records written ahead, their state from its outcome. Without a statement (false) the row stayed:
+  // the records are closed with nothing, so a restock does not count their amount as given back or not
+  function xtc_order_booking_run($booking_ids, $sql, $open = false) {
+    if ($sql === false) {
+      $booking_ids = array_values(array_filter(array_map('intval', (array)$booking_ids)));
+      if (count($booking_ids) > 0) {
+        xtc_db_query("UPDATE ".TABLE_ORDERS_BOOKINGS."
+                         SET state = '".ORDER_BOOKING_STATE_CANCELLED."',
+                             value = 0,
+                             last_modified = now()
+                       WHERE orders_bookings_id IN ('".implode("', '", $booking_ids)."')
+                         AND state = '".ORDER_BOOKING_STATE_WORKING."'");
+      }
+
+      return array(
+        'applied' => false,
+        'ids' => $booking_ids,
+      );
     }
 
     xtc_db_query($sql, 'db_link', $booking_info);
