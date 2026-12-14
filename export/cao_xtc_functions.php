@@ -1574,6 +1574,7 @@ function ManufacturersUpdate ()
                            'manufacturers_image' => $manufacturers_image);
 
     $sql_data_array = encode_request($sql_data_array);
+    if (isset($_POST['manufacturers_name'])) $sql_data_array['manufacturers_name'] = cao_remove_active_content('manufacturers_name', $sql_data_array['manufacturers_name']);
     
     if ($exists==0) // Neuanlage (ID wird von CAO virgegeben !!!)
     {
@@ -1695,12 +1696,22 @@ function ProductsUpdate ()
   {
     if (isset($_POST['products_me']))
     {
-      $vpe_name = xtc_db_prepare_input($_POST['products_me']);
+      $vpe_sent = xtc_db_prepare_input($_POST['products_me']);
+      $vpe_name = cao_remove_active_content('products_vpe_name', $vpe_sent);
 
+      // a unit saved before the cleaning is still found by the name CAO sends
       $vpe_query = xtc_db_query("select products_vpe_id from " . TABLE_PRODUCTS_VPE .
-                                " where products_vpe_name='" . xtc_db_input($vpe_name) . "' and " .
+                                " where products_vpe_name='" . xtc_db_input($vpe_sent) . "' and " .
                                 "language_id='" . $LangID ."'");
-      if ($vpe_res = xtc_db_fetch_array($vpe_query))
+      $vpe_res = xtc_db_fetch_array($vpe_query);
+      if (!$vpe_res && $vpe_name !== $vpe_sent)
+      {
+        $vpe_query = xtc_db_query("select products_vpe_id from " . TABLE_PRODUCTS_VPE .
+                                  " where products_vpe_name='" . xtc_db_input($vpe_name) . "' and " .
+                                  "language_id='" . $LangID ."'");
+        $vpe_res = xtc_db_fetch_array($vpe_query);
+      }
+      if ($vpe_res)
       {
         //VPE existiert bereits
         $products_vpe_id = $vpe_res['products_vpe_id'];
@@ -1775,7 +1786,7 @@ function ProductsUpdate ()
 
   // Variablen nur ueberschreiben wenn als Parameter vorhanden !!!
   if (isset($_POST['products_quantity'])) $products_quantity = xtc_db_prepare_input($_POST['products_quantity']);
-  if (isset($_POST['products_model'])) $products_model = xtc_db_prepare_input($_POST['products_model']);
+  if (isset($_POST['products_model'])) $products_model = cao_remove_active_content('products_model', xtc_db_prepare_input($_POST['products_model']));
   if (isset($_POST['products_image']))
   {
     $products_image = xtc_db_prepare_input($_POST['products_image']);
@@ -1785,7 +1796,7 @@ function ProductsUpdate ()
   if (isset($_POST['products_date_available'])) $products_date_available = xtc_db_prepare_input($_POST['products_date_available']);
   if (isset($_POST['products_weight'])) $products_weight = xtc_db_prepare_input($_POST['products_weight']);
   if (isset($_POST['products_status'])) $products_status = xtc_db_prepare_input($_POST['products_status']);
-  if (isset($_POST['products_ean'])) $products_ean = xtc_db_prepare_input($_POST['products_ean']);
+  if (isset($_POST['products_ean'])) $products_ean = cao_remove_active_content('products_ean', xtc_db_prepare_input($_POST['products_ean']));
   if (isset($_POST['products_fsk18'])) $products_fsk18 = xtc_db_prepare_input($_POST['products_fsk18']);
   if (isset($_POST['products_shippingtime'])) $products_shippingtime = xtc_db_prepare_input($_POST['products_shippingtime']);
   if (isset($_POST['products_me'])) $products_vpe = xtc_db_prepare_input($_POST['products_me']);
@@ -1980,6 +1991,10 @@ function ProductsUpdate ()
                             'products_url' => $products_url);
 
     $sql_data_array = encode_request($sql_data_array);
+    // only the texts CAO sent, after their one charset conversion
+    if (isset($_POST['products_name'][$LangID])) $sql_data_array['products_name'] = cao_remove_active_content('products_name', $sql_data_array['products_name']);
+    if (isset($_POST['products_description'][$LangID]) || isset($_POST['products_shop_long_description'][$LangID])) $sql_data_array['products_description'] = cao_remove_active_content('products_description', $sql_data_array['products_description']);
+    if (isset($_POST['products_short_description'][$LangID]) || isset($_POST['products_shop_short_description'][$LangID])) $sql_data_array['products_short_description'] = cao_remove_active_content('products_short_description', $sql_data_array['products_short_description']);
     
     if ($exists==0) // Insert
     {
@@ -2304,6 +2319,9 @@ function CategoriesUpdate ()
                               'categories_meta_keywords'    => $categories_meta_keywords);
 
       $sql_data_array = encode_request($sql_data_array);
+      if (isset($_POST['name']))                     $sql_data_array['categories_name']          = cao_remove_active_content('categories_name', $sql_data_array['categories_name']);
+      if (isset($_POST['descr']))                    $sql_data_array['categories_description']   = cao_remove_active_content('categories_description', $sql_data_array['categories_description']);
+      if (isset($_POST['categories_heading_title'])) $sql_data_array['categories_heading_title'] = cao_remove_active_content('categories_heading_title', $sql_data_array['categories_heading_title']);
 
       if ($exists==0) // Insert
       {
@@ -2941,6 +2959,190 @@ function SendLog ()
     }
   
     return $array;
+  }
+
+//--------------------------------------------------------------
+
+  // the filter of the admin inputfilter, whose class clashes by name with class.inputfilter.php;
+  // in its keep variant, so a value without active content is stored as CAO sent it
+  function cao_remove_active_content($key, $value) {
+    global $LoggingManager;
+    static $logged = false;
+
+    if (defined('ADMIN_ALLOW_SCRIPT_CONTENT') && in_array(ADMIN_ALLOW_SCRIPT_CONTENT, array(true, 'true', 1, '1'), true)) {
+      return $value;
+    }
+    require_once(DIR_FS_INC.'xtc_remove_active_content.inc.php');
+
+    if (!xtc_remove_active_content_available()) {
+      // the text stays as it is; logged as error, the shipped log level drops warnings
+      if ($logged === false && is_object($LoggingManager)) {
+        $LoggingManager->log('ERROR', 'CAO Faktura: texts saved without the active content filter, the library is missing');
+        $logged = true;
+      }
+      return $value;
+    }
+
+    // a text may grow, e.g. &amp; for & in a title, up to its column in the installer: a description to the 65535 bytes
+    // of a TEXT column, names and headings to 255 characters, the unit to 32; numbers never get more characters than
+    // sent, as in the admin; the first try has no limit, the filter counts the references it rewrites in its own spelling
+    $bytes = in_array($key, array('products_description', 'products_short_description', 'categories_description'));
+    $columns = array('products_name' => 255, 'manufacturers_name' => 255, 'categories_name' => 255, 'categories_heading_title' => 255, 'products_vpe_name' => 32);
+    $limit = 0;
+    $removed = false;
+    if (!is_string($value)) {
+      // no text, e.g. an array: cleaned piece by piece as before
+      return xtc_remove_active_content_keep($value, $removed);
+    }
+    $charset = xtc_remove_active_content_charset($value);
+    $length = (($bytes) ? max(65535, strlen($value)) : max(((isset($columns[$key])) ? $columns[$key] : 0), xtc_remove_active_content_length($value, $charset)));
+    $filter = function ($limit, $text = null) use ($key, $value, &$removed) {
+      $text = (($text === null) ? $value : $text);
+      if ($key == 'products_model' || $key == 'products_ean') {
+        // like the admin: numbers keep their spelling
+        return xtc_remove_active_content_number($text, $removed, $limit);
+      }
+      return xtc_remove_active_content_keep($text, $removed, $limit);
+    };
+    $size = function ($text) use ($bytes, $charset) {
+      return (($bytes) ? strlen($text) : xtc_remove_active_content_length($text, $charset));
+    };
+    do {
+      $used = $limit;
+      $filtered = $filter($limit);
+      if ($limit === 0) {
+        $first = xtc_remove_active_content_length($filtered, $charset);
+      }
+      $clean = cao_remove_active_content_references($value, $filtered);
+      if ($used === 0) {
+        $full = $clean;
+      }
+      $over = $size($clean) - $length;
+      // the next try gets the characters of this one, as the filter counts them, less the excess:
+      // fewer until it fits, rather without the tags than cut off at the end
+      $limit = xtc_remove_active_content_length($filtered, $charset) - $over;
+    } while ($over > 0 && $limit > 0);
+    if ($over < 0 && $used > 0) {
+      // a limited try that left room: once more with it, where the shorter spelling of the filter fits after the rewrite;
+      // below the first result, which the filter would return again
+      $retry = cao_remove_active_content_references($value, $filter(min($used - $over, $first - 1)));
+      if ($size($retry) <= $length) {
+        $clean = $retry;
+      }
+    } elseif ($over > 0) {
+      // longer in every spelling the filter offers: the text without tags, cut as the filter would
+      $clean = preg_replace('/<\/?[a-z][^>]*>/i', '', $clean);
+      $over = $size($clean) - $length;
+      if ($over > 0) {
+        $clean = xtc_remove_active_content_cut($clean, max(0, xtc_remove_active_content_length($clean, $charset) - $over), $charset);
+      }
+    }
+    // a fallback with fewer tags, whose text joins blanks also from a <pre>: rather the tags without the attributes
+    // whose spelling the cleaning changed, e.g. a <pre> without its title with &amp; for a sent &, then every tag
+    // without its attributes; each cleaned once more as a later import of it would be; numbers keep the fallback of the admin
+    $tags = function ($text) {
+      return preg_match_all('/<[a-z][^>]*>/i', $text, $found);
+    };
+    if ($key != 'products_model' && $key != 'products_ean' && $tags($clean) < $tags($full)) {
+      $changed = preg_replace_callback('/<[a-z][a-z0-9]*\s[^>]*>/i', function ($tag) use ($value) {
+        return preg_replace_callback('/\s+[a-z][a-z0-9_:.-]*="[^"]*"/i', function ($attribute) use ($value) {
+          return ((stripos($value, ltrim($attribute[0])) !== false) ? $attribute[0] : '');
+        }, $tag[0]);
+      }, $full);
+      foreach (array_unique(array($changed, preg_replace('/<([a-z][a-z0-9]*)[^>]*>/i', '<$1>', $full))) as $fewer) {
+        if ($fewer === $full) {
+          continue;
+        }
+        $bare = cao_remove_active_content_references($value, $filter(0, $fewer));
+        if ($size($bare) <= $length && $tags($bare) > $tags($clean)) {
+          $clean = $bare;
+          break;
+        }
+      }
+    }
+
+    // trimmed after the cleaning as in the admin, CAO looks a unit up by its trimmed name
+    if (is_string($clean)) {
+      $clean = trim($clean);
+    }
+
+    // xtc_db_perform() writes null and now() as sql, the export leaves out a name or description that is Array:
+    // a text that only the cleaning turned into one of them keeps a span around it, which a later import of the
+    // exported text keeps, unlike a blank it trims away; at 18 characters it fits every column cleaned here
+    if ($clean !== $value && in_array($clean, array('null', 'now()', 'Array'), true)) {
+      $clean = '<span>'.$clean.'</span>';
+    }
+
+    return $clean;
+  }
+
+
+  // a reference or a character that the cleaner wrote for a reference CAO sent, e.g. in a title, in the shortest of
+  // the sent spelling, the one of the cleaner and the numeric reference, the sent one first: a character CAO did not
+  // send changes the charset that the export and a later update guess for the text, a utf8mb3 table cannot store
+  // one outside the basic plane, and a longer spelling takes room that a text at the end of its column does not have
+  function cao_remove_active_content_references($value, $clean) {
+    if (!is_string($clean) || $clean === $value) {
+      return $clean;
+    }
+    $reference = '&(?:#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);';
+    $spelled = array();
+    if (preg_match_all('/'.$reference.'/', $value, $sent)) {
+      foreach ($sent[0] as $spelling) {
+        // read as the filter reads them, an html5 only spelling stays text
+        $char = html_entity_decode($spelling, ENT_QUOTES | ENT_HTML401, 'UTF-8');
+        if ($char !== $spelling && (!isset($spelled[$char]) || strlen($spelling) < strlen($spelled[$char]))) {
+          $spelled[$char] = $spelling;
+        }
+      }
+    }
+    // characters only in a utf-8 text, a latin1 text keeps the characters of its charset
+    $pattern = '/'.$reference.((xtc_remove_active_content_charset($value) == 'UTF-8') ? '|[\xC2-\xDF][\x80-\xBF]|[\xE0-\xEF][\x80-\xBF]{2}|[\xF0-\xF4][\x80-\xBF]{3}' : '').'/';
+    $done = array();
+    $references = preg_replace_callback($pattern, function ($match) use ($value, $spelled, &$done) {
+      $token = $match[0];
+      if (isset($done[$token])) {
+        return $done[$token];
+      }
+      $done[$token] = $token;
+      $typed = (strpos($value, $token) !== false);
+      if ($typed && $token[0] != '&') {
+        // a character sent as itself
+        return $token;
+      }
+      // a reference sent this way only takes a shorter spelling of its character that CAO sent elsewhere
+      $char = (($token[0] == '&') ? html_entity_decode($token, ENT_QUOTES | ENT_HTML401, 'UTF-8') : $token);
+      $spellings = array();
+      if ($typed) {
+        $spellings[] = $token;
+      }
+      if (isset($spelled[$char])) {
+        $spellings[] = $spelled[$char];
+      }
+      if ($token[0] == '&' && !$typed) {
+        $spellings[] = $token;
+      }
+      if (!$typed && preg_match('/^(?:[\xC2-\xDF][\x80-\xBF]|[\xE0-\xEF][\x80-\xBF]{2}|[\xF0-\xF4][\x80-\xBF]{3})$/', $char)) {
+        $code = ord($char[0]) & (0xFF >> (strlen($char) + 1));
+        for ($i = 1, $n = strlen($char); $i < $n; $i++) {
+          $code = ($code << 6) | (ord($char[$i]) & 0x3F);
+        }
+        $spellings[] = '&#'.$code.';';
+      }
+      // the first of the shortest
+      $shortest = '';
+      foreach ($spellings as $spelling) {
+        if ($shortest === '' || strlen($spelling) < strlen($shortest)) {
+          $shortest = $spelling;
+        }
+      }
+      if ($shortest !== '') {
+        $done[$token] = $shortest;
+      }
+      return $done[$token];
+    }, $clean);
+
+    return ((is_string($references)) ? $references : $clean);
   }
 
 //--------------------------------------------------------------
