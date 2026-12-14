@@ -313,29 +313,34 @@
           $_POST['multi_customers_confirm'] = array($customers_id);
         }
         
-        // a missing status would read as 0, the admin status; only a group that exists is stored
+        // a missing status would read as 0, the admin status; only a group that exists is stored, an empty one keeps the groups
+        $keep_status = (isset($_POST['customers_status']) && $_POST['customers_status'] === '');
         if (isset($_POST['multi_customers_confirm'])
             && is_array($_POST['multi_customers_confirm'])
-            && isset($_POST['customers_status'])
-            && is_scalar($_POST['customers_status'])
-            && ctype_digit((string)$_POST['customers_status'])
-            && xtc_db_num_rows(xtc_db_query("SELECT customers_status_id
-                                              FROM ".TABLE_CUSTOMERS_STATUS."
-                                             WHERE customers_status_id = '".(int)$_POST['customers_status']."'
-                                             LIMIT 1")) > 0
+            && ($keep_status
+                || (isset($_POST['customers_status'])
+                    && is_scalar($_POST['customers_status'])
+                    && ctype_digit((string)$_POST['customers_status'])
+                    && xtc_db_num_rows(xtc_db_query("SELECT customers_status_id
+                                                      FROM ".TABLE_CUSTOMERS_STATUS."
+                                                     WHERE customers_status_id = '".(int)$_POST['customers_status']."'
+                                                     LIMIT 1")) > 0
+                    )
+                )
             )
         {
           $locked = false;
           foreach (customers_id_list($_POST['multi_customers_confirm']) as $customers_id) {
             // also giving an account the admin status needs the right
             if (customers_account_locked($customers_id, true)
-                || ((int)$_POST['customers_status'] == 0 && !customers_manage_admins())
+                || (!$keep_status && (int)$_POST['customers_status'] == 0 && !customers_manage_admins())
                 )
             {
               $locked = true;
               continue;
             }
             $error = false;
+            $convert = false;
             $check_status_query = xtc_db_query("SELECT customers_firstname,
                                                        customers_lastname,
                                                        customers_email_address,
@@ -348,7 +353,7 @@
 
             // the group does not change the account type: a guest account becomes a customer account on request, the admin status needs one too
             if ($check_status['account_type'] == '1'
-                && ((isset($_POST['convert_account']) && $_POST['convert_account'] == '1') || (int)$_POST['customers_status'] == 0)
+                && ((isset($_POST['convert_account']) && $_POST['convert_account'] == '1') || (!$keep_status && (int)$_POST['customers_status'] == 0))
                 )
             {
               $check_existing_customer_query = xtc_db_query("SELECT customers_id
@@ -360,15 +365,21 @@
                 $error = true;
                 $messageStack->add_session(WARNING_CUSTOMER_ALREADY_EXISTS, 'warning');
               } else {
-                xtc_db_perform(TABLE_CUSTOMERS, array('account_type' => '0'), 'update', "customers_id = '".$customers_id."'");
+                $convert = true;
               }
             }
 
-            if ($check_status['customers_status'] != (int)$_POST['customers_status']) {
+            $status_changed = (!$keep_status && $check_status['customers_status'] != (int)$_POST['customers_status']);
+            if ($convert === true && $status_changed === false) {
+              xtc_db_perform(TABLE_CUSTOMERS, array('account_type' => '0'), 'update', "customers_id = '".$customers_id."'");
+            }
+
+            if ($status_changed === true) {
               $sql_data_array = array('customers_status' => (int)$_POST['customers_status']);
 
               if ($error === false) {
-                xtc_db_perform(TABLE_CUSTOMERS, $sql_data_array, 'update', "customers_id = '".$customers_id."'");
+                // account type and group in one statement: a request that stops in between leaves no customer account in the old group
+                xtc_db_perform(TABLE_CUSTOMERS, array_merge($sql_data_array, (($convert === true) ? array('account_type' => '0') : array())), 'update', "customers_id = '".$customers_id."'");
 
                 // update customers status in newsletters_recipients
                 xtc_db_perform(TABLE_NEWSLETTER_RECIPIENTS, $sql_data_array, 'update', "customers_id = '".$customers_id."'"); 

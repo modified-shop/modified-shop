@@ -346,7 +346,8 @@
                           $contents[] = array('text' => xtc_draw_checkbox_field('multi_customers_confirm[]', $customers_id, true) . '&nbsp;' . encode_htmlspecialchars($customer['customers_firstname'].' '.$customer['customers_lastname']));
                         }
                       }
-                      $contents[] = array ('text' => '<br />'.xtc_draw_pull_down_menu('customers_status', $customers_statuses_array));
+                      // the first group is the admin status: by default the accounts keep their groups
+                      $contents[] = array ('text' => '<br />'.xtc_draw_pull_down_menu('customers_status', array_merge(array(array('id' => '', 'text' => TEXT_KEEP_CUSTOMERS_STATUS)), $customers_statuses_array), ''));
                       $contents[] = array ('text' => xtc_draw_checkbox_field('convert_account', '1') . '&nbsp;' . TEXT_CONVERT_GUEST_ACCOUNT);
                       $contents[] = array ('align' => 'center', 'text' => '<br />'.xtc_draw_hidden_field('multi_customers_form', '1').'<input type="submit" class="button" value="'.BUTTON_UPDATE.'"><a class="button" href="'.xtc_href_link(FILENAME_CUSTOMERS, xtc_get_all_get_params(array ('cID', 'action')).'cID='.$cInfo->customers_id).'">'.BUTTON_CANCEL.'</a>');
                     }
