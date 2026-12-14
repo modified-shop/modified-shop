@@ -38,14 +38,37 @@ function ajaxCall(dataStr) {
 function JStoPHPResponse(data) {
   var response = data ;
   if (debug) console.log('response:' + $.param(response));
-
+  
   // a run that cannot go on: its message and the way back
   if ('error' in response) {
+    var progress = {
+      info_wait: $('#info_wait').html(),
+      info_text: $('#info_text').html(),
+      process_info_wait: $('#process_info_wait').html(),
+      button_back: $('#button_back').html(),
+      processing_bar: $('.processing_bar').is(':visible')
+    };
     $('#info_wait').html('&nbsp;');
     $('#info_text').html(response.error);
     $('#process_info_wait').html('&nbsp;');
-    $('#button_back').html(button_back);
+    if (typeof button_back !== 'undefined') {
+      $('#button_back').html(button_back);
+    }
     $('.processing_bar').hide();
+    if (response.retry === true) {
+      $('<button type="button"></button>')
+        .text('<?php echo BUTTON_SQL_UPDATE_RETRY; ?>')
+        .one('click', function() {
+          // the retried statement runs: back to the progress view of the update
+          $('#info_wait').html(progress.info_wait);
+          $('#info_text').html(progress.info_text);
+          $('#process_info_wait').html(progress.process_info_wait);
+          $('#button_back').html(progress.button_back);
+          $('.processing_bar').toggle(progress.processing_bar);
+          ajaxCall('');
+        })
+        .appendTo('#info_text');
+    }
     return;
   }
   
@@ -85,6 +108,8 @@ function JStoPHPResponse(data) {
   } else {
     var infoText = '<?php echo constant("TEXT_INFO_DO_".strtoupper($process)."_OK");?>';
     var infoWait = '<?php echo constant("TEXT_INFO_FINISH");?>';
+    // failed statements that older update files allow replace the plain success message
+    if ('notice' in response) infoText = response.notice;
     if (maxReloadsText != '') infoText = maxReloadsText;
     $('#info_wait').html('&nbsp;');
     $('#info_text').html(infoText);

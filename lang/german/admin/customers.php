@@ -75,6 +75,7 @@ define('WARNING_CUSTOMERS_OWN_SESSION_VERSION', 'Die &Auml;nderung wurde gespeic
 define('TEXT_INFO_HEADING_STATUS_NEW_ORDER','Neue Bestellung');
 define('TEXT_INFO_PAYMENT','Zahlart:');
 define('TEXT_INFO_SHIPPING','Versandart:');
+define('TEXT_INFO_NO_SHIPPING','Keine Versandart verf&uuml;gbar. Installieren Sie ein Versandmodul mit Sprachdatei f&uuml;r diese Sprache, um eine Bestellung anzulegen.');
 define('TEXT_INFO_NEWSLETTER_AT_REGISTRATION', 'Newsletter bei Registrierung:');
 define('TEXT_INFO_NEWSLETTER_STATUS', 'Newsletter abonniert:');
 

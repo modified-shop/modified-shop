@@ -317,6 +317,7 @@ define('ERROR_CHECKOUT_SHIPPING_COUNTRY_DISABLED', 'We do not ship to the countr
 define('TEXT_CHECKOUT_ALREADY_RUNNING', 'Your order is being processed already. Please wait a moment and try again.');
 define('TEXT_CHECKOUT_ORDER_NOT_FOUND', 'Your order could not be completed. If you have already made the payment or confirmed it with a payment provider, please contact us before you order again. Your shopping cart is unchanged.');
 define('TEXT_CHECKOUT_PAYMENT_UNCONFIRMED', 'We could not confirm your payment. Your order has been kept. Please check with your payment provider whether the amount was debited before you pay again.');
+define('TEXT_CHECKOUT_STOPPED_LOCK', 'The checkout was stopped because the order could not be locked. The order has no items. Please check at the payment service whether a payment was created, and cancel it if so.');
 
 //  conditions check
 

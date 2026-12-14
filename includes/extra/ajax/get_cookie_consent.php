@@ -84,6 +84,11 @@
             'value' => $cat == 1 ? true : false
           );
           if (!empty($value['cookies_list'])) {
+            // this route starts no session, the session cookie entry takes the configured name
+            if ($value['cookies_id'] == 1 && $value['fixed'] == 1) {
+              require_once (DIR_FS_INC.'get_session_name.inc.php');
+              $value['cookies_list'] = cookie_consent_session_cookies($value['cookies_list']);
+            }
             $response['purposes'][$i]['cookies'] = explode(',', encode_htmlentities($value['cookies_list'], ENT_COMPAT, $lng->language['language_charset']));
           }
           $i++;

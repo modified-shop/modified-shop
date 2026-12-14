@@ -2403,8 +2403,23 @@ function OrderUpdate ()
   if ((isset($_POST['order_id'])) && (isset($_POST['status'])))
   {
     // Per Post übergebene Variablen
-    $oID = (int)$_POST['order_id'];
-    $status = (int)$_POST['status'];
+    $oID = cao_post_id('order_id');
+    $status = cao_post_id('status');
+    // cao_post_id() trims NUL bytes, and the order and status columns are signed INT: the range is checked on the
+    // posted digits without sign and leading zeros, the cast of a longer number would already be clamped or 0
+    $out_of_range = false;
+    foreach (array('order_id', 'status') as $key) {
+      $digits = ((isset($_POST[$key]) && is_string($_POST[$key])) ? ltrim(trim($_POST[$key]), '-0') : '');
+      if (strlen($digits) > 10 || (strlen($digits) == 10 && strcmp($digits, '2147483647') > 0)) {
+        $out_of_range = true;
+      }
+    }
+    if ($oID <= 0 || $status === false || $status < 0 || $out_of_range
+        || strpos($_POST['order_id'], "\0") !== false || strpos($_POST['status'], "\0") !== false)
+    {
+      print_xml_status (99, $_POST['action'], 'PARAMETER ERROR', '', '', '');
+      return;
+    }
     $comments = xtc_db_prepare_input($_POST['comments']);
 
     //Status überprüfen
@@ -2492,7 +2507,7 @@ function OrderUpdate ()
           $smarty->assign('language', $order_lang['directory']);
           $smarty->assign('tpl_path', HTTP_SERVER.DIR_WS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/');
           $smarty->assign('logo_path', HTTP_SERVER.DIR_WS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/img/');
-          $smarty->assign('NAME',$check_status['customers_name']);
+          $smarty->assign('NAME',encode_htmlspecialchars($check_status['customers_name'], ENT_NOQUOTES));
           $smarty->assign('ORDER_NR',$oID);
           $smarty->assign('ORDER_LINK',xtc_href_link(FILENAME_ACCOUNT_HISTORY_INFO, 'order_id=' . $oID, 'SSL'));
           $smarty->assign('ORDER_DATE',xtc_date_long($check_status['date_purchased']));
@@ -2744,7 +2759,7 @@ function CustomersUpdate ()
 
     $smarty->assign('tpl_path', HTTP_SERVER.DIR_WS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/');
     $smarty->assign('logo_path', HTTP_SERVER.DIR_WS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/img/');
-    $smarty->assign('NAME',$sql_customers_data_array['customers_lastname'] . ' ' . $sql_customers_data_array['customers_firstname']);
+    $smarty->assign('NAME',encode_htmlspecialchars($sql_customers_data_array['customers_lastname'] . ' ' . $sql_customers_data_array['customers_firstname'], ENT_NOQUOTES));
     $smarty->assign('EMAIL',$sql_customers_data_array['customers_email_address']);
     $smarty->assign('PASSWORD',$pw);
     //$smarty->assign('language', $Lang_folder);

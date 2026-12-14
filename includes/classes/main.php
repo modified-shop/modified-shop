@@ -245,9 +245,10 @@ class main {
    * getContentData
    *
    * @param integer $coID
+   * @param integer|string $group_index one version of the content group, without the customer group check
    * @return array
    */
-  function getContentData($coID, $language_id = '', $customers_status = '', $get_inactive = true, $add_select= '') {
+  function getContentData($coID, $language_id = '', $customers_status = '', $get_inactive = true, $add_select= '', $group_index = '') {
     global $_mod_captcha_class;
     static $content_data_array;
     
@@ -258,11 +259,21 @@ class main {
     $customers_status = $customers_status != '' ? $customers_status : $_SESSION['customers_status']['customers_status_id'];
     $group_check = (GROUP_CHECK == 'true') ? "AND group_ids LIKE '%c_" . (int)$customers_status . "_group%'" : '';
     $where = (($get_inactive === true) ? '' : " AND content_active = '1'");
+    $data_key = (int)$coID;
     
-    if (!isset($content_data_array[$language_id][$customers_status][$status][(int)$coID])) {
-      $content_data_array[$language_id][$customers_status][$status][(int)$coID] = array();
+    // a version is selected explicitly, e.g. by the preview of the content manager
+    if (is_int($group_index) || (is_string($group_index) && ctype_digit($group_index))) {
+      $group_check = '';
+      $where .= " AND content_group_index = '" . (int)$group_index . "'";
+      $data_key .= '_' . (int)$group_index;
+    }
+    
+    if (!isset($content_data_array[$language_id][$customers_status][$status][$data_key])) {
+      $content_data_array[$language_id][$customers_status][$status][$data_key] = array();
 
-      $content_data_query = xtDBquery("SELECT ".$add_select."
+      // while offline no cache, so the legal pages show the record the offline exception checked
+      $content_data_cache = empty($GLOBALS['shop_is_offline']);
+      $content_data_sql = "SELECT ".$add_select."
                                               content_id,
                                               content_title,
                                               content_heading,
@@ -274,9 +285,10 @@ class main {
                                               " . $where . "
                                           AND trim(content_title) != ''
                                           AND languages_id='" . (int)$language_id . "'
-                                        LIMIT 1");
-      if (xtc_db_num_rows($content_data_query, true) > 0) {
-        $content_data = xtc_db_fetch_array($content_data_query, true);
+                                        LIMIT 1";
+      $content_data_query = (($content_data_cache === true) ? xtDBquery($content_data_sql) : xtc_db_query($content_data_sql));
+      if (xtc_db_num_rows($content_data_query, $content_data_cache) > 0) {
+        $content_data = xtc_db_fetch_array($content_data_query, $content_data_cache);
         $content_data['content_body'] = '';
         
         // check if content data is a file
@@ -301,11 +313,11 @@ class main {
         }
     
         //new module support
-        $content_data_array[$language_id][$customers_status][$status][(int)$coID] = $this->mainModules->getContentData($content_data, $coID, $language_id, $customers_status, $get_inactive, $add_select);
+        $content_data_array[$language_id][$customers_status][$status][$data_key] = $this->mainModules->getContentData($content_data, $coID, $language_id, $customers_status, $get_inactive, $add_select);
       }
     }
     
-    return $content_data_array[$language_id][$customers_status][$status][(int)$coID];    
+    return $content_data_array[$language_id][$customers_status][$status][$data_key];    
   }
 
   /**

@@ -50,7 +50,7 @@ if ($_SESSION['cart']->count_contents() < 1) {
                                      LIMIT 1");
     if (xtc_db_num_rows($finished_query) > 0) {
       $finished = xtc_db_fetch_array($finished_query);
-      if (xtc_not_null($finished['orders_date_finished'])) {
+      if (is_array($finished) && xtc_not_null($finished['orders_date_finished'])) {
         // the success page shows the order of the attempt, not another one of the customer
         if (isset($_SESSION['payment_nonce']) && $_SESSION['payment_nonce'] != '') {
           $_SESSION['last_order'] = (int)$finished['orders_id'];

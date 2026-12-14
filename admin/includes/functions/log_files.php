@@ -69,7 +69,9 @@
         if ($entry == '.' || $entry == '..' || in_array($entry, $kept, true)) {
           continue;
         }
-        if (logs_file_path($entry) !== false) {
+        // only what the list shows, an unreadable file is reported as left
+        $path = logs_file_path($entry);
+        if ($path !== false && is_readable($path)) {
           $delete[] = $entry;
         } elseif (logs_file_name($entry) || is_dir($dir.$entry) || is_link($dir.$entry)) {
           // a folder may hold logs as well, the administrator has to know it is still there

@@ -22,6 +22,7 @@
   require (DIR_FS_CATALOG.DIR_WS_CLASSES.'main.php');
   require (DIR_FS_CATALOG.DIR_WS_CLASSES.'xtcPrice.php');
   require_once (DIR_FS_INC.'xtc_expire_whos_online.inc.php');
+  require_once (DIR_FS_INC.'strip_session_id_from_url.inc.php');
   
   $page = (isset($_GET['page']) ? (int)$_GET['page'] : 1);
 
@@ -174,11 +175,8 @@
                 }
 
                 // last_page_url
-                if (preg_match('/^(.*)' . xtc_session_name() . '=[a-z,0-9]+[&]*(.*)/i', $whos_online['last_page_url'], $array)) {
-                  $last_page_url = $array[1] . $array[2];
-                } else {
-                  $last_page_url = $whos_online['last_page_url'];
-                }
+                // as the write path does, an entry of an older version can still carry the id, also under both names or an encoded one
+                $last_page_url = strip_session_id_from_url($whos_online['last_page_url'], array(), true);
                 ?>
                 <td class="dataTableContent txta-c"><?php echo gmdate('H:i:s', $time_online); ?></td>
                 <td class="dataTableContent txta-c"><?php echo $whos_online['customer_id']; ?></td>

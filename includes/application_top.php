@@ -200,8 +200,10 @@ if(!defined('SECURITY_CODE_LENGTH')) {
 }
 
 function CacheCheck() {
+  // an extension can call this in application_top_begin, before the session functions are loaded
+  require_once(DIR_FS_INC.'get_session_name.inc.php');
   if (USE_CACHE == 'false'
-      || !isset($_COOKIE['MODsid'])
+      || !isset($_COOKIE[get_session_name()])
       // xtc_hide_session_id() and, with separate domains, xtc_href_link() put the session id into the output,
       // a cached copy would hand it to other visitors
       || (SESSION_FORCE_COOKIE_USE == 'False'

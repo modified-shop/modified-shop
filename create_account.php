@@ -707,9 +707,9 @@ if (isset($_POST['action']) && ($_POST['action'] == 'process')) {
       $smarty->assign('logo_path', HTTP_SERVER.DIR_WS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/img/');
       $smarty->assign('content', $module_content);
       $smarty->assign('GENDER', ((ACCOUNT_GENDER == 'true') ? $gender : ''));
-      $smarty->assign('FIRSTNAME', $firstname);
-      $smarty->assign('LASTNAME', $lastname);
-      $smarty->assign('NAME', $name);
+      $smarty->assign('FIRSTNAME', encode_htmlspecialchars($firstname, ENT_NOQUOTES));
+      $smarty->assign('LASTNAME', encode_htmlspecialchars($lastname, ENT_NOQUOTES));
+      $smarty->assign('NAME', encode_htmlspecialchars($name, ENT_NOQUOTES));
 
       // campaign tracking
       if (isset($_SESSION['tracking']['refID'])) {

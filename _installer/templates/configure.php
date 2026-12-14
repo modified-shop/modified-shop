@@ -55,6 +55,7 @@ $file_contents =
 '' . PHP_EOL .
 '  // session handling' . PHP_EOL .
 '  defined(\'STORE_SESSIONS\') OR define(\'STORE_SESSIONS\', \'' . (($session == 'user') ? 'mysql' : $session) . '\'); // set to \'files\' for default php handler or set to custom handler like \'mysql\'' . PHP_EOL .                     
+'  defined(\'SHOP_SESSION_NAME\') OR define(\'SHOP_SESSION_NAME\', \'' . $session_name . '\'); // name of the session cookie, MOD + 1 to 26 letters + sid - a shop below the domain of another shop needs a name of its own that appears nowhere else in its addresses, e.g. MODstagingsid' . PHP_EOL .
 '' . PHP_EOL .
 '  // timezone' . PHP_EOL .
 '  defined(\'DEFAULT_TIMEZONE\') OR define(\'DEFAULT_TIMEZONE\', \'Europe/Berlin\');' . PHP_EOL .                     

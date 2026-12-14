@@ -75,3 +75,6 @@
 
   define('TEXT_HEADING_TASKS_WHOS_ONLINE_MAINTENANCE', 'Wer ist Online bereinigen');
   define('TEXT_INFO_TASKS_WHOS_ONLINE_MAINTENANCE', 'Entfernt abgelaufene Eintr&auml;ge aus "Wer ist Online". Solange die Aufgabe l&auml;uft, l&ouml;schen Seitenaufrufe im Shop keine Eintr&auml;ge mehr.');
+
+  define('TEXT_HEADING_TASKS_CUSTOMERS_AUTH_CLEANUP', 'Kunden-Anmeldung aufr&auml;umen');
+  define('TEXT_INFO_TASKS_CUSTOMERS_AUTH_CLEANUP', 'L&ouml;scht abgelaufene Anforderungen (Links und Codes per E-Mail), abgelaufene Sperrz&auml;hler, die Anmeldedaten gel&ouml;schter Kunden und Eintr&auml;ge des Support-Protokolls, die &auml;lter als die eingestellte Aufbewahrung sind.');

@@ -116,6 +116,11 @@
       {$UPDATE_ERROR}
     {/if}
 
+    {if isset($SQL_UPDATE_NOTICE)}
+      <br />
+      <div class="warningmessage"><p>{$SQL_UPDATE_NOTICE}</p></div>
+    {/if}
+
     {if isset($FINISH_INFO)}
       <br />
       <div class="infomessage">
@@ -198,7 +203,7 @@
               </li>
             {/foreach}
           </ul>
-        {else}
+        {elseif !isset($error_message)}
           <div class="successmessage">{$smarty.const.TEXT_SQL_NO_UPDATE_FILES}</div>
         {/if}
       {/if}

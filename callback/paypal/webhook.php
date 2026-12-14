@@ -17,6 +17,7 @@ include('includes/application_top.php');
 // include needed functions
 require_once(DIR_FS_INC.'get_external_content.inc.php');
 require_once(DIR_FS_INC.'send_order_mail.inc.php');
+require_once(DIR_FS_INC.'xtc_order_lock.inc.php');
 
 // include needed classes
 require_once(DIR_FS_EXTERNAL.'paypal/classes/PayPalPayment.php');
@@ -45,16 +46,9 @@ function paypal_webhook_order($payment_id) {
 }
 
 
-// one delivery per order at a time; the lock lives on a connection of its own like the checkout lock
-// and ends with the request
+// one delivery per order at a time and none while the checkout of the order runs; the lock ends with the request
 function paypal_webhook_lock($orders_id) {
-  if (!is_object(xtc_db_connect(DB_SERVER, DB_SERVER_USERNAME, DB_SERVER_PASSWORD, DB_DATABASE, 'paypal_webhook_lock_link', false))) {
-    return false;
-  }
-  $lock_query = xtc_db_query("SELECT GET_LOCK('".xtc_db_input('MODppwh_'.md5(DB_DATABASE.'|'.TABLE_ORDERS).'_'.(int)$orders_id)."', 10) AS webhook_lock", 'paypal_webhook_lock_link');
-  $lock = (($lock_query !== false) ? xtc_db_fetch_array($lock_query) : false);
-
-  return (is_array($lock) && isset($lock['webhook_lock']) && $lock['webhook_lock'] == '1');
+  return (xtc_order_lock($orders_id, 10) === true);
 }
 
 

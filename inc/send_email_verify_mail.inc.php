@@ -10,6 +10,7 @@
    Released under the GNU General Public License
    ---------------------------------------------------------------------------------------*/
 
+  // returns the result of xtc_php_mail() for the caller to check
   function send_email_verify_mail($customers_id, $email_address, $token, $valid_time) {
     $smarty = new Smarty();
     $smarty->assign('language', $_SESSION['language']);
@@ -24,19 +25,19 @@
     $html_mail = $smarty->fetch(CURRENT_TEMPLATE.'/mail/'.$_SESSION['language'].'/email_verify_mail.html');
     $txt_mail = $smarty->fetch(CURRENT_TEMPLATE.'/mail/'.$_SESSION['language'].'/email_verify_mail.txt');
 
-    xtc_php_mail(EMAIL_SUPPORT_ADDRESS,
-                 EMAIL_SUPPORT_NAME,
-                 $email_address,
-                 '',
-                 '',
-                 EMAIL_SUPPORT_REPLY_ADDRESS,
-                 EMAIL_SUPPORT_REPLY_ADDRESS_NAME,
-                 '',
-                 '',
-                 TEXT_EMAIL_VERIFY_SUBJECT,
-                 $html_mail,
-                 $txt_mail,
-                 1
-                 );
+    return xtc_php_mail(EMAIL_SUPPORT_ADDRESS,
+                        EMAIL_SUPPORT_NAME,
+                        $email_address,
+                        '',
+                        '',
+                        EMAIL_SUPPORT_REPLY_ADDRESS,
+                        EMAIL_SUPPORT_REPLY_ADDRESS_NAME,
+                        '',
+                        '',
+                        TEXT_EMAIL_VERIFY_SUBJECT,
+                        $html_mail,
+                        $txt_mail,
+                        1
+                        );
   }
 ?>

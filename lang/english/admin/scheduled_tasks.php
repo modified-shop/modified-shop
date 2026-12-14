@@ -75,3 +75,6 @@
 
   define('TEXT_HEADING_TASKS_WHOS_ONLINE_MAINTENANCE', 'Who\'s Online cleanup');
   define('TEXT_INFO_TASKS_WHOS_ONLINE_MAINTENANCE', 'Removes expired entries from "Who\'s Online". While the task runs, page views in the shop no longer delete entries.');
+
+  define('TEXT_HEADING_TASKS_CUSTOMERS_AUTH_CLEANUP', 'Clean up customer sign-in');
+  define('TEXT_INFO_TASKS_CUSTOMERS_AUTH_CLEANUP', 'Deletes expired requests (links and codes by e-mail), expired lockout counters, the sign-in data of deleted customers and support log entries older than the configured retention.');

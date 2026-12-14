@@ -573,8 +573,12 @@
     $meta_url = parse_url($_SERVER['REQUEST_URI']);
     if (isset($meta_url['query'])) {
       parse_str($meta_url['query'], $meta_params_array);
-      if (isset($meta_params_array[xtc_session_name()])) {
-        unset($meta_params_array[xtc_session_name()]);
+      require_once(DIR_FS_INC.'get_session_name.inc.php');
+      // also amp;MODsid from a link with &amp; and MODsid in other case, see is_session_name()
+      foreach (array_keys($meta_params_array) as $meta_key) {
+        if (is_session_name($meta_key)) {
+          unset($meta_params_array[$meta_key]);
+        }
       }
       if (isset($meta_params_array['language'])) {
         unset($meta_params_array['language']);

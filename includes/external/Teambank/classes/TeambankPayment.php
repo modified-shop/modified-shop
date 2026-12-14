@@ -426,10 +426,10 @@
     }
     
     function keep_db_alive() {
-      // the polling may outlast wait_timeout, the bookings follow it and the checkout lock must hold
+      // the polling may outlast wait_timeout, the bookings follow it and the order lock must hold
       static $reconnected = false;
 
-      foreach (array('db_link', 'checkout_lock_link') as $link) {
+      foreach (array('db_link', 'order_lock_link') as $link) {
         if (!isset($GLOBALS[$link]) || !is_object($GLOBALS[$link])) {
           continue;
         }
@@ -461,7 +461,7 @@
         $result = $this->poll_authorization($insert_id, false);
         if ($result == 'failed') {
           require_once(DIR_FS_INC.'xtc_remove_order.inc.php');
-          xtc_remove_order((int)$insert_id, ((STOCK_LIMITED == 'true') ? 'on' : false), true, true);
+          xtc_remove_order((int)$insert_id, ((STOCK_LIMITED == 'true') ? 'on' : false), ((STOCK_CHECKOUT_UPDATE_PRODUCTS_STATUS == 'true') ? true : false), true);
           unset($_SESSION['tmp_oID'], $_SESSION['easycredit_order']);
 
           $this->payment_error_redirect();

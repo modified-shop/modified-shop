@@ -28,6 +28,7 @@
   define('BUTTON_SYSTEM_UPDATES', '<i class="fas fa-arrow-alt-circle-right"></i>');
   define('BUTTON_DB_UPDATE', '<i class="fas fa-arrow-alt-circle-right"></i>');
   define('BUTTON_SQL_UPDATE', '<i class="fas fa-list"></i>');
+  define('BUTTON_SQL_UPDATE_RETRY', 'Retry SQL statement');
   define('BUTTON_SQL_MANUELL', '<i class="fas fa-code"></i>');
   define('BUTTON_DB_BACKUP', '<i class="fas fa-database"></i>');
   define('BUTTON_DB_RESTORE', '<i class="fas fa-database"></i>');
@@ -66,6 +67,8 @@
   define('TEXT_UPDATE_CONFIG', 'Update configuration');
   define('TEXT_UPDATE_SYSTEM', 'System updates');
   define('TEXT_UPDATE_SYSTEM_SUCCESS', 'System updates executed successful');
+  define('TEXT_UPDATE_REOPEN_SHOP', 'If the automatic update took an online shop offline, check that the update completed successfully before bringing the shop back online in the admin area.');
+  define('TEXT_UPDATE_SECURITY_SEQUENCE', 'Complete the SQL update first, then run the system update and the database structure update. If the SQL update stopped, resume it in the same installer session. If the saved progress is unavailable, sign in to the installer in a private browser window. The installer offers the SQL files again, starting at the saved database version. Check the installer log first. If you restore outside the installer, start a new installer session before continuing. '.TEXT_UPDATE_REOPEN_SHOP);
   define('TEXT_CHECK_UPDATE', 'Check Update');
   define('TEXT_DO_UPDATE', 'Update process');
   define('TEXT_DELETE_FILES', 'Delete obsolete files');
@@ -131,6 +134,8 @@
   define('TEXT_INFO_WAIT', 'Please wait!');
   define('TEXT_INFO_FINISH', 'FINISH!');
   define('TEXT_INFO_UPDATE', 'Datasets updated: ');
+  define('TEXT_INFO_SQL_UPDATE', 'Statements processed: ');
+  define('TEXT_INFO_DO_SQL_UPDATE_OK', 'The database was successfully updated!');
   define('TEXT_INFO_RESTORE', 'Tables restored: ');
   define('TEXT_INFO_CONVERT', 'Tables converted: ');
   define('TEXT_INFO_BACKUP', 'Tables backed up: ');
@@ -155,6 +160,8 @@
 
   define('TEXT_BACKUP_DIFF', 'Backup Diff');
   define('TEXT_BACKUP_DIFF_UNZIP', 'Note: If the ZIP archive cannot be opened with the integrated Windows extraction tool, please use a program such as 7-Zip.');
+  define('ERROR_CHECKSUM_VERSION', 'The checksums of the shop version could not be loaded from the update server. Without them, changed files cannot be detected and backed up. The update was stopped. Please try again later.');
+  define('ERROR_CHECKSUM_VERSION_OFFLINE', 'The installer switched the shop offline for the update. The shop stays offline until the update is completed. <a href="%s">Repeat the check</a>. If you postpone the update, or the shop is still offline after the update, switch it online again in the admin under Adv. Configuration &gt; Shop online/offline.');
   define('ERROR_BACKUP_DIFF', 'The backup of modified files could not be created. The update was stopped. Please check the write permissions for the backup directory and try again.');
   define('TEXT_BACKUP_SIZE', 'Size');
   define('TEXT_BACKUP_DATE', 'Date');
@@ -226,6 +233,14 @@
   define('ERROR_DATABASE_ENGINE_NOT_VALID', 'The specified database engine is not compatible with the character set!');
   define('ERROR_MODULES_PAYMENT', 'Unfortunately we could not find this type of payment...');
   define('ERROR_SQL_UPDATE_NO_FILE', 'Unfortunately we could not find any SQL update file...');
+  define('TEXT_SQL_UPDATE_FAILED_SKIPPED', 'The SQL update has finished. Update files before 3.3.0 allow failed statements. Failed statements: %d. Check the installer log at log/%s.');
+  define('ERROR_SQL_UPDATE_FAILED', 'An SQL statement failed. Check the installer log at log/%s. '.TEXT_UPDATE_REOPEN_SHOP);
+  define('ERROR_SQL_UPDATE_INCOMPLETE', 'The last SQL update ran to the end but did not bring the database to the expected state. Without a correction a new run would only repeat the same statements. Check the installer log at log/%s, correct the cause and then start the SQL update again. '.TEXT_UPDATE_REOPEN_SHOP);
+  define('ERROR_SQL_UPDATE_QUEUE_WRITE', 'The SQL update queue could not be written. Check the permissions and available disk space in the installer update directory, then try again.');
+  define('ERROR_SQL_UPDATE_QUEUE_READ', 'The saved SQL update queue is missing or unreadable. Return to the installer overview for recovery. '.TEXT_UPDATE_SECURITY_SEQUENCE);
+  define('ERROR_SQL_UPDATE_DATABASE_VERSION', 'The installer could not read the database version. Check the database connection and error log, then try again.');
+  define('ERROR_SQL_UPDATE_DATABASE_CHANGED', 'The database version record changed outside this SQL update. The saved progress was discarded. If you restored a backup, start a new installer session and restart the SQL update. Otherwise use Database restore in the installer before restarting. '.TEXT_UPDATE_REOPEN_SHOP);
+  define('ERROR_SQL_UPDATE_DATABASE_UNKNOWN', 'The installer could not verify the database version after running an SQL statement. The SQL update stopped. '.TEXT_UPDATE_SECURITY_SEQUENCE);
   define('ERROR_FILE_INTEGRITY', '%s Files have been changed compared to the original installation (e.g. module updates or bugfixes). You can download these files as a backup and continue the update.<br><br><b>ATTENTION:</b> During the update ALL changed files will be overwritten!');
   define('ERROR_CREATE_TMP_DIR', 'Could not create tmp directory');
   define('ERROR_INVALID_UPDATE_DOWNLOAD', 'Update package could not be downloaded');

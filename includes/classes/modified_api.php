@@ -110,7 +110,7 @@
     /**
      * request
      */
-    public static function request($path, $data = '', $timeout = 5) {
+    public static function request($path, $data = '', $timeout = 5, $clean_response = true) {
       
       self::$_endpoint = rtrim(self::$_endpoint, '/').'/';
       $path = ltrim($path, '/');
@@ -164,7 +164,7 @@
         $response = json_decode($result, true);
       }
       
-      return self::clean($response);
+      return $clean_response ? self::clean($response) : $response;
     }
     
   }

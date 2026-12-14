@@ -18,6 +18,7 @@
       && ((defined('MODULE_GOOGLE_ANALYTICS_COUNT_ADMIN') && MODULE_GOOGLE_ANALYTICS_COUNT_ADMIN == 'true' && $_SESSION['customers_status']['customers_status_id'] == '0')
           || $_SESSION['customers_status']['customers_status_id'] != '0'
           )
+      && empty($shop_is_offline)
       )
   {
     $tagId = (defined('MODULE_GOOGLE_ANALYTICS_TAG_ID')) ? MODULE_GOOGLE_ANALYTICS_TAG_ID : '';

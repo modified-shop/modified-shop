@@ -10,7 +10,8 @@
    Released under the GNU General Public License
    --------------------------------------------------------------*/
 
-if (defined('MODULE_COOKIE_CONSENT_STATUS') && strtolower(MODULE_COOKIE_CONSENT_STATUS) == 'true') {
+// the maintenance page loads no tracking, so there is nothing to consent to
+if (defined('MODULE_COOKIE_CONSENT_STATUS') && strtolower(MODULE_COOKIE_CONSENT_STATUS) == 'true' && empty($shop_is_offline)) {
   $popup_params = $main->getPopupParams(); 
 
   $lang_links = '';

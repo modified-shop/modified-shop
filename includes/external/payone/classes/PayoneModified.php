@@ -1481,20 +1481,15 @@ class PayoneModified {
 		return true;
 	}
 
-	protected function getTransactionStatusLockName($orders_id, $txid) {
-		return 'payone_txstatus_'.substr(hash('sha256', (int)$orders_id.'|'.$txid), 0, 40);
-	}
-
+	// the lock of the order for all its transactions, also against its checkout; the checkout of this request may
+	// hold it already
 	protected function acquireTransactionStatusLock($orders_id, $txid) {
-		$lock_name = $this->getTransactionStatusLockName($orders_id, $txid);
-		$query = xtc_db_query("SELECT GET_LOCK('".xtc_db_input($lock_name)."', 120) AS lock_acquired");
-		$row = xtc_db_fetch_array($query);
-		return isset($row['lock_acquired']) && (int)$row['lock_acquired'] === 1;
+		require_once(DIR_FS_INC.'xtc_order_lock.inc.php');
+		return (xtc_order_lock($orders_id, 120) === true);
 	}
 
 	protected function releaseTransactionStatusLock($orders_id, $txid) {
-		$lock_name = $this->getTransactionStatusLockName($orders_id, $txid);
-		xtc_db_query("SELECT RELEASE_LOCK('".xtc_db_input($lock_name)."')");
+		xtc_order_unlock($orders_id);
 	}
 
 	protected function isTransactionStatusEventProcessed($txstatus_id, $orders_id, $txid, $event_hash) {

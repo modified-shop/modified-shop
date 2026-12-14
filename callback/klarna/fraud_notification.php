@@ -39,7 +39,8 @@ if ($klarna_order_id === '') {
 
 $check_query = xtc_db_query("SELECT kp.orders_id,
                                     kp.notify_token,
-                                    o.payment_method
+                                    o.payment_method,
+                                    o.orders_status
                                FROM ".TABLE_KLARNA_PAYMENTS." kp
                                JOIN ".TABLE_ORDERS." o
                                     ON o.orders_id = kp.orders_id
@@ -54,6 +55,20 @@ $check = xtc_db_fetch_array($check_query);
 // Klarna does not sign the push, the token in the registered URL identifies the sender
 if ($klarna_token === '' || $check['notify_token'] === '' || !hash_equals($check['notify_token'], $klarna_token)) {
   http_response_code(403);
+  exit;
+}
+
+// the order was moved to another payment method in the admin, it keeps its status and data
+if (!in_array($check['payment_method'], klarna_payment_modules(), true)) {
+  $noted = xtc_db_perform(TABLE_ORDERS_STATUS_HISTORY, array(
+    'orders_id' => (int)$check['orders_id'],
+    'orders_status_id' => (int)$check['orders_status'],
+    'date_added' => 'now()',
+    'customer_notified' => 0,
+    'comments' => 'Klarna notification '.preg_replace('/[^A-Za-z0-9_]/', '', $klarna_event_type).' not applied, the order has the payment method '.$check['payment_method'],
+  ));
+  // without the history entry Klarna has to send the notification again
+  http_response_code(($noted === false) ? 503 : 200);
   exit;
 }
 

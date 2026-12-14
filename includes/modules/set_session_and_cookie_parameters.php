@@ -14,9 +14,10 @@
 require_once(DIR_FS_INC.'xtc_setcookie.inc.php');
 require_once(DIR_FS_INC.'set_session_cookie.inc.php');
 require_once(DIR_FS_INC.'redirect_invalid_session.inc.php');
+require_once(DIR_FS_INC.'get_session_name.inc.php');
 
 // set the session name and save path
-xtc_session_name('MODsid');
+xtc_session_name(get_session_name());
 if (STORE_SESSIONS == 'files') {
   xtc_session_save_path(SESSION_WRITE_DIRECTORY);
 }
@@ -134,10 +135,9 @@ if (CHECK_CLIENT_AGENT == 'true' && xtc_check_agent() == 1 && $ajax_session_in_u
   $truncate_session_id = true;
   $session_started = false;
   // Redirect search engines with session id to the same url without session id to prevent indexing session id urls
-  if (stripos($_SERVER['REQUEST_URI'], xtc_session_name()) !== false
-      || preg_match('/XTCsid/i', $_SERVER['REQUEST_URI'])
-      )
-  {
+  // only when the redirect removes a session parameter, the name as text in a path or value would lead to the same address again
+  list(, , $bot_session_in_uri) = parse_session_request_uri();
+  if ($bot_session_in_uri === true) {
     redirect_invalid_session();
   }
 } else {

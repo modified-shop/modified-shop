@@ -31,6 +31,13 @@
   // configuration parameters
   include(__DIR__.'/config.php');
 
+  // the configuration of the shop, before the log cleanup and the session need its session name
+  if (file_exists(DIR_FS_CATALOG.'/includes/local/configure.php')) {
+    include(DIR_FS_CATALOG.'/includes/local/configure.php');
+  } else {
+    include(DIR_FS_CATALOG.'/includes/configure.php');
+  }
+
   // default time zone
   date_default_timezone_set(DEFAULT_TIMEZONE);
 
@@ -124,12 +131,6 @@
   define('DIR_WS_BASE', xtc_href_link(DIR_WS_INSTALLER, '', $request_type, false, false));
 
   // auth
-  if (file_exists(DIR_FS_CATALOG.'/includes/local/configure.php')) {
-    include(DIR_FS_CATALOG.'/includes/local/configure.php');
-  } else {
-    include(DIR_FS_CATALOG.'/includes/configure.php');
-  }
-
   require ('includes/auth.php');
   $upgrade = check_db();
   if ($upgrade === true && check_auth() === false) {

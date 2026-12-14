@@ -36,7 +36,8 @@
         
       case 'deleteconfirm':
         // only a listed file, never a folder or the log directory itself
-        if (!admin_form_posted() || !isset($_GET['file']) || !logs_file_name($_GET['file']) || !is_file(DIR_FS_LOG . $_GET['file'])) {
+        $log_path = logs_file_path(isset($_GET['file']) ? $_GET['file'] : '');
+        if (!admin_form_posted() || $log_path === false || !is_readable($log_path)) {
           xtc_redirect(xtc_href_link(FILENAME_LOGS));
         }
 
@@ -111,8 +112,11 @@
                     if ($dir_ok) {
                       $dir = dir(DIR_FS_LOG);
                       $contents_array = array();
-                      while ($file = $dir->read()) {
-                        if (is_file(DIR_FS_LOG . $file) && logs_file_name($file)) {
+                      // a file named 0 must not end the listing
+                      while (($file = $dir->read()) !== false) {
+                        // the list offers only what the download can read
+                        $log_path = logs_file_path($file);
+                        if ($log_path !== false && is_readable($log_path)) {
                           foreach ($exts as $value) {
                             if (xtc_CheckExt($file, $value)) {
                               $contents_array[(date('Y-m-d', filemtime(rtrim($dir->path, '/').'/'.$file)))][] = $file;

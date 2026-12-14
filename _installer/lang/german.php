@@ -28,6 +28,7 @@
   define('BUTTON_SYSTEM_UPDATES', '<i class="fas fa-arrow-alt-circle-right"></i>');
   define('BUTTON_DB_UPDATE', '<i class="fas fa-arrow-alt-circle-right"></i>');
   define('BUTTON_SQL_UPDATE', '<i class="fas fa-list"></i>');
+  define('BUTTON_SQL_UPDATE_RETRY', 'SQL-Anweisung wiederholen');
   define('BUTTON_SQL_MANUELL', '<i class="fas fa-code"></i>');
   define('BUTTON_DB_BACKUP', '<i class="fas fa-database"></i>');
   define('BUTTON_DB_RESTORE', '<i class="fas fa-database"></i>');
@@ -66,6 +67,8 @@
   define('TEXT_UPDATE_CONFIG', 'Konfiguration aktualisieren');
   define('TEXT_UPDATE_SYSTEM', 'System Updates');
   define('TEXT_UPDATE_SYSTEM_SUCCESS', 'System Updates wurden erfolgreich ausgef&uuml;hrt');
+  define('TEXT_UPDATE_REOPEN_SHOP', 'Falls das automatische Update Ihren Shop offline geschaltet hat, pr&uuml;fen Sie zuerst den erfolgreichen Abschluss des Updates. Schalten Sie den Shop danach im Adminbereich wieder online.');
+  define('TEXT_UPDATE_SECURITY_SEQUENCE', 'Schlie&szlig;en Sie zuerst das SQL-Update ab. F&uuml;hren Sie danach das Systemupdate und das Datenbankstruktur-Update aus. Falls das SQL-Update abgebrochen wurde, setzen Sie es in derselben Installer-Sitzung fort. Falls der gespeicherte Fortschritt fehlt, melden Sie sich in einem privaten Browserfenster am Installer an. Der Installer bietet die SQL-Dateien ab der gespeicherten Datenbankversion dort erneut an. Pr&uuml;fen Sie vorher das Installer-Protokoll. Nach einer Wiederherstellung au&szlig;erhalb des Installers starten Sie vor der Fortsetzung eine neue Installer-Sitzung. '.TEXT_UPDATE_REOPEN_SHOP);
   define('TEXT_CHECK_UPDATE', 'Update pr&uuml;fen');
   define('TEXT_DO_UPDATE', 'Update ausf&uuml;hren');
   define('TEXT_DELETE_FILES', 'Alte Dateien l&ouml;schen');
@@ -131,6 +134,8 @@
   define('TEXT_INFO_WAIT', 'Bitte warten!');
   define('TEXT_INFO_FINISH', 'FERTIG!');
   define('TEXT_INFO_UPDATE', 'Datens&auml;tze aktualisiert: ');
+  define('TEXT_INFO_SQL_UPDATE', 'Anweisungen verarbeitet: ');
+  define('TEXT_INFO_DO_SQL_UPDATE_OK', 'Die Datenbank wurde erfolgreich aktualisiert!');
   define('TEXT_INFO_RESTORE', 'Tabellen wiederhergestellt: ');
   define('TEXT_INFO_CONVERT', 'Tabellen konvertiert: ');
   define('TEXT_INFO_BACKUP', 'Tabellen gesichert: ');
@@ -155,6 +160,8 @@
   
   define('TEXT_BACKUP_DIFF', 'Backup Diff');
   define('TEXT_BACKUP_DIFF_UNZIP', 'Hinweis: Sollte sich das ZIP-Archiv unter Windows nicht mit dem integrierten Entpacker &ouml;ffnen lassen, verwenden Sie bitte ein Programm wie 7-Zip.');
+  define('ERROR_CHECKSUM_VERSION', 'Die Pr&uuml;fsummen der Shopversion konnten nicht vom Update-Server geladen werden. Ohne sie lassen sich ge&auml;nderte Dateien nicht erkennen und sichern. Das Update wurde abgebrochen. Bitte versuchen Sie es sp&auml;ter erneut.');
+  define('ERROR_CHECKSUM_VERSION_OFFLINE', 'Der Installer hat den Shop f&uuml;r das Update offline geschaltet. Der Shop bleibt offline, bis das Update abgeschlossen ist. <a href="%s">Pr&uuml;fung wiederholen</a>. Wenn Sie das Update verschieben oder der Shop nach dem Update noch offline ist, schalten Sie ihn im Adminbereich unter Erw. Konfiguration &gt; Shop online/offline wieder online.');
   define('ERROR_BACKUP_DIFF', 'Das Backup der ge&auml;nderten Dateien konnte nicht erstellt werden. Das Update wurde abgebrochen. Bitte pr&uuml;fen Sie die Schreibrechte des Backup-Verzeichnisses und versuchen Sie es erneut.');
   define('TEXT_BACKUP_SIZE', 'Gr&ouml;&szlig;e');
   define('TEXT_BACKUP_DATE', 'Datum');
@@ -226,6 +233,14 @@
   define('ERROR_DATABASE_ENGINE_NOT_VALID', 'Die angegebene Datenbank Engine ist nicht mit dem Zeichensatz kompatibel!');
   define('ERROR_MODULES_PAYMENT', 'Leider konnten wir diese Zahlart nicht finden...');
   define('ERROR_SQL_UPDATE_NO_FILE', 'Leider konnten wir keine SQL-Update-Datei finden...');
+  define('TEXT_SQL_UPDATE_FAILED_SKIPPED', 'Das SQL-Update ist durchgelaufen. Update-Dateien vor 3.3.0 lassen fehlgeschlagene Anweisungen zu. Fehlgeschlagene Anweisungen: %d. Pr&uuml;fen Sie das Installer-Protokoll unter log/%s.');
+  define('ERROR_SQL_UPDATE_FAILED', 'Eine SQL-Anweisung ist fehlgeschlagen. Pr&uuml;fen Sie das Installer-Protokoll unter log/%s. '.TEXT_UPDATE_REOPEN_SHOP);
+  define('ERROR_SQL_UPDATE_INCOMPLETE', 'Das letzte SQL-Update ist durchgelaufen, hat die Datenbank aber nicht auf den erwarteten Stand gebracht. Ohne Korrektur w&uuml;rde ein neuer Lauf dieselben Anweisungen nur wiederholen. Pr&uuml;fen Sie das Installer-Protokoll unter log/%s, beheben Sie die Ursache und starten Sie das SQL-Update danach erneut. '.TEXT_UPDATE_REOPEN_SHOP);
+  define('ERROR_SQL_UPDATE_QUEUE_WRITE', 'Die Warteschlange des SQL-Updates konnte nicht geschrieben werden. Pr&uuml;fen Sie die Schreibrechte und den freien Speicherplatz im Update-Ordner des Installers und versuchen Sie es erneut.');
+  define('ERROR_SQL_UPDATE_QUEUE_READ', 'Die gespeicherte Warteschlange des SQL-Updates fehlt oder ist nicht lesbar. Kehren Sie zur Installer-&Uuml;bersicht zur&uuml;ck. '.TEXT_UPDATE_SECURITY_SEQUENCE);
+  define('ERROR_SQL_UPDATE_DATABASE_VERSION', 'Der Installer konnte die Datenbankversion nicht lesen. Pr&uuml;fen Sie die Verbindung zur Datenbank und das Fehlerprotokoll und versuchen Sie es erneut.');
+  define('ERROR_SQL_UPDATE_DATABASE_CHANGED', 'Der Datenbank-Versionseintrag wurde au&szlig;erhalb dieses SQL-Updates ge&auml;ndert. Der gespeicherte Fortschritt wurde verworfen. Falls Sie eine Sicherung wiederhergestellt haben, starten Sie das SQL-Update in einer neuen Installer-Sitzung. Andernfalls nutzen Sie zuerst die Datenbank Wiederherstellung im Installer. '.TEXT_UPDATE_REOPEN_SHOP);
+  define('ERROR_SQL_UPDATE_DATABASE_UNKNOWN', 'Der Installer konnte die Datenbankversion nach Ausf&uuml;hrung einer SQL-Anweisung nicht pr&uuml;fen. Das SQL-Update wurde angehalten. '.TEXT_UPDATE_SECURITY_SEQUENCE);
   define('ERROR_FILE_INTEGRITY', 'Es wurden %s Dateien im Vergleich zur originalen Installation ver&auml;ndert (z.B. durch Modulupdates oder Bugfixes). Sie k&ouml;nnen diese Dateien als Backup herunterladen und das Update fortf&uuml;hren.<br><br><b>ACHTUNG:</b> Beim Update werden ALLE ge&auml;nderten Dateien &uuml;berschrieben!');
   define('ERROR_CREATE_TMP_DIR', 'Das tempor&auml;re Verzeichnis f&uuml;r das Update konnte nicht erstellt werden');
   define('ERROR_INVALID_UPDATE_DOWNLOAD', 'Das Update Paket konnte nicht heruntergeladen werden');

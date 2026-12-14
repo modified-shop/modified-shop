@@ -46,4 +46,8 @@ define('TEXT_REDEEM_COUPON_MESSAGE_FOOTER', '');
 define('TEXT_REDEEM_COUPON_SUBJECT', 'Gift Voucher Purchase');
 define('TEXT_INFO_DELETE_INTRO', 'Delete this Gift Voucher?');
 define('TEXT_INFO_REDEEM_INTRO', 'Redeem this Gift Voucher?');
+define('ERROR_GV_QUEUE_RELEASE_FAILED', 'The balance for this gift voucher could not be credited. The gift voucher stays in the queue.');
+define('ERROR_GV_QUEUE_RELEASE_UNKNOWN', 'The release of the gift voucher of order %s worth %s (queue entry %s) failed. Its state is unknown: the gift voucher may already be marked as released, or the balance may already be credited. Please check the queue and the balance of the customer before you release the gift voucher again.');
+define('ERROR_GV_QUEUE_RELEASE_CHANGED', 'The gift voucher of order %s (queue entry %s) changed during the release, for example through a cancellation of the order. This release booked nothing. Please check the entry in the queue.');
+define('ERROR_GV_QUEUE_RELEASE_MAIL', 'The email to the customer for this gift voucher could not be prepared. The gift voucher stays in the queue. Please check the email template gift_accepted of the template.');
 ?>

@@ -344,9 +344,9 @@
         $smarty->assign('logo_path', HTTP_SERVER.DIR_WS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/img/');
 
         $smarty->assign('GENDER', $customers_gender);
-        $smarty->assign('FIRSTNAME',$customers_firstname);
-        $smarty->assign('LASTNAME',$customers_lastname);
-        $smarty->assign('NAME', $customers_firstname.' '.$customers_lastname);
+        $smarty->assign('FIRSTNAME',encode_htmlspecialchars($customers_firstname, ENT_NOQUOTES));
+        $smarty->assign('LASTNAME',encode_htmlspecialchars($customers_lastname, ENT_NOQUOTES));
+        $smarty->assign('NAME', encode_htmlspecialchars($customers_firstname.' '.$customers_lastname, ENT_NOQUOTES));
         $smarty->assign('EMAIL', $customers_email_address);
         $smarty->assign('COMMENTS', $customers_mail_comments);
         $smarty->assign('PASSWORD', $customers_password_encrypted);
