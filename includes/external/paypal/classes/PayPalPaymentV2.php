@@ -1104,6 +1104,9 @@
       unset($_SESSION['paypal']);
       unset($_SESSION['tmp_oID']);
       unset($_SESSION['payment_nonce']);
+      if (!empty($this->paypal_order_locks)) {
+        $this->release_paypal_order_locks();
+      }
       xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
     }
 
@@ -1178,10 +1181,15 @@
         unset($_SESSION['shipping']);
         unset($_SESSION['comments']);
         unset($_SESSION['payment']);
-        xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, '', 'SSL'));
+        $redirect_url = xtc_href_link(FILENAME_SHOPPING_CART, '', 'SSL');
+      } else {
+        $redirect_url = xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL');
       }
 
-      xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
+      if (!empty($this->paypal_order_locks)) {
+        $this->release_paypal_order_locks();
+      }
+      xtc_redirect($redirect_url);
     }
 
 
