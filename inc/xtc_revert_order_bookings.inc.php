@@ -13,7 +13,8 @@
   require_once(DIR_FS_INC.'xtc_order_booking.inc.php');
 
   // false when something stays booked because its record could not be claimed or the redemption not removed, a second
-  // revert gives it back; also when a statement failed, its record stays in doubt and the order in sight
+  // revert gives it back; also when a statement failed or a record could not leave its revert, it stays in doubt and the
+  // order in sight
   function xtc_revert_order_bookings($order_id, $orders_products_id = 0) {
     if ((int)$order_id < 1) {
       return true;
@@ -78,7 +79,9 @@
         }
         if ($tracked === true) {
           // no redemption left to remove means none was written, a failed statement leaves it in doubt
-          xtc_order_booking_settle($coupon_fresh, xtc_order_booking_outcome($coupon_info));
+          if (xtc_order_booking_settle($coupon_fresh, xtc_order_booking_outcome($coupon_info)) !== true) {
+            $reverted = false;
+          }
           // for one already in its revert a missing redemption may be the removal of the attempt that ended
           xtc_db_query("UPDATE ".TABLE_ORDERS_BOOKINGS."
                            SET state = '".((xtc_order_booking_outcome($coupon_info) == ORDER_BOOKING_STATE_REVERTED) ? ORDER_BOOKING_STATE_REVERTED : ORDER_BOOKING_STATE_REVERT_UNCLEAR)."',
@@ -86,7 +89,10 @@
                          WHERE orders_id = '".(int)$order_id."'
                                ".$bookings_where."
                            AND class = 'coupon'
-                           AND state = '".ORDER_BOOKING_STATE_REVERTING."'");
+                           AND state = '".ORDER_BOOKING_STATE_REVERTING."'", 'db_link', $coupon_settle_info);
+          if (!is_array($coupon_settle_info) || $coupon_settle_info['success'] !== true) {
+            $reverted = false;
+          }
         }
       }
     }
@@ -125,6 +131,7 @@
       }
 
       $settle_state = ORDER_BOOKING_STATE_REVERT_UNCLEAR;
+      $settled = false;
       switch ($bookings['class']) {
         case 'ot_gv':
           xtc_db_query("UPDATE ".TABLE_COUPON_GV_CUSTOMER."
@@ -163,7 +170,10 @@
           $settle_state = ORDER_BOOKING_STATE_REVERTED;
           if ($tracked === true) {
             // the quantity is back, a failing hook below must not leave the record in its revert
-            xtc_order_booking_settle($bookings['orders_bookings_id'], $settle_state);
+            $settled = true;
+            if (xtc_order_booking_settle($bookings['orders_bookings_id'], $settle_state) !== true) {
+              $reverted = false;
+            }
           }
           // the mark only belongs to an inactive special
           xtc_db_query("UPDATE ".TABLE_SPECIALS."
@@ -183,8 +193,9 @@
           break;
       }
 
-      if ($tracked === true) {
-        xtc_order_booking_settle($bookings['orders_bookings_id'], $settle_state);
+      // a record that stays in its revert is in doubt, the order stays with it
+      if ($tracked === true && $settled !== true && xtc_order_booking_settle($bookings['orders_bookings_id'], $settle_state) !== true) {
+        $reverted = false;
       }
     }
 

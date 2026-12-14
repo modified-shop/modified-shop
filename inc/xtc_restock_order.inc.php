@@ -13,14 +13,14 @@
   require_once(DIR_FS_INC.'xtc_order_booking.inc.php');
 
   // false when a counter stayed booked because its records could not be claimed or written, the positions not read or the
-  // columns not checked, a second restock gives back what is left; also when a statement failed or the checkout left a
-  // counter without its position, its records stay in doubt and the order in sight. Without the columns only when the
-  // positions could not be read: without records a second restock would give back again what this one gave
+  // columns not checked, a second restock gives back what is left; also when a statement failed, a record could not
+  // leave its revert or the checkout left a counter without its position, its records stay in doubt and the order in
+  // sight. Without the columns only when the positions could not be read: without records a second restock would give
+  // back again what this one gave
   function xtc_restock_order($order_id, $reactivate_product = true) {
-    // the counters are given back as before, recomputed from the positions, until a record of theirs booked nothing,
-    // found no target or went back, from then on only what is still booked; each counter follows its own records,
-    // claimed right before its statement, so an abort leaves only that one in doubt. Without an answer nothing is given
-    // back, as in the revert
+    // the counters are given back from the positions as before, less what their records tell went back, found no
+    // target or was never taken; each counter follows its own records, claimed right before its statement, so an abort
+    // leaves only that one in doubt. Without an answer nothing is given back, as in the revert
     $tracked = xtc_order_bookings_tracked();
     if ($tracked === null) {
       return false;
@@ -105,8 +105,7 @@
               $status_query = xtc_db_query("SELECT products_id FROM ".TABLE_PRODUCTS." WHERE products_id = '".$order['products_id']."'");
               $status_state = (($status_query === false) ? ORDER_BOOKING_STATE_REVERT_UNCLEAR : ((xtc_db_num_rows($status_query) > 0) ? ORDER_BOOKING_STATE_REVERTED : ORDER_BOOKING_STATE_CANCELLED));
             }
-            xtc_order_booking_settle($status_claim['ids'], $status_state);
-            if ($status_state == ORDER_BOOKING_STATE_REVERT_UNCLEAR) {
+            if (xtc_order_booking_settle($status_claim['ids'], $status_state) !== true || $status_state == ORDER_BOOKING_STATE_REVERT_UNCLEAR) {
               $restocked = false;
             }
           } elseif ($status_claim['by_records'] === false) {

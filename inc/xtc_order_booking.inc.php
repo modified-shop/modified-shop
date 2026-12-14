@@ -241,13 +241,13 @@
   }
 
   // claims the booked records of one counter of a position, of one target with $by_reference, and tells what goes
-  // back: the quantity of the position, as for an order from before the update, while its records are booked or in
-  // doubt from the checkout; once one went back, or for a quantity booked nothing or found no target, only what is
-  // still booked, so nothing goes back twice, nothing that was never taken and nothing onto a target created again. A
-  // switch-off that changed nothing does not keep the product off. A counter with a quantity but no booked record gets
-  // a record in its revert first, so an abort leaves it in sight and a second attempt does not give it again. False
-  // when it cannot tell: the selection failed or the records could not be claimed or written; the caller skips the
-  // statement
+  // back: the quantity of the position less its records that went back, are going back, found no target or booked
+  // nothing, so nothing goes back twice, nothing never taken and nothing onto a target created again. Records booked or
+  // in doubt from the checkout count as taken, as an order from before the update. What goes back beyond the booked
+  // records gets a record in its revert first, so the records hold all that went back, an abort leaves it in sight and
+  // a second attempt does not give it again. Without a quantity, for the switch-off, only what is booked once one went
+  // back; one that changed nothing does not keep the product off. False when it cannot tell: the selection failed or
+  // the records could not be claimed or written; the caller skips the statement
   function xtc_order_booking_claim_counter($orders_id, $class, $orders_products_id, $reference_id, $quantity = null, $by_reference = false) {
     $claim = array('ids' => array(), 'value' => 0, 'by_records' => false);
     $bookings_query = xtc_db_query("SELECT orders_bookings_id,
@@ -263,14 +263,32 @@
       return false;
     }
     $booked = 0;
+    $closed = 0;
     while ($bookings = xtc_db_fetch_array($bookings_query)) {
-      if (in_array((int)$bookings['state'], array(ORDER_BOOKING_STATE_REVERTING, ORDER_BOOKING_STATE_REVERTED, ORDER_BOOKING_STATE_REVERT_UNCLEAR))
-          || ($quantity !== null && $bookings['state'] == ORDER_BOOKING_STATE_CANCELLED)) {
+      if (in_array((int)$bookings['state'], array(ORDER_BOOKING_STATE_REVERTING, ORDER_BOOKING_STATE_REVERTED, ORDER_BOOKING_STATE_REVERT_UNCLEAR))) {
         $claim['by_records'] = true;
+      }
+      if (in_array((int)$bookings['state'], array(ORDER_BOOKING_STATE_CANCELLED, ORDER_BOOKING_STATE_REVERTING, ORDER_BOOKING_STATE_REVERTED, ORDER_BOOKING_STATE_REVERT_UNCLEAR))) {
+        $closed += (int)$bookings['value'];
       }
       if ($bookings['state'] == ORDER_BOOKING_STATE_DONE) {
         $claim['ids'][] = (int)$bookings['orders_bookings_id'];
         $booked += (int)$bookings['value'];
+      }
+    }
+    $difference_id = false;
+    if ($quantity === null) {
+      if ($claim['by_records'] === true) {
+        $claim['value'] = $booked;
+      }
+    } else {
+      $claim['value'] = (int)$quantity - $closed;
+      // before the claim, so a request at the same time counts it or loses the claim
+      if ($claim['value'] != $booked) {
+        $difference_id = xtc_order_booking_start($orders_id, $class, $reference_id, $claim['value'] - $booked, $orders_products_id, null, ORDER_BOOKING_STATE_REVERTING);
+        if ($difference_id === false) {
+          return false;
+        }
       }
     }
     if (count($claim['ids']) > 0) {
@@ -281,38 +299,30 @@
                      WHERE orders_bookings_id IN ('".implode("', '", $claim['ids'])."')
                        AND state = '".ORDER_BOOKING_STATE_DONE."'", 'db_link', $claim_info);
       if (!is_array($claim_info) || $claim_info['affected_rows'] != count($claim['ids'])) {
-        // nothing goes back; a record this request moved anyway, as another request took one of them, stays in its
-        // revert and the next attempt finds it in doubt
+        // nothing goes back; a record this request moved anyway, as another request took one of them, and the record of
+        // the difference stay in their revert and the next attempt finds them in doubt
         return false;
       }
     }
-    if ($claim['by_records'] === true) {
-      $claim['value'] = $booked;
-    } elseif ($quantity !== null) {
-      $claim['value'] = (int)$quantity;
-      if (count($claim['ids']) < 1 && $claim['value'] != 0) {
-        $booking_id = xtc_order_booking_start($orders_id, $class, $reference_id, $claim['value'], $orders_products_id, null, ORDER_BOOKING_STATE_REVERTING);
-        if ($booking_id === false) {
-          return false;
-        }
-        $claim['ids'][] = $booking_id;
-      }
+    if ($difference_id !== false) {
+      $claim['ids'][] = $difference_id;
     }
 
     return $claim;
   }
 
   // the statement of a claimed counter, its records follow its outcome; with nothing left to give back they are closed.
-  // Returns the state they got
+  // Returns the state they got, 80 also when they could not be closed and stay in their revert
   function xtc_order_booking_give_back($claim, $sql) {
     if ($claim['value'] == 0) {
-      xtc_order_booking_settle($claim['ids'], ORDER_BOOKING_STATE_REVERTED);
-      return ORDER_BOOKING_STATE_REVERTED;
+      return ((xtc_order_booking_settle($claim['ids'], ORDER_BOOKING_STATE_REVERTED) === true) ? ORDER_BOOKING_STATE_REVERTED : ORDER_BOOKING_STATE_REVERT_UNCLEAR);
     }
 
     xtc_db_query($sql, 'db_link', $give_back_info);
     $give_back_state = xtc_order_booking_outcome($give_back_info);
-    xtc_order_booking_settle($claim['ids'], $give_back_state);
+    if (xtc_order_booking_settle($claim['ids'], $give_back_state) !== true) {
+      return ORDER_BOOKING_STATE_REVERT_UNCLEAR;
+    }
 
     return $give_back_state;
   }
@@ -326,18 +336,20 @@
     return (($query_info['affected_rows'] > 0) ? ORDER_BOOKING_STATE_REVERTED : ORDER_BOOKING_STATE_CANCELLED);
   }
 
-  // only a record in its revert
+  // only a record in its revert; false when one of them stays in it, failed or moved by another request, so in doubt
   function xtc_order_booking_settle($booking_ids, $state) {
     $booking_ids = array_values(array_filter(array_map('intval', (array)$booking_ids)));
     if (count($booking_ids) < 1) {
-      return;
+      return true;
     }
 
     xtc_db_query("UPDATE ".TABLE_ORDERS_BOOKINGS."
                      SET state = '".(int)$state."',
                          last_modified = now()
                    WHERE orders_bookings_id IN ('".implode("', '", $booking_ids)."')
-                     AND state = '".ORDER_BOOKING_STATE_REVERTING."'");
+                     AND state = '".ORDER_BOOKING_STATE_REVERTING."'", 'db_link', $settle_info);
+
+    return (is_array($settle_info) && $settle_info['success'] === true && $settle_info['affected_rows'] == count($booking_ids));
   }
 
   // the specials of a product, read before the product delete removes them; none without the columns

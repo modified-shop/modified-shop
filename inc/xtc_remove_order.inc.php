@@ -82,6 +82,17 @@
       }
     }
 
+    // the payment rows of micropayment, also for an order its cleanup left to the admin: an order that gets the number
+    // again could not write its own and would be taken as old
+    $micropayment_tables = array('micropayment_orders', 'micropayment_log');
+
+    foreach ($micropayment_tables as $micropayment_table) {
+      $table_query = xtc_db_query("SHOW TABLES LIKE '".str_replace('_', '\\_', $micropayment_table)."'");
+      if (xtc_db_num_rows($table_query) > 0) {
+        xtc_db_query("DELETE FROM ".$micropayment_table." WHERE order_id = '".(int)$order_id."'");
+      }
+    }
+
     return true;
   }
 ?>

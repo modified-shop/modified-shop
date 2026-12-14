@@ -23,12 +23,14 @@ if (defined('MODULE_PAYMENT_MCP_SERVICE_STATUS')
     if($age < 3 ) {
         $age = 3;
     }
+    // a payment row kept from a removed order whose number came again has the old date, so the order needs its own age
     $query = xtc_db_query(
         sprintf(
             'SELECT *, `micropayment_orders`.`payment_method` `mcp_payment_method`,
                 (SELECT `function` FROM `micropayment_log` WHERE `order_id` = `micropayment_orders`.`order_id` ORDER BY `created` DESC, `id` DESC LIMIT 1) `mcp_status` FROM micropayment_orders
              LEFT JOIN `orders` ON `orders`.`orders_id` = `micropayment_orders`.`order_id`
-             WHERE `micropayment_orders`.`createdon` <= DATE_SUB(NOW(),INTERVAL %s DAY)
+             WHERE `micropayment_orders`.`createdon` <= DATE_SUB(NOW(),INTERVAL %1$s DAY)
+               AND `orders`.`date_purchased` <= DATE_SUB(NOW(),INTERVAL %1$s DAY)
              ',
             $age
         )
