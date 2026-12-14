@@ -459,8 +459,8 @@ if (is_array($request)
       } elseif ($version == 1) {
         // a kept order or one whose checkout saved no transaction gets it now, with a capture the automatic policy still
         // owes and the instructions of PayPal Plus; the event stays open until they are saved
-        if ($check['transaction_id'] == ''
-            && $paypal->complete_kept_payment($check['orders_id'], $check['paypal_id'], $check['payment_id']) !== true
+        if (($check['transaction_id'] == '' || $paypal->is_kept_without_instructions($check['orders_id'], $check['payment_id']) === true)
+            && $paypal->complete_kept_payment($check['orders_id'], $check['paypal_id'], $check['payment_id'], $check['transaction_id']) !== true
             )
         {
           $recovery_pending = true;

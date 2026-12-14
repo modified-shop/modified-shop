@@ -764,7 +764,7 @@ class PayPalPayment extends PayPalPaymentBase {
 
       $executed_payment = $payment;
       $payment = $this->read_payment($apiContext);
-      // the instructions of PayPal Plus in the confirmed payment stay when the read fails or has none, the webhook does not add them later;
+      // the instructions of PayPal Plus in the confirmed payment stay when the read fails or has none, so the order mail shows them;
       // without its transactions no resource is read while PayPal does not answer
       if (is_object($executed_payment->getPaymentInstruction())
           && ($payment === null || !is_object($payment->getPaymentInstruction()))
@@ -1460,8 +1460,8 @@ class PayPalPayment extends PayPalPaymentBase {
 
   // the webhook completes an order whose checkout saved no transaction: the transaction, the capture the automatic policy
   // still owes and the instructions of PayPal Plus; false when PayPal or the shop cannot be read or written now, PayPal
-  // delivers the event again
-  function complete_kept_payment($orders_id, $paypal_id, $payment_id) {
+  // delivers the event again; with a saved transaction only the missing instructions are added
+  function complete_kept_payment($orders_id, $paypal_id, $payment_id, $saved_transaction_id = '') {
     try {
       $payment = Payment::get($payment_id, $this->apiContext());
     } catch (Throwable $ex) {
@@ -1476,6 +1476,35 @@ class PayPalPayment extends PayPalPaymentBase {
     }
     // only an executed payment has a transaction, a later event brings it
     if ($payment->getState() !== 'approved') {
+      return true;
+    }
+
+    // the instructions before the transaction: a delivery that cannot save them leaves the transaction open, the next one tries again;
+    // a payment link saves none, as in its checkout
+    if ($this->code == 'paypalplus' && is_object($payment->getPaymentInstruction())) {
+      $instructions = $this->has_payment_instructions($orders_id);
+      if ($instructions === null) {
+        return false;
+      }
+      if ($instructions === false) {
+        // only the instructions, as in the checkout: no resource of the payment is read again
+        $instructed = new Payment();
+        $instructed->setId($payment->getId())
+                   ->setPaymentInstruction($payment->getPaymentInstruction());
+        try {
+          $this->save_payment_instructions($orders_id, $instructed);
+        } catch (Throwable $ex) {
+          // an instruction the SDK cannot map ends in an Error of PHP
+          $this->LoggingManager->log('DEBUG', 'Payment', array('exception' => $ex));
+          return false;
+        }
+        if ($this->has_payment_instructions($orders_id) !== true) {
+          return false;
+        }
+      }
+    }
+
+    if ($saved_transaction_id != '') {
       return true;
     }
 
@@ -1498,25 +1527,34 @@ class PayPalPayment extends PayPalPaymentBase {
       }
     }
 
-    if (is_object($payment->getPaymentInstruction())) {
-      $instruction_query = xtc_db_query("SELECT orders_id
-                                           FROM ".TABLE_PAYPAL_INSTRUCTIONS."
-                                          WHERE orders_id = '".(int)$orders_id."'");
-      if ($instruction_query === false) {
-        return false;
-      }
-      if (xtc_db_num_rows($instruction_query) < 1) {
-        try {
-          $this->save_payment_instructions($orders_id, $payment);
-        } catch (Throwable $ex) {
-          // an instruction the SDK cannot map ends in an Error of PHP
-          $this->LoggingManager->log('DEBUG', 'Payment', array('exception' => $ex));
-          return false;
-        }
-      }
+    return true;
+  }
+
+
+  // whether the order has saved payment instructions, null when that cannot be read
+  function has_payment_instructions($orders_id) {
+    $instruction_query = xtc_db_query("SELECT orders_id
+                                         FROM ".TABLE_PAYPAL_INSTRUCTIONS."
+                                        WHERE orders_id = '".(int)$orders_id."'");
+    if ($instruction_query === false) {
+      return null;
     }
 
-    return true;
+    return (xtc_db_num_rows($instruction_query) > 0);
+  }
+
+
+  // a kept PayPal Plus order whose checkout saved its transaction but no instructions gets them from the webhook
+  function is_kept_without_instructions($orders_id, $payment_id) {
+    if ($this->code != 'paypalplus') {
+      return false;
+    }
+    $noted = $this->get_noted_payments($orders_id);
+    if ($noted === false || !in_array((string)$payment_id, $noted, true)) {
+      return false;
+    }
+
+    return ($this->has_payment_instructions($orders_id) !== true);
   }
 
 
