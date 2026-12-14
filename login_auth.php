@@ -35,8 +35,13 @@ include ('includes/application_top.php');
 // include needed functions
 require_once (DIR_FS_INC.'secure_form.inc.php');
 
-// the pages hold codes and tokens, no referrer leaves them; headers.php keeps a policy that is set already
-header('Referrer-Policy: no-referrer');
+// the page of a link holds its key in the address, no referrer leaves it; headers.php keeps a policy that is set already.
+// The other pages keep the policy of the shop, with no-referrer a browser sends their POST with the origin null
+if (count($customers_auth_link_request) > 0) {
+  header('Referrer-Policy: no-referrer');
+}
+// the pages hold codes and tokens, nothing of them stays in a cache
+header('Cache-Control: no-store');
 
 $customers_auth_action = '';
 if (isset($_GET['action']) && is_string($_GET['action'])) {
@@ -187,9 +192,6 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
 }
 
 if (in_array($customers_auth_email_action, array('email', 'email_code', 'email_link'), true)) {
-  // the pages hold codes and tokens, nothing of them stays in a cache
-  header('Cache-Control: no-store');
-
   if (!CustomersAuthEmailLogin::available(false) && !CustomersAuthEmailLogin::available(true)) {
     xtc_redirect(CustomersAuthLogin::login_link());
   }
@@ -494,8 +496,18 @@ if (!$customers_auth_has_totp && !$customers_auth_has_passkey) {
   xtc_redirect(CustomersAuthLogin::login_link());
 }
 
+// the forms take this token instead of secure_form(), it is valid at once: a password manager may fill in
+// and send the code within the wait of secure_form()
+if (!isset($_SESSION['customers_auth_factor_form']) || !is_string($_SESSION['customers_auth_factor_form'])) {
+  $_SESSION['customers_auth_factor_form'] = bin2hex(random_bytes(16));
+}
+
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action'])) {
-  if (check_secure_form($_POST) === false) {
+  if (!isset($_POST['ca_form'])
+      || !is_string($_POST['ca_form'])
+      || !hash_equals($_SESSION['customers_auth_factor_form'], $_POST['ca_form'])
+      )
+  {
     $messageStack->add('login_auth', ENTRY_TOKEN_ERROR);
   } elseif ($_POST['action'] == 'cancel') {
     CustomersAuthSession::clear_pending();
@@ -557,10 +569,10 @@ $smarty->assign('LABEL_CODE', CUSTOMERS_AUTH_LOGIN_LABEL_CODE);
 $smarty->assign('HAS_TOTP', $customers_auth_has_totp ? '1' : '');
 $smarty->assign('HAS_PASSKEY', $customers_auth_has_passkey ? '1' : '');
 
-$smarty->assign('FORM_ACTION', xtc_draw_form('login_auth', xtc_href_link(FILENAME_LOGIN_AUTH, '', 'SSL')).xtc_draw_hidden_field('action', 'totp').secure_form('customers_auth_login'));
+$smarty->assign('FORM_ACTION', xtc_draw_form('login_auth', xtc_href_link(FILENAME_LOGIN_AUTH, '', 'SSL')).xtc_draw_hidden_field('action', 'totp').xtc_draw_hidden_field('ca_form', $_SESSION['customers_auth_factor_form']));
 $smarty->assign('INPUT_CODE', xtc_draw_input_field('totp_code', '', 'id="customers_auth_totp_code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" autofocus', 'text', false));
 $smarty->assign('BUTTON_SUBMIT', CustomersAuthTemplate::button('button_continue.gif', '', IMAGE_BUTTON_CONTINUE));
-$smarty->assign('FORM_CANCEL', xtc_draw_form('login_auth_cancel', xtc_href_link(FILENAME_LOGIN_AUTH, '', 'SSL')).xtc_draw_hidden_field('action', 'cancel').secure_form('customers_auth_login'));
+$smarty->assign('FORM_CANCEL', xtc_draw_form('login_auth_cancel', xtc_href_link(FILENAME_LOGIN_AUTH, '', 'SSL')).xtc_draw_hidden_field('action', 'cancel').xtc_draw_hidden_field('ca_form', $_SESSION['customers_auth_factor_form']));
 $smarty->assign('BUTTON_CANCEL', CustomersAuthTemplate::button('button_back.gif', 'button_customers_auth_cancel.gif', IMAGE_BUTTON_BACK));
 $smarty->assign('FORM_END', '</form>');
 

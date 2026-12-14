@@ -46,6 +46,7 @@ function secure_form($case = '') {
     switch ($case) {
       case 'newsletter':
       case 'password_double_opt':
+      case 'customers_auth_email':
         $gap = 2;
         break;
     }

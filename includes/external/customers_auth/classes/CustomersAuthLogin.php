@@ -180,6 +180,8 @@
       if ($buttons != '' && $token !== '') {
         $options->assign('T_OR', CUSTOMERS_AUTH_LOGIN_OR);
         $smarty->assign('MODULE_login_buttons', $options->fetch($buttons));
+        // the button is there, the options page of the fallback would show it once more
+        $options->assign('T_BUTTON', '');
       }
 
       $smarty->assign('MODULE_login_options', $options->fetch($page));

@@ -1,4 +1,7 @@
 <div class="customers_auth_login_auth">
+{literal}<style type="text/css">
+.customers_auth_message:empty { display:none; }
+</style>{/literal}
 <h1>{$HEADING}</h1>
 {if $error_message}<div class="errormessage">{$error_message}</div>{/if}
 {if $HAS_TOTP}
