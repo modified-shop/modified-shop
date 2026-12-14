@@ -47,7 +47,7 @@
       
       // the admin may convert a guest account while it is logged in
       $_SESSION['account_type'] = $customer_status['account_type'];
-      
+
       if ($customer_status['customers_status'] == '0' && !defined('RUN_MODE_ADMIN')) {
         $_SESSION['customers_status'] = get_customers_status_by_id(DEFAULT_CUSTOMERS_STATUS_ID_ADMIN);
         

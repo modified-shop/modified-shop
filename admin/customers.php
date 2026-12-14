@@ -370,8 +370,12 @@
             }
 
             $status_changed = (!$keep_status && $check_status['customers_status'] != (int)$_POST['customers_status']);
+            $query_info = null;
             if ($convert === true && $status_changed === false) {
-              xtc_db_perform(TABLE_CUSTOMERS, array('account_type' => '0'), 'update', "customers_id = '".$customers_id."'");
+              xtc_db_perform(TABLE_CUSTOMERS, array('account_type' => '0'), 'update', "customers_id = '".$customers_id."'", 'db_link', $query_info);
+              if (!is_array($query_info) || $query_info['success'] !== true) {
+                $messageStack->add_session(sprintf(ERROR_CUSTOMERS_STATUS_NOT_SAVED, encode_htmlspecialchars($check_status['customers_firstname'].' '.$check_status['customers_lastname']), $customers_id), 'error');
+              }
             }
 
             if ($status_changed === true) {
@@ -379,7 +383,12 @@
 
               if ($error === false) {
                 // account type and group in one statement: a request that stops in between leaves no customer account in the old group
-                xtc_db_perform(TABLE_CUSTOMERS, array_merge($sql_data_array, (($convert === true) ? array('account_type' => '0') : array())), 'update', "customers_id = '".$customers_id."'");
+                xtc_db_perform(TABLE_CUSTOMERS, array_merge($sql_data_array, (($convert === true) ? array('account_type' => '0') : array())), 'update', "customers_id = '".$customers_id."'", 'db_link', $query_info);
+                // newsletter, admin access and history follow only a saved customer row
+                if (!is_array($query_info) || $query_info['success'] !== true) {
+                  $messageStack->add_session(sprintf(ERROR_CUSTOMERS_STATUS_NOT_SAVED, encode_htmlspecialchars($check_status['customers_firstname'].' '.$check_status['customers_lastname']), $customers_id), 'error');
+                  continue;
+                }
 
                 // update customers status in newsletters_recipients
                 xtc_db_perform(TABLE_NEWSLETTER_RECIPIENTS, $sql_data_array, 'update', "customers_id = '".$customers_id."'"); 
