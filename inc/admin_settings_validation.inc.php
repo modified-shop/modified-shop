@@ -68,7 +68,8 @@
 
     if ($image !== '' && (!is_array($stored) || $image !== $stored['image'])) {
       $length = admin_setting_column_length(TABLE_LANGUAGES, 'image');
-      $image_length = function_exists('mb_strlen') ? mb_strlen($image) : strlen($image);
+      require_once (DIR_FS_INC.'html_encoding.php');
+      $image_length = function_exists('mb_strlen') ? mb_strlen($image, get_language_charset()) : strlen($image);
       if (strpbrk($image, "\"'<>#?\\") !== false
           || preg_match('/[\x00-\x1F\x7F]/', $image)
           || preg_match('#(^|/)\.\.(/|$)#', $image)
