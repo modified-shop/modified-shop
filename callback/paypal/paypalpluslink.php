@@ -80,6 +80,14 @@ if (isset($_GET['oID'])
       $payment_started = (count($payment_data) > 0 || $paypal->has_payment_started($_GET['oID']));
       // only an executed payment is paid, a kept order may hold one PayPal shows as not executed; an answer without its id is not readable
       $payment_done = (isset($payment_data['state'], $payment_data['id']) && $payment_data['state'] === 'approved' && is_string($payment_data['id']) && $payment_data['id'] != '');
+      // a payment PayPal declined for good opens the link again, the history keeps it; a read that showed another state needs no second one
+      if ($payment_started && !$payment_done
+          && (count($payment_data) < 1 || (isset($payment_data['state']) && $payment_data['state'] === 'failed'))
+          && $paypal->release_declined_payment($_GET['oID']) === true
+          )
+      {
+        $payment_started = false;
+      }
       
       if (!$payment_started) {
         $approval = $paypal->payment_redirect(false, true, true);

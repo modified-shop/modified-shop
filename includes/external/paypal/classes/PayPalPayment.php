@@ -101,10 +101,14 @@ class PayPalPayment extends PayPalPaymentBase {
   var $amount;
   var $intent;
   var $transaction_type;
+  // a capture request went out in this request, the checkout sends no second one
+  var $capture_sent = false;
 
-  // the ends of the history comments of a kept order and of a confirmed payment without its reference, a payment link looks for both
+  // the ends of the history comments of a kept order and of a confirmed payment without its reference, a payment link looks for both;
+  // a payment PayPal declined for good gets the third, its notes no longer block the link
   const UNCLEAR_PAYMENT_NOTE = ' - payment not confirmed, please check this order in PayPal';
   const MISSING_REFERENCE_NOTE = ' - payment confirmed, its reference could not be saved';
+  const RELEASED_PAYMENT_NOTE = ' - payment declined by PayPal, the payment link is open again';
   
   function __construct($class) {  
     $this->loglevel = ((PayPalPaymentBase::check_install() === true) ? $this->get_config('PAYPAL_LOG_LEVEL') : 'INFO'); 
@@ -716,6 +720,10 @@ class PayPalPayment extends PayPalPaymentBase {
       // an answer without the executed payment, e.g. an empty one, leaves the payment as it was read before; one for another payment confirms nothing
       if ($execute_error !== null || $execute_unreadable === true || $payment->getState() !== 'approved' || $payment->getId() !== $_SESSION['paypal']['paymentId']) {
         $payment = $this->check_failed_execute($execute_error, $apiContext, $executed_sale_id);
+        if ($payment === false) {
+          // the order is kept, the checkout completes it with the payment still open
+          return;
+        }
         if ($payment === null) {
           $this->remove_order($insert_id);
           unset($_SESSION['paypal']);
@@ -725,10 +733,8 @@ class PayPalPayment extends PayPalPaymentBase {
 
       // capture
       $captured_id = '';
-      if (($this->transaction_type == 'order'
-          || $this->transaction_type == 'authorize'
-          ) && $this->get_config('PAYPAL_CAPTURE_MANUELL') == '0')
-      {
+      $auto_capture = (($this->transaction_type == 'order' || $this->transaction_type == 'authorize') && $this->get_config('PAYPAL_CAPTURE_MANUELL') == '0');
+      if ($auto_capture === true) {
         $captured_id = $this->capture_payment($payment);
       }
   
@@ -776,6 +782,11 @@ class PayPalPayment extends PayPalPaymentBase {
       }
       if ($payment === null) {
         $this->keep_unclear_payment($_SESSION['paypal']['paymentId'], ((isset($sql_data_array['transaction_id'])) ? $sql_data_array['transaction_id'] : ''));
+        return;
+      }
+      $payment = $this->capture_late_authorization($payment, $captured_id, $auto_capture, $apiContext);
+      if ($payment === null) {
+        return;
       }
       
       $this->save_payment_instructions($insert_id, $payment);
@@ -853,6 +864,7 @@ class PayPalPayment extends PayPalPaymentBase {
         // a sale the read already lists stays with the kept order
         $listed = ((is_object($payment) && $this->transaction_type == 'sale') ? $this->get_orders_status($payment) : null);
         $this->keep_unclear_payment($_SESSION['paypal']['paymentId'], ((is_array($listed)) ? $listed['transaction_id'] : ''));
+        return;
       }
       $payment_noted = ($payment->getState() === 'approved');
     }
@@ -1069,6 +1081,10 @@ class PayPalPayment extends PayPalPaymentBase {
     // an answer without the executed payment, e.g. an empty one, leaves the payment as it was read before; one for another payment confirms nothing
     if ($execute_error !== null || $execute_unreadable === true || $payment->getState() !== 'approved' || $payment->getId() !== $_SESSION['paypal']['paymentId']) {
       $payment = $this->check_failed_execute($execute_error, $apiContext, $executed_sale_id);
+      if ($payment === false) {
+        // the order is kept, the checkout completes it with the payment still open
+        return;
+      }
       if ($payment === null) {
         $this->remove_order($insert_id);
         $this->unset_session_payment();
@@ -1079,10 +1095,8 @@ class PayPalPayment extends PayPalPaymentBase {
 
     // capture
     $captured_id = '';
-    if (($this->transaction_type == 'order'
-        || $this->transaction_type == 'authorize'
-        ) && $this->get_config('PAYPAL_CAPTURE_MANUELL') == '0')
-    {
+    $auto_capture = (($this->transaction_type == 'order' || $this->transaction_type == 'authorize') && $this->get_config('PAYPAL_CAPTURE_MANUELL') == '0');
+    if ($auto_capture === true) {
       $captured_id = $this->capture_payment($payment);
     }
 
@@ -1113,6 +1127,11 @@ class PayPalPayment extends PayPalPaymentBase {
     $payment = $this->read_payment($apiContext);
     if ($payment === null) {
       $this->keep_unclear_payment($_SESSION['paypal']['paymentId'], ((isset($sql_data_array['transaction_id'])) ? $sql_data_array['transaction_id'] : ''));
+      return;
+    }
+    $payment = $this->capture_late_authorization($payment, $captured_id, $auto_capture, $apiContext);
+    if ($payment === null) {
+      return;
     }
 
     $status = $this->get_orders_status($payment);
@@ -1149,7 +1168,8 @@ class PayPalPayment extends PayPalPaymentBase {
   }
 
 
-  // PayPal decides after a failed or unreadable execute: the executed payment, or null when PayPal did not execute it
+  // PayPal decides after a failed or unreadable execute: the executed payment, false when the checkout keeps the order
+  // with its payment still open, or null when PayPal did not execute it
   function check_failed_execute($exception, $apiContext, $transaction_id = '') {
     // a 4xx answer with an error name proves that PayPal refused the request, a timeout, a 5xx or an empty answer does not;
     // PAYMENT_ALREADY_DONE answers the repeat of a request PayPal has processed, a rate limit (429) a request PayPal has not looked at
@@ -1171,6 +1191,7 @@ class PayPalPayment extends PayPalPaymentBase {
     if ($payment === null) {
       if ($refused === false) {
         $this->keep_unclear_payment($_SESSION['paypal']['paymentId'], $transaction_id);
+        return false;
       }
       return null;
     }
@@ -1188,6 +1209,7 @@ class PayPalPayment extends PayPalPaymentBase {
       // a sale the check already lists stays with the kept order, else the one of the execute answer
       $checked = (($this->transaction_type == 'sale') ? $this->get_orders_status($payment) : null);
       $this->keep_unclear_payment($_SESSION['paypal']['paymentId'], ((is_array($checked) && $checked['transaction_id'] != '') ? $checked['transaction_id'] : $transaction_id));
+      return false;
     }
 
     return null;
@@ -1215,6 +1237,35 @@ class PayPalPayment extends PayPalPaymentBase {
     }
 
     return $payment;
+  }
+
+
+  // an authorization the final read lists first is captured now under the automatic policy, unless a capture went out before;
+  // the payment as PayPal holds it afterwards, or null when the order is kept because that read fails
+  function capture_late_authorization($payment, &$captured_id, $auto_capture, $apiContext) {
+    global $insert_id;
+
+    if ($auto_capture !== true || $captured_id != '' || $this->capture_sent === true) {
+      return $payment;
+    }
+
+    $captured_id = $this->capture_payment($payment);
+    if ($captured_id == '') {
+      return $payment;
+    }
+
+    xtc_db_query("UPDATE ".TABLE_PAYPAL_PAYMENT."
+                     SET transaction_id = '".xtc_db_input($captured_id)."'
+                   WHERE orders_id = '".(int)$insert_id."'
+                     AND payment_id = '".xtc_db_input($_SESSION['paypal']['paymentId'])."'");
+
+    $captured = $this->read_payment($apiContext);
+    if ($captured === null) {
+      $this->keep_unclear_payment($_SESSION['paypal']['paymentId'], $captured_id);
+      return null;
+    }
+
+    return $captured;
   }
 
 
@@ -1246,8 +1297,20 @@ class PayPalPayment extends PayPalPaymentBase {
       return true;
     }
 
-    // the order comment of the customer goes to the same history, a note with its text is not one of the module;
-    // the REST V2 notes end the same way but name an Order ID, they belong to a payment of the other module
+    $noted = $this->get_noted_payments($orders_id);
+    if ($noted === false) {
+      return $unreadable;
+    }
+
+    return (count($noted) > 0);
+  }
+
+
+  // the payments the history of an order notes as kept or without their reference and that are not released,
+  // false when the history cannot be read; the order comment of the customer goes to the same history, a note with
+  // its text is not one of the module; the REST V2 notes end the same way but name an Order ID, they belong to a
+  // payment of the other module
+  function get_noted_payments($orders_id) {
     $check_query = xtc_db_query("SELECT osh.comments AS note,
                                         o.comments AS order_comment
                                    FROM ".TABLE_ORDERS_STATUS_HISTORY." osh
@@ -1255,17 +1318,81 @@ class PayPalPayment extends PayPalPaymentBase {
                                         ON o.orders_id = osh.orders_id
                                   WHERE osh.orders_id = '".(int)$orders_id."'
                                     AND (osh.comments LIKE 'Payment ID: %".xtc_db_input(self::UNCLEAR_PAYMENT_NOTE)."'
-                                         OR osh.comments LIKE 'Payment ID: %".xtc_db_input(self::MISSING_REFERENCE_NOTE)."')");
+                                         OR osh.comments LIKE 'Payment ID: %".xtc_db_input(self::MISSING_REFERENCE_NOTE)."'
+                                         OR osh.comments LIKE 'Payment ID: %".xtc_db_input(self::RELEASED_PAYMENT_NOTE)."')");
     if ($check_query === false) {
-      return $unreadable;
+      return false;
     }
+
+    $noted = array();
+    $released = array();
     while ($check = xtc_db_fetch_array($check_query)) {
-      if ((string)$check['note'] !== (string)$check['order_comment']) {
-        return true;
+      if ((string)$check['note'] === (string)$check['order_comment']) {
+        continue;
+      }
+      foreach (array(self::UNCLEAR_PAYMENT_NOTE, self::MISSING_REFERENCE_NOTE, self::RELEASED_PAYMENT_NOTE) as $note_end) {
+        if (substr((string)$check['note'], -strlen($note_end)) === $note_end) {
+          $payment_id = substr((string)$check['note'], strlen('Payment ID: '), -strlen($note_end));
+          if ($note_end == self::RELEASED_PAYMENT_NOTE) {
+            $released[$payment_id] = true;
+          } else {
+            $noted[$payment_id] = true;
+          }
+          break;
+        }
       }
     }
 
-    return false;
+    return array_keys(array_diff_key($noted, $released));
+  }
+
+
+  // a payment PayPal declined for good opens the payment link of its order again; only that verdict for every payment
+  // of the order releases it, an open, unreadable or paid one keeps the block; the history keeps each released payment
+  function release_declined_payment($orders_id) {
+    $payment_ids = $this->get_noted_payments($orders_id);
+    $check_query = xtc_db_query("SELECT payment_id
+                                   FROM ".TABLE_PAYPAL_PAYMENT."
+                                  WHERE orders_id = '".(int)$orders_id."'");
+    if ($payment_ids === false || $check_query === false) {
+      return false;
+    }
+    while ($check = xtc_db_fetch_array($check_query)) {
+      if (!in_array((string)$check['payment_id'], $payment_ids, true)) {
+        $payment_ids[] = (string)$check['payment_id'];
+      }
+    }
+    if (count($payment_ids) < 1) {
+      return false;
+    }
+
+    $apiContext = $this->apiContext();
+    foreach ($payment_ids as $payment_id) {
+      try {
+        $payment = Payment::get($payment_id, $apiContext);
+      } catch (Throwable $ex) {
+        $this->LoggingManager->log('DEBUG', 'Payment', array('exception' => $ex));
+        return false;
+      }
+      if ($payment->getId() !== $payment_id || $payment->getState() !== 'failed') {
+        return false;
+      }
+    }
+
+    foreach ($payment_ids as $payment_id) {
+      // the entry first: without it the note still blocks, without the deleted reference the reference does
+      if ($this->add_order_history('Payment ID: '.$payment_id.self::RELEASED_PAYMENT_NOTE, $orders_id) === false) {
+        return false;
+      }
+      xtc_db_query("DELETE FROM ".TABLE_PAYPAL_PAYMENT."
+                          WHERE orders_id = '".(int)$orders_id."'
+                            AND payment_id = '".xtc_db_input($payment_id)."'", 'db_link', $delete_info);
+      if (!is_array($delete_info) || $delete_info['success'] !== true) {
+        return false;
+      }
+    }
+
+    return ($this->has_payment_started($orders_id) === false);
   }
 
 
@@ -1284,9 +1411,10 @@ class PayPalPayment extends PayPalPaymentBase {
   }
 
 
-  // the money may have moved, so the order and its PayPal reference stay for the merchant
+  // the money may have moved, so the order and its PayPal reference stay; the checkout completes the order like one whose
+  // payment is still open, the webhook adds the transaction later; a payment link leaves the order it pays as it is
   function keep_unclear_payment($payment_id, $transaction_id = '') {
-    global $insert_id, $order_total_modules;
+    global $insert_id;
 
     $this->LoggingManager->log('WARNING', 'Payment not confirmed, order kept', array(
       'payment_id' => $payment_id,
@@ -1316,38 +1444,144 @@ class PayPalPayment extends PayPalPaymentBase {
       }
     }
 
-    // a payment link pays an order of an earlier checkout, the cart of this session does not belong to it
+    // the checkout goes on with mail, export and its end, as for a payment PayPal reports as pending
     if (!in_array($this->code, array('paypallink', 'paypalpluslink'))) {
-      // the payment may have gone through, the module does not take a second one in this session
-      if (!isset($_SESSION['paypal_payment_forbidden']) || !is_array($_SESSION['paypal_payment_forbidden'])) {
-        $_SESSION['paypal_payment_forbidden'] = array();
-      }
-      if (!in_array($this->code, $_SESSION['paypal_payment_forbidden'])) {
-        $_SESSION['paypal_payment_forbidden'][] = $this->code;
-      }
-
-      // the kept order holds the cart and its checkout choices, so no other payment method orders it again
-      if (isset($_SESSION['cart']) && is_object($_SESSION['cart'])) {
-        $_SESSION['cart']->reset(true);
-      }
-      unset($_SESSION['sendto']);
-      unset($_SESSION['billto']);
-      unset($_SESSION['shipping']);
-      unset($_SESSION['comments']);
-      unset($_SESSION['payment']);
-      unset($_SESSION['payment_nonce']);
-      unset($_SESSION['cc']);
-      unset($_SESSION['credit_covers']);
-      unset($_SESSION['disable_products']);
-      if (is_object($order_total_modules)) {
-        $order_total_modules->clear_posts();
-      }
+      return true;
     }
+
+    // a payment link pays an order of an earlier checkout, the cart of this session does not belong to it
     $this->unset_session_payment();
     $this->unset_tmp_order($insert_id);
 
     // the notice goes in the link, so the shopping cart shows it also when the return came without the session cookie
     xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, 'checkout_error=payment_unconfirmed', 'SSL'));
+  }
+
+
+  // the webhook completes an order whose checkout saved no transaction: the transaction, the capture the automatic policy
+  // still owes and the instructions of PayPal Plus; false when PayPal or the shop cannot be read or written now, PayPal
+  // delivers the event again
+  function complete_kept_payment($orders_id, $paypal_id, $payment_id) {
+    try {
+      $payment = Payment::get($payment_id, $this->apiContext());
+    } catch (Throwable $ex) {
+      $this->LoggingManager->log('DEBUG', 'Payment', array('exception' => $ex));
+      return false;
+    }
+    if (!is_string($payment->getId()) || $payment->getId() !== $payment_id
+        || !is_string($payment->getState()) || $payment->getState() == ''
+        )
+    {
+      return false;
+    }
+    // only an executed payment has a transaction, a later event brings it
+    if ($payment->getState() !== 'approved') {
+      return true;
+    }
+
+    $transaction_id = '';
+    if (in_array($payment->getIntent(), array('authorize', 'order'), true) && $this->get_config('PAYPAL_CAPTURE_MANUELL') == '0') {
+      // an authorization PayPal has captured already is not captured again, its capture is kept
+      $transaction_id = $this->capture_payment($payment, $orders_id);
+    }
+    if ($transaction_id == '') {
+      $status = $this->get_orders_status($payment);
+      $transaction_id = ((is_array($status)) ? $status['transaction_id'] : '');
+    }
+    if ($transaction_id != '') {
+      xtc_db_query("UPDATE ".TABLE_PAYPAL_PAYMENT."
+                       SET transaction_id = '".xtc_db_input($transaction_id)."'
+                     WHERE paypal_id = '".(int)$paypal_id."'
+                       AND transaction_id = ''", 'db_link', $transaction_info);
+      if (!is_array($transaction_info) || $transaction_info['success'] !== true) {
+        return false;
+      }
+    }
+
+    if (is_object($payment->getPaymentInstruction())) {
+      $instruction_query = xtc_db_query("SELECT orders_id
+                                           FROM ".TABLE_PAYPAL_INSTRUCTIONS."
+                                          WHERE orders_id = '".(int)$orders_id."'");
+      if ($instruction_query === false) {
+        return false;
+      }
+      if (xtc_db_num_rows($instruction_query) < 1) {
+        try {
+          $this->save_payment_instructions($orders_id, $payment);
+        } catch (Throwable $ex) {
+          // an instruction the SDK cannot map ends in an Error of PHP
+          $this->LoggingManager->log('DEBUG', 'Payment', array('exception' => $ex));
+          return false;
+        }
+      }
+    }
+
+    return true;
+  }
+
+
+  // the history of a kept order notes its payment when the reference could not be saved; the reference comes back for
+  // the one order whose number PayPal holds as the invoice number of this payment, else the merchant decides
+  function recover_payment_reference($payment_id) {
+    $check_query = xtc_db_query("SELECT osh.orders_id,
+                                        osh.comments AS note,
+                                        o.comments AS order_comment
+                                   FROM ".TABLE_ORDERS_STATUS_HISTORY." osh
+                                   JOIN ".TABLE_ORDERS." o
+                                        ON o.orders_id = osh.orders_id
+                                  WHERE osh.comments IN ('".xtc_db_input('Payment ID: '.$payment_id.self::UNCLEAR_PAYMENT_NOTE)."',
+                                                         '".xtc_db_input('Payment ID: '.$payment_id.self::MISSING_REFERENCE_NOTE)."')");
+    if ($check_query === false) {
+      return false;
+    }
+    $orders = array();
+    while ($check = xtc_db_fetch_array($check_query)) {
+      if ((string)$check['note'] !== (string)$check['order_comment']) {
+        $orders[(int)$check['orders_id']] = true;
+      }
+    }
+    if (count($orders) != 1) {
+      return false;
+    }
+    $orders_id = key($orders);
+    // a released payment stays released
+    $noted = $this->get_noted_payments($orders_id);
+    if ($noted === false || !in_array((string)$payment_id, $noted, true)) {
+      return false;
+    }
+
+    try {
+      $payment = Payment::get($payment_id, $this->apiContext());
+      $transactions = $payment->getTransactions();
+      $invoice_number = ((is_array($transactions) && isset($transactions[0]) && is_object($transactions[0])) ? $transactions[0]->getInvoiceNumber() : null);
+      $payer = $payment->getPayer();
+      $payer_info = ((is_object($payer)) ? $payer->getPayerInfo() : null);
+      $payer_id = ((is_object($payer_info) && is_string($payer_info->getPayerId())) ? $payer_info->getPayerId() : '');
+    } catch (Throwable $ex) {
+      $this->LoggingManager->log('DEBUG', 'Payment', array('exception' => $ex));
+      return false;
+    }
+    if ($payment->getId() !== $payment_id
+        || !is_string($invoice_number)
+        || $invoice_number !== $this->get_config('PAYPAL_CONFIG_INVOICE_PREFIX').$orders_id
+        )
+    {
+      $this->LoggingManager->log('ERROR', 'Payment reference not recovered', array('payment_id' => $payment_id, 'orders_id' => $orders_id));
+      return false;
+    }
+
+    // one statement: older installs may lack the unique key on payment_id, a second row would block it
+    xtc_db_query("INSERT INTO ".TABLE_PAYPAL_PAYMENT." (orders_id, payment_id, payer_id, transaction_id)
+                       SELECT '".(int)$orders_id."',
+                              '".xtc_db_input($payment_id)."',
+                              '".xtc_db_input($payer_id)."',
+                              ''
+                         FROM DUAL
+                        WHERE NOT EXISTS (SELECT 1
+                                            FROM ".TABLE_PAYPAL_PAYMENT."
+                                           WHERE payment_id = '".xtc_db_input($payment_id)."')", 'db_link', $insert_info);
+
+    return (is_array($insert_info) && $insert_info['success'] === true);
   }
 
 
@@ -1418,6 +1652,7 @@ class PayPalPayment extends PayPalPaymentBase {
 
         try {
           // capture
+          $this->capture_sent = true;
           $captured = $resource->capture($capture, $apiContext);
           $success = true;
           // a capture that names another payment as its parent is not the one of this payment

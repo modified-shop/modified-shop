@@ -417,6 +417,10 @@ if (is_array($request)
     }
   
     $check = paypal_webhook_order($payment_id);
+    if ($check === false && $version == 1 && $paypal_webhook_auth->recover_payment_reference($payment_id) === true) {
+      // a kept order whose reference could not be saved has it again
+      $check = paypal_webhook_order($payment_id);
+    }
     if (is_array($check) && paypal_webhook_lock($check['orders_id']) !== true) {
       $check = 'locked';
     } elseif (is_array($check)) {
@@ -452,6 +456,15 @@ if (is_array($request)
         // PayPal delivers the event again
         header("HTTP/1.0 503 Service Unavailable");
         header("Status: 503 Service Unavailable");
+      } elseif ($version == 1) {
+        // a kept order or one whose checkout saved no transaction gets it now, with a capture the automatic policy still
+        // owes and the instructions of PayPal Plus; the event stays open until they are saved
+        if ($check['transaction_id'] == ''
+            && $paypal->complete_kept_payment($check['orders_id'], $check['paypal_id'], $check['payment_id']) !== true
+            )
+        {
+          $recovery_pending = true;
+        }
       } elseif ($version == 2) {
         $PayPalOrder = $paypal->GetOrder($check['payment_id']);
         $mail_blocked = false;
