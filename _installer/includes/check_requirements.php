@@ -251,7 +251,7 @@
       'version_max' => '',
       'status' => $db_server_version['valid']
     );
-    
+
     xtc_db_query("DROP TABLE IF EXISTS `engine`");
     xtc_db_query("CREATE TABLE IF NOT EXISTS `engine` (`type` VARCHAR( 16 ) NOT NULL)");
     

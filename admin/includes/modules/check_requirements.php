@@ -39,7 +39,7 @@
     'version_max' => '',
     'status' => $db_server_version['valid']
   );
-  
+
   
   $status = false;
   $status_tls = null;

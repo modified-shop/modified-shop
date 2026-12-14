@@ -301,6 +301,11 @@
           }
           $smarty->assign('BUTTON_BACK', '<a href="'.xtc_href_link(DIR_WS_INSTALLER, 'action=shop', $request_type).'">'.BUTTON_SHOP.'</a>');
           $modulelist[$step - 1]['BUTTON'] = '<i class="fas fa-exclamation-triangle"></i>';
+        } elseif (isset($db_server_version) && $db_server_version['valid'] === false) {
+          // the notice on the database server needs a click, the form below goes on by itself
+          $smarty->assign('FORM_ACTION', xtc_draw_form('autoupdate', xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), 'uaction=update&step=2', $request_type), 'post', 'name="db_backup"').xtc_draw_hidden_field(xtc_session_name(), xtc_session_id()));
+          $smarty->assign('BUTTON_SUBMIT', '<button type="submit">'.BUTTON_UPDATE_CONTINUE.'</button>');
+          $modulelist[$step - 1]['BUTTON'] = '<i class="fas fa-exclamation-triangle"></i>';
         } else {
           $smarty->assign('FORM_ACTION', xtc_draw_form('autoupdateprocess', xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), 'uaction=update&step=2', $request_type), 'post', 'name="db_backup"').xtc_draw_hidden_field(xtc_session_name(), xtc_session_id()));
           $modulelist[$step - 1]['BUTTON'] = '<i class="fas fa-clock fa-spin"></i>';
@@ -741,6 +746,17 @@
   
   if ($messageStack->size('update') > 0) {
     $smarty->assign('error_message', $messageStack->output('update'));
+  }
+  // the update goes on with an old database server, every page of it keeps the notice; a warning of its own,
+  // as an error it would hide the result of the steps
+  if (!isset($db_server_version)) {
+    $db_server_version = get_database_server_version_installer();
+  }
+  if ($db_server_version['valid'] === false) {
+    $messageStack->add('update', sprintf(WARNING_DATABASE_VERSION_OLD, $db_server_version['name'], $db_server_version['version'], $db_server_version['name'], $db_server_version['min']), 'warning');
+  }
+  if ($messageStack->size('update', 'warning') > 0) {
+    $smarty->assign('warning_message', $messageStack->output('update', 'warning'));
   }
   if ($messageStack->size('update', 'success') > 0) {
     $smarty->assign('success_message', $messageStack->output('update', 'success'));
