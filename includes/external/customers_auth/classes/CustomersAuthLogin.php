@@ -187,9 +187,10 @@
 
 
     // the attributes customers_auth_passkey.js reads from a passkey button of the login; they start with a space
-    public static function passkey_attributes($token) {
+    // $factor: the button of the second factor, its endpoint takes only a passkey of the pending account
+    public static function passkey_attributes($token, $factor = false) {
       return ' role="button" data-ca-passkey="login"'
-             .' data-ca-endpoint="'.htmlspecialchars(xtc_href_link(FILENAME_LOGIN_AUTH, '', 'SSL', false), ENT_QUOTES, 'UTF-8').'"'
+             .' data-ca-endpoint="'.htmlspecialchars(xtc_href_link(FILENAME_LOGIN_AUTH, ($factor ? 'factor=1' : ''), 'SSL', false), ENT_QUOTES, 'UTF-8').'"'
              .' data-ca-token="'.htmlspecialchars((string)$token, ENT_QUOTES, 'UTF-8').'"'
              .' data-ca-error="'.htmlspecialchars(self::plain_text(CUSTOMERS_AUTH_LOGIN_ERROR_PASSKEY), ENT_QUOTES, 'UTF-8').'"'
              .' hidden="hidden" style="display:none"';
@@ -211,39 +212,6 @@
       header('Cache-Control: no-store');
       echo json_encode($data);
       exit;
-    }
-
-
-    // the endpoints and the page of the second factor are no pages to go back to, also not those of an earlier attempt
-    public static function forget_pages($endpoints_only) {
-      if (!isset($_SESSION['tracking']['pageview_history']) || !is_array($_SESSION['tracking']['pageview_history'])) {
-        return;
-      }
-      foreach ($_SESSION['tracking']['pageview_history'] as $key => $url) {
-        if (basename((string)parse_url((string)$url, PHP_URL_PATH)) == FILENAME_LOGIN_AUTH
-            && (!$endpoints_only || preg_match('/[?&]action=passkey_/', (string)$url))
-            )
-        {
-          unset($_SESSION['tracking']['pageview_history'][$key]);
-        }
-      }
-      $_SESSION['tracking']['pageview_history'] = array_values($_SESSION['tracking']['pageview_history']);
-    }
-
-
-    // the history and the who's online list keep the URL of a page with a token, not the token
-    public static function hide_token() {
-      if (!isset($_SESSION['tracking']['pageview_history'])
-          || !is_array($_SESSION['tracking']['pageview_history'])
-          || count($_SESSION['tracking']['pageview_history']) < 1
-          )
-      {
-        return;
-      }
-      end($_SESSION['tracking']['pageview_history']);
-      $last = key($_SESSION['tracking']['pageview_history']);
-      $_SESSION['tracking']['pageview_history'][$last] = preg_replace('/([?&])(id|key)=[^&#]*/', '$1$2=', (string)$_SESSION['tracking']['pageview_history'][$last]);
-      xtc_update_whos_online();
     }
 
 

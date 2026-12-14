@@ -13,6 +13,9 @@
 // like login_admin.php: the pages work while the shop is offline
 defined('_MODIFIED_SHOP_LOGIN') OR define('_MODIFIED_SHOP_LOGIN', 1);
 
+// no page of the sign-in goes into the history, login_customer.php leads back to the page before the login
+$forbidden_history_sites = array('login_auth.php');
+
 include ('includes/application_top.php');
 
 // include needed functions
@@ -37,10 +40,6 @@ if (in_array($customers_auth_action, array('passkey_options', 'passkey_verify', 
                            && CustomersAuthPasskey::check_request('login')
                            );
 
-  if ($customers_auth_action != 'passkey_complete') {
-    CustomersAuthLogin::forget_pages(true);
-  }
-
   if (!$customers_auth_ready) {
     if ($customers_auth_action == 'passkey_complete') {
       xtc_redirect(CustomersAuthLogin::login_link());
@@ -48,10 +47,18 @@ if (in_array($customers_auth_action, array('passkey_options', 'passkey_verify', 
     CustomersAuthLogin::json(array('success' => false), 403);
   }
 
-  // after the password the passkey has to be one of the account
-  $customers_auth_pending = CustomersAuthSession::pending();
-  $customers_auth_pending_id = (is_array($customers_auth_pending) ? (int)$customers_auth_pending['customers_id'] : 0);
   $customers_auth_error = array('success' => false, 'message' => CustomersAuthLogin::plain_text(CUSTOMERS_AUTH_LOGIN_ERROR_PASSKEY));
+
+  // the page of the second factor asks for a passkey of the pending account, every other page for a login of its own
+  $customers_auth_pending = false;
+  $customers_auth_pending_id = 0;
+  if ($customers_auth_action != 'passkey_complete' && isset($_GET['factor']) && $_GET['factor'] === '1') {
+    $customers_auth_pending = CustomersAuthSession::pending();
+    $customers_auth_pending_id = (is_array($customers_auth_pending) ? (int)$customers_auth_pending['customers_id'] : 0);
+    if ($customers_auth_pending_id < 1) {
+      CustomersAuthLogin::json($customers_auth_error);
+    }
+  }
 
   if ($customers_auth_action == 'passkey_options') {
     $customers_auth_options = false;
@@ -136,7 +143,6 @@ if (in_array($customers_auth_action, array('passkey_options', 'passkey_verify', 
 
   CustomersAuthSession::clear_pending();
   CustomersAuthSession::mark_login((int)$check_customer['customers_id'], 'strong', 'passkey');
-  CustomersAuthLogin::forget_pages(false);
 
   // sets the session of the customer under a new session id and redirects
   require (DIR_WS_INCLUDES.'login_customer.php');
@@ -185,34 +191,52 @@ if (in_array($customers_auth_email_action, array('email', 'email_code', 'email_l
   }
 
   $customers_auth_email_post = ($_SERVER['REQUEST_METHOD'] == 'POST');
-  $customers_auth_email_source = ($customers_auth_email_post ? $_POST : $_GET);
   $customers_auth_email_customer_id = 0;
   $customers_auth_email_method = '';
 
-  // id and token of the link come as form fields, a redirect never carries them
+  // the link of the mail: id and key go into the session, the page that shows the link has no key in its address
+  // for the scripts of the header to send on
   $customers_auth_email_link_id = 0;
   $customers_auth_email_link_token = '';
   if ($customers_auth_email_action == 'email_link') {
-    if (isset($customers_auth_email_source['id']) && is_string($customers_auth_email_source['id']) && preg_match('/^[0-9]{1,10}$/D', $customers_auth_email_source['id'])) {
-      $customers_auth_email_link_id = (int)$customers_auth_email_source['id'];
+    if (!$customers_auth_email_post && (isset($_GET['id']) || isset($_GET['key']))) {
+      unset($_SESSION['customers_auth_email_link']);
+      if (isset($_GET['id'], $_GET['key'])
+          && is_string($_GET['id'])
+          && is_string($_GET['key'])
+          && preg_match('/^[0-9]{1,10}$/D', $_GET['id'])
+          && (int)$_GET['id'] > 0
+          && preg_match('/^[A-Za-z0-9_-]{1,128}$/D', $_GET['key'])
+          )
+      {
+        $_SESSION['customers_auth_email_link'] = array(
+          'id' => (int)$_GET['id'],
+          'key' => $_GET['key'],
+          // the confirmation takes this token instead of secure_form(), it is valid at once
+          'form' => bin2hex(random_bytes(16)),
+        );
+      }
+      xtc_redirect(xtc_href_link(FILENAME_LOGIN_AUTH, 'action=email_link', 'SSL', false));
     }
-    if (isset($customers_auth_email_source['key']) && is_string($customers_auth_email_source['key']) && preg_match('/^[A-Za-z0-9_-]{1,128}$/D', $customers_auth_email_source['key'])) {
-      $customers_auth_email_link_token = $customers_auth_email_source['key'];
-    }
-    if ($customers_auth_email_link_id < 1 || $customers_auth_email_link_token === '') {
-      $customers_auth_email_link_id = 0;
-      $customers_auth_email_link_token = '';
-    }
-    // the boxes copy the GET parameters into their links and forms
-    unset($_GET['id'], $_GET['key']);
-
-    if (!$customers_auth_email_post) {
-      CustomersAuthLogin::hide_token();
+    if (isset($_SESSION['customers_auth_email_link']['id'], $_SESSION['customers_auth_email_link']['key'], $_SESSION['customers_auth_email_link']['form'])) {
+      $customers_auth_email_link_id = (int)$_SESSION['customers_auth_email_link']['id'];
+      $customers_auth_email_link_token = (string)$_SESSION['customers_auth_email_link']['key'];
     }
   }
 
   if ($customers_auth_email_post) {
-    if (check_secure_form($_POST) === false) {
+    if ($customers_auth_email_action == 'email_link') {
+      $customers_auth_email_form = ($customers_auth_email_link_id < 1
+                                    || (isset($_POST['ca_form'])
+                                        && is_string($_POST['ca_form'])
+                                        && hash_equals((string)$_SESSION['customers_auth_email_link']['form'], $_POST['ca_form'])
+                                        )
+                                    );
+    } else {
+      $customers_auth_email_form = (check_secure_form($_POST) !== false);
+    }
+
+    if (!$customers_auth_email_form) {
       $messageStack->add('login_auth', ENTRY_TOKEN_ERROR);
     } elseif ($customers_auth_email_action == 'email') {
       $customers_auth_captcha = $mod_captcha->validate((isset($_POST['vvcode']) && is_string($_POST['vvcode'])) ? $_POST['vvcode'] : '');
@@ -227,10 +251,17 @@ if (in_array($customers_auth_email_action, array('email', 'email_code', 'email_l
       } elseif ($customers_auth_email_address === '' || strlen($customers_auth_email_address) > 255 || !xtc_validate_email($customers_auth_email_address)) {
         $messageStack->add('login_auth', CUSTOMERS_AUTH_LOGIN_EMAIL_ERROR_ADDRESS);
       } else {
-        // the answer is the same for every address
+        // the answer is the same for every address; without codes in either block only the link comes
         CustomersAuthEmailLogin::request($customers_auth_email_address);
-        $messageStack->add_session('login_auth', CUSTOMERS_AUTH_LOGIN_EMAIL_SENT, 'success');
-        xtc_redirect(xtc_href_link(FILENAME_LOGIN_AUTH, 'action=email_code', 'SSL'));
+        if (CustomersAuthEmailLogin::code_ready()
+            && (CustomersAuthPolicy::method_enabled('email_code', false) || CustomersAuthPolicy::method_enabled('email_code', true))
+            )
+        {
+          $messageStack->add_session('login_auth', CUSTOMERS_AUTH_LOGIN_EMAIL_SENT, 'success');
+          xtc_redirect(xtc_href_link(FILENAME_LOGIN_AUTH, 'action=email_code', 'SSL'));
+        }
+        $messageStack->add_session('login_auth', CUSTOMERS_AUTH_LOGIN_EMAIL_SENT_LINK, 'success');
+        xtc_redirect(xtc_href_link(FILENAME_LOGIN_AUTH, 'action=email', 'SSL'));
       }
     } elseif ($customers_auth_email_action == 'email_code') {
       $customers_auth_email_code = (isset($_POST['email_code']) && is_string($_POST['email_code'])) ? preg_replace('/[^0-9]/', '', $_POST['email_code']) : '';
@@ -263,6 +294,7 @@ if (in_array($customers_auth_email_action, array('email', 'email_code', 'email_l
       if ($customers_auth_email_link_id > 0) {
         $customers_auth_email_result = CustomersAuthEmailLogin::consume_link($customers_auth_email_link_id, $customers_auth_email_link_token);
       }
+      unset($_SESSION['customers_auth_email_link']);
       if ($customers_auth_email_result !== false && (int)$customers_auth_email_result > 0) {
         $customers_auth_email_customer_id = (int)$customers_auth_email_result;
         $customers_auth_email_method = 'email_link';
@@ -314,7 +346,6 @@ if (in_array($customers_auth_email_action, array('email', 'email_code', 'email_l
     } else {
       CustomersAuthSession::clear_pending();
       CustomersAuthSession::mark_login((int)$check_customer['customers_id'], 'basic', $customers_auth_email_method);
-      CustomersAuthLogin::forget_pages(false);
 
       // sets the session of the customer under a new session id and redirects
       require (DIR_WS_INCLUDES.'login_customer.php');
@@ -373,7 +404,7 @@ if (in_array($customers_auth_email_action, array('email', 'email_code', 'email_l
     if ($customers_auth_email_valid) {
       $smarty->assign('TEXT_ACCOUNT', CUSTOMERS_AUTH_LOGIN_EMAIL_LINK_ACCOUNT);
       $smarty->assign('ACCOUNT_ADDRESS', CustomersAuthLogin::mask_address($customers_auth_email_link_id));
-      $smarty->assign('FORM_ACTION', xtc_draw_form('login_auth_email_link', xtc_href_link(FILENAME_LOGIN_AUTH, '', 'SSL')).xtc_draw_hidden_field('action', 'email_link').xtc_draw_hidden_field('id', (string)$customers_auth_email_link_id).xtc_draw_hidden_field('key', $customers_auth_email_link_token).secure_form('customers_auth_email'));
+      $smarty->assign('FORM_ACTION', xtc_draw_form('login_auth_email_link', xtc_href_link(FILENAME_LOGIN_AUTH, '', 'SSL')).xtc_draw_hidden_field('action', 'email_link').xtc_draw_hidden_field('ca_form', (string)$_SESSION['customers_auth_email_link']['form']));
       $smarty->assign('BUTTON_SUBMIT', CustomersAuthTemplate::button('button_login.gif', '', IMAGE_BUTTON_LOGIN));
     }
     $customers_auth_email_template = 'login_auth_email_link';
@@ -472,9 +503,6 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action'])) {
       CustomersAuthSession::clear_pending();
       CustomersAuthSession::mark_login((int)$check_customer['customers_id'], 'strong', (($customers_auth_pending['proof'] == 'email') ? 'email_totp' : 'password_totp'));
 
-      // the redirect of login_customer.php leads to the page before the login
-      CustomersAuthLogin::forget_pages(false);
-
       // sets the session of the customer under a new session id and redirects
       require (DIR_WS_INCLUDES.'login_customer.php');
 
@@ -527,7 +555,7 @@ if ($customers_auth_has_passkey) {
   $smarty->assign('PASSKEY_TITLE', CUSTOMERS_AUTH_LOGIN_PASSKEY_TITLE);
   $smarty->assign('PASSKEY_TEXT', CUSTOMERS_AUTH_LOGIN_PASSKEY_TEXT);
   $smarty->assign('PASSKEY_UNSUPPORTED', CUSTOMERS_AUTH_LOGIN_PASSKEY_UNSUPPORTED);
-  $smarty->assign('PASSKEY_BUTTON', CustomersAuthTemplate::link_button('#', 'button_login.gif', 'button_customers_auth_passkey_confirm.gif', CUSTOMERS_AUTH_BUTTON_PASSKEY, CustomersAuthLogin::passkey_attributes(CustomersAuthPasskey::endpoint_token('login'))));
+  $smarty->assign('PASSKEY_BUTTON', CustomersAuthTemplate::link_button('#', 'button_login.gif', 'button_customers_auth_passkey_confirm.gif', CUSTOMERS_AUTH_BUTTON_PASSKEY, CustomersAuthLogin::passkey_attributes(CustomersAuthPasskey::endpoint_token('login'), true)));
   $smarty->assign('SCRIPT_PASSKEY', DIR_WS_BASE.DIR_WS_EXTERNAL.'customers_auth/javascript/customers_auth_passkey.js');
 }
 

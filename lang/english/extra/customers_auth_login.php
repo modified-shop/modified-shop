@@ -39,6 +39,7 @@
   defined('CUSTOMERS_AUTH_LOGIN_EMAIL_LABEL_ADDRESS') OR define('CUSTOMERS_AUTH_LOGIN_EMAIL_LABEL_ADDRESS', 'E-mail address');
   defined('CUSTOMERS_AUTH_LOGIN_EMAIL_ERROR_ADDRESS') OR define('CUSTOMERS_AUTH_LOGIN_EMAIL_ERROR_ADDRESS', 'Please enter a valid e-mail address.');
   defined('CUSTOMERS_AUTH_LOGIN_EMAIL_SENT') OR define('CUSTOMERS_AUTH_LOGIN_EMAIL_SENT', 'If a matching account exists, we have sent an e-mail.');
+  defined('CUSTOMERS_AUTH_LOGIN_EMAIL_SENT_LINK') OR define('CUSTOMERS_AUTH_LOGIN_EMAIL_SENT_LINK', 'If a matching account exists, we have sent an e-mail with a sign-in link. Open the link to sign in.');
   defined('CUSTOMERS_AUTH_LOGIN_EMAIL_CODE_TITLE') OR define('CUSTOMERS_AUTH_LOGIN_EMAIL_CODE_TITLE', 'Code from the e-mail');
   defined('CUSTOMERS_AUTH_LOGIN_EMAIL_CODE_TEXT') OR define('CUSTOMERS_AUTH_LOGIN_EMAIL_CODE_TEXT', 'Enter the 8-digit code from the e-mail. If the e-mail also contains a link, you can open it instead. The code works in this browser only.');
   defined('CUSTOMERS_AUTH_LOGIN_EMAIL_CODE_LABEL') OR define('CUSTOMERS_AUTH_LOGIN_EMAIL_CODE_LABEL', 'Code');
