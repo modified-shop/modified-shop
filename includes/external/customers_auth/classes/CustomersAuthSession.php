@@ -302,6 +302,10 @@
       if ($decision['end'] === true) {
         return 'end';
       }
+      // the setup takes place on the account page; without it the duty waits, a redirect there would lead nowhere
+      if ($decision['mode'] == 'setup' && !is_file(DIR_FS_CATALOG.self::filename('FILENAME_ACCOUNT_SECURITY', 'account_security.php'))) {
+        $decision['mode'] = 'normal';
+      }
       if ($decision['mode'] != $mode) {
         $_SESSION[self::KEY]['mode'] = $decision['mode'];
       }
