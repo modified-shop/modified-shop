@@ -46,7 +46,7 @@
           <tr>
           <?php 
             if ($action == '' || strpos($action, 'multi') !== false) {
-              echo xtc_draw_form('multi_action_form', FILENAME_CUSTOMERS, xtc_get_all_get_params(array('action')) . $form_action, 'post', 'onsubmit="javascript:return CheckMultiForm()"');
+              echo xtc_draw_form('multi_action_form', FILENAME_CUSTOMERS, xtc_get_all_get_params(array('action')) . $form_action, 'post', 'onsubmit="javascript:return CheckMultiForm()"').xtc_draw_hidden_field('multi_customers_form', '1');
             }
             ?>
             <td class="boxCenterLeft">
@@ -346,7 +346,6 @@
                     $heading[] = array ('text' => '<b>'.TEXT_INFO_HEADING_DELETE_CUSTOMER.'</b>');
 
                     $contents = array ('form' => xtc_draw_form('customers', FILENAME_CUSTOMERS, xtc_get_all_get_params(array ('cID', 'action')).'cID='.$cInfo->customers_id.'&action=deleteconfirm'));
-                    $contents[] = array('text' => xtc_draw_hidden_field('multi_customers_form', '1'));
                     $contents[] = array ('text' => TEXT_DELETE_INTRO.'<br /><br /><b>'.encode_htmlspecialchars($cInfo->customers_firstname).' '.encode_htmlspecialchars($cInfo->customers_lastname).'</b>');
                     if ($cInfo->number_of_reviews > 0) {
                       $contents[] = array ('text' => '<br />'.xtc_draw_checkbox_field('delete_reviews', 'on', true).' '.sprintf(TEXT_DELETE_REVIEWS, $cInfo->number_of_reviews));
@@ -421,7 +420,6 @@
                                                              ORDER BY customers_status_history_id desc");
                       $heading[] = array ('text' => '<b>'.TEXT_INFO_HEADING_STATUS_CUSTOMER.'</b>');
                       $contents = array ('form' => xtc_draw_form('customers', FILENAME_CUSTOMERS, xtc_get_all_get_params(array ('cID', 'action')).'cID='.$cInfo->customers_id.'&action=statusconfirm'));
-                      $contents[] = array('text' => xtc_draw_hidden_field('multi_customers_form', '1'));
                       $contents[] = array ('text' => '<br />'.xtc_draw_pull_down_menu('customers_status', $customers_statuses_array, $cInfo->customers_status));
                       $contents[] = array ('text' => '<table nowrap border="0" cellspacing="0" cellpadding="0"><tr><td style="border-bottom: 1px solid; border-color: #000000;" nowrap class="smallText" align="center"><b>'.TABLE_HEADING_NEW_VALUE.' </b></td><td style="border-bottom: 1px solid; border-color: #000000;" nowrap class="smallText" align="center"><b>'.TABLE_HEADING_DATE_ADDED.'</b></td></tr>');
 
