@@ -16,14 +16,19 @@ defined('_MODIFIED_SHOP_LOGIN') OR define('_MODIFIED_SHOP_LOGIN', 1);
 // no page of the sign-in goes into the history
 $forbidden_history_sites = array('login_auth.php');
 
-// id and key of a sign-in link leave $_GET before application_top.php, whose redirects (cookie_usage.php) pass it on
+// a sign-in link keeps only its action in $_GET before application_top.php: its redirect to cookie_usage.php passes
+// the GET parameters on, and an extension may show its own page there (Semknox with q)
 $customers_auth_link_request = array();
 foreach (array('id', 'key') as $customers_auth_field) {
   if (isset($_GET[$customers_auth_field])) {
     $customers_auth_link_request[$customers_auth_field] = $_GET[$customers_auth_field];
   }
 }
-unset($_GET['id'], $_GET['key']);
+if (count($customers_auth_link_request) > 0) {
+  $_GET = ((isset($_GET['action']) && is_string($_GET['action'])) ? array('action' => $_GET['action']) : array());
+  // a session that ends in application_top.php opens the link again in a new one, not the login
+  $relogin_same_page = true;
+}
 
 include ('includes/application_top.php');
 

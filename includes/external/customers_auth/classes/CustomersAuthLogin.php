@@ -318,6 +318,9 @@
       $smarty->assign('main_content', $main_content);
       $smarty->caching = 0;
 
+      // without header.php the page needs its own frame protection
+      header('X-Frame-Options: SAMEORIGIN');
+
       $file = DIR_FS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/module/offline/customers_auth_login.html';
       if (!is_file($file)) {
         $file = DIR_FS_EXTERNAL.'customers_auth/templates/offline/customers_auth_login.html';

@@ -212,6 +212,10 @@
       if ($admin_area === true) {
         xtc_redirect(xtc_catalog_href_link(self::login_page(), 'action=relogin', 'SSL'));
       }
+      // a page that opens a link from a mail opens again, in the new session
+      if (!empty($GLOBALS['relogin_same_page']) && $_SERVER['REQUEST_METHOD'] == 'GET') {
+        xtc_redirect(((isset($GLOBALS['request_type']) && $GLOBALS['request_type'] == 'SSL') ? HTTPS_SERVER : HTTP_SERVER).$_SERVER['REQUEST_URI']);
+      }
       xtc_redirect(xtc_href_link(self::login_page(), 'action=relogin', 'SSL'));
     }
 

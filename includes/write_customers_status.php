@@ -41,6 +41,9 @@
         $link = xtc_href_link(FILENAME_LOGIN, 'action=relogin', 'SSL');
         if (defined('RUN_MODE_ADMIN')) {
           $link = xtc_catalog_href_link(FILENAME_LOGIN, 'action=relogin', 'SSL');
+        } elseif (!empty($GLOBALS['relogin_same_page']) && $_SERVER['REQUEST_METHOD'] == 'GET') {
+          // a page that opens a link from a mail opens again, in the new session
+          $link = (($GLOBALS['request_type'] == 'SSL') ? HTTPS_SERVER : HTTP_SERVER).$_SERVER['REQUEST_URI'];
         }
         xtc_redirect($link);
       }
