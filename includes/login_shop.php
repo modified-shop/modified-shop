@@ -17,6 +17,9 @@ defined( '_MODIFIED_SHOP_LOGIN' ) or die( 'Direct Access to this location is not
 
 include ('includes/application_top.php');
 
+// the page shows without header.php, which sends the frame protection of the shop
+header('X-Frame-Options: SAMEORIGIN');
+
 defined('MODULE_CAPTCHA_LOGIN_NUM') OR define('MODULE_CAPTCHA_LOGIN_NUM', 2);
 defined('MODULE_CAPTCHA_CODE_LENGTH') OR define('MODULE_CAPTCHA_CODE_LENGTH', 6);
 
