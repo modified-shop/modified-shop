@@ -18,6 +18,15 @@
 
 define('VALID_REQUEST_TIME', 60*60);
 
+// customers_id and key of a reset link leave $_GET before application_top.php, whose redirect to cookie_usage.php passes the GET parameters on
+$password_reset_link = array();
+foreach (array('customers_id', 'key') as $password_reset_field) {
+  if (isset($_GET[$password_reset_field])) {
+    $password_reset_link[$password_reset_field] = $_GET[$password_reset_field];
+  }
+}
+unset($_GET['customers_id'], $_GET['key']);
+
 require ('includes/application_top.php');
 
 if (isset ($_SESSION['customer_id'])) {
@@ -151,36 +160,53 @@ if (isset($_GET['action'])
 }
 
 // Verification
-if (isset ($_GET['action']) && $_GET['action'] == 'verified' && isset($_GET['key']) && $_GET['key'] != '') {
+if (isset ($_GET['action']) && $_GET['action'] == 'verified') {
   $case = 'second_opt_in';
 
-  $valid_params = array(
-    'customers_id',
-    'key',
-  );
-      
-  // prepare variables
-  foreach ($_GET as $gkey => $value) {
-    if ((!isset(${$gkey}) || !is_object(${$gkey})) && in_array($gkey , $valid_params)) {
-      ${$gkey} = xtc_db_prepare_input($value);
+  // the key leaves the address before a page shows, scripts of the page send it on (Google Analytics and others)
+  if (isset($password_reset_link['key'])) {
+    unset($_SESSION['password_double_opt']);
+
+    $customers_id = ((isset($password_reset_link['customers_id']) && is_string($password_reset_link['customers_id'])) ? (int)$password_reset_link['customers_id'] : 0);
+    $key = (is_string($password_reset_link['key']) ? xtc_db_prepare_input($password_reset_link['key']) : '');
+
+    $check_customer_query = xtc_db_query("SELECT customers_id,
+                                                 password_request_key
+                                            FROM ".TABLE_CUSTOMERS."
+                                           WHERE customers_id = '".(int)$customers_id."'");
+    $check_customer = xtc_db_fetch_array($check_customer_query);
+    // a token stored before the update to hashed tokens is plain text until it expires
+    if (xtc_db_num_rows($check_customer_query)
+        && $key != ''
+        && (string)$check_customer['password_request_key'] != ''
+        && hash_equals((string)$check_customer['password_request_key'], ((strlen((string)$check_customer['password_request_key']) == 64) ? hash('sha256', $key) : $key))
+        )
+    {
+      // the session keeps the value of the account, it counts only while the account holds it
+      $_SESSION['password_double_opt'] = array(
+        'customers_id' => (int)$check_customer['customers_id'],
+        'password_request_key' => (string)$check_customer['password_request_key'],
+      );
     }
+    xtc_redirect(xtc_href_link(FILENAME_PASSWORD_DOUBLE_OPT, 'action=verified', 'SSL'));
   }
-  
+
+  $customers_id = (isset($_SESSION['password_double_opt']['customers_id']) ? (int)$_SESSION['password_double_opt']['customers_id'] : 0);
   $check_customer_query = xtc_db_query("SELECT *
                                           FROM ".TABLE_CUSTOMERS." 
                                          WHERE customers_id = '".(int)$customers_id."'");
   $check_customer = xtc_db_fetch_array($check_customer_query);
-  // a token stored before the update to hashed tokens is plain text until it expires
   if (!xtc_db_num_rows($check_customer_query)
-      || !is_string($key)
-      || $key == ''
+      || !isset($_SESSION['password_double_opt']['password_request_key'])
       || (string)$check_customer['password_request_key'] == ''
-      || !hash_equals((string)$check_customer['password_request_key'], ((strlen((string)$check_customer['password_request_key']) == 64) ? hash('sha256', $key) : $key))
+      || !hash_equals((string)$check_customer['password_request_key'], (string)$_SESSION['password_double_opt']['password_request_key'])
       )
   {
+    unset($_SESSION['password_double_opt']);
     $case = 'no_account';
     $messageStack->add('password_double_opt_in', TEXT_NO_ACCOUNT);
   } elseif (time() > (strtotime($check_customer['password_request_time']) + VALID_REQUEST_TIME)) {
+    unset($_SESSION['password_double_opt']);
     $case = 'double_opt';
     $messageStack->add('password_double_opt_in', TEXT_REQUEST_NOT_VALID);
   } else {
@@ -232,6 +258,8 @@ if (isset ($_GET['action']) && $_GET['action'] == 'verified' && isset($_GET['key
         );
         // a parallel change of the token or the address makes this link invalid; the new password version ends all sessions
         if (xtc_password_time_update($check_customer['customers_id'], $sql_data_array, "password_request_key = '".xtc_db_input($check_customer['password_request_key'])."' AND customers_email_address = '".xtc_db_input($check_customer['customers_email_address'])."'") !== false) {
+          unset($_SESSION['password_double_opt']);
+
           foreach(auto_include(DIR_FS_CATALOG.'includes/extra/password_double_opt/password_double_opt_before_redirect/','php') as $file) require ($file);
 
           // redirect to login
