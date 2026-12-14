@@ -259,6 +259,10 @@ table td {
       </table>  
       <input type="submit" class="login" name="Submit" value="Anmelden" />
     </form>
+    <?php
+    // customer sign-in: this page has no slots, the options page brings the passkey button along
+    echo CustomersAuthLogin::form(new Smarty());
+    ?>
   </div>
 </body>
 </html>

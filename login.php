@@ -267,6 +267,7 @@ foreach(auto_include(DIR_FS_CATALOG.'includes/extra/login/login_smarty_data/','p
 $smarty->assign('language', $_SESSION['language']);
 $smarty->caching = 0;
 $main_content = $smarty->fetch(CURRENT_TEMPLATE.'/module/login.html');
+$main_content = CustomersAuthLogin::add_options($main_content);
 $smarty->assign('main_content', $main_content);
 
 $smarty->assign('language', $_SESSION['language']);

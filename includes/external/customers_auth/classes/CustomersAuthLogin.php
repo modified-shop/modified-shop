@@ -17,6 +17,10 @@
     // the password attempt of this request: '' none, 'reserved' counted until it succeeds, 'paused' or 'off'
     private static $attempt = '';
 
+    // the slots form() filled and the options page with the passkey button, see add_options()
+    private static $slots = array();
+    private static $alone = '';
+
 
     // before the password check; false makes the login fail with the general error, which covers a password that is
     // switched off and a pause of the account or the IP, so the answer reveals nothing
@@ -140,12 +144,14 @@
 
 
     // the passkey button with autofill in the email field and the link to the email login, for the form of login.php
-    // and the offline form of login_shop.php
+    // and the offline form of login_shop.php; returns the options page with the passkey button, or ''
     public static function form($smarty) {
       global $session_started;
 
+      self::$slots = array();
+      self::$alone = '';
       if (!CustomersAuthSession::active() || $session_started == false) {
-        return;
+        return '';
       }
 
       $token = '';
@@ -156,7 +162,7 @@
 
       $page = CustomersAuthTemplate::page('login_options');
       if ($page == '' || ($token === '' && !$email)) {
-        return;
+        return '';
       }
 
       $options = new Smarty();
@@ -175,16 +181,38 @@
         $options->assign('T_EMAIL', CUSTOMERS_AUTH_LOGIN_EMAIL_OPTION);
       }
 
+      // the options page of the fallback carries the button, for a login page without the slots
+      self::$alone = $options->fetch(DIR_FS_EXTERNAL.'customers_auth/templates/login_options.html');
+      self::$slots = array('options' => $options->fetch($page));
+
       // a template with this page shows the passkey button in the column of the login button
       $buttons = CustomersAuthTemplate::page('login_buttons');
       if ($buttons != '' && $token !== '') {
         $options->assign('T_OR', CUSTOMERS_AUTH_LOGIN_OR);
-        $smarty->assign('MODULE_login_buttons', $options->fetch($buttons));
+        self::$slots['buttons'] = $options->fetch($buttons);
         // the button is there, the options page of the fallback would show it once more
         $options->assign('T_BUTTON', '');
+        self::$slots['options'] = $options->fetch($page);
+        $smarty->assign('MODULE_login_buttons', self::$slots['buttons']);
       }
 
-      $smarty->assign('MODULE_login_options', $options->fetch($page));
+      $smarty->assign('MODULE_login_options', self::$slots['options']);
+      return self::$alone;
+    }
+
+
+    // a login page whose template shows neither slot (an older module/login.html) gets the options above its content,
+    // so a way that is switched on stays in reach, also without the password
+    public static function add_options($main_content) {
+      if (self::$alone == '') {
+        return $main_content;
+      }
+      foreach (self::$slots as $slot) {
+        if (trim($slot) != '' && strpos($main_content, $slot) !== false) {
+          return $main_content;
+        }
+      }
+      return self::$alone.$main_content;
     }
 
 
