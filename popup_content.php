@@ -28,7 +28,10 @@ if (isset($_GET['preview'])
   $content_preview = (isset($admin_access['content_manager']) && $admin_access['content_manager'] == '1');
 }
 
-$content_data = $main->getContentData(((isset($_GET['coID'])) ? (int)$_GET['coID'] : 0), '', '', $content_preview);
+// the preview button names the version of the content group
+$content_index = (($content_preview === true && isset($_GET['coIndex']) && is_numeric($_GET['coIndex'])) ? (int)$_GET['coIndex'] : '');
+
+$content_data = $main->getContentData(((isset($_GET['coID'])) ? (int)$_GET['coID'] : 0), '', '', $content_preview, '', $content_index);
 
 if (!isset($_GET['coID']) || $_GET['coID'] == '' || count($content_data) < 1) {
   die('Direct Access to this location is not allowed.');

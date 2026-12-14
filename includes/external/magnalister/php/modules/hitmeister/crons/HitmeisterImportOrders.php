@@ -24,6 +24,9 @@ require_once(DIR_MAGNALISTER_MODULES.'magnacompatible/crons/MagnaCompatibleImpor
 
 class HitmeisterImportOrders extends MagnaCompatibleImportOrders {
 	
+    /** @var bool true if magnalister added 'blacklisted-' to the customer's address of the current order */
+    protected $blBlacklistPrefixAdded = false;
+
     public function __construct($mpID, $marketplace) {
         parent::__construct($mpID, $marketplace);
         if (getDBConfigValue('general.options', '0', 'old') != 'gambioProperties') {
@@ -82,6 +85,84 @@ class HitmeisterImportOrders extends MagnaCompatibleImportOrders {
                     !array_key_exists('FulfillmentType', $this->o['magnaOrders']) ||
                     'fulfilled_by_kaufland' != $this->o['magnaOrders']['FulfillmentType']))
             || 'fbk' == $this->config['StockSync.FromMarketplace'];
+    }
+
+    /**
+     * Is "Blacklist Kaufland customer e-mail address" switched on in the order import config?
+     *
+     * @return bool
+     */
+    protected function isMailAddressBlacklistEnabled() {
+        return (bool)getDBConfigValue(array($this->marketplace.'.mailaddress.blacklist', 'val'), $this->mpID, false);
+    }
+
+    /**
+     * Should the customer's e-mail address of the current order get the 'blacklisted-' prefix?
+     *
+     * @param string $sEmail
+     * @return bool
+     */
+    protected function needsBlacklistPrefix($sEmail) {
+        return $this->isMailAddressBlacklistEnabled()
+            && !empty($sEmail)
+            && strpos($sEmail, 'blacklisted-') !== 0;
+    }
+
+    /**
+     * With the blacklist on, a buyer's account was created as 'blacklisted-<address>'.
+     * Use that account again for the buyer's next orders instead of creating a new one.
+     */
+    protected function processCustomer() {
+        $this->blBlacklistPrefixAdded = false;
+        $sEmail = $this->o['customer']['customers_email_address'];
+        if ($this->needsBlacklistPrefix($sEmail) && is_array($this->getCustomer('blacklisted-'.$sEmail))) {
+            if ($this->verbose) echo __FUNCTION__.": existing account blacklisted-".$sEmail." is used\n";
+            $this->o['customer']['customers_email_address'] = 'blacklisted-'.$sEmail;
+            $this->blBlacklistPrefixAdded = true;
+        }
+        parent::processCustomer();
+    }
+
+    /**
+     * Add 'blacklisted-' to the e-mail address of the new customer account if configured so,
+     * so that e-mails sent by the shop do not reach the Kaufland buyer.
+     *
+     * @return mixed
+     */
+    protected function insertCustomer() {
+        if ($this->needsBlacklistPrefix($this->o['customer']['customers_email_address'])) {
+            if ($this->verbose) echo __FUNCTION__.": ".$this->marketplace.".mailaddress.blacklist == true\n";
+            $this->o['customer']['customers_email_address'] = 'blacklisted-'.$this->o['customer']['customers_email_address'];
+            $this->blBlacklistPrefixAdded = true;
+        }
+
+        return parent::insertCustomer();
+    }
+
+    /**
+     * The promotion mail is opt-in (mail.send), so it goes to the real address: without the
+     * 'blacklisted-' prefix if magnalister added it. An address that came from Kaufland like that stays as it is.
+     */
+    protected function sendPromoMail() {
+        if (($this->config['MailSend'] != 'true') || (get_class($this->db) == 'MagnaTestDB')) {
+            return;
+        }
+        $sEmail = $this->o['customer']['customers_email_address'];
+        if ($this->blBlacklistPrefixAdded) {
+            $sEmail = substr($sEmail, strlen('blacklisted-'));
+        }
+        sendSaleConfirmationMail($this->mpID, $sEmail, $this->generatePromoMailContent());
+    }
+
+    /**
+     * Add 'blacklisted-' to the order's e-mail address if configured so.
+     * The shop's order status mails (e.g. "shipped") are sent to this address.
+     */
+    protected function doBeforeInsertOrder() {
+        if ($this->needsBlacklistPrefix($this->o['order']['customers_email_address'])) {
+            if ($this->verbose) echo __FUNCTION__.": ".$this->marketplace.".mailaddress.blacklist == true\n";
+            $this->o['order']['customers_email_address'] = 'blacklisted-'.$this->o['order']['customers_email_address'];
+        }
     }
 
     protected function additionalProductsIdentification() {

@@ -254,12 +254,12 @@ class RicardoProductSaver {
 		}
 
 		if ($aRow['BuyingMode'] === 'auction') {
-			if (isset($aItemDetails['StartPrice']) === false || ((double) $aItemDetails['StartPrice']) <= 0) {
+			if (isset($aItemDetails['StartPrice']) === false || ((float) $aItemDetails['StartPrice']) <= 0) {
 				$aRow['Verified'] = 'ERROR';
 				$this->aErrors['ML_RICARDO_ERROR_START_PRICE'] = ML_RICARDO_ERROR_START_PRICE;
 			}
 
-			if (isset($aItemDetails['Increment']) === false || ((double) $aItemDetails['Increment']) <= 0) {
+			if (isset($aItemDetails['Increment']) === false || ((float) $aItemDetails['Increment']) <= 0) {
 				$aRow['Verified'] = 'ERROR';
 				$this->aErrors['ML_RICARDO_ERROR_INCREMENT'] = ML_RICARDO_ERROR_INCREMENT;
 			}

@@ -108,6 +108,8 @@ function JStoPHPResponse(data) {
   } else {
     var infoText = '<?php echo constant("TEXT_INFO_DO_".strtoupper($process)."_OK");?>';
     var infoWait = '<?php echo constant("TEXT_INFO_FINISH");?>';
+    // failed statements that older update files allow replace the plain success message
+    if ('notice' in response) infoText = response.notice;
     if (maxReloadsText != '') infoText = maxReloadsText;
     $('#info_wait').html('&nbsp;');
     $('#info_text').html(infoText);

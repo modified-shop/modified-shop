@@ -558,7 +558,7 @@ abstract class MagnaCompatibleImportOrders extends MagnaCompatibleCronBase {
 		$c = MagnaDB::gi()->fetchRow('
 		    SELECT '.implode(',', $fields).'
 		      FROM '.TABLE_CUSTOMERS.' 
-		     WHERE customers_email_address="'.$email.'" 
+		     WHERE customers_email_address="'.MagnaDB::gi()->escape($email).'" 
 		     LIMIT 1
 		');
 		if (!is_array($c)) {
@@ -2000,7 +2000,7 @@ abstract class MagnaCompatibleImportOrders extends MagnaCompatibleCronBase {
 		");
 		$sSubject = GM_OUT_OF_STOCK_NOTIFY_TEXT . ' ' . $sProductName;
 		$sBody = $sProductName . "\n" . $this->p['products_model'] . "\n"
-			. GM_OUT_OF_STOCK_NOTIFY_TEXT . ': ' . (double)$this->stock_left . "\n" . HTTP_SERVER
+			. GM_OUT_OF_STOCK_NOTIFY_TEXT . ': ' . (float)$this->stock_left . "\n" . HTTP_SERVER
 			. DIR_WS_CATALOG . 'product_info.php?info=p' . xtc_get_prid($this->p['products_id'])
 			. "\n" . HTTP_SERVER . DIR_WS_CATALOG . 'admin/categories.php?pID='
 			. xtc_get_prid($this->p['products_id']) . '&action=new_product';

@@ -348,7 +348,7 @@ echo '		<script type="text/javascript" src="'.$js.'"></script>'."\n";
 						executed = true;
 						var popupTitle = '';
 						var popupText  = '';
-						if ($(e.target).data('href').search('update') > 0) {
+						if ($(e.target).hasClass('update')) {
 							popupTitle = '<?php echo ML_MESSAGE_BEFORE_UPDATE_TITLE ?>';
 							popupText  = '<?php echo ML_MESSAGE_BEFORE_UPDATE_TEXT ?>';
 							
@@ -378,6 +378,19 @@ echo '		<script type="text/javascript" src="'.$js.'"></script>'."\n";
 								},
 								'<?php echo ML_BUTTON_LABEL_OK; ?>': function() {
 									$.blockUI(blockUILoading);
+									<?php if (function_exists('magnaUpdateToken')) { $mlUpdateToken = magnaUpdateToken(); ?>
+									// The update only runs on a POST with a token, so that a prepared link cannot start it.
+									if ($(e.target).hasClass('update')) {
+										var updateForm = $('<form method="post"></form>').attr('action', $(e.target).data('href'));
+										updateForm.append($('<input type="hidden" name="update" value="true">'));
+										updateForm.append($('<input type="hidden">')
+											.attr('name', <?php echo json_encode($mlUpdateToken[0], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>)
+											.attr('value', <?php echo json_encode($mlUpdateToken[1], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>));
+										updateForm.appendTo('body').submit();
+										jQuery(this).dialog('close');
+										return;
+									}
+									<?php } ?>
 									window.location.href = $(e.target).data('href');
 									jQuery(this).dialog('close');
 								}
@@ -479,6 +492,20 @@ echo '		<script type="text/javascript" src="'.$js.'"></script>'."\n";
 				<!-- body_text //-->
 				<td class="boxCenter" width="100%" valign="top" align="left">
 <?php
+/* ?UPDATE_PATH=updatedebug only asks: the switch to the debug build needs this POST with the update token. */
+if (!empty($_SESSION['magna_UPDATE_PATH_pending']) && function_exists('magnaUpdateToken')) {
+	$mlUpdateToken = magnaUpdateToken();
+	echo '
+		<div class="noticeBox">
+			<form method="post" action="'.toURL().'" style="margin:0;padding:0">
+				'.ML_TEXT_UPDATEDEBUG_CONFIRM.'<br />
+				<input type="hidden" name="magna_UPDATE_PATH_confirm" value="updatedebug">
+				<input type="hidden" name="'.htmlspecialchars($mlUpdateToken[0], ENT_QUOTES, 'UTF-8').'" value="'.htmlspecialchars($mlUpdateToken[1], ENT_QUOTES, 'UTF-8').'">
+				<input type="submit" class="ml-button" value="'.ML_BUTTON_LABEL_UPDATEDEBUG_CONFIRM.'">
+				<a class="ml-button" href="'.toURL(array('UPDATE_PATH' => 'update')).'">'.ML_BUTTON_LABEL_ABORT.'</a>
+			</form>
+		</div>';
+}
 if (version_compare(CURRENT_CLIENT_VERSION, LOCAL_CLIENT_VERSION, '>') && !version_compare(MINIMUM_CLIENT_VERSION, LOCAL_CLIENT_VERSION, '>')) {
 	if (!MAGNA_SAFE_MODE) {
 		preg_match('/#([^#]*)#/', ML_TEXT_NEW_VERSION, $matches);
@@ -486,7 +513,7 @@ if (version_compare(CURRENT_CLIENT_VERSION, LOCAL_CLIENT_VERSION, '>') && !versi
 			<p class="successBox">
 				'.sprintf(str_replace(
 					$matches[0],
-					'<a href="'.toUrl(array('update' => 'true')).'" title="Update">'.$matches[1].'</a>',
+					magnaUpdateLinkHtml($matches[1]),
 					ML_TEXT_NEW_VERSION
 				), CURRENT_CLIENT_VERSION).'
 			</p>';
@@ -542,7 +569,8 @@ $globalButtons = array (
     array (
         'title' => ML_LABEL_UPDATE,
         'icon' => 'update'.((defined('SHOPSYSTEM_GAMBIO_CLOUD') && SHOPSYSTEM_GAMBIO_CLOUD === true) ? ' inactive' : ''), // hier war ' '
-        'link' => array('update' => 'true'),
+        // With a token the update is sent as POST by the click handler above; the link is only the target page.
+        'link' => function_exists('magnaUpdateToken') ? array() : array('update' => 'true'),
         'disabled' => (defined('SHOPSYSTEM_GAMBIO_CLOUD') && SHOPSYSTEM_GAMBIO_CLOUD === true) ? 'yes' : 'no',
     ),
 );
@@ -572,7 +600,7 @@ if (getDBConfigValue(array('general.maintenance', 'val'), 0, 'false') == 'true')
 								<h1 id="magnalogo"><a href="<?php echo toURL(); ?>" title="<?php echo ML_HEADLINE_MAIN; ?>">
 									<img src="<?php echo DIR_MAGNALISTER_WS_IMAGES; ?>magnalister_logo.png" alt="<?php echo ML_HEADLINE_MAIN; ?>" width="165" height="42"/>
 								</a></h1>
-								<?php if (isset($_SESSION['magna_UPDATE_PATH']) && (strpos($_SESSION['magna_UPDATE_PATH'], 'debug') !== false)) { ?>
+								<?php if (isset($_SESSION['magna_UPDATE_PATH']) && ($_SESSION['magna_UPDATE_PATH'] === 'updatedebug/')) { ?>
 									<span style="display: inline-block; padding-left: 3px; padding-top: 36px;"> :: Debug &#4314;(&#3232;&#30410;&#3232;&#4314;</span>
 								<?php } ?>
 								<div id="globalButtonBox"><?php

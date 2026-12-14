@@ -403,6 +403,8 @@ define('ML_HINT_NO_PRODUCTS_SELECTED', 'You must select at least one product, be
 define('ML_HINT_HEADLINE_EXCEEDING_INCLUSIVE_LISTINGS', 'Exceeding uploads/imports');
 define('ML_HITCOUNTER_SHORT', 'Visitor Counter');
 define('ML_INTERNAL_API_TIMEOUT', 'Time out for API call.');
+define('ML_INTERNAL_API_TLS_ERROR', 'The secure connection (HTTPS) to the magnalister server %s failed: %s. magnalister only sends data over a verified, encrypted connection. Please ask your hosting provider to check that the server supports TLS 1.2, that cURL or the PHP extension openssl is available and that the server time is correct.');
+define('ML_INTERNAL_API_CONNECTION_ERROR', 'The connection to the magnalister server %s failed: %s. Please try again in a few minutes.');
 define('ML_RATE_FREETRIAL', 'Trial period');
 define('ML_INTERNAL_INVALID_RESPONSE', 'Service layer response invalid.');
 define('ML_INTERNAL_API_CALL_UNSUCCESSFULL', 'API call failed.');
@@ -700,6 +702,8 @@ define('ML_TEXT_MORE_MODULES', '<p>You didn\'t apply for more marketplaces, or n
 	<p>To apply for more marketplaces, please got to www.magnalister.com, 
 	   <a href="'.MAGNA_PUBLIC_SERVER.'frontend/login.php" title="login" target=_blank">'.str_replace('http://', 'www.', MAGNA_PUBLIC_SERVER).'log in</a>, choose "My Shops" and apply for more marketplaces by the edit button.</p>
 	<p>In the case you want to connect to a marketplace, that isn\'t available at this moment, please let us know about your needs by our <a href="'.MAGNA_PUBLIC_SERVER.'support" title="Support" target="_blank">'.str_replace('http://', 'www.', MAGNA_PUBLIC_SERVER).'support form</a></p>');
+define('ML_TEXT_UPDATEDEBUG_CONFIRM', 'You have requested the switch to the debug version of magnalister. It is used by magnalister support to find errors. After the switch, the next update installs the debug version. Please only confirm if magnalister support asked you to.');
+define('ML_BUTTON_LABEL_UPDATEDEBUG_CONFIRM', 'Switch to debug version');
 define('ML_TEXT_NEW_VERSION', 'A new version (%s) of magnalister is available. For updating please click #here#.<br />
 	<b>Important:<b> As a precaution please backup your shop files and database before you proceed.
 	Individual changes to the magnalister source code will be lost by the update.');
@@ -1493,6 +1497,10 @@ define('ML_EBAY_LABEL_PREPARED', 'Prepared');
 define('ML_EBAY_LABEL_PREPARED_CATALOG', 'ePID Product<br /><span class="small">(catalog matching required)</span>');
 define('ML_EBAY_LABEL_PREPARED_NO_CATALOG', 'Own Data<br /><span class="small">(catalog matching not required)</span>');
 define('ML_EBAY_LABEL_PREPARED_SUCCESS_MULTI', 'Products have been prepared successfully and can be uploaded.');
+define('ML_EBAY_LABEL_PREPARE_SAVE_PROGRESS', '%1$s of %2$s products saved. Please wait, this continues automatically &hellip;');
+define('ML_EBAY_LABEL_USE_SHOP_TITLE', 'Use product title from web shop');
+define('ML_EBAY_LABEL_USE_SHOP_DESCRIPTION', 'Use product description from web shop');
+define('ML_EBAY_INFO_USE_SHOP_TITLE_DESCRIPTION', 'Title and description are built from the shop data and the eBay templates (configuration) at upload time. They are then not stored in the preparation.');
 define('ML_EBAY_LABEL_ADDITEM_COSTS', 'The Items have been prepared successfully. The estimated listing fee for the prepared Items is %01.2f Euro.');
 define('ML_EBAY_LABEL_PRODUCT_APPLIED', 'ePID product, self proposed');
 define('ML_EBAY_LABEL_PRODUCT_AUTO_APPLIED', 'ePID product, proposed automatically');
@@ -1537,6 +1545,7 @@ define('ML_EBAY_NOTE_PRODUCT_REQUIRED_SHORT', '<b>Note</b>: This category requir
 define('ML_EBAY_NOTE_PRODUCT_REQUIRED', 'For this Category, eBay requires that on eBay existing products are matched via an ePID.<ul><li>magnalister automatically takes care of the matching process via UPC/EAN</li><li>If a corresponding offer and ePID cannot be found yet in the eBay catalog, the product will automatically be requested as a new product on eBay. After this process, check the status inside the &quot;inventory&quot; tab as well as in the error log.</li></ul>');
 define('ML_EBAY_NOTE_VARIATIONS_ENABLED', '<div class="successBox"><b>Note</b>: For this eBay category, variations are used, if desired (configuration setting) and available.</div>');
 define('ML_EBAY_NOTE_VARIATIONS_DISABLED', '<div class="errorBox"><b class="error">Note</b>: For this category, eBay does not allow variations. Just de main item will be transferred.</div>');
+define('ML_EBAY_NOTE_VARIATIONS_OFF_IN_CONFIG', '<div class="noticeBox"><b>Note</b>: &quot;Transfer variations&quot; is switched off in the eBay configuration. The variations of this item will therefore not be transferred to eBay, only the main item will be uploaded. Matched variation attributes (e.g. size) will then be missing from the listing.</div>');
 define('ML_EBAY_NO_CONDITIONS_APPLICABLE_FOR_CAT', 'This category does not allow to specify an Item condition');
 define('ML_EBAY_LABEL_PREPARE_KIND', 'Preparation mode');
 define('ML_EBAY_NO_HITCOUNTER', 'none');
@@ -1597,6 +1606,7 @@ define('ML_EBAY_ONLY_B2B_CATS', '<b>Note</b>: You have set in the configuration,
 define('ML_EBAY_STORE_CATEGORY', 'eBay store category');
 define('ML_EBAY_SECONDARY_STORE_CATEGORY', 'secondary eBay store category');
 define('ML_EBAY_STRIKE_PRICES', 'Strike Prices');
+define('ML_EBAY_ERROR_CHINESE_PRICE_CONSTANT_MIN', 'The pre-defined start price must be at least 1. eBay does not accept lower start prices. 1.00 has been saved.');
 define('ML_EBAY_STRIKEPRICE_CALCULATED', 'Calculated strike price <small>(as configured)</small>');
 define('ML_EBAY_SUBMIT_ADD_TEXT_ASYNC_EXPLANATION', '<b>Note about processing time and activation:</b><br /><br />Processing takes several seconds per item.<br /><br />eBay needs 5-10 seconds to process each item. If using the image package, add the same time per image.<br /><br />The data are uploaded to our servers, and then from there to eBay.<br /><br />You can always check the processing status via the inventory tab. Possible error reports after processing will be shown in the &quot;error log&quot; tab.');
 define('ML_EBAY_ERROR_VARMATCH_FAILED', 'None of the Variations could be matched correctly. Please check the entries for eBay attributes (variations)');
@@ -2573,6 +2583,12 @@ define('ML_TEMU_ERROR_TOKEN_EXPIRING', 'Your Temu API token will expire in %s da
 define('ML_TEMU_ERROR_NOT_AUTHED', 'Not connected to Temu. Please connect your account in the configuration.');
 define('ML_TEMU_ERROR_NO_CATEGORY', 'Please select a Temu category.');
 define('ML_TEMU_ERROR_NO_TITLE', 'Please enter a product title.');
+define('ML_TEMU_NOTICE_COMPLIANCE_FIELDS_ADDED', 'Temu asks for more compliance information in this category. The preparation was saved; the new fields are shown below. Fill them in and save again.');
+define('ML_TEMU_BUTTON_UPLOAD_COMPLIANCE_ONLY', 'Upload compliance only');
+define('ML_TEMU_CHECKIN_NOTE_ADD', 'Uploads the selected, prepared products to Temu with all their data: content, images, attributes, price, stock and compliance data. Products that are not on Temu yet are created, products already on Temu are updated.');
+define('ML_TEMU_UPLOAD_COMPLIANCE_ONLY_INFO', 'Sends only the compliance data (GPSR, governance attributes, certificates, actual photos, user manual) of the selected products that are already on Temu. Content, price, stock and sale status stay unchanged. Use it when Temu asks for compliance information or has rejected it.');
+define('ML_TEMU_COMPLIANCE_UPLOAD_HEADLINE', 'Sending compliance data');
+define('ML_TEMU_CHECKIN_NOTICES_HEADLINE', 'Compliance notes');
 define('ML_TEMU_VARMATCH_SAVE_FAILED', 'Saving the attribute matching failed &mdash; your changes have NOT been saved. Please try again.');
 define('ML_TEMU_CONNECT_BUTTON', 'Connect to Temu');
 define('ML_TEMU_DISCONNECT_BUTTON', 'Disconnect from Temu');
@@ -2699,6 +2715,17 @@ define('ML_TEMU_INV_STATUS_PENDING_DELETION',     'Deletion pending');
 define('ML_TEMU_INV_PRICE_STATUS_PRICE_PENDING',  'Price update under review');
 define('ML_TEMU_INV_PRICE_STATUS_PRICE_REJECTED', 'Price update rejected');
 
+// Colour price of clothing variants (same price for every size of a colour)
+define('ML_TEMU_PRICEALIGN_BADGE', 'Colour price %s (%s)'); // price, mode text
+define('ML_TEMU_PRICEALIGN_MODE_HIGHEST', 'highest of the colour');
+define('ML_TEMU_PRICEALIGN_MODE_LOWEST', 'lowest of the colour');
+define('ML_TEMU_PRICEALIGN_BADGE_SIZES', 'Sizes of this colour on Temu: %s'); // SKU list
+define('ML_TEMU_PRICEALIGN_NOTICES_HEADLINE', 'Notes');
+define('ML_TEMU_PRICEALIGN_NOTICE_NOT_ALIGNED', 'The colour prices of %s were not aligned: %s. Each size keeps its own price.'); // product, reason
+define('ML_TEMU_PRICEALIGN_REASON_CATEGORY_UNKNOWN', 'the type of Temu category %s is not known');
+define('ML_TEMU_PRICEALIGN_REASON_INVENTORY', 'the Temu inventory could not be read');
+define('ML_TEMU_PRICEALIGN_REASON_VARIANTS', 'the variants of the product could not be read');
+
 define('ML_TEMU_NOTE_ACTIVE_AT_RISK', 'Active but at risk');
 define('ML_TEMU_NOTE_CLOSE', 'Closed');
 define('ML_TEMU_NOTE_BLOCK', 'Blocked');
@@ -2732,8 +2759,18 @@ define('ML_TEMU_ORDERSTATUS_CANCELLED_DESC', '<h3>&#9888;&#65039; Important Note
 define('ML_TEMU_CONFIG_ORDERSTATUS_INCOMPLETE_HEADING', 'Order status synchronization is active but the fulfillment configuration is incomplete. Shipping confirmations will NOT be transmitted to Temu until the following settings are configured:');
 define('ML_TEMU_CONFIG_ORDERSTATUS_CARRIER_REQUIRED', 'Shipping carrier ("Carrier" in the self-fulfillment section) &mdash; required in every fulfillment mode.');
 define('ML_TEMU_CONFIG_ORDERSTATUS_WAREHOUSE_REQUIRED', 'Warehouse ("Warehouse ID" in the general shipment settings).');
+define('ML_TEMU_CONFIG_ORDERSTATUS_WAREHOUSE_UNAVAILABLE', 'Warehouse &mdash; the list could not be loaded from Temu. Please check the connection to your Temu account and reload the page.');
+define('ML_TEMU_CONFIG_ORDERSTATUS_WAREHOUSE_NONE_IN_ACCOUNT', 'Warehouse &mdash; this Temu account has no warehouse yet. Please create one in the Temu Seller Center first.');
+define('ML_TEMU_WAREHOUSE_GROUP_OTHER_COUNTRY', 'Other countries');
 define('ML_TEMU_CONFIG_ORDERSTATUS_LOGISTICSTYPE_REQUIRED', 'Buy-Shipping logistics type ("Preferred Logistics Type") &mdash; required while Buy Shipping is enabled.');
 
 // Amazon: confirmation shown before the FBA VID report VAT option is switched on
 define('ML_AMAZON_FBA_VIDR_CONFIRM', '<p><b>VAT data for FBA orders (VID report)</b></p><p>Prerequisite: the Amazon VCS program must be activated in your Seller Central.</p><p>For FBA orders, Amazon usually delivers the order data without any VAT information. The actual tax rates, the buyer&rsquo;s VAT ID and the company name are only contained in the VAT Invoice Data Report (VIDR), which Amazon provides with a delay.</p><p>With this option, magnalister retrieves the VID report automatically. An FBA order is only released for import once the matching report data has arrived; the tax data from it is then applied to the order.</p><p><b>Important:</b></p><ul><li>If VCS is not activated in your Seller Central, Amazon produces no VID report.</li><li>The import of an FBA order is delayed until Amazon delivers the report data.</li><li>If no VID data is available after 48 hours, the order is imported anyway &ndash; then without the tax data from the report.</li><li>The option affects FBA orders (AFN) only, not self-fulfilled orders (MFN).</li></ul><p>Do you want to activate the automatic retrieval of the VID report data?</p>');
 define('ML_AMAZON_FBA_VIDR_ACTIVATE_BUTTON', 'Activate');
+
+// Global configuration, "Estimation of Variations": option labels for Gambio GX 4.5 and newer
+define('ML_GLOBAL_CONFIG_OPTIONS_GAMBIO45_ATTRIBUTES', 'use additional options');
+define('ML_GLOBAL_CONFIG_OPTIONS_GAMBIO45_PROPERTIES', 'use Gambio variants');
+define('ML_GLOBAL_CONFIG_OPTIONS_GAMBIO45_DESC', 'Depending on the selection, either Gambio additional options (formerly &quot;attributes&quot;) or Gambio variants (formerly &quot;properties&quot;) are used to determine Item variations.<br /><br />
+				      <strong>We strongly recommend using Gambio variants.</strong> Since Gambio GX 4.5, additional options lack some fields that the former attributes still had, among them the EAN and the base price. This information can then not be transferred to the marketplaces.<br /><br />
+				      <strong>Caution!</strong> The synchronisation of stocks and prices for Variations depends on this setting. Please <strong>don\'t change this setting</strong> if you have already uploaded Variation items via magnalister. Otherwise, the synchronisation won\'t work for the "old" items.');

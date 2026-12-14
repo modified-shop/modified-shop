@@ -48,6 +48,17 @@ if (    (    (!MagnaDB::gi()->tableExists('products_properties_combis'))
     unset($form['options']);
 }
 
+/* Gambio GX 4.5+ renamed "Eigenschaften" to "Varianten" and "Attribute" to "Zusatzoptionen" */
+if (    SHOPSYSTEM == 'gambio'
+     && defined('ML_GAMBIO_VERSION')
+     && version_compare(ML_GAMBIO_VERSION, '4.5', '>=')
+     && isset($form['options']['fields'][0]['values'])
+   ) {
+    $form['options']['fields'][0]['values']['old'] = ML_GLOBAL_CONFIG_OPTIONS_GAMBIO45_ATTRIBUTES;
+    $form['options']['fields'][0]['values']['gambioProperties'] = ML_GLOBAL_CONFIG_OPTIONS_GAMBIO45_PROPERTIES;
+    $form['options']['fields'][0]['desc'] = ML_GLOBAL_CONFIG_OPTIONS_GAMBIO45_DESC;
+}
+
 $keysToSubmit = array();
 
 /* {Hook} "GenericConfiguration": Enables you to extend the generic configuration mask<br>

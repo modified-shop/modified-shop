@@ -134,6 +134,8 @@
   define('TEXT_INFO_WAIT', 'Bitte warten!');
   define('TEXT_INFO_FINISH', 'FERTIG!');
   define('TEXT_INFO_UPDATE', 'Datens&auml;tze aktualisiert: ');
+  define('TEXT_INFO_SQL_UPDATE', 'Anweisungen verarbeitet: ');
+  define('TEXT_INFO_DO_SQL_UPDATE_OK', 'Die Datenbank wurde erfolgreich aktualisiert!');
   define('TEXT_INFO_RESTORE', 'Tabellen wiederhergestellt: ');
   define('TEXT_INFO_CONVERT', 'Tabellen konvertiert: ');
   define('TEXT_INFO_BACKUP', 'Tabellen gesichert: ');
@@ -233,6 +235,7 @@
   define('WARNING_DATABASE_VERSION_OLD', '<b>Hinweis:</b> Die Datenbank (%s %s) ist zu alt und wird nicht mehr unterst&uuml;tzt. Das Update ist weiterhin m&ouml;glich. Bitte aktualisieren Sie die Datenbank auf mindestens %s %s.');
   define('ERROR_MODULES_PAYMENT', 'Leider konnten wir diese Zahlart nicht finden...');
   define('ERROR_SQL_UPDATE_NO_FILE', 'Leider konnten wir keine SQL-Update-Datei finden...');
+  define('TEXT_SQL_UPDATE_FAILED_SKIPPED', 'Das SQL-Update ist durchgelaufen. Update-Dateien vor 3.3.0 lassen fehlgeschlagene Anweisungen zu. Fehlgeschlagene Anweisungen: %d. Pr&uuml;fen Sie das Installer-Protokoll unter log/%s.');
   define('ERROR_SQL_UPDATE_FAILED', 'Eine SQL-Anweisung ist fehlgeschlagen. Pr&uuml;fen Sie das Installer-Protokoll unter log/%s. '.TEXT_UPDATE_REOPEN_SHOP);
   define('ERROR_SQL_UPDATE_INCOMPLETE', 'Das letzte SQL-Update ist durchgelaufen, hat die Datenbank aber nicht auf den erwarteten Stand gebracht. Ohne Korrektur w&uuml;rde ein neuer Lauf dieselben Anweisungen nur wiederholen. Pr&uuml;fen Sie das Installer-Protokoll unter log/%s, beheben Sie die Ursache und starten Sie das SQL-Update danach erneut. '.TEXT_UPDATE_REOPEN_SHOP);
   define('ERROR_SQL_UPDATE_QUEUE_WRITE', 'Die Warteschlange des SQL-Updates konnte nicht geschrieben werden. Pr&uuml;fen Sie die Schreibrechte und den freien Speicherplatz im Update-Ordner des Installers und versuchen Sie es erneut.');

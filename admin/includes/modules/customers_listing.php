@@ -452,10 +452,11 @@
                           require_once(DIR_FS_LANGUAGES . $_SESSION['language'] . '/modules/payment/' . $payments[$i]);
                         }
                         $payment_modul = substr($payments[$i], 0, strrpos($payments[$i], '.'));
-                        $payment_text = constant('MODULE_PAYMENT_'.strtoupper($payment_modul).'_TEXT_TITLE');
+                        $payment_text = defined('MODULE_PAYMENT_'.strtoupper($payment_modul).'_TEXT_TITLE') ? constant('MODULE_PAYMENT_'.strtoupper($payment_modul).'_TEXT_TITLE') : $payment_modul;
 
                         $sort = 99999;
-                        if (is_file(DIR_FS_CATALOG . DIR_WS_MODULES . 'payment/' . $payments[$i])) {
+                        // the constructor reads the title as well
+                        if (defined('MODULE_PAYMENT_'.strtoupper($payment_modul).'_TEXT_TITLE') && is_file(DIR_FS_CATALOG . DIR_WS_MODULES . 'payment/' . $payments[$i])) {
                           include_once(DIR_FS_CATALOG . DIR_WS_MODULES . 'payment/' . $payments[$i]);
                           if (class_exists($payment_modul)) {
                             $module = new $payment_modul();
@@ -484,6 +485,10 @@
                           require_once(DIR_FS_LANGUAGES . $_SESSION['language'] . '/modules/shipping/' . $shippings[$i]);
                         }
                         $shipping_modul = substr($shippings[$i], 0, strrpos($shippings[$i], '.'));
+                        // the new order stores this title as shipping method
+                        if (!defined('MODULE_SHIPPING_'.strtoupper($shipping_modul).'_TEXT_TITLE')) {
+                          continue;
+                        }
                         $shipping_text = constant('MODULE_SHIPPING_'.strtoupper($shipping_modul).'_TEXT_TITLE');
 
                         $sort = 99999;
@@ -510,8 +515,8 @@
                     $heading[] = array ('text' => '<b>'.TEXT_INFO_HEADING_STATUS_NEW_ORDER.'</b>');
                     $contents = array ('form' => xtc_draw_form('customers', FILENAME_CUSTOMERS, xtc_get_all_get_params(array ('cID', 'action')).'cID='.$cInfo->customers_id.'&action=new_order_confirm'));
                     $contents[] = array ('text' => TEXT_INFO_PAYMENT.'<br />'.xtc_draw_pull_down_menu('payment', $payment_array));
-                    $contents[] = array ('text' => TEXT_INFO_SHIPPING.'<br />'.xtc_draw_pull_down_menu('shipping', $shipping_array));
-                    $contents[] = array ('align' => 'center', 'text' => '<br /><input type="submit" class="button" value="'.BUTTON_SAVE.'"><a class="button" href="'.xtc_href_link(FILENAME_CUSTOMERS, xtc_get_all_get_params(array ('cID', 'action')).'cID='.$cInfo->customers_id).'">'.BUTTON_CANCEL.'</a>');
+                    $contents[] = array ('text' => TEXT_INFO_SHIPPING.'<br />'.((count($shipping_array) > 0) ? xtc_draw_pull_down_menu('shipping', $shipping_array) : TEXT_INFO_NO_SHIPPING));
+                    $contents[] = array ('align' => 'center', 'text' => '<br /><input type="submit" class="button" value="'.BUTTON_SAVE.'"'.((count($shipping_array) > 0) ? '' : ' disabled="disabled"').'><a class="button" href="'.xtc_href_link(FILENAME_CUSTOMERS, xtc_get_all_get_params(array ('cID', 'action')).'cID='.$cInfo->customers_id).'">'.BUTTON_CANCEL.'</a>');
                     break;
 
                   default :

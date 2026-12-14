@@ -569,13 +569,13 @@
             },
             "startprice": {
                 "label": "StartPrice",
-                "desc": "Enter a percentaged or a constant defined price addition or reduction. You can enter a reduction by adding a minus in front. 'constant value' means, the entered value will be applied automatically (e.g. you always want to use a starting price of 1 Euro).",
+                "desc": "Enter a percentaged or a constant defined price addition or reduction. You can enter a reduction by adding a minus in front.<br\/><br\/><b>Pre-defined price (from the right field):<\/b> The value entered in the right field is used directly as start price for all items, independent of the shop price (for example, if you want to always use a start price of 1 euro). The default value is 1.00. The field &quot;threshold value&quot; is not used in this case.<br\/><br\/><b>Note:<\/b> eBay only accepts start prices of 1 or higher.",
                 "key": "ebay.chinese.price.addkind",
                 "type": "selection",
                 "values": {
                     "percent": "x% Shop-Price addition or reduction",
                     "addition": "x  Shop-Price addition or reduction",
-                    "constant": "constant value"
+                    "constant": "Pre-defined price (from the right field)"
                 },
                 "default": "percent",
                 "morefields": {

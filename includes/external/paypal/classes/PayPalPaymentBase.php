@@ -1615,12 +1615,25 @@ class PayPalPaymentBase extends PayPalCommon {
       if ($_SESSION['customer_id'] == $check['customers_id']) {
         if ($this->get_config('PAYPAL_REMOVE_ORDER_TMP') == '1') {
           require_once(DIR_FS_INC.'xtc_remove_order.inc.php');
-          xtc_remove_order((int)$orders_id, ((STOCK_LIMITED == 'true') ? 'on' : false), true, true);
+          xtc_remove_order((int)$orders_id, ((STOCK_LIMITED == 'true') ? 'on' : false), ((STOCK_CHECKOUT_UPDATE_PRODUCTS_STATUS == 'true') ? true : false), true);
           $this->LoggingManager->log('INFO', 'Remove Order ID: '.$orders_id);
         } else {
           require_once(DIR_FS_INC.'xtc_restock_order.inc.php');
           require_once(DIR_FS_INC.'xtc_revert_order_bookings.inc.php');
-          xtc_restock_order((int)$orders_id, true);
+          // as the removal above: only stock the checkout took, products switched on only where it switches them off
+          if (STOCK_LIMITED == 'true') {
+            xtc_restock_order((int)$orders_id, ((STOCK_CHECKOUT_UPDATE_PRODUCTS_STATUS == 'true') ? true : false));
+          } else {
+            // the checkout counts the sale also without stock management, only the count goes back
+            require_once(DIR_FS_INC.'xtc_update_products_ordered_count.inc.php');
+            $products_query = xtc_db_query("SELECT products_id,
+                                                   products_quantity
+                                              FROM ".TABLE_ORDERS_PRODUCTS."
+                                             WHERE orders_id = '".(int)$orders_id."'");
+            while ($products = xtc_db_fetch_array($products_query)) {
+              xtc_update_products_ordered_count($products['products_id'], (0 - (int)$products['products_quantity']));
+            }
+          }
           xtc_revert_order_bookings((int)$orders_id);
           $this->LoggingManager->log('INFO', 'Restock Order ID: '.$orders_id);
         }

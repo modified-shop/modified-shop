@@ -113,6 +113,36 @@ class EbayHelper extends AttributesMatchingHelper
 		}
 	}
 
+	/**
+	 * Pre-defined auction start price ('constant'): eBay accepts only start prices >= 1,
+	 * and the decimal amount is not used.
+	 * eBay only - Hood uses the same price kind with the shared price classes, but without these rules.
+	 *
+	 * @param array $config price config with the keys AddKind, Factor and Signal
+	 * @return array
+	 */
+	public static function adjustAuctionStartPriceConfig($config) {
+		if (is_array($config) && isset($config['AddKind']) && ('constant' == $config['AddKind'])) {
+			$config['Factor'] = max(1.0, (float)$config['Factor']);
+			$config['Signal'] = '';
+		}
+		return $config;
+	}
+
+	/**
+	 * Prepared (frozen) auction start price: eBay accepts only start prices >= 1.
+	 * 0 means "no price", it stays as it is.
+	 *
+	 * @param mixed $price
+	 * @return mixed
+	 */
+	public static function adjustAuctionStartPrice($price) {
+		if (($price !== false) && ($price !== null) && ((float)$price > 0) && ((float)$price < 1)) {
+			return 1.0;
+		}
+		return $price;
+	}
+
 	public static function getPriceSettingsByPriceType($mpId, $priceType) {
 		$marketplace = self::getMarketplaceById($mpId);
 		if (
@@ -161,6 +191,9 @@ class EbayHelper extends AttributesMatchingHelper
 						self::$priceConfigs[$mpId]['fixed']['UseSpecialOffer'] = 1;
 					}
 				}
+			}
+			if ('chinese' == $priceType) {
+				self::$priceConfigs[$mpId]['chinese'] = self::adjustAuctionStartPriceConfig(self::$priceConfigs[$mpId]['chinese']);
 			}
 		}
 		return self::$priceConfigs[$mpId][$priceType]['active'] ? self::$priceConfigs[$mpId][$priceType] : array();
