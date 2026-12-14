@@ -1,0 +1,13 @@
+Security notice for your customer account
+
+Hello {$NAME},
+
+{$TYPE_TEXT}
+Time: {$DATE}
+
+Review the security settings of your account here:
+{$LINK}
+
+If you did not make this change, please change your password and contact us immediately.
+
+[SIGNATUR]

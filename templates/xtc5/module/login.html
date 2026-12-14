@@ -60,11 +60,15 @@
     <tr>
       <td style="white-space:nowrap;"><strong>{#text_password#}</strong></td>
       <td>{$INPUT_PASSWORD}</td>
-      <td>{$BUTTON_LOGIN}</td>
+      <td>&nbsp;</td>
     </tr>
     <tr>
       <td>&nbsp;</td>
-      <td colspan="2"><a href="{$LINK_LOST_PASSWORD}">{#text_lost_password#}</a></td>
+      <td colspan="2">{$BUTTON_LOGIN}{if $MODULE_login_buttons}{$MODULE_login_buttons}{/if}</td>
+    </tr>
+    <tr>
+      <td>&nbsp;</td>
+      <td colspan="2"><a href="{$LINK_LOST_PASSWORD}">{#text_lost_password#}</a>{if $MODULE_login_options}{$MODULE_login_options}{/if}</td>
     </tr>
   </table>
   {$FORM_END}

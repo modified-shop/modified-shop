@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="{$charset|encodedtext}" />
+<title>{$PAGE_TITLE|escape}</title>
+<meta name="robots" content="noindex, nofollow, noodp" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<style type="text/css">
+{literal}
+<!--
+
+* {
+  box-sizing: border-box;
+  margin:0;
+  padding:0;
+}
+img {
+  vertical-align:top;
+  max-width:100%;
+}
+
+body {
+  font-family: sans-serif, Tahoma;
+  font-weight: 400;
+  font-size:14px;
+  line-height:22px;
+  background-color:#fff;
+  color:#333;
+}
+
+h1 {
+  font-family: sans-serif, Tahoma;
+  color:#444;
+  font-weight:800;
+  font-size:16px;
+  line-height:20px;
+  margin:0px 0 15px 0;
+  padding:0 0 5px;
+  border:#e1e1e1 solid;
+  border-width:0 0 1px 0;
+  text-transform:uppercase;
+}
+h4 {
+  font-size:14px;
+  line-height:20px;
+  margin:0 0 5px 0;
+}
+p {
+  margin:0 0 10px 0;
+}
+a {
+  color:#333;
+}
+
+.cf:before, .cf:after { content: ""; display: table; }
+.cf:after { clear: both; }
+.clearfix { clear:both; height:0; }
+
+.fieldtext, .field_text {
+  display:block;
+  font-size:11px;
+  line-height:15px;
+  padding: 0 1px 2px 1px;
+  font-weight:600;
+  color:#555;
+}
+.field_input {
+  display:block;
+}
+
+input {
+  font-family: sans-serif, Tahoma;
+  font-size:14px;
+  line-height:20px;
+  font-weight:400;
+}
+input[type=text], input[type=password], input[type=email], input[type=tel], input[type=number] {
+  color: #555;
+  background-color:#f2f2f2;
+  border-color: #d9d9d9;
+  border-style: solid;
+  border-width: 1px;
+  vertical-align: middle;
+  padding: 11px 11px 11px 11px;
+  border-radius: 4px;
+  width:100%;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  height:44px;
+}
+input[type=text]:hover, input[type=password]:hover, input[type=email]:hover, input[type=tel]:hover, input[type=number]:hover {
+  background-color:#f2f2f2;
+  border-color: #999;
+  color: #555;
+}
+input[type=text]:focus, input[type=password]:focus, input[type=email]:focus, input[type=tel]:focus, input[type=number]:focus {
+  background-color:#fff;
+  border-color: #999;
+  color: #333;
+  outline: 0 none;
+}
+
+#layout_login {
+  position:relative;
+  margin: 50px auto;
+  padding:15px;
+  background:#fff;
+  border:solid #e1e1e1 1px;
+  box-shadow: 0px 0px 15px #ccc;
+  max-width:520px;
+}
+
+.highlightbox {
+  margin:0 0 10px 0;
+  padding:10px;
+  background:#f7f7f7;
+  border:solid #e1e1e1 1px;
+  border-radius:4px;
+}
+
+.button_left { float:left; margin:5px 0; }
+.button_right { float:right; margin:5px 0; }
+
+.cssButton {
+  display:inline-block;
+}
+.cssButton .cssButtonIcon, .cssButton span.cssButtonText {
+  display:none;
+}
+button, .cssButton button {
+  margin: 0;
+  font-family: sans-serif, Tahoma;
+  outline: none;
+  cursor: pointer;
+  text-align: center;
+  text-decoration: none;
+  font-size: 12px;
+  line-height:18px;
+  padding: 10px 25px;
+  border-radius: 4px;
+  color: #fff;
+  border: solid 1px #333;
+  background: #333;
+  font-weight:800;
+  text-transform:uppercase;
+}
+button:hover, .cssButton button:hover {
+  opacity:0.8;
+}
+button[disabled] {
+  opacity:0.5;
+  cursor:default;
+}
+a[role="button"] {
+  text-decoration:none;
+}
+a[role="button"] .cssButton span.cssButtonText {
+  display:inline-block;
+  font-family: sans-serif, Tahoma;
+  text-align: center;
+  font-size: 12px;
+  line-height:18px;
+  padding: 10px 25px;
+  border-radius: 4px;
+  color: #fff;
+  border: solid 1px #333;
+  background: #333;
+  font-weight:800;
+  text-transform:uppercase;
+}
+a[role="button"]:hover {
+  opacity:0.8;
+}
+a[role="button"][aria-disabled="true"] {
+  opacity:0.5;
+  cursor:default;
+}
+
+.errormessage, .infomessage {
+  font-size:12px !important;
+  line-height:18px;
+  font-weight:400;
+  padding:10px;
+  margin-bottom:10px;
+}
+.errormessage {
+  color:#e32828;
+  background: #fff3f3;
+}
+.infomessage {
+  color:#1e6b2e;
+  background: #f0f9f1;
+}
+.errormessage p, .infomessage p {
+  margin: 0px 0px;
+}
+
+.customers_auth_login_options {
+  margin-top:15px;
+}
+.customers_auth_message {
+  font-size:12px;
+  line-height:18px;
+  color:#e32828;
+}
+-->
+{/literal}
+</style>
+</head>
+<body>
+
+<div id="layout_login" class="cf">
+  {$main_content}
+</div>
+
+</body>
+</html>

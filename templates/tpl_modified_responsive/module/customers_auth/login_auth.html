@@ -1,0 +1,47 @@
+{literal}
+<style type="text/css">
+.customers_auth_passkey { margin: 10px 0 0 0; text-align: right; }
+.customers_auth_passkey a[role="button"] { display: inline-block; min-width: 130px; vertical-align: top; }
+.customers_auth_message { color: #e74c3c; font-size: 12px; line-height: 16px; }
+</style>
+{/literal}
+<div class="customers_auth_login_auth cf">
+  <h1>{$HEADING}</h1>
+  {if $error_message}<div class="errormessage">{$error_message}</div>{/if}
+
+  <div class="cf">
+    {if $HAS_TOTP}
+    <div class="twoColums">
+      {$FORM_ACTION}
+      <div class="highlightbox cf">
+        <h4>{$TITLE}</h4>
+        <p>{$TEXT}</p>
+        <table>
+          <tr>
+            <td><label class="fieldtext" for="customers_auth_totp_code">{$LABEL_CODE}</label>{$INPUT_CODE}</td>
+          </tr>
+        </table>
+        <div class="button_right cf"><div class="cssButtonPos4">{$BUTTON_SUBMIT}</div></div>
+      </div>
+      {$FORM_END}
+    </div>
+    {/if}
+
+    {if $HAS_PASSKEY}
+    <div class="twoColums last">
+      <div class="highlightbox cf customers_auth_login_passkey">
+        <h4>{$PASSKEY_TITLE}</h4>
+        <p>{$PASSKEY_TEXT}</p>
+        <div class="customers_auth_passkey cf"><div class="cssButtonPos4">{$PASSKEY_BUTTON}</div></div>
+        <p class="customers_auth_message" role="alert" aria-live="polite" data-ca-message="1"></p>
+        <p hidden="hidden" style="display:none" data-ca-unsupported="1">{$PASSKEY_UNSUPPORTED}</p>
+        <script src="{$SCRIPT_PASSKEY}" defer="defer"></script>
+      </div>
+    </div>
+    {/if}
+  </div>
+
+  {$FORM_CANCEL}
+  <div class="button_left cf"><div class="cssButtonPos4">{$BUTTON_CANCEL}</div></div>
+  {$FORM_END}
+</div>

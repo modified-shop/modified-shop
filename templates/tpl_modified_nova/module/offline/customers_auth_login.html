@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="{$charset|encodedtext}" />
+<title>{$PAGE_TITLE|escape}</title>
+<meta name="robots" content="noindex, nofollow, noodp" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<style type="text/css">
+{literal}
+<!--
+
+* {
+  box-sizing: border-box;
+  margin:0;
+  padding:0;
+}
+img {
+  vertical-align:top;
+  max-width:100%;
+}
+
+body {
+  font-family: sans-serif, Tahoma;
+  font-weight: 400;
+  font-size:14px;
+  line-height:22px;
+  background-color:#fff;
+  color:#333;
+}
+
+h1 {
+  font-family: sans-serif, Tahoma;
+  color:#444;
+  font-weight:800;
+  font-size:16px;
+  line-height:20px;
+  margin:0px 0 15px 0;
+  padding:0 0 5px;
+  border:#e1e1e1 solid;
+  border-width:0 0 1px 0;
+  text-transform:uppercase;
+}
+h4 {
+  font-size:14px;
+  line-height:20px;
+  margin:0 0 5px 0;
+}
+p {
+  margin:0 0 10px 0;
+}
+a {
+  color:#333;
+}
+
+.cf:before, .cf:after { content: ""; display: table; }
+.cf:after { clear: both; }
+.clearfix { clear:both; height:0; }
+
+.fieldtext, .field_text {
+  display:block;
+  font-size:11px;
+  line-height:15px;
+  padding: 0 1px 2px 1px;
+  font-weight:600;
+  color:#555;
+}
+.field_input {
+  display:block;
+}
+
+input {
+  font-family: sans-serif, Tahoma;
+  font-size:14px;
+  line-height:20px;
+  font-weight:400;
+}
+input[type=text], input[type=password], input[type=email], input[type=tel], input[type=number] {
+  color: #555;
+  background-color:#f2f2f2;
+  border-color: #d9d9d9;
+  border-style: solid;
+  border-width: 1px;
+  vertical-align: middle;
+  padding: 11px 11px 11px 11px;
+  border-radius: 4px;
+  width:100%;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  height:44px;
+}
+input[type=text]:hover, input[type=password]:hover, input[type=email]:hover, input[type=tel]:hover, input[type=number]:hover {
+  background-color:#f2f2f2;
+  border-color: #999;
+  color: #555;
+}
+input[type=text]:focus, input[type=password]:focus, input[type=email]:focus, input[type=tel]:focus, input[type=number]:focus {
+  background-color:#fff;
+  border-color: #999;
+  color: #333;
+  outline: 0 none;
+}
+
+#layout_login {
+  position:relative;
+  margin: 50px auto;
+  padding:15px;
+  background:#fff;
+  border:solid #e1e1e1 1px;
+  box-shadow: 0px 0px 15px #ccc;
+  max-width:520px;
+}
+
+.contentbox {
+  padding:10px 0;
+  margin:0;
+}
+.subline {
+  color:#333;
+  font-weight:900;
+  font-size:16px;
+  line-height:20px;
+  margin:0 0 10px 0;
+  padding:0 0 10px 0;
+  border-bottom:1px solid #e1e1e1;
+}
+.field_item_1 {
+  position:relative;
+  width:100%;
+  padding:5px 0;
+}
+.mt_0 { margin-top:0 !important; }
+.mb_20 { margin-bottom:20px !important; }
+.font_midi {
+  font-size:13px !important;
+  line-height:19px !important;
+}
+a.arrow {
+  color:#555;
+}
+a.arrow:before {
+  content:"\2192";
+  margin:0 5px 0 0;
+}
+a.arrow:hover {
+  color:#333;
+  text-decoration:none;
+}
+
+.button_row {
+  margin:15px -5px 0 -5px;
+  display:flex;
+  flex-wrap:wrap;
+  flex-direction:column;
+}
+@media only screen and (min-width: 520px) {
+  .button_row { flex-direction:row; }
+}
+.button_row > .br_left {
+  display:flex;
+  flex:1;
+  flex-wrap:wrap;
+  justify-content:flex-start;
+}
+.button_row > .br_right {
+  display:flex;
+  flex:1;
+  flex-wrap:wrap;
+  justify-content:flex-end;
+}
+.br_btn_1 {
+  padding:5px;
+  min-width:100%;
+}
+@media only screen and (min-width: 520px) {
+  .br_btn_1 { min-width:250px; }
+}
+a[role="button"], .button_row a {
+  text-decoration:none;
+}
+
+.cssButton {
+  position:relative;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:100%;
+  min-height:44px;
+  padding:9px 5px;
+  border-radius:4px;
+  font-weight:900;
+  white-space:nowrap;
+  text-decoration:none;
+  transition:all 0.3s ease-in-out;
+}
+.cssButton:hover {
+  opacity:0.8;
+}
+.cssButtonIcon {
+  display:none;
+}
+.cssButtonText {
+  font-size:13px;
+  line-height:24px;
+  text-transform:uppercase;
+  padding:0 3px;
+}
+.cssButton button {
+  position:absolute;
+  left:0;
+  top:0;
+  width:100%;
+  height:100%;
+  margin:0;
+  padding:0;
+  border:0;
+  color:transparent;
+  background:transparent;
+  cursor:pointer;
+  opacity:0;
+}
+.cssButton button[disabled] {
+  cursor:default;
+}
+.cssButtonColor1 {
+  border:1px solid rgba(0,0,0,0.1);
+  background:#ddd;
+  color:#333;
+}
+.cssButtonColor2 {
+  border:1px solid rgba(0,0,0,0.1);
+  background:#4d4d4d;
+  color:#fff;
+}
+.cssButtonColor4 {
+  border:1px solid rgba(0,0,0,0.1);
+  background:#43c875;
+  color:#fff;
+}
+a[role="button"][aria-disabled="true"] {
+  opacity:0.5;
+  cursor:default;
+}
+
+.errormessage, .infomessage {
+  font-size:12px !important;
+  line-height:18px;
+  font-weight:400;
+  padding:10px;
+  margin-bottom:10px;
+}
+.errormessage {
+  color:#e32828;
+  background: #fff3f3;
+}
+.infomessage {
+  color:#1e6b2e;
+  background: #f0f9f1;
+}
+.errormessage p, .infomessage p {
+  margin: 0px 0px;
+}
+
+.customers_auth_login_options {
+  margin-top:15px;
+}
+.customers_auth_message {
+  font-size:12px;
+  line-height:18px;
+  color:#e32828;
+}
+-->
+{/literal}
+</style>
+</head>
+<body>
+
+<div id="layout_login" class="cf">
+  {$main_content}
+</div>
+
+</body>
+</html>

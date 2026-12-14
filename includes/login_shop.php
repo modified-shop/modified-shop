@@ -34,6 +34,11 @@ if (is_file(DIR_FS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/module/offline/login_
   // create smarty elements
   $smarty = new Smarty();
 
+  // a session that ended leads here while the shop is offline, like login.php?action=relogin
+  if (isset($_GET['action']) && $_GET['action'] === 'relogin') {
+    $messageStack->add('login', TEXT_RELOGIN_NEEDED);
+  }
+
   if ($messageStack->size('login') > 0) {
     $smarty->assign('error_message', $messageStack->output('login'));
   }
@@ -49,6 +54,9 @@ if (is_file(DIR_FS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/module/offline/login_
     $smarty->assign('VVIMG', $mod_captcha->get_image_code());
     $smarty->assign('INPUT_CODE', $mod_captcha->get_input_code());
   }
+
+  // customer sign-in: passkey and email login
+  CustomersAuthLogin::form($smarty);
 
   foreach(auto_include(DIR_FS_CATALOG.'includes/extra/login/login_shop_smarty_data/','php') as $file) require ($file);
 

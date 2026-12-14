@@ -1,0 +1,34 @@
+<div class="customers_auth_login_auth">
+<h1>{$HEADING}</h1>
+{if $error_message}<div class="errormessage">{$error_message}</div>{/if}
+{if $HAS_TOTP}
+{$FORM_ACTION}
+<div class="highlightbox">
+  <h1>{$TITLE}</h1>
+  <p>{$TEXT}</p>
+  <table width="100%" border="0" cellspacing="4" cellpadding="0">
+    <tr>
+      <td style="white-space:nowrap;"><strong><label for="customers_auth_totp_code">{$LABEL_CODE}</label></strong></td>
+      <td>{$INPUT_CODE}</td>
+    </tr>
+  </table>
+</div>
+<p>{$BUTTON_SUBMIT}</p>
+{$FORM_END}
+<br />
+{/if}
+{if $HAS_PASSKEY}
+<div class="highlightbox customers_auth_login_passkey">
+  <h1>{$PASSKEY_TITLE}</h1>
+  <p>{$PASSKEY_TEXT}</p>
+  <p>{$PASSKEY_BUTTON}</p>
+  <p class="customers_auth_message" style="color:#c00;" role="alert" aria-live="polite" data-ca-message="1"></p>
+  <p hidden="hidden" style="display:none" data-ca-unsupported="1">{$PASSKEY_UNSUPPORTED}</p>
+  <script src="{$SCRIPT_PASSKEY}" defer="defer"></script>
+</div>
+<br />
+{/if}
+{$FORM_CANCEL}
+<p>{$BUTTON_CANCEL}</p>
+{$FORM_END}
+</div>

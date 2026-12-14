@@ -1,0 +1,13 @@
+Sicherheitshinweis zu Ihrem Kundenkonto
+
+Guten Tag {$NAME},
+
+{$TYPE_TEXT}
+Zeitpunkt: {$DATE}
+
+Pr&uuml;fen Sie die Sicherheitseinstellungen Ihres Kontos hier:
+{$LINK}
+
+Wenn Sie diese &Auml;nderung nicht veranlasst haben, &auml;ndern Sie Ihr Passwort und kontaktieren Sie uns bitte umgehend.
+
+[SIGNATUR]

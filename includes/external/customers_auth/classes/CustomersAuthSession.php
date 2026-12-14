@@ -101,53 +101,21 @@
     }
 
 
-    // the shop renews the session id itself at every login, in login_customer.php
-    public static function core_renews() {
-      return function_exists('xtc_session_renew');
-    }
-
-
-    // before login_customer.php: older shops renew the id there only with the setting SESSION_RECREATE
-    public static function renew_before_login() {
-      if (!self::core_renews() && SESSION_RECREATE != 'True') {
-        xtc_session_recreate();
-      }
-    }
-
-
-    // the partial login does not pass login_customer.php and needs its own new id; false when the shop could not change it
-    public static function renew_partial() {
-      if (!self::core_renews()) {
-        return true;
-      }
-      return (xtc_session_renew() === true);
-    }
-
-
-    // the shop needs the session lock for a new id; checked before a proof is used up, so a login that
+    // xtc_session_renew() needs the session lock for a new id; checked before a proof is used up, so a login that
     // cannot take place leaves link, code and passkey as they are
     public static function renewable() {
       global $http_domain, $https_domain, $modified_session_handler;
 
-      if (!self::core_renews() || $http_domain != $https_domain) {
+      if ($http_domain != $https_domain) {
         return true;
       }
       if (session_status() !== PHP_SESSION_ACTIVE) {
         return false;
       }
-      if (STORE_SESSIONS == 'mysql'
-          && (!is_object($modified_session_handler)
-              || (method_exists($modified_session_handler, 'holds_lock') && $modified_session_handler->holds_lock() !== true))
-          )
-      {
+      if (STORE_SESSIONS == 'mysql' && (!is_object($modified_session_handler) || $modified_session_handler->holds_lock() !== true)) {
         return false;
       }
       return true;
-    }
-
-
-    public static function renew_error() {
-      return (function_exists('xtc_session_renew_error') ? xtc_session_renew_error() : '');
     }
 
 

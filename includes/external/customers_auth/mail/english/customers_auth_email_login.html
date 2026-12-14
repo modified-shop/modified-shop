@@ -1,0 +1,34 @@
+<div style="width:700px;margin: 0px auto;">
+<table width="700" border="0" align="center" cellpadding="5" cellspacing="0">
+    <tr>
+        <td align="center" style="padding: 10px 0px;"><img src="{$logo_path}{'logo.gif'|versioning}" /></td>
+    </tr>
+    <tr>
+        <td style="font-size:14px;text-transform:uppercase;padding:10px 5px;border-top: 1px dotted #999;border-bottom: 1px dotted #999;">
+        <font face="Tahoma, Verdana, sans-serif">Sign-in by e-mail</font>
+      </td>
+    </tr>
+    <tr>
+        <td>
+        <br />
+        <font size="2" face="Tahoma, Verdana, sans-serif"><b>Hello {$NAME|escape:'html'},</b>
+        <br /><br />
+        {$INTRO}<br /><br />
+{if $LINK != ''}
+        Use this link to sign in. On the page you confirm the sign-in with one click:<br />
+        <a href="{$LINK}">{$LINK}</a><br /><br />
+{/if}
+{if $CODE != ''}
+        {if $LINK != ''}Or enter this code in the browser where you requested the e-mail:{else}Enter this code in the browser where you requested the e-mail:{/if}<br />
+        <b style="font-size:20px;letter-spacing:3px;">{$CODE}</b><br /><br />
+{/if}
+        This information is valid for {$VALID_MINUTES} minutes. A new request makes the previous one invalid. Do not share the link or the code with anyone.<br /><br />
+        You did not request this? Then ignore this e-mail.
+        </font>
+
+        </td>
+    </tr>
+</table>
+
+[SIGNATUR]
+</div>

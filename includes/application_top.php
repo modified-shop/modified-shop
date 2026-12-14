@@ -275,6 +275,10 @@ include_once (DIR_WS_MODULES.'set_currency_session.php');
 // write customers status in session
 require_once (DIR_WS_INCLUDES.'write_customers_status.php');
 
+// customer sign-in: the loader of its classes, then the check of a signed-in customer on every request
+require_once (DIR_FS_EXTERNAL.'customers_auth/autoload.php');
+CustomersAuthSession::check(false);
+
 // content, product, category - sql group_check/fsk_lock
 require_once (DIR_WS_INCLUDES.'define_conditions.php');
 

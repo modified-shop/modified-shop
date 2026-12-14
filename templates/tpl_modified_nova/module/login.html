@@ -88,11 +88,12 @@
     
           <div class="button_row">
             <div class="br_left">
-              <div class="br_btn_1">{$BUTTON_LOGIN}</div>
+              <div class="br_btn_1">{$BUTTON_LOGIN}{if $MODULE_login_buttons}{$MODULE_login_buttons}{/if}</div>
             </div>
           </div>
 
           <p class="font_midi"><a class="arrow" href="{$LINK_LOST_PASSWORD}">{#text_lost_password#}</a></p>
+          {if $MODULE_login_options}{$MODULE_login_options}{/if}
     
         </div>
       {$FORM_END}  

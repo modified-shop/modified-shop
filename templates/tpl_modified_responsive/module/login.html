@@ -63,8 +63,11 @@
         </tr>
       {/if}
     </table>
-    <div class="button_left"><a class="black" href="{$LINK_LOST_PASSWORD}">{#text_lost_password#}</a></div>
-    <div class="button_right cf"><div class="cssButtonPos4">{$BUTTON_LOGIN}</div></div>
+    <div class="button_right cf"><div class="cssButtonPos4">{$BUTTON_LOGIN}</div>{if $MODULE_login_buttons}{$MODULE_login_buttons}{/if}</div>
+    <div style="clear:both;">
+      <p><a class="black" href="{$LINK_LOST_PASSWORD}">{#text_lost_password#}</a></p>
+      {if $MODULE_login_options}{$MODULE_login_options}{/if}
+    </div>
     {$FORM_END}
   </div>
 </div>
