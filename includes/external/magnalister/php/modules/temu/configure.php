@@ -66,6 +66,13 @@ class TemuConfigure extends MagnaCompatibleConfigure {
 
 	protected function getFormFiles() {
 		$aFiles = parent::getFormFiles();
+		// Colour price setting of clothing variants, right after the price calculation
+		$iPrice = array_search('price', $aFiles, true);
+		if ($iPrice === false) {
+			$aFiles[] = 'priceAlign';
+		} else {
+			array_splice($aFiles, $iPrice + 1, 0, array('priceAlign'));
+		}
 		$aFiles[] = 'orderStatus';
 		return $aFiles;
 	}
@@ -383,6 +390,15 @@ $(document).ready(function() {
 /*]]>*/</script>';
 	}
 
+	/**
+	 * How the Temu warehouse list came back while the form was built: 'ok', 'empty'
+	 * (the account has none) or 'error' (it could not be read). Null until looked at,
+	 * which reads as "nothing to say beyond the plain requirement".
+	 *
+	 * @var string|null
+	 */
+	protected $sWarehouseListState = null;
+
 	protected function loadChoiseValues() {
 		parent::loadChoiseValues();
 
@@ -407,10 +423,33 @@ $(document).ready(function() {
 		}
 
 		if (isset($this->form['generalshipment']['fields']['orderstatus.temu.warehouseid'])) {
+			// Grouped by the country each warehouse ships from, so warehouses of the same
+			// name in different countries stay distinguishable. The empty entry keeps the
+			// browser from silently preselecting the first warehouse when none is stored.
 			$aWarehouses = TemuHelper::getWarehouses($mpID);
-			if (!empty($aWarehouses)) {
-				$this->form['generalshipment']['fields']['orderstatus.temu.warehouseid']['values'] = $aWarehouses;
+			$aValues = array('' => ML_LABEL_CHOOSE);
+
+			if (false === $aWarehouses) {
+				$this->sWarehouseListState = 'error';
+			} else if (empty($aWarehouses)) {
+				$this->sWarehouseListState = 'empty';
+			} else {
+				$this->sWarehouseListState = 'ok';
+				$aValues += $aWarehouses;
 			}
+
+			if ('ok' !== $this->sWarehouseListState) {
+				// Nothing to offer. A warehouse that is already configured stays in the
+				// list as its own option: the list being unreadable says nothing about
+				// whether that warehouse still exists, and dropping it here would let the
+				// next save silently clear the setting.
+				$sConfigured = getDBConfigValue('temu.orderstatus.temu.warehouseid', $this->mpID, '');
+				if ('' !== $sConfigured) {
+					$aValues[$sConfigured] = $sConfigured;
+				}
+			}
+
+			$this->form['generalshipment']['fields']['orderstatus.temu.warehouseid']['values'] = $aValues;
 		}
 
 		// FEAT-026: the "Carrier" field is a mode-selector (parity with Otto's `send.carrier`). The
@@ -515,7 +554,16 @@ $(document).ready(function() {
 				$aMissing[] = ML_TEMU_CONFIG_ORDERSTATUS_CARRIER_REQUIRED;
 			}
 			if ('' == getDBConfigValue('temu.orderstatus.temu.warehouseid', $this->mpID, '')) {
-				$aMissing[] = ML_TEMU_CONFIG_ORDERSTATUS_WAREHOUSE_REQUIRED;
+				// Say WHY there is nothing to pick. An unreadable list, an account without
+				// warehouses and a merchant who simply has not chosen yet all end up with
+				// the same empty dropdown, and only the last one is their doing.
+				if ('error' === $this->sWarehouseListState) {
+					$aMissing[] = ML_TEMU_CONFIG_ORDERSTATUS_WAREHOUSE_UNAVAILABLE;
+				} else if ('empty' === $this->sWarehouseListState) {
+					$aMissing[] = ML_TEMU_CONFIG_ORDERSTATUS_WAREHOUSE_NONE_IN_ACCOUNT;
+				} else {
+					$aMissing[] = ML_TEMU_CONFIG_ORDERSTATUS_WAREHOUSE_REQUIRED;
+				}
 			}
 			if (('true' === getDBConfigValue('temu.orderstatus.temu.usebuyshipping', $this->mpID, 'false'))
 				&& ('' == getDBConfigValue('temu.orderstatus.temu.buyshipping.logisticstype', $this->mpID, ''))

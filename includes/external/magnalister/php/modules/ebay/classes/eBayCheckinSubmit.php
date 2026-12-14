@@ -174,6 +174,14 @@ class eBayCheckinSubmit extends CheckinSubmit {
 		return $value;
 	}
 
+	/**
+	 * Shop-Beschreibung fuer die beim Hochladen erzeugte eBay-Beschreibung, siehe
+	 * eBayCleanShopDescription() (beachtet die globale Einstellung "Editor").
+	 */
+	protected function cleanShopDescription($sDescription) {
+		return eBayCleanShopDescription($sDescription);
+	}
+
 	private function appendMobileDescriptionIfConfigured(&$sDesc, $pID, $product, $data, $sWeight, $formatted_vpe) {
 		if (getDBConfigValue('ebay.template.usemobile', $this->_magnasession['mpID'], false) === 'true') {
 			$sMobileDescription = stringToUTF8(
@@ -188,7 +196,7 @@ class eBayCheckinSubmit extends CheckinSubmit {
 						'#SKU#' => $data['submit']['SKU'],
 						'#SHORTDESCRIPTION#' => html_entity_decode(fixHTMLUTF8Entities($product['ShortDescription'])),
 						'#WEIGHT#' => $sWeight,
-						'#DESCRIPTION#' => html_entity_decode(fixHTMLUTF8Entities($product['Description'])),
+						'#DESCRIPTION#' => html_entity_decode(fixHTMLUTF8Entities($this->cleanShopDescription($product['Description']))),
 						'#PRICE#' => $this->simpleprice->setPrice($data['submit']['Price'])->formatWOCurrency(),
 						'#VPE#' => $formatted_vpe,
 						'#BASEPRICE#' => $formatted_vpe,
@@ -502,6 +510,9 @@ class eBayCheckinSubmit extends CheckinSubmit {
 				$data['submit']['Price'] = $product['PriceReduced'][$listingMasterType];
 			}
 		}
+		if ('chinese' === $listingMasterType) {
+			$data['submit']['Price'] = EbayHelper::adjustAuctionStartPrice($data['submit']['Price']);
+		}
 
 		// if only Variations have prices, use the first found as main price
 		if (    (    !array_key_exists('Price', $data['submit'])
@@ -527,6 +538,8 @@ class eBayCheckinSubmit extends CheckinSubmit {
 		     && !empty($data['submit']['StrikePriceConf'])
 		     && isset($data['submit']['StrikePriceConf']['ebay.strike.price.kind'])) {
 			if ($data['submit']['StrikePriceConf']['ebay.strike.price.kind'] == 'DontUse') break;
+			// auctions have no strike prices (and the start price must not be replaced by the fixed price)
+			if ('chinese' === $listingMasterType) break;
 			if ((!empty($data['submit']['StrikePriceConf']['ebay.strike.price.isUVP'])) && ($data['submit']['StrikePriceConf']['ebay.strike.price.isUVP']['val'])) {
 				$sStrikePrice = 'ManufacturersPrice';
 			} else {
@@ -578,12 +591,15 @@ class eBayCheckinSubmit extends CheckinSubmit {
 		if (empty($propertiesRow['Title'])) {
 			$eBayTitleTemplate = getDBConfigValue('ebay.template.name',$this->_magnasession['mpID'], '#TITLE#');
 			$substitution = array (
-				'#TITLE#' => fixHTMLUTF8Entities($product['Title']),
+				# Tags vor dem Kodieren entfernen - danach sind sie Entities und strip_tags sieht sie nicht
+				'#TITLE#' => fixHTMLUTF8Entities(strip_tags($product['Title'])),
 				'#ARTNR#' => $product['ProductsModel'],
 				);
-			$propertiesRow['Title'] = eBaySubstituteTemplate(
+			# wie beim Vorbereiten: auf die eBay-Laenge gekuerzt und ohne HTML-Tags
+			# (truncateTitle() dekodiert Entities - daher danach noch einmal strip_tags)
+			$propertiesRow['Title'] = trim(strip_tags(EbayHelper::truncateTitle(eBaySubstituteTemplate(
 				$this->_magnasession['mpID'], $pID, $eBayTitleTemplate, $substitution
-			);
+			))));
 		}
 		# Titel: Entferne komische nicht-druckbare Zeichen wie &curren; & ggf VPE einsetzen
 		$data['submit']['Title'] = $this->restoreCutBaseprice(
@@ -680,7 +696,7 @@ class eBayCheckinSubmit extends CheckinSubmit {
 							'#SKU#' => $data['submit']['SKU'],
 							'#SHORTDESCRIPTION#' => html_entity_decode(fixHTMLUTF8Entities($product['ShortDescription']), null, iconv_get_encoding('output_encoding')),
 							'#WEIGHT#' => $sWeight,
-							'#DESCRIPTION#' => html_entity_decode(fixHTMLUTF8Entities($product['Description']), null, iconv_get_encoding('output_encoding')),
+							'#DESCRIPTION#' => html_entity_decode(fixHTMLUTF8Entities($this->cleanShopDescription($product['Description'])), null, iconv_get_encoding('output_encoding')),
 							'#PICTURE1#' => is_array($propertiesRow['PictureURL']) ? current($propertiesRow['PictureURL']) : $propertiesRow['PictureURL'],
 							'#PRICE#' => $this->simpleprice->setPrice($data['submit']['Price'])->formatWOCurrency(),
 							'#VPE#' => $formatted_vpe,
@@ -1114,7 +1130,7 @@ class eBayCheckinSubmit extends CheckinSubmit {
 					'#PID#' => $pID,
 					'#SKU#' => magnaPID2SKU($pID),
 					'#SHORTDESCRIPTION#' => stringToUTF8($shortdesc),
-					'#DESCRIPTION#' => stripLocalWindowsLinks(stringToUTF8($product['products_description'])),
+					'#DESCRIPTION#' => eBayCleanShopDescription(stringToUTF8($product['products_description'])),
 					'#PICTURE1#' => $propertiesRow['PictureURL'],
 					'#PRICE#' => $this->simpleprice->setPrice($data['submit']['Price'])->formatWOCurrency(),
 					'#VPE#' => $formatted_vpe,

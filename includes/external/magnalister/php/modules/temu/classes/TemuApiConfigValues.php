@@ -20,12 +20,13 @@ class TemuApiConfigValues extends MagnaCompatibleApiConfigValues {
 
 	public function getCategoryAttributes($categoryId) {
 		try {
-			$result = MagnaConnector::gi()->submitRequestCached(array(
+			require_once(DIR_MAGNALISTER_MODULES.'temu/TemuHelper.php');
+			$result = MagnaConnector::gi()->submitRequestCached(TemuHelper::withComplianceFlag(array(
 				'ACTION' => 'GetCategoryDetails',
 				'SUBSYSTEM' => 'Temu',
 				'MARKETPLACEID' => $this->mpID,
 				'DATA' => array('CategoryID' => $categoryId),
-			), 30 * 60);
+			)), 30 * 60);
 			return isset($result['DATA']) ? $result['DATA'] : array();
 		} catch (MagnaException $e) {
 			return array();

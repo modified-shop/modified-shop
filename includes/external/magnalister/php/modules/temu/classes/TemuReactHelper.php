@@ -83,6 +83,30 @@ class TemuReactHelper {
     }
 
     /**
+     * Every product a per-product save has to write, i.e. the whole current selection.
+     *
+     * The constructor can only resolve the selection on a screen render, because it keys off
+     * $_GET['view']. The React save request does not carry that parameter - toURL() copies only
+     * the GET value that equals the session id when it builds the save URL - so the selection is
+     * resolved here as well. Falling back to the single resolved product keeps a save working
+     * when there is no selection at all.
+     *
+     * @return array Article ids (ints), never empty while $productID > 0.
+     */
+    private function saveTargetProductIDs() {
+        if (!empty($this->productIDs)) {
+            return array_map('intval', $this->productIDs);
+        }
+
+        $aPIDs = $this->getSelectionPIDs(array('prepare', 'apply'));
+        if (!empty($aPIDs)) {
+            return $aPIDs;
+        }
+
+        return array((int)$this->productID);
+    }
+
+    /**
      * @return int Resolved product id (0 = global template mode).
      */
     public function getProductID() {
@@ -241,12 +265,13 @@ class TemuReactHelper {
     private function fetchCategoryDetails($categoryID) {
         $data = array();
 
-        $result = MagnaConnector::gi()->submitRequest(array(
+        require_once(DIR_MAGNALISTER_MODULES . 'temu/TemuHelper.php');
+        $result = MagnaConnector::gi()->submitRequest(TemuHelper::withComplianceFlag(array(
             'ACTION' => 'GetCategoryDetails',
             'SUBSYSTEM' => 'Temu',
             'MARKETPLACEID' => $this->mpID,
             'DATA' => array('CategoryID' => $categoryID),
-        ));
+        )));
 
         if (!empty($result['DATA'])) {
             $data = $result['DATA'];
@@ -297,14 +322,15 @@ class TemuReactHelper {
         }
 
         try {
-            $result = MagnaConnector::gi()->submitRequest(array(
+            require_once(DIR_MAGNALISTER_MODULES . 'temu/TemuHelper.php');
+            $result = MagnaConnector::gi()->submitRequest(TemuHelper::withComplianceFlag(array(
                 'ACTION' => 'GetCategoryDetails',
                 'SUBSYSTEM' => 'Temu',
                 'MARKETPLACEID' => $this->mpID,
                 'DATA' => array(
                     'CategoryID' => $categoryID,
                 ),
-            ));
+            )));
 
             $rules = array();
 
@@ -354,7 +380,7 @@ class TemuReactHelper {
      * @param int $productID Product ID
      * @return array Attribute matching data (decoded JSON)
      */
-    public function loadFromApplyTable($productID) {
+    public function loadFromApplyTable($productID, $sCategory = null) {
         $oDB = MagnaDB::gi();
 
         // Content store first, legacy inline column while the product has no reference yet.
@@ -369,8 +395,13 @@ class TemuReactHelper {
             }
         }
 
-        // Fallback: no product-specific data, try loading from variantmatching
-        $variationGroup = isset($_POST['mainCategory']) ? $_POST['mainCategory'] : null;
+        // Fallback: no product-specific data, try loading from variantmatching. A save names
+        // its category explicitly: its request carries the category only as ml[variationGroup],
+        // and a product that was never prepared has no prepare row to read it from either.
+        $variationGroup = (!empty($sCategory) && $sCategory !== 'none') ? $sCategory : null;
+        if (empty($variationGroup) && isset($_POST['mainCategory'])) {
+            $variationGroup = $_POST['mainCategory'];
+        }
         if (empty($variationGroup) && isset($_POST['PrimaryCategory'])) {
             $variationGroup = $_POST['PrimaryCategory'];
         }
@@ -663,8 +694,15 @@ class TemuReactHelper {
     private function writeToApplyTable($attributeMatching, $options = array()) {
         $oDB = MagnaDB::gi();
 
-        // Load existing data for the first product and merge
-        $existingData = $this->loadFromApplyTable($this->productID);
+        // Get options
+        $variationGroup = isset($options['variationGroup']) ? $options['variationGroup'] : null;
+        $variationTheme = isset($options['variationTheme']) ? $options['variationTheme'] : null;
+
+        // Load existing data for the first product and merge. A product without its own
+        // matching is shown with the category template, so its first save has to start from
+        // that template too - merged into an empty matching, the product would keep only the
+        // saved attribute, and the template would no longer be seeded when it is prepared.
+        $existingData = $this->loadFromApplyTable($this->productID, $variationGroup);
 
         foreach ($attributeMatching as $key => $value) {
             if ($value === null) {
@@ -673,10 +711,6 @@ class TemuReactHelper {
                 $existingData[$key] = $value;
             }
         }
-
-        // Get options
-        $variationGroup = isset($options['variationGroup']) ? $options['variationGroup'] : null;
-        $variationTheme = isset($options['variationTheme']) ? $options['variationTheme'] : null;
 
         // Keep the per-product blob scoped to the product's category — drop keys left over
         // from a previously-matched category (root fix for cross-category contamination).
@@ -1058,11 +1092,14 @@ class TemuReactHelper {
         $oDB = MagnaDB::gi();
 
         if ($this->productID > 0) {
-            // Per-product: write the category-independent JSON to every selected product
-            // (bulk apply, consistent with saveToApplyTable), each through the store so this
-            // save only ever touches its own field and cannot clobber ShopVariation.
-            $aPIDs = !empty($this->productIDs) ? $this->productIDs : array($this->productID);
-            foreach ($aPIDs as $pID) {
+            // Per-product: write this editor's field to EVERY selected product, the way the
+            // Amazon React save does. One bulk preparation edits a single form for the whole
+            // selection, so writing only the first product left the others on whatever was
+            // seeded before - the category template, whose weight entry resolves from the shop
+            // field - and the second product of a bulk run went out without Weight while the
+            // first one carried it. ShopVariation is addressed separately and is not at risk
+            // of being overwritten by this save.
+            foreach ($this->saveTargetProductIDs() as $pID) {
                 TemuLongtextStore::write(
                     $this->mpID, $pID, TemuLongtextStore::FIELD_CATEGORY_INDEPENDENT, $json
                 );

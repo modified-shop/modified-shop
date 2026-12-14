@@ -179,7 +179,8 @@ class HoodCheckinSubmit extends MagnaCompatibleCheckinSubmit {
 				'SKU' => magnaAID2SKU($v['aID']),
 				'Price' => $v['VPrice'] * (($v['VPricePrefix'] == '+') ? 1 : -1),
 				'Quantity' => $v['Quantity'],
-                'MarketplaceAttributes' => isset($CategoryAttributesBySKU[$v[$sSkuKey]]) ? $CategoryAttributesBySKU[$v[$sSkuKey]] : null,
+                // $v is a raw products_attributes row: it has no MarketplaceId/MarketplaceSku key.
+                'MarketplaceAttributes' => (isset($v[$sSkuKey]) && isset($CategoryAttributesBySKU[$v[$sSkuKey]])) ? $CategoryAttributesBySKU[$v[$sSkuKey]] : null,
 				'Variation' => array (array (
 					'Name' => $v['VariationTitle'],
 					'Value' => $v['VariationValue']
@@ -301,7 +302,9 @@ class HoodCheckinSubmit extends MagnaCompatibleCheckinSubmit {
                 foreach ($aCategoryAttributes as $attr => $matchedAttributes) {
                     if (is_array($matchedAttributes['Values'])) {
                         foreach ($matchedAttributes['Values'] as $matched) {
-                            if ($matched['Shop']['Value'] === $vattr) {
+                            // Database value matching stores {Table, Column, Alias} strings here,
+                            // not {Shop, Marketplace} pairs (TypeError on PHP 8).
+                            if (is_array($matched) && isset($matched['Shop']['Value']) && $matched['Shop']['Value'] === $vattr) {
                                 $res[$aVariation[$sSkuKey]][$attr] = $matched['Marketplace']['Value'];
                             }
                         }
@@ -332,12 +335,12 @@ class HoodCheckinSubmit extends MagnaCompatibleCheckinSubmit {
 	protected function appendOfferData($pID, $product, &$data) {
 		$listingType = ($data['submit']['ListingType'] == 'classic') ? 'Auction' : 'Fixed';
 		if ($data['submit']['ListingType'] == 'classic'){
-			if (!isset($data['submit']['StartPrice']) || !((float)$propertiesRow['StartPrice'] > 0)) {
-				$data['submit']['StartPrice'] = $this->simpleprice
-					->setFinalPriceFromDB($pID, $this->_magnasession['mpID'], $this->priceConfig['Auction']['StartPrice'])
-					->roundPrice()->getPrice();
-			}
-			
+			// Always the configured start price. The prepared StartPrice is a snapshot of the
+			// configured price at prepare time (HoodProductSaver), so it is not used here.
+			$data['submit']['StartPrice'] = $this->simpleprice
+				->setFinalPriceFromDB($pID, $this->_magnasession['mpID'], $this->priceConfig['Auction']['StartPrice'])
+				->roundPrice()->getPrice();
+
 			if ($this->priceConfig['Auction']['BuyItNow']['UseBuyItNow']) {
 				$data['submit']['Price'] = $this->simpleprice
 					->setFinalPriceFromDB($pID, $this->_magnasession['mpID'], $this->priceConfig['Auction']['BuyItNow'])
@@ -361,16 +364,20 @@ class HoodCheckinSubmit extends MagnaCompatibleCheckinSubmit {
 			if (isset($data['submit']['Variations']) && (count($data['submit']['Variations']) == 0)) {
 				unset($data['submit']['Variations']);
 			}
-            $newVersionProduct = MLProduct::gi()->getProductById($pID);
-            $data['submit']['MarketplaceAttributes'] = HoodHelper::gi()->convertMatchingToNameValue(
-                json_decode($data['submit']['MarketplaceAttributes'], true),
-                $newVersionProduct
-            );
+            // Set only by appendAdditionalData() (upload). The inventory sync
+            // (loadOfferByPId) does not load the prepared matching.
+            if (!empty($data['submit']['MarketplaceAttributes'])) {
+                $newVersionProduct = MLProduct::gi()->getProductById($pID);
+                $data['submit']['MarketplaceAttributes'] = HoodHelper::gi()->convertMatchingToNameValue(
+                    json_decode($data['submit']['MarketplaceAttributes'], true),
+                    $newVersionProduct
+                );
 
-            // Remove attributes from MarketplaceAttributes that are already used as variation dimensions
-            if (!empty($data['submit']['Variations']) && is_array($data['submit']['MarketplaceAttributes'])) {
-                foreach ($data['submit']['Variations'][0]['Variation'] as $variationDimension) {
-                    unset($data['submit']['MarketplaceAttributes'][$variationDimension['Name']]);
+                // Remove attributes from MarketplaceAttributes that are already used as variation dimensions
+                if (!empty($data['submit']['Variations']) && is_array($data['submit']['MarketplaceAttributes'])) {
+                    foreach ($data['submit']['Variations'][0]['Variation'] as $variationDimension) {
+                        unset($data['submit']['MarketplaceAttributes'][$variationDimension['Name']]);
+                    }
                 }
             }
 		}
@@ -469,7 +476,7 @@ class HoodCheckinSubmit extends MagnaCompatibleCheckinSubmit {
 				$data['submit']['Images'][] = array(
 					'URL' => $propertiesRow['GalleryPictures']['BaseUrl'].$img,
 				);
-				if ($maxImages !== false) {
+				if ($maxImages !== true) {
 					--$maxImages;
 				}
 			}

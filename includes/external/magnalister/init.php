@@ -237,17 +237,59 @@ function mlPrintLastUpdateError() {
 		$magnaUpdateErrorText = mlGetUpdateErrorTexts();
 		$magnaUpdateErrorText['other']['headline'] = 'Error during last automatic update process';
 		$magnaUpdateErrorText['other']['introduction'] = 'Some errors occured during the last automatic update procces of your mgnalister plugins:';
-		$magnaUpdateErrorText['other']['suggestions'] = 'Click <a href="'.FILENAME_MAGNALISTER.'?update=true" title="restart the update process">here</a> to restart '.
+		$magnaUpdateErrorText['other']['suggestions'] = 'Click '.mlUpdateLinkHtml('here', 'restart the update process', FILENAME_MAGNALISTER).' to restart '.
 							 							'the update process.';
 	
 		$magnaUpdateErrorText['german']['headline'] = 'Fehler bei letztmaliger automatischer Aktualisierung';
 		$magnaUpdateErrorText['german']['introduction'] = 'Bei der letzten automatischen Aktualisierung ihres magnalister Plugins sind folgende Fehler aufgetreten:';
-		$magnaUpdateErrorText['german']['suggestions'] = 'Klicken sie <a href="'.FILENAME_MAGNALISTER.'?update=true" title="Update-Vorang erneut starten">hier</a> '.
+		$magnaUpdateErrorText['german']['suggestions'] = 'Klicken sie '.mlUpdateLinkHtml('hier', 'Update-Vorgang erneut starten', FILENAME_MAGNALISTER).' '.
 														'um den Update-Vorgang erneut zu starten.';
 	
 		$updaterErrors = magnaSafeUnserialize(file_get_contents(DIR_MAGNALISTER_FS.'UpdaterError'));
 		updateErrorDiePage($magnaUpdateErrorText, $updaterErrors);
 	}
+}
+
+/**
+ * A link that starts the plugin update, see magnaUpdateLinkHtml() in functionLib.php. magnalister.php downloads this
+ * init.php before the updater runs. If the updater fails before it replaces functionLib.php, the old functionLib.php
+ * without magnaUpdateLinkHtml() is loaded, and the error page must still show its retry link.
+ *
+ * @param string $text   The link text, HTML.
+ * @param string $title  The title attribute, plain text.
+ * @param string $action The page the update request is sent to.
+ * @return string
+ */
+function mlUpdateLinkHtml($text, $title = 'Update', $action = '') {
+	if (function_exists('magnaUpdateLinkHtml')) {
+		return magnaUpdateLinkHtml($text, $title, $action);
+	}
+	if ($action === '') {
+		$action = toURL();
+	}
+	$title = htmlspecialchars($title, ENT_QUOTES, 'UTF-8');
+	if (!function_exists('magnaUpdateToken')) {
+		return '<a href="'.$action.(strpos($action, '?') === false ? '?' : '&amp;').'update=true" title="'.$title.'">'.$text.'</a>';
+	}
+	$token = magnaUpdateToken();
+	return '<form method="post" action="'.$action.'" style="display:inline;margin:0;padding:0">'
+		.'<input type="hidden" name="update" value="true">'
+		.'<input type="hidden" name="'.htmlspecialchars($token[0], ENT_QUOTES, 'UTF-8').'" value="'.htmlspecialchars($token[1], ENT_QUOTES, 'UTF-8').'">'
+		.'<a href="#" title="'.$title.'" onclick="this.parentNode.submit(); return false;">'.$text.'</a>'
+		.'</form>';
+}
+
+/**
+ * Whether this request asks for a plugin update. magnalister.php decides it (POST with token). During the update from
+ * an older version the old magnalister.php is still running (the updater replaces it in the same run): it does not
+ * define MAGNA_UPDATE_REQUESTED, so the update request may still come as GET or as POST without a token, as before.
+ */
+function mlIsUpdateRequested() {
+	if (defined('MAGNA_UPDATE_REQUESTED')) {
+		return MAGNA_UPDATE_REQUESTED;
+	}
+	return (isset($_GET['update']) && ($_GET['update'] == 'true'))
+		|| (isset($_POST['update']) && ($_POST['update'] == 'true'));
 }
 
 /**
@@ -305,7 +347,7 @@ function mlUpdatePlugin($mUpdater, $currentVersion, $localVersion) {
 	
 	if (!MAGNA_SAFE_MODE
 		&& (!file_exists(DIR_MAGNALISTER_FS.'ClientVersion')
-			|| ((isset($_GET['update']) && ($_GET['update'] == 'true')) || $_SESSION['MagnaPurge'])
+			|| mlIsUpdateRequested() || $_SESSION['MagnaPurge']
 		)
 	) {
 		$mangaUpdateState = $mUpdater->update();
@@ -721,7 +763,7 @@ if (version_compare(CURRENT_CLIENT_VERSION, LOCAL_CLIENT_VERSION, '>') && versio
 			<p class="successBox">
 				'.sprintf(str_replace(
 					$matches[0],
-					'<a href="'.toUrl(array('update' => 'true')).'" title="Update">'.$matches[1].'</a>',
+					mlUpdateLinkHtml($matches[1]),
 					ML_TEXT_IMPORTANT_UPDATE
 				), CURRENT_CLIENT_VERSION).'
 			</p>';

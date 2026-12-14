@@ -1,0 +1,19 @@
+{
+    "pricealign": {
+        "headline": "Variant prices (clothing)",
+        "fields": {
+            "alignvariants": {
+                "label": "Align variant prices of a colour",
+                "desc": "For clothing, Temu requires all sizes of one colour to have the same price; otherwise it rejects the upload (error 150010086). This setting gives all sizes of a colour one price on Temu. Your shop prices do not change.<br><br><b>Disabled</b>: every size keeps its own price.<br><b>Highest price of the colour</b>: all sizes get the highest price of their colour. Cheaper sizes become more expensive, possibly above a matched RRP or Temu's suggested price.<br><b>Lowest price of the colour</b>: all sizes get the lowest price of their colour. More expensive sizes become cheaper, which lowers your margin.<br>Example: red S 80 &euro;, M 85 &euro;, L 95 &euro; &rarr; Highest: 95 &euro; for all three; Lowest: 80 &euro; for all three.<br><br>Only products prepared in a clothing category are affected. The highest or lowest price is taken from the sizes of the colour that are on Temu or are being uploaded. The colour of a variant comes from its matching for the Temu attribute colour; if a fixed value is chosen there, all variants of the product count as one colour. magnalister uses the regular price here, not a special price.<br><br>Prices are aligned on upload and in the price sync, so turning the setting on or changing it updates your Temu listings at the next price sync.",
+                "key": "_#_platform_#_.price.alignvariants",
+                "type": "selection",
+                "values": {
+                    "disabled": "Disabled",
+                    "highest": "Highest price of the colour",
+                    "lowest": "Lowest price of the colour"
+                },
+                "default": "disabled"
+            }
+        }
+    }
+}

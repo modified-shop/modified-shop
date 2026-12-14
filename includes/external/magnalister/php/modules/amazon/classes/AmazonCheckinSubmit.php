@@ -1192,7 +1192,11 @@ class AmazonCheckinSubmit extends CheckinSubmit {
         // Populate selection with prepare data
         $this->populateSelectionWithData();
 
-        // Send verify request to Amazon
+        // Send verify request to Amazon.
+        // Verifying a product with many variations can take longer than the default 30 s receive timeout
+        // (seen: 47-52 s). Same 600 s as eBay's verify.
+        unset($this->ajaxReply['exception']);
+        MagnaConnector::gi()->setTimeOutInSeconds(600);
         try {
             $result = $this->sendRequest();
         } catch (Exception $e) {
@@ -1200,6 +1204,23 @@ class AmazonCheckinSubmit extends CheckinSubmit {
                 'STATUS'       => 'ERROR',
                 'ERRORMESSAGE' => $e->getMessage()
             );
+        }
+        MagnaConnector::gi()->resetTimeOut();
+
+        // sendRequest() catches a MagnaException itself and then returns its raw response. On a timeout that is an
+        // empty string without any error text. Put the exception message (e.g. the timeout text) into the result,
+        // so the preparation shows it instead of the bare "Amazon verification failed".
+        if (!is_array($result)
+            || (   (!isset($result['STATUS']) || $result['STATUS'] !== 'SUCCESS')
+                && empty($result['ERRORS']) && empty($result['ERRORMESSAGE']) && empty($result['RESPONSEDATA']))
+        ) {
+            if (!is_array($result)) {
+                $result = array('STATUS' => 'ERROR');
+            }
+            if (!empty($this->ajaxReply['exception'])) {
+                // Language constants contain HTML entities; apply.php encodes the message itself.
+                $result['ERRORMESSAGE'] = html_entity_decode($this->ajaxReply['exception'], ENT_QUOTES, 'UTF-8');
+            }
         }
 
         // Clean up verify selection

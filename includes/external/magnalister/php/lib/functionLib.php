@@ -1466,6 +1466,32 @@ function renderDataGrid($data, $opts = array()) {
  *                        Magnalister Specific Functions                      *
 \******************************************************************************/
 
+/**
+ * A link that starts the plugin update. The update only runs on a POST with a token (see magnaIsUpdateRequested() in
+ * magnalister.php), so the link submits a small inline form. With an older magnalister.php, which does not know the
+ * token yet, it stays a plain GET link.
+ *
+ * @param string $text   The link text, HTML.
+ * @param string $title  The title attribute, plain text.
+ * @param string $action The page the form is sent to.
+ * @return string
+ */
+function magnaUpdateLinkHtml($text, $title = 'Update', $action = '') {
+	if ($action === '') {
+		$action = toURL();
+	}
+	$title = htmlspecialchars($title, ENT_QUOTES, 'UTF-8');
+	if (!function_exists('magnaUpdateToken')) {
+		return '<a href="'.$action.(strpos($action, '?') === false ? '?' : '&amp;').'update=true" title="'.$title.'">'.$text.'</a>';
+	}
+	$token = magnaUpdateToken();
+	return '<form method="post" action="'.$action.'" style="display:inline;margin:0;padding:0">'
+		.'<input type="hidden" name="update" value="true">'
+		.'<input type="hidden" name="'.htmlspecialchars($token[0], ENT_QUOTES, 'UTF-8').'" value="'.htmlspecialchars($token[1], ENT_QUOTES, 'UTF-8').'">'
+		.'<a href="#" title="'.$title.'" onclick="this.parentNode.submit(); return false;">'.$text.'</a>'
+		.'</form>';
+}
+
 function toURL($a = array(), $b = array(), $forAjax = false) {
 	if (is_string($a) && !empty($a)) {
 		$linkparams = explode(',', substr($a, 1, -1));

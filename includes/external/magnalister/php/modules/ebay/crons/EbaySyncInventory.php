@@ -420,11 +420,12 @@ class EbaySyncInventory extends MagnaCompatibleSyncInventory {
 				unset($data['Price']);
 			}
 
-			// Strikethrough Prices
-			$currStrikePrice = $this->calcStrikePrice();
-			if (   isset($this->cItem['OldPrice'])
-			    || isset($this->cItem['ManufacturersPrice'])
-			    || (($currStrikePrice = $this->calcStrikePrice()) != false)
+			// Strikethrough Prices (auctions have none)
+			$currStrikePrice = ($listingMasterType == 'chinese') ? false : $this->calcStrikePrice();
+			if (   ($listingMasterType != 'chinese')
+			    && (   isset($this->cItem['OldPrice'])
+			        || isset($this->cItem['ManufacturersPrice'])
+			        || ($currStrikePrice != false))
 			) {
 				$sStrikePrice = (getDBConfigValue(array('ebay.strike.price.isUVP', 'val'), $this->mpID, true) == true ? 'ManufacturersPrice' : 'OldPrice');
 				if ($currStrikePrice > $data['Price']) {

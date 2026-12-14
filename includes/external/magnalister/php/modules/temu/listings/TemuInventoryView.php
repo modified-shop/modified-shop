@@ -18,6 +18,7 @@
 
 defined('_VALID_XTC') or die('Direct Access to this location is not allowed.');
 require_once(DIR_MAGNALISTER_MODULES.'magnacompatible/listings/MagnaCompatibleInventoryView.php');
+require_once(DIR_MAGNALISTER_MODULES.'temu/classes/TemuVariantPriceAlignment.php');
 
 class TemuInventoryView extends MagnaCompatibleInventoryView {
 
@@ -232,6 +233,188 @@ class TemuInventoryView extends MagnaCompatibleInventoryView {
                 $item['ProductsID'] = 0;
             }
         }
+        unset($item);
+
+        $this->addPriceAlignments();
+    }
+
+    /**
+     * Colour price of clothing sizes: builds the colour groups once per master of the page
+     * and stores the badge data in the rows whose price the alignment overrides
+     * ($item['PriceAlignment']). Nothing is loaded while the setting is off. A failing
+     * build only drops the badge.
+     */
+    protected function addPriceAlignments() {
+        if (empty($this->renderableData) || !is_array($this->renderableData)) {
+            return;
+        }
+        try {
+            $oAlignment = $this->createPriceAlignment();
+            $sMode = $oAlignment->getMode();
+            if ($sMode === TemuPriceAlignment::MODE_DISABLED) {
+                return;
+            }
+            $aGroupsByMaster = array();
+            foreach (array_keys($this->renderableData) as $mKey) {
+                $aRow = $this->renderableData[$mKey];
+                $pID = isset($aRow['ProductsID']) ? (int)$aRow['ProductsID'] : 0;
+                if ($pID <= 0 || !isset($aRow['SKU'])) {
+                    continue;
+                }
+                if (!array_key_exists($pID, $aGroupsByMaster)) {
+                    $aGroupsByMaster[$pID] = $this->loadAlignedPrices($oAlignment, $pID);
+                }
+                $aBadge = self::alignmentBadgeData($aGroupsByMaster[$pID], $aRow['SKU']);
+                if ($aBadge !== null) {
+                    $aBadge['mode'] = $sMode;
+                    $this->renderableData[$mKey]['PriceAlignment'] = $aBadge;
+                }
+            }
+        } catch (MagnaException $oEx) {
+            $oEx->setCriticalStatus(false);
+        } catch (Exception $oEx) {
+            // the badge is optional
+        } catch (Throwable $oEx) {
+            // the badge is optional
+        }
+    }
+
+    /**
+     * @return TemuVariantPriceAlignment
+     */
+    protected function createPriceAlignment() {
+        return new TemuVariantPriceAlignment($this->mpID);
+    }
+
+    /**
+     * @param TemuVariantPriceAlignment $oAlignment
+     * @param int $pID master products_id
+     * @return array see TemuVariantPriceAlignment::getAlignedPrices(); array() on any error
+     */
+    protected function loadAlignedPrices($oAlignment, $pID) {
+        try {
+            $aGroup = $oAlignment->getAlignedPrices($pID);
+            if (!is_array($aGroup) || $oAlignment->isUnresolved($pID)) {
+                return array();
+            }
+            return $aGroup;
+        } catch (MagnaException $oEx) {
+            $oEx->setCriticalStatus(false);
+        } catch (Exception $oEx) {
+            // no badge for this master
+        } catch (Throwable $oEx) {
+            // no badge for this master
+        }
+        return array();
+    }
+
+    /**
+     * Badge data of a row: only for a SKU whose price the alignment overrides.
+     *
+     * @param array $aGroup aligned prices of the master (getAlignedPrices())
+     * @param string $sSku SKU of the inventory row
+     * @return array|null array('aligned' => float, 'sizes' => string[] the SKUs of the
+     *                    colour on Temu); null: no badge
+     */
+    public static function alignmentBadgeData($aGroup, $sSku) {
+        if (!is_array($aGroup) || empty($aGroup)) {
+            return null;
+        }
+        // the Temu row can spell the SKU differently from the shop
+        $sKey = TemuVariantPriceAlignment::findSku($aGroup, $sSku);
+        if ($sKey === null || !is_array($aGroup[$sKey]) || empty($aGroup[$sKey]['overridden'])) {
+            return null;
+        }
+        $aOwn = $aGroup[$sKey];
+        if (!isset($aOwn['aligned']) || !is_numeric($aOwn['aligned']) || (float)$aOwn['aligned'] <= 0
+            || !isset($aOwn['colourKey'])
+        ) {
+            return null;
+        }
+        $aSizes = array();
+        foreach ($aGroup as $mSku => $aEntry) {
+            if (is_array($aEntry) && !empty($aEntry['onTemu']) && isset($aEntry['colourKey'])
+                && $aEntry['colourKey'] === $aOwn['colourKey']
+            ) {
+                $aSizes[] = (isset($aEntry['temuSku']) && (string)$aEntry['temuSku'] !== '')
+                    ? (string)$aEntry['temuSku']
+                    : (string)$mSku;
+            }
+        }
+        return array('aligned' => round((float)$aOwn['aligned'], 2), 'sizes' => $aSizes);
+    }
+
+    /**
+     * Colour price badge of a row, '' when it has none. Never throws.
+     *
+     * @param array $item
+     * @return string
+     */
+    protected function getAlignmentBadge($item) {
+        if (empty($item['PriceAlignment']) || !is_array($item['PriceAlignment'])) {
+            return '';
+        }
+        try {
+            $aBadge = $item['PriceAlignment'];
+            $sCurrency = isset($item['Currency']) ? $item['Currency'] : $this->mpCurrency;
+            $sPrice = $this->simplePrice->setPriceAndCurrency($aBadge['aligned'], $sCurrency)->format();
+            return self::renderAlignmentBadge($sPrice, isset($aBadge['mode']) ? $aBadge['mode'] : '',
+                isset($aBadge['sizes']) ? $aBadge['sizes'] : array());
+        } catch (Exception $oEx) {
+            return '';
+        } catch (Throwable $oEx) {
+            return '';
+        }
+    }
+
+    /**
+     * @param string $sPriceHtml formatted price (HTML)
+     * @param string $sMode TemuPriceAlignment::MODE_*
+     * @param string[] $aSizes SKUs of the colour on Temu (plain text)
+     * @return string badge HTML; the SKUs are escaped
+     */
+    public static function renderAlignmentBadge($sPriceHtml, $sMode, $aSizes) {
+        if ($sMode === TemuPriceAlignment::MODE_LOWEST) {
+            $sModeText = defined('ML_TEMU_PRICEALIGN_MODE_LOWEST') ? ML_TEMU_PRICEALIGN_MODE_LOWEST : 'lowest of the colour';
+        } else {
+            $sModeText = defined('ML_TEMU_PRICEALIGN_MODE_HIGHEST') ? ML_TEMU_PRICEALIGN_MODE_HIGHEST : 'highest of the colour';
+        }
+        $sBadge = defined('ML_TEMU_PRICEALIGN_BADGE') ? ML_TEMU_PRICEALIGN_BADGE : 'Colour price %s (%s)';
+        $sText = sprintf($sBadge, $sPriceHtml, $sModeText);
+
+        $sTitle = '';
+        if (is_array($aSizes) && !empty($aSizes)) {
+            $sSizes = defined('ML_TEMU_PRICEALIGN_BADGE_SIZES') ? ML_TEMU_PRICEALIGN_BADGE_SIZES : 'Sizes of this colour on Temu: %s';
+            // the runtime text can hold entities: plain text first, then escape it once
+            $sSizes = html_entity_decode($sSizes, ENT_QUOTES, 'UTF-8');
+            $aPlain = array();
+            foreach ($aSizes as $mSize) {
+                $aPlain[] = (string)$mSize;
+            }
+            $sTitle = ' title="'.self::escapeAttribute(sprintf($sSizes, implode(', ', $aPlain))).'"';
+        }
+        return '<div class="ml-temu-price-badge ml-temu-pricealign-badge" style="margin-top:3px;font-size:11px;color:#2c6fbb;"'
+            .$sTitle.'>'.$sText.'</div>';
+    }
+
+    /**
+     * @param string $sText plain text, UTF-8 or Latin-1
+     * @return string the text escaped for an HTML attribute
+     */
+    protected static function escapeAttribute($sText) {
+        $sText = (string)$sText;
+        $sOut = htmlspecialchars($sText, ENT_QUOTES, 'UTF-8');
+        if ($sOut === '' && $sText !== '') {
+            // not valid UTF-8: the shop text is Latin-1
+            if (function_exists('mlUtf8Encode')) {
+                $sOut = htmlspecialchars(mlUtf8Encode($sText), ENT_QUOTES, 'UTF-8');
+            } elseif (function_exists('mb_convert_encoding')) {
+                $sOut = htmlspecialchars(mb_convert_encoding($sText, 'UTF-8', 'ISO-8859-1'), ENT_QUOTES, 'UTF-8');
+            } else {
+                $sOut = htmlspecialchars($sText, ENT_QUOTES, 'ISO-8859-1');
+            }
+        }
+        return $sOut;
     }
 
     /**
@@ -441,7 +624,7 @@ $(document).ready(function() {
             : '&mdash;';
 
         return '<td>'.$sShopGrossPrice.' / &mdash;'
-              .'<br>'.$sShopNetPrice.' / '.$sTemuNetPrice.$this->getPriceBadge($item).'</td>';
+              .'<br>'.$sShopNetPrice.' / '.$sTemuNetPrice.$this->getPriceBadge($item).$this->getAlignmentBadge($item).'</td>';
     }
 
     protected function getItemQuantity($item) {

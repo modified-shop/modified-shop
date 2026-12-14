@@ -183,8 +183,19 @@ class TemuProductSaver {
 		if (isset($aOverrides['ProcessingTime']) && $aOverrides['ProcessingTime'] !== '') {
 			$aRow['ProcessingTime'] = (int)$aOverrides['ProcessingTime'];
 		}
+		// A bulk preparation has no per-product image widget, so the form posts no selection at
+		// all. Writing the row without images left every product of that run rejected with
+		// "at least 1 image per SKU" although the article carries images in the shop, so fall
+		// back to those.
+		// Stored as plain file names: resolveImageUrls() prefixes the configured image path at
+		// submit time and leaves absolute URLs alone, so the path stays configurable afterwards.
 		if (isset($aOverrides['Images']) && is_array($aOverrides['Images']) && !empty($aOverrides['Images'])) {
 			$aRow['Images'] = json_encode(array_values($aOverrides['Images']));
+		} else {
+			$aImages = MLProduct::gi()->getAllImagesByProductsId((int)$pID);
+			$aImages = is_array($aImages) ? array_values($aImages) : array();
+			// Same ceiling the product-level detail images use; the set feeds both.
+			$aRow['Images'] = json_encode(array_slice($aImages, 0, TemuHelper::MASTER_DETAIL_IMAGE_MAX));
 		}
 		if (isset($aOverrides['Title']) && $aOverrides['Title'] !== '') {
 			$aRow['Title'] = $aOverrides['Title'];

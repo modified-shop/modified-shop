@@ -37,6 +37,11 @@ abstract class MLProductListDependency{
 	 */
 	protected $mFilterRequest = null;
 	
+	/**
+	 * @var mixed $mActionRequest
+	 */
+	protected $mActionRequest = null;
+	
 	protected $aMagnaSession = array();
 	
 	protected $aMagnaConfig = array();

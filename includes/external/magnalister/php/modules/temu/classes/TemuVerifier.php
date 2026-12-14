@@ -16,12 +16,19 @@ require_once(DIR_MAGNALISTER_MODULES.'temu/TemuHelper.php');
  */
 class TemuVerifier {
 
+	/** @var TemuVariantPriceAlignment[] mpID => colour price builder, one per request */
+	public static $aPriceAlignments = array();
+
 	/**
 	 * Verify a single product against the Temu marketplace.
 	 *
+	 * Warnings of the service (compliance items Temu still asks for) never fail the product: they
+	 * are returned apart, for the caller to show as notices.
+	 *
 	 * @param int $mpID  Marketplace configuration ID
 	 * @param int $pID   Shop products_id
-	 * @return array array('ok' => bool, 'errors' => array of strings)
+	 * @return array array('ok' => bool, 'errors' => string[], 'warnings' => string[],
+	 *               'fieldsAdded' => bool true when the service added a compliance field to the category)
 	 */
 	public static function verifyPID($mpID, $pID) {
 		$aPrepare = MagnaDB::gi()->fetchRow("
@@ -29,7 +36,7 @@ class TemuVerifier {
 			 WHERE mpID = '".(int)$mpID."' AND products_id = '".(int)$pID."' AND PrepareType = 'Apply'
 		");
 		if (empty($aPrepare)) {
-			return array('ok' => false, 'errors' => array('Prepare row missing'));
+			return array('ok' => false, 'errors' => array('Prepare row missing'), 'warnings' => array(), 'fieldsAdded' => false);
 		}
 
 		/*
@@ -93,8 +100,14 @@ class TemuVerifier {
 			isset($aProduct['Variations']) ? $aProduct['Variations'] : null,
 			isset($aProduct['VariationPictures']) ? $aProduct['VariationPictures'] : null
 		);
+		// Verify the colour prices the upload sends; their notes are kept apart, as the
+		// reply below sets the warnings.
+		$aPriceNotices = array();
+		$aItems = self::alignVariantPrices($mpID, $pID, $aProduct, $aItems, $aPriceNotices);
 
 		$aErrorRecords = array();
+		$aWarnings = array();
+		$bFieldsAdded = false;
 		try {
 			/*
 			 * Request shape mirrors the regular AddItems request built in
@@ -104,21 +117,26 @@ class TemuVerifier {
 			 * normal checkin session context.
 			 * DATA is an array-of-product-arrays, identical to AddItems.
 			 */
-			$result = MagnaConnector::gi()->submitRequest(array(
+			$result = MagnaConnector::gi()->submitRequest(TemuHelper::withComplianceFlag(array(
 				'ACTION'        => 'VerifyAddItems',
 				'SUBSYSTEM'     => 'Temu',
 				'MARKETPLACEID' => (int)$mpID,
 				'DATA'          => $aItems,
-			));
+			)));
 			// Some responses may carry errors without throwing.
-			$aErrorRecords = TemuHelper::collectApiErrors($result, 'VerifyAddItems');
+			$aReply = self::readReply($result);
+			$aErrorRecords = $aReply['errorRecords'];
+			$aWarnings = $aReply['warnings'];
+			$bFieldsAdded = $aReply['fieldsAdded'];
 		} catch (MagnaException $e) {
 			// MagnaConnector throws on API errors — the full response (top-level ERRORS[] AND
 			// the per-SKU DATA.Errors detail) lives on the exception, not in $result. Parse it
 			// so the actionable field-level messages ("Base Price …", "Handling Time …") are
 			// captured, not just the generic "[val_verification_failed]" wrapper (getMessage()).
-			$aResp = $e->getResponse();
-			$aErrorRecords = TemuHelper::collectApiErrors(is_array($aResp) ? $aResp : array(), 'VerifyAddItems');
+			$aReply = self::readReply($e->getResponse());
+			$aErrorRecords = $aReply['errorRecords'];
+			$aWarnings = $aReply['warnings'];
+			$bFieldsAdded = $aReply['fieldsAdded'];
 			if (empty($aErrorRecords)) {
 				$aErrorRecords[] = array(
 					'sku'     => isset($aPrepare['SKU']) ? $aPrepare['SKU'] : '',
@@ -132,6 +150,18 @@ class TemuVerifier {
 				'message' => $e->getMessage(),
 				'origin'  => 'VerifyAddItems',
 			);
+		}
+
+		foreach ($aPriceNotices as $sNotice) {
+			if (!in_array($sNotice, $aWarnings, true)) {
+				$aWarnings[] = $sNotice;
+			}
+		}
+
+		// The service added a compliance field to the category: fetch the category details again,
+		// or the cached attribute list drops the value of the new field on save and upload.
+		if ($bFieldsAdded) {
+			TemuHelper::purgeCategoryDetailsCache($mpID, $aPrepare['PrimaryCategory']);
 		}
 
 		$aErrors = array();
@@ -166,6 +196,79 @@ class TemuVerifier {
 			'PrepareType' => 'Apply',
 		));
 
-		return array('ok' => $bOk, 'errors' => $aErrors);
+		return array('ok' => $bOk, 'errors' => $aErrors, 'warnings' => $aWarnings, 'fieldsAdded' => $bFieldsAdded);
+	}
+
+	/**
+	 * Clothing: every size of a colour gets the colour price, as in the upload. When the
+	 * alignment fails, the items keep their own prices.
+	 *
+	 * @param int        $mpID
+	 * @param int        $pID
+	 * @param array      $aProduct      the loaded master, names the product in the notices
+	 * @param array      $aItems        payload items of the master
+	 * @param string[]   $aPriceNotices plain-text notes for the merchant are added here
+	 * @return array the items
+	 */
+	protected static function alignVariantPrices($mpID, $pID, $aProduct, $aItems, &$aPriceNotices) {
+		try {
+			$oAlignment = self::getPriceAlignment($mpID);
+			$aResult = $oAlignment->alignUploadItems($pID, $aItems, TemuVariantPriceAlignment::productLabel($pID, $aProduct));
+		} catch (Exception $oEx) {
+			return $aItems;
+		} catch (Throwable $oEx) {
+			return $aItems;
+		}
+		foreach ($aResult['notices'] as $sNotice) {
+			$aPriceNotices[] = $sNotice;
+		}
+		return $aResult['items'];
+	}
+
+	/**
+	 * @param int $mpID
+	 * @return TemuVariantPriceAlignment one per marketplace and request, so its caches serve
+	 *                                   every product verified in it
+	 */
+	protected static function getPriceAlignment($mpID) {
+		$mpID = (int)$mpID;
+		if (!isset(self::$aPriceAlignments[$mpID])) {
+			require_once(DIR_MAGNALISTER_MODULES.'temu/classes/TemuVariantPriceAlignment.php');
+			self::$aPriceAlignments[$mpID] = new TemuVariantPriceAlignment($mpID);
+		}
+		return self::$aPriceAlignments[$mpID];
+	}
+
+	/**
+	 * What a VerifyAddItems reply (or the response carried by its exception) says.
+	 *
+	 * @param mixed $aReply
+	 * @return array array(
+	 *     'errors'       => string[] error texts,
+	 *     'errorRecords' => TemuHelper::collectApiErrors() records (SKU and origin for the Error Log),
+	 *     'warnings'     => string[] warning texts, each once,
+	 *     'fieldsAdded'  => bool true when the service added a compliance field to the category)
+	 */
+	public static function readReply($aReply) {
+		if (!is_array($aReply)) {
+			$aReply = array();
+		}
+		$aErrorRecords = TemuHelper::collectApiErrors($aReply, 'VerifyAddItems');
+		$aErrors = array();
+		foreach ($aErrorRecords as $aRec) {
+			$aErrors[] = $aRec['message'];
+		}
+		$aWarnings = array();
+		foreach (TemuHelper::collectApiWarnings($aReply, 'VerifyAddItems') as $aRec) {
+			if (!in_array($aRec['message'], $aWarnings, true)) {
+				$aWarnings[] = $aRec['message'];
+			}
+		}
+		return array(
+			'errors'       => $aErrors,
+			'warnings'     => $aWarnings,
+			'fieldsAdded'  => !empty($aReply['DATA']['ComplianceFieldsAdded']),
+			'errorRecords' => $aErrorRecords,
+		);
 	}
 }

@@ -855,6 +855,19 @@ if (isset($_GET['kind']) && ($_GET['kind'] == 'ajax')) {
 		}
 	}
 
+	// pre-defined auction start price: eBay accepts only values >= 1
+	// non-numeric values get an error from the "float" verification
+	if (    isset($_POST['conf']['ebay.chinese.price.addkind'], $_POST['conf']['ebay.chinese.price.factor'])
+	     && ('constant' === $_POST['conf']['ebay.chinese.price.addkind'])
+	) {
+		$sChineseFactor = str_replace(',', '.', trim($_POST['conf']['ebay.chinese.price.factor']));
+		if (is_numeric($sChineseFactor) && ((float)$sChineseFactor < 1)) {
+			$_POST['conf']['ebay.chinese.price.factor'] = '1.00';
+			// notice, not error: the corrected value is saved
+			$boxes .= '<p class="noticeBox">'.ML_EBAY_ERROR_CHINESE_PRICE_CONSTANT_MIN.'</p>';
+		}
+	}
+
 	$allCorrect = $cG->processPOST();
 
 	echo $boxes;
@@ -991,6 +1004,62 @@ $('select[id="config_ebay_strike_price_kind"]').change(function() {
         $('input[id="conf_ebay.strike.price.isUVP_val"]').prop('checked', true);
         $('input[id="conf_ebay.strike.price.isUVP_val"]').data('ml-oldvalue', ov);
     }
+});
+
+// auction start price: if "constant" (pre-defined price from the right field) is chosen,
+// "decimal amount" is hidden and the price is pre-set to 1.00
+$(document).ready(function() {
+    var kind = $('select[id="config_ebay_chinese_price_addkind"]');
+    var factor = $('input[id="config_ebay_chinese_price_factor"]');
+    var signalInput = $('input[id="config_ebay_chinese_price_signal"]');
+    if (kind.length === 0 || factor.length === 0) {
+        return;
+    }
+    // label, info icon and colon in front of the input
+    var signal = $('label[for="config_ebay_chinese_price_signal"]');
+    signal = signal.add(signal.nextUntil(signalInput)).add(signalInput);
+    // values of the right field for markup/markdown and for "constant", restored when switching (only until saving)
+    var markupFactor = null;
+    var constantFactor = null;
+    var wasConstant = kind.val() === 'constant';
+    var toggle = function (blInit) {
+        var isConstant = kind.val() === 'constant';
+        if (isConstant) {
+            signal.hide();
+        } else {
+            signal.show();
+        }
+        if (blInit) {
+            // saved before with a value below 1: show the value that is used for the upload
+            if (isConstant && !(parseFloat(factor.val().replace(',', '.')) >= 1)) {
+                factor.val('1.00');
+            }
+            return;
+        }
+        if (isConstant === wasConstant) {
+            return;
+        }
+        wasConstant = isConstant;
+        // german format (comma) is accepted, shown with dot
+        factor.val(factor.val().replace(',', '.'));
+        if (isConstant) {
+            markupFactor = factor.val();
+            if (constantFactor !== null) {
+                factor.val(constantFactor);
+            } else if (!(parseFloat(factor.val()) >= 1)) {
+                // keep a value eBay accepts (>= 1), otherwise pre-set 1.00
+                factor.val('1.00');
+            }
+        } else {
+            constantFactor = factor.val();
+            // without a markup/markdown value from before, start with no markup (not the pre-defined price)
+            factor.val(markupFactor !== null ? markupFactor : '0.00');
+        }
+    };
+    kind.change(function () {
+        toggle(false);
+    });
+    toggle(true);
 });
 
 // import only paid

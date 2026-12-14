@@ -29,8 +29,12 @@ class MagnaConnector {
 	const DEFAULT_TIMEOUT_RECEIVE = 30;
 	const DEFAULT_TIMEOUT_SEND    = 10;
 
-	/* How often in a row HTTPS may fail without plain HTTP being a replacement, before a PHP process stops trying it. */
-	const HTTPS_FAILURES_PER_PROCESS = 2;
+	/* Version of the transport status kept in the session. A status from older module versions (plain HTTP,
+	   socket without TLS) has no or another version and is dropped. */
+	const TRANSPORT_STATUS_VERSION = 2;
+
+	/* How often a request that never left the shop is sent again, always over verified HTTPS. */
+	const HTTPS_CONNECT_RETRIES = 1;
 
 	protected static $instance = null;
 
@@ -44,8 +48,8 @@ class MagnaConnector {
 	protected $requestTime = 0;
 	protected $addRequestProps = array();
 	protected $timePerRequest = array();
-	protected $cURLStatus = array ('use' => true, 'ssl' => true, 'force' => false);
-	protected $httpsFailures = 0;
+	/* use: cURL with HTTPS, otherwise the TLS socket. cainfo: verify with the shipped root certificates. */
+	protected $cURLStatus = array ('use' => true, 'force' => false, 'cainfo' => false, 'v' => self::TRANSPORT_STATUS_VERSION);
 
 	protected $cacheShortTime = array();
 
@@ -143,33 +147,177 @@ class MagnaConnector {
 				__ml_useCURL($this->cURLStatus['use']);
 			}
 		}
-		//echo print_m($_SESSION['ML_'.__CLASS__.'_UseCURL']);
 	}
-	
+
 	protected function cURLStatusInit() {
-		if (   isset($_SESSION['ML_'.__CLASS__.'_UseCURL']) 
-		    && is_array($_SESSION['ML_'.__CLASS__.'_UseCURL'])
-		    && isset($_SESSION['ML_'.__CLASS__.'_UseCURL']['use'])
+		$key = 'ML_'.__CLASS__.'_UseCURL';
+		// Status saved by an older module version may still point to plain HTTP or to the socket without TLS.
+		// It is only taken over when it was written by this transport.
+		if (   isset($_SESSION[$key])
+		    && is_array($_SESSION[$key])
+		    && isset($_SESSION[$key]['use'], $_SESSION[$key]['v'])
+		    && ($_SESSION[$key]['v'] === self::TRANSPORT_STATUS_VERSION)
 		) {
-			$this->cURLStatus = $_SESSION['ML_'.__CLASS__.'_UseCURL'];
+			$this->cURLStatus = array_merge($this->cURLStatus, $_SESSION[$key]);
 			return;
 		}
-		
-		$this->cURLStatus['use'] = function_exists('__ml_useCURL')
-			? __ml_useCURL()
-			: function_exists('curl_init');
-		
-		if ($this->cURLStatus['use']) {
-			$cURLVersion = curl_version();
-			if (!is_array($cURLVersion) || !array_key_exists('protocols', $cURLVersion) || !array_key_exists('version', $cURLVersion)) {
-				$this->cURLStatus['use'] = false;
-			} else {
-				$this->cURLStatus['ssl'] = in_array('https', $cURLVersion['protocols']);
+
+		// Start from the shared cURL setting: MAGNA_USE_CURL, or cURL turned off by the file loader after a timeout.
+		if (function_exists('__ml_useCURL')) {
+			$use = (bool)__ml_useCURL();
+		} else {
+			$use = function_exists('curl_init');
+			if (defined('MAGNA_USE_CURL') && is_bool(MAGNA_USE_CURL)) {
+				$use = MAGNA_USE_CURL;
 			}
 		}
+		// A cURL without HTTPS is no transport for the API, the TLS socket takes over then.
+		$this->cURLStatus['use'] = $use && $this->curlSupportsHttps();
 		$this->cURLStatusSave();
 	}
-	
+
+	protected function curlSupportsHttps() {
+		if (!function_exists('curl_init') || !function_exists('curl_version')) {
+			return false;
+		}
+		$cURLVersion = curl_version();
+		return is_array($cURLVersion)
+			&& isset($cURLVersion['protocols'])
+			&& is_array($cURLVersion['protocols'])
+			&& in_array('https', $cURLVersion['protocols']);
+	}
+
+	/**
+	 * The API is only reached over HTTPS. An http:// URL from the configuration or from an older module version is
+	 * switched to https:// on the same host.
+	 */
+	protected function toHttps($url) {
+		if (stripos($url, 'http://') === 0) {
+			return 'https://'.substr($url, 7);
+		}
+		return $url;
+	}
+
+	/**
+	 * The list of trusted root certificates shipped with the module (Mozilla, via curl.se). It is used when the
+	 * certificate store of the shop server is missing or cannot verify the API certificate.
+	 *
+	 * @return string|bool The path, or false when the file is not there.
+	 */
+	protected function caBundleFile() {
+		if (!defined('DIR_MAGNALISTER_FS')) {
+			return false;
+		}
+		$file = DIR_MAGNALISTER_FS.'resource/cacert.pem';
+		return is_readable($file) ? $file : false;
+	}
+
+	/**
+	 * cURL errors that mean the certificate of the API could not be verified (CURLE_PEER_FAILED_VERIFICATION = 51,
+	 * CURLE_SSL_CACERT = 60, CURLE_SSL_CACERT_BADFILE = 77, CURLE_SSL_ISSUER_ERROR = 83). The request has not
+	 * left the shop then.
+	 */
+	protected function isCertificateError($errno) {
+		return in_array((int)$errno, array(51, 60, 77, 83));
+	}
+
+	/**
+	 * cURL errors that mean this cURL could not set up TLS with the API: CURLE_UNSUPPORTED_PROTOCOL (1),
+	 * CURLE_NOT_BUILT_IN (4), CURLE_SSL_CONNECT_ERROR (35), CURLE_SSL_ENGINE_NOTFOUND (53),
+	 * CURLE_SSL_ENGINE_SETFAILED (54), CURLE_SSL_CIPHER (59), CURLE_SSL_ENGINE_INITFAILED (66).
+	 * Some TLS libraries (NSS, Schannel, older GnuTLS) also report a failed certificate check as 35.
+	 */
+	protected function isTlsSetupError($errno) {
+		return in_array((int)$errno, array(1, 4, 35, 53, 54, 59, 66));
+	}
+
+	/**
+	 * An SSL version from MAGNA_CURLOPT_SSLVERSION (an old support setting) is only used when it asks for at least
+	 * TLS 1.2 (CURL_SSLVERSION_TLSv1_2 = 6). Lower values could pin an old version that the API does not speak.
+	 */
+	protected function applySslVersion($connection) {
+		if (defined('MAGNA_CURLOPT_SSLVERSION') && ((int)MAGNA_CURLOPT_SSLVERSION >= 6)) {
+			curl_setopt($connection, CURLOPT_SSLVERSION, MAGNA_CURLOPT_SSLVERSION);
+		}
+	}
+
+	/**
+	 * Only what is needed to place a TLS error: no passphrase, no request content.
+	 */
+	protected function diagnosticRequest() {
+		$request = array();
+		foreach (array('ACTION', 'SUBSYSTEM') as $field) {
+			if (isset($this->lastRequest[$field])) {
+				$request[$field] = $this->lastRequest[$field];
+			}
+		}
+		return $request;
+	}
+
+	/**
+	 * The request as callers save it to send it again later. submitRequest() adds the passphrase again then.
+	 */
+	protected function queueableRequest() {
+		$request = $this->lastRequest;
+		unset($request['PASSPHRASE']);
+		return $request;
+	}
+
+	protected function hostOf($url) {
+		$host = parse_url($url, PHP_URL_HOST);
+		return htmlspecialchars(is_string($host) ? $host : '', ENT_QUOTES);
+	}
+
+	/**
+	 * Ends a request whose secure connection could not be set up or verified. Nothing has been sent, and nothing is
+	 * sent over another way. The error carries no passphrase and no request content.
+	 */
+	protected function throwTlsError($url, $reason, $curRequestTime) {
+		$message = sprintf(
+			defined('ML_INTERNAL_API_TLS_ERROR')
+				? ML_INTERNAL_API_TLS_ERROR
+				: 'The secure connection (HTTPS) to the magnalister server %s failed: %s',
+			$this->hostOf($url),
+			htmlspecialchars($reason, ENT_QUOTES)
+		);
+		$e = new MagnaException($message, MagnaException::NO_RESPONSE, $this->diagnosticRequest(), '', $curRequestTime);
+		MagnaError::gi()->addMagnaException($e);
+		$this->timePerRequest[] = array (
+			'request' => $this->diagnosticRequest(),
+			'time' => $curRequestTime,
+			'status' => 'TLS_ERROR',
+		);
+		throw $e;
+	}
+
+	/**
+	 * Ends a request that failed on the network: timeout, DNS, connection refused or reset. The code TIMEOUT lets
+	 * callers save the request and send it again later, as they did before.
+	 *
+	 * @param string $reason Empty for a plain timeout, otherwise the network error.
+	 */
+	protected function throwTimeout($response, $curRequestTime, $status, $url = '', $reason = '') {
+		if ($reason === '') {
+			$message = ML_INTERNAL_API_TIMEOUT;
+		} else {
+			$message = sprintf(
+				defined('ML_INTERNAL_API_CONNECTION_ERROR')
+					? ML_INTERNAL_API_CONNECTION_ERROR
+					: 'The connection to the magnalister server %s failed: %s',
+				$this->hostOf($url),
+				htmlspecialchars($reason, ENT_QUOTES)
+			);
+		}
+		$e = new MagnaException($message, MagnaException::TIMEOUT, $this->queueableRequest(), $response, $curRequestTime);
+		MagnaError::gi()->addMagnaException($e);
+		$this->timePerRequest[] = array (
+			'request' => $this->queueableRequest(),
+			'time' => $curRequestTime,
+			'status' => $status,
+		);
+		throw $e;
+	}
+
 	protected function fwrite_stream($fp, $string) {
 		for ($written = 0, $len = strlen($string); $written < $len; $written += $fwrite) {
 			$fwrite = fwrite($fp, substr($string, $written));
@@ -180,92 +328,126 @@ class MagnaConnector {
 		return $written;
 	}
 
+	/**
+	 * Opens a TLS connection that checks the certificate chain and the host name before anything is sent.
+	 *
+	 * @param string|bool $caFile   The shipped root certificates, or false for the store of the shop server.
+	 * @param string      $errstr   The reason when it failed.
+	 * @param bool        $tlsError Whether it failed at TLS (certificate, handshake) and not on the network.
+	 */
+	protected function openTlsSocket($host, $port, $caFile, &$errstr, &$tlsError) {
+		$ssl = array (
+			'verify_peer' => true,
+			'verify_peer_name' => true,
+			'peer_name' => $host,
+			'allow_self_signed' => false,
+			'SNI_enabled' => true,
+			'disable_compression' => true,
+		);
+		if ($caFile !== false) {
+			$ssl['cafile'] = $caFile;
+		}
+		if (defined('STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT')) {
+			$ssl['crypto_method'] = STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT
+				| (defined('STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT') ? STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT : 0);
+		}
+		$errno = 0;
+		$errstr = '';
+		$tlsError = false;
+		// PHP reports the TLS reason only as warnings: collect them for this call.
+		$warnings = array();
+		set_error_handler(function ($level, $message) use (&$warnings) {
+			$warnings[] = $message;
+			return true;
+		});
+		$fp = stream_socket_client(
+			'ssl://'.$host.':'.$port, $errno, $errstr, $this->timeoutsn, STREAM_CLIENT_CONNECT,
+			stream_context_create(array('ssl' => $ssl))
+		);
+		restore_error_handler();
+		if (!is_resource($fp)) {
+			$all = trim($errstr.' '.implode(' ', $warnings));
+			$tlsError = (bool)preg_match('/certificate|SSL operation failed|SSL routines|crypto|handshake|did not match/i', $all);
+			$errstr = substr(($all !== '') ? $all : 'connection failed', 0, 500);
+		}
+		return $fp;
+	}
+
+	/**
+	 * Transport for shops without a usable cURL: a socket over verified TLS. There is no unencrypted way.
+	 */
 	protected function file_post_contents($url, $request, $stripHeaders = true) {
 		$eol = "\r\n";
+		$requestTime = microtime(true);
 
-		$url = parse_url($url);
-
-		if (!isset($url['port'])) {
-			if ($url['scheme'] == 'http') {
-				$url['port'] = 80;
-			} else if ($url['scheme'] == 'https') {
-				$url['port'] = 443;
-			}
+		$url = $this->toHttps($url);
+		$parts = parse_url($url);
+		if (!is_array($parts) || !isset($parts['scheme'], $parts['host']) || (strtolower($parts['scheme']) !== 'https')) {
+			$this->throwTlsError($url, 'no HTTPS address configured', 0);
 		}
-		$url['query'] = isset($url['query']) ? $url['query'] : '';
-		$url['protocol'] = $url['scheme'].'://';
+		if (!extension_loaded('openssl')) {
+			$this->throwTlsError($url, 'neither cURL with HTTPS nor the PHP extension openssl is available', 0);
+		}
+		$port = isset($parts['port']) ? (int)$parts['port'] : 443;
+		$path = isset($parts['path']) ? $parts['path'] : '/';
 
-		$login = isset($url['user']) ? $url['user'].(isset($url['pass']) ? ':'.$url['pass'] : '') : '';
+		$login = isset($parts['user']) ? $parts['user'].(isset($parts['pass']) ? ':'.$parts['pass'] : '') : '';
 		$headers =
-			"POST ".$url['path']." HTTP/1.0".$eol.
-			"Host: ".$url['host'].$eol.
+			"POST ".$path." HTTP/1.0".$eol.
+			"Host: ".$parts['host'].$eol.
 			"Referer: ".MLShop::gi()->getBaseUrl().$eol.
 			"User-Agent: MagnaConnect NativeVersion".$eol.
 			(($login != '') ? "Authorization: Basic ".base64_encode($login).$eol : '').
 			"Content-Type: text/plain".$eol.
 			"Content-Length: ".strlen($request).$eol.$eol.
 			$request;
-		
-		//echo print_m($headers."\n\n");
-		
-		$result = '';
-		
-		$requestTime = microtime(true);
-		
-		$fp = false;
-		$errno = $errstr = null;
-		try {
-			$fp = @fsockopen($url['host'], $url['port'], $errno, $errstr, $this->timeoutsn);
-		} catch (Exception $e) { }
-			
+
+		$caFile = $this->cURLStatus['cainfo'] ? $this->caBundleFile() : false;
+		$errstr = '';
+		$tlsError = false;
+		$fp = $this->openTlsSocket($parts['host'], $port, $caFile, $errstr, $tlsError);
+		if (!is_resource($fp) && $tlsError && ($caFile === false) && (($caBundle = $this->caBundleFile()) !== false)) {
+			// The certificate store of the shop server may be missing or outdated: use the shipped one from now on.
+			$this->cURLStatus['cainfo'] = true;
+			$this->cURLStatusSave();
+			$fp = $this->openTlsSocket($parts['host'], $port, $caBundle, $errstr, $tlsError);
+		}
 		if (!is_resource($fp)) {
 			$curRequestTime = microtime(true) - $requestTime;
-			$e = new MagnaException(ML_INTERNAL_API_TIMEOUT, MagnaException::TIMEOUT, $this->lastRequest, $result, $curRequestTime);
-			MagnaError::gi()->addMagnaException($e);
-			$this->timePerRequest[] = array (
-				'request' => $this->lastRequest,
-				'time' => $curRequestTime,
-				'status' => 'TIMEOUT (Send)',
-			);
-			throw $e;
-			return;
+			if ($tlsError) {
+				$this->throwTlsError($url, $errstr, $curRequestTime);
+			}
+			$this->throwTimeout('', $curRequestTime, 'TIMEOUT (Send)', $url, $errstr);
 		}
-		#echo print_m($headers."\n\n", trim(var_dump_pre($fp, true)));
+
 		$this->fwrite_stream($fp, $headers);
 
+		// Blocking reads, so that the receive timeout applies.
 		stream_set_timeout($fp, $this->timeoutrc);
-		stream_set_blocking($fp, false);
 
+		$result = '';
 		$info = stream_get_meta_data($fp);
-		while ((!feof($fp)) && (!$info['timed_out'])) { 
+		while ((!feof($fp)) && (!$info['timed_out'])) {
 			$result .= fgets($fp, 4096);
 			$info = stream_get_meta_data($fp);
 		}
 		fclose($fp);
 
-		#echo print_m($result, '$result');
 		$curRequestTime = microtime(true) - $requestTime;
-		
+
 		if ($info['timed_out']) {
-			$e = new MagnaException(ML_INTERNAL_API_TIMEOUT, MagnaException::TIMEOUT, $this->lastRequest, $result, $curRequestTime);
-			MagnaError::gi()->addMagnaException($e);
-			$this->timePerRequest[] = array (
-				'request' => $this->lastRequest,
-				'time' => $curRequestTime,
-				'status' => 'TIMEOUT (Receive)',
-			);
-			throw $e;
+			$this->throwTimeout($result, $curRequestTime, 'TIMEOUT (Receive)');
 		}
 
 		if ($stripHeaders && (($nlpos = strpos($result, "\r\n\r\n")) !== false)) { // removes headers
 			$result = substr($result, $nlpos + 4);
 		}
 
-		$this->requestTime += microtime(true) - $requestTime;
+		$this->requestTime += $curRequestTime;
 
 		return $result;
 	}
-	
+
 	/**
 	 * Tells whether the request left over the connection. Over HTTPS that means the secure connection was up.
 	 */
@@ -274,47 +456,31 @@ class MagnaConnector {
 	}
 
 	/**
-	 * Tells whether a plain HTTP answer only redirects to HTTPS, which makes plain HTTP no transport for the API there.
+	 * Sends the request over HTTPS with a verified certificate chain and host name. There is no fallback to plain
+	 * HTTP or to an unverified connection, only to the TLS socket, which verifies the same way.
+	 *
+	 * @param int $attempt How often this request was already sent again after it could not leave the shop.
 	 */
-	protected function isRedirectToHttps($connection, $cURLVersion) {
-		if (!is_array($cURLVersion) || !isset($cURLVersion['protocols']) || !in_array('https', $cURLVersion['protocols'])) {
-			return false;
-		}
-		$info = curl_getinfo($connection);
-		// "redirect_url" exists since PHP 5.3.7. Without it the answer is handled as before.
-		if (!is_array($info) || !isset($info['http_code']) || !isset($info['redirect_url'])) {
-			return false;
-		}
-		return in_array((int)$info['http_code'], array(301, 302, 307, 308))
-			&& (stripos($info['redirect_url'], 'https://') === 0);
-	}
-
-	protected function curlRequest($url, $request, $useSSL = true) {
+	protected function curlRequest($url, $request, $attempt = 0) {
 		if (!$this->cURLStatus['use']) {
 			return $this->file_post_contents($url, $request);
 		}
-		
+
+		$url = $this->toHttps($url);
+		if (stripos($url, 'https://') !== 0) {
+			$this->throwTlsError($url, 'no HTTPS address configured', 0);
+		}
+		$caFile = $this->cURLStatus['cainfo'] ? $this->caBundleFile() : false;
+
 		$connection = curl_init();
-		$cURLVersion = curl_version();
-		
-		// The session can be on plain HTTP from an earlier failure. Read here, because the status changes below.
-		$sessionOnHttp = !$this->cURLStatus['ssl'];
-		// When neither HTTPS nor plain HTTP reaches the API, the rest of this process stops waiting for HTTPS.
-		$hasSSL = $this->cURLStatus['ssl'] && $useSSL && ($this->httpsFailures < self::HTTPS_FAILURES_PER_PROCESS);
-		if ($hasSSL) {
-			$url = str_replace('http://', 'https://', $url);
-		} else {
-			$url = str_replace('https://', 'http://', $url);
-		}
 		curl_setopt($connection, CURLOPT_URL, $url);
-		if ($hasSSL) {
-			curl_setopt($connection, CURLOPT_SSL_VERIFYPEER, 0);
-			curl_setopt($connection, CURLOPT_SSL_VERIFYHOST, 0);
-			if (defined('MAGNA_CURLOPT_SSLVERSION')) {
-				curl_setopt($connection, CURLOPT_SSLVERSION, MAGNA_CURLOPT_SSLVERSION);
-			}
+		curl_setopt($connection, CURLOPT_SSL_VERIFYPEER, true);
+		curl_setopt($connection, CURLOPT_SSL_VERIFYHOST, 2);
+		if ($caFile !== false) {
+			curl_setopt($connection, CURLOPT_CAINFO, $caFile);
 		}
-		curl_setopt($connection, CURLOPT_USERAGENT, "MagnaConnect cURLVersion".($hasSSL ? ' (SSL)' : ''));
+		$this->applySslVersion($connection);
+		curl_setopt($connection, CURLOPT_USERAGENT, "MagnaConnect cURLVersion (SSL)");
 		curl_setopt($connection, CURLOPT_FRESH_CONNECT, true);
 		curl_setopt($connection, CURLOPT_REFERER, MLShop::gi()->getBaseUrl());
 		curl_setopt($connection, CURLOPT_POST, true);
@@ -325,86 +491,77 @@ class MagnaConnector {
 
 		$requestTime = microtime(true);
 		$response = curl_exec($connection);
-		#echo var_dump_pre($response, 'response');
 		$curRequestTime = microtime(true) - $requestTime;
 		$this->requestTime += $curRequestTime;
-		#echo var_dump_pre(curl_error($connection), 'curl_error');
-		
-		if (curl_errno($connection) == CURLE_OPERATION_TIMEOUTED) {
-			
-			/* This detects a very seldom cURL bug, where cURL doesn't close the connection,
-			 * even though it received everything in time. The connection is closed just because of
-			 * of a timeout. If the respone is complete we can assume that this cURL version
-			 * has a bug and we can switch to the fsocket version.
-			 */
-			if (   is_string($response)
-			    && (strpos($response, '{#') !== false)
-			    && (strpos($response, '#}') !== false)
-			) {
-				curl_close($connection);
-				$this->cURLStatus['use'] = false;
-				$this->cURLStatusSave();
-				
-				return $response;
-			}
 
-			if ($hasSSL && $this->requestWasSent($connection)) {
-				// The secure connection was up and the request went out, so HTTPS works from this shop and only
-				// the answer is late. Plain HTTP would not be faster: keep the transport and report the timeout.
-				curl_close($connection);
-				$e = new MagnaException(ML_INTERNAL_API_TIMEOUT, MagnaException::TIMEOUT, $this->lastRequest, is_string($response) ? $response : '', $curRequestTime);
-				MagnaError::gi()->addMagnaException($e);
-				$this->timePerRequest[] = array (
-					'request' => $this->lastRequest,
-					'time' => $curRequestTime,
-					'status' => 'TIMEOUT (Receive)',
-				);
-				throw $e;
-			}
-			// A shop whose secure connection never came up may not be able to use HTTPS at all (old or special
-			// servers): no exception here, the fallbacks below retry over plain HTTP and then over the socket.
-		}
-		
-		if (curl_error($connection) != '') {
-			if ($hasSSL) {
-				$this->cURLStatus['ssl'] = false;
-				$this->cURLStatusSave();
-				
-				return $this->curlRequest($url, $request, false);
-			} else {
-				$this->cURLStatus['use'] = false;
-				$this->cURLStatusSave();
-				
-				return $this->file_post_contents($url, $request);
-			}
-		}
+		$errno = curl_errno($connection);
+		$error = curl_error($connection);
+		$sent = $this->requestWasSent($connection);
+		curl_close($connection);
 
-		if (!$hasSSL && $this->isRedirectToHttps($connection, $cURLVersion)) {
-			// This server does not answer the API over plain HTTP, it only points to HTTPS. So plain HTTP is no
-			// replacement here and the session goes back to HTTPS.
-			curl_close($connection);
-			$this->cURLStatus['ssl'] = true;
+		if ($errno == 0) {
+			$this->cURLStatus['force'] = true;
 			$this->cURLStatusSave();
-			if ($useSSL && $sessionOnHttp) {
-				// HTTPS was not tried for this request, the session was on plain HTTP from before: send it once more.
-				return $this->curlRequest($url, $request);
-			}
-			if (!$useSSL) {
-				// HTTPS has just failed for this request. The next one tries it again, up to the limit per process.
-				$this->httpsFailures++;
-			}
 			return $response;
 		}
 
-		if ($hasSSL) {
-			$this->httpsFailures = 0;
+		/* This detects a very seldom cURL bug, where cURL doesn't close the connection,
+		 * even though it received everything in time. The connection is closed just because of
+		 * of a timeout. The response is complete, so it is used.
+		 */
+		if (   ($errno == CURLE_OPERATION_TIMEOUTED)
+		    && is_string($response)
+		    && (strpos($response, '{#') !== false)
+		    && (strpos($response, '#}') !== false)
+		) {
+			return $response;
 		}
-		$this->cURLStatus['force'] = true;
-		$this->cURLStatusSave();
-		
-		curl_close($connection);
-		
-		return $response;
+
+		if (   !$sent
+		    && ($this->isCertificateError($errno) || ($errno == 35))
+		    && ($caFile === false)
+		    && ($this->caBundleFile() !== false)
+		) {
+			// The certificate store of the shop server is missing or cannot verify the API: use the shipped one
+			// from now on in this session.
+			$this->cURLStatus['cainfo'] = true;
+			$this->cURLStatusSave();
+			return $this->curlRequest($url, $request, $attempt);
+		}
+
+		if ($sent) {
+			// The request went out, so it is not sent again here. TIMEOUT lets the caller save it for later.
+			if ($errno == CURLE_OPERATION_TIMEOUTED) {
+				$this->throwTimeout(is_string($response) ? $response : '', $curRequestTime, 'TIMEOUT (Receive)');
+			}
+			$this->throwTimeout('', $curRequestTime, 'CONNECTION_ERROR', $url, $error);
+		}
+
+		if ($this->isCertificateError($errno)) {
+			$this->throwTlsError($url, $error, $curRequestTime);
+		}
+
+		if ($this->isTlsSetupError($errno)) {
+			if (extension_loaded('openssl')) {
+				// This cURL cannot set up TLS with the API, PHP itself may (e.g. cURL built against an old OpenSSL):
+				// use the verified TLS socket from now on in this session.
+				$this->cURLStatus['use'] = false;
+				$this->cURLStatus['force'] = false;
+				$this->cURLStatusSave();
+				return $this->file_post_contents($url, $request);
+			}
+			$this->throwTlsError($url, $error, $curRequestTime);
+		}
+
+		if ($attempt < self::HTTPS_CONNECT_RETRIES) {
+			// The request never left the shop, e.g. a short network failure: send it once more, again over HTTPS.
+			return $this->curlRequest($url, $request, $attempt + 1);
+		}
+
+		if ($errno == CURLE_OPERATION_TIMEOUTED) {
+			$this->throwTimeout('', $curRequestTime, 'TIMEOUT (Send)');
+		}
+		$this->throwTimeout('', $curRequestTime, 'CONNECTION_ERROR', $url, $error);
 	}
 
 	protected function finalizeRequest(&$requestFields) {
@@ -532,11 +689,15 @@ class MagnaConnector {
 	 * Pass $ttl = 0 for calls whose result must stay fresh across requests (e.g. IsAuthed):
 	 * that keeps the L1 per-request cache but skips persistence.
 	 *
+	 * Pass $purge = true when the cached answer is known to be out of date: both layers are dropped
+	 * and the request is sent again, so this request and the later ones get the new answer.
+	 *
 	 * @param array $requestFields The request fields
 	 * @param int   $ttl Persistent cache lifetime in seconds; 0 disables persistence.
+	 * @param bool  $purge Drop the cached answer and fetch it again.
 	 * @return array|bool The response, or false on empty/failed request.
 	 */
-	public function submitRequestCached($requestFields, $ttl = 1800) {
+	public function submitRequestCached($requestFields, $ttl = 1800, $purge = false) {
 		if (!is_array($requestFields) || empty($requestFields)) {
 			return false;
 		}
@@ -546,6 +707,17 @@ class MagnaConnector {
 		 * versions and shopsystem. Keying on the raw fields would serve a cached
 		 * response after an account, passphrase or admin language change. */
 		$requestHash = md5($this->encodeRequest($this->finalizeRequestFields($requestFields)).'_cached');
+
+		if ($purge) {
+			// Drop both layers first: a failed fetch must not leave the old answer behind. The whole
+			// in-memory cache goes: submitRequest() keeps the raw answer of the same request under a
+			// key of its own and would replay it instead of asking the service again.
+			$this->cacheShortTime = array();
+			$file = $this->getPersistentCacheFile($requestHash);
+			if (is_file($file)) {
+				@unlink($file);
+			}
+		}
 
 		// L1: in-memory (this request).
 		$cached = $this->getFromShortTimeCache($requestHash);
