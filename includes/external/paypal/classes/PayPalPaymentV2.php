@@ -761,6 +761,9 @@
         $_SESSION['paypal_payment_error'] = strtoupper($details->details[0]->issue);
       }
       
+      if (!empty($this->paypal_order_locks)) {
+        $this->release_paypal_order_locks();
+      }
       xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL')); 
     }
 
@@ -834,6 +837,9 @@
         $_SESSION['paypal_payment_error'] = strtoupper($details->details[0]->issue);
       }
        
+      if (!empty($this->paypal_order_locks)) {
+        $this->release_paypal_order_locks();
+      }
       xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL')); 
     }
 
