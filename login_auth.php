@@ -13,8 +13,17 @@
 // like login_admin.php: the pages work while the shop is offline
 defined('_MODIFIED_SHOP_LOGIN') OR define('_MODIFIED_SHOP_LOGIN', 1);
 
-// no page of the sign-in goes into the history, login_customer.php leads back to the page before the login
+// no page of the sign-in goes into the history
 $forbidden_history_sites = array('login_auth.php');
+
+// id and key of a sign-in link leave $_GET before application_top.php, whose redirects (cookie_usage.php) pass it on
+$customers_auth_link_request = array();
+foreach (array('id', 'key') as $customers_auth_field) {
+  if (isset($_GET[$customers_auth_field])) {
+    $customers_auth_link_request[$customers_auth_field] = $_GET[$customers_auth_field];
+  }
+}
+unset($_GET['id'], $_GET['key']);
 
 include ('includes/application_top.php');
 
@@ -143,6 +152,7 @@ if (in_array($customers_auth_action, array('passkey_options', 'passkey_verify', 
 
   CustomersAuthSession::clear_pending();
   CustomersAuthSession::mark_login((int)$check_customer['customers_id'], 'strong', 'passkey');
+  CustomersAuthLogin::back_to_last_page();
 
   // sets the session of the customer under a new session id and redirects
   require (DIR_WS_INCLUDES.'login_customer.php');
@@ -194,33 +204,26 @@ if (in_array($customers_auth_email_action, array('email', 'email_code', 'email_l
   $customers_auth_email_customer_id = 0;
   $customers_auth_email_method = '';
 
-  // the link of the mail: id and key go into the session, the page that shows the link has no key in its address
-  // for the scripts of the header to send on
+  // id and key of the link: from the mail link, taken from $_GET above, or as fields of the confirmation
   $customers_auth_email_link_id = 0;
   $customers_auth_email_link_token = '';
   if ($customers_auth_email_action == 'email_link') {
-    if (!$customers_auth_email_post && (isset($_GET['id']) || isset($_GET['key']))) {
-      unset($_SESSION['customers_auth_email_link']);
-      if (isset($_GET['id'], $_GET['key'])
-          && is_string($_GET['id'])
-          && is_string($_GET['key'])
-          && preg_match('/^[0-9]{1,10}$/D', $_GET['id'])
-          && (int)$_GET['id'] > 0
-          && preg_match('/^[A-Za-z0-9_-]{1,128}$/D', $_GET['key'])
-          )
-      {
-        $_SESSION['customers_auth_email_link'] = array(
-          'id' => (int)$_GET['id'],
-          'key' => $_GET['key'],
-          // the confirmation takes this token instead of secure_form(), it is valid at once
-          'form' => bin2hex(random_bytes(16)),
-        );
-      }
-      xtc_redirect(xtc_href_link(FILENAME_LOGIN_AUTH, 'action=email_link', 'SSL', false));
+    $customers_auth_link_source = ($customers_auth_email_post ? $_POST : $customers_auth_link_request);
+    if (isset($customers_auth_link_source['id'], $customers_auth_link_source['key'])
+        && is_string($customers_auth_link_source['id'])
+        && is_string($customers_auth_link_source['key'])
+        && preg_match('/^[0-9]{1,10}$/D', $customers_auth_link_source['id'])
+        && (int)$customers_auth_link_source['id'] > 0
+        && preg_match('/^[A-Za-z0-9_-]{1,128}$/D', $customers_auth_link_source['key'])
+        )
+    {
+      $customers_auth_email_link_id = (int)$customers_auth_link_source['id'];
+      $customers_auth_email_link_token = $customers_auth_link_source['key'];
     }
-    if (isset($_SESSION['customers_auth_email_link']['id'], $_SESSION['customers_auth_email_link']['key'], $_SESSION['customers_auth_email_link']['form'])) {
-      $customers_auth_email_link_id = (int)$_SESSION['customers_auth_email_link']['id'];
-      $customers_auth_email_link_token = (string)$_SESSION['customers_auth_email_link']['key'];
+
+    // the confirmation takes this token instead of secure_form(), it is valid at once
+    if (!isset($_SESSION['customers_auth_email_form']) || !is_string($_SESSION['customers_auth_email_form'])) {
+      $_SESSION['customers_auth_email_form'] = bin2hex(random_bytes(16));
     }
   }
 
@@ -229,7 +232,7 @@ if (in_array($customers_auth_email_action, array('email', 'email_code', 'email_l
       $customers_auth_email_form = ($customers_auth_email_link_id < 1
                                     || (isset($_POST['ca_form'])
                                         && is_string($_POST['ca_form'])
-                                        && hash_equals((string)$_SESSION['customers_auth_email_link']['form'], $_POST['ca_form'])
+                                        && hash_equals($_SESSION['customers_auth_email_form'], $_POST['ca_form'])
                                         )
                                     );
     } else {
@@ -294,7 +297,7 @@ if (in_array($customers_auth_email_action, array('email', 'email_code', 'email_l
       if ($customers_auth_email_link_id > 0) {
         $customers_auth_email_result = CustomersAuthEmailLogin::consume_link($customers_auth_email_link_id, $customers_auth_email_link_token);
       }
-      unset($_SESSION['customers_auth_email_link']);
+      unset($_SESSION['customers_auth_email_form']);
       if ($customers_auth_email_result !== false && (int)$customers_auth_email_result > 0) {
         $customers_auth_email_customer_id = (int)$customers_auth_email_result;
         $customers_auth_email_method = 'email_link';
@@ -346,6 +349,7 @@ if (in_array($customers_auth_email_action, array('email', 'email_code', 'email_l
     } else {
       CustomersAuthSession::clear_pending();
       CustomersAuthSession::mark_login((int)$check_customer['customers_id'], 'basic', $customers_auth_email_method);
+      CustomersAuthLogin::back_to_last_page();
 
       // sets the session of the customer under a new session id and redirects
       require (DIR_WS_INCLUDES.'login_customer.php');
@@ -362,8 +366,10 @@ if (in_array($customers_auth_email_action, array('email', 'email_code', 'email_l
   // build breadcrumb
   $breadcrumb->add(CUSTOMERS_AUTH_LOGIN_EMAIL_HEADING, xtc_href_link(FILENAME_LOGIN_AUTH, 'action=email', 'SSL'));
 
-  // the offline shop shows the page alone, without header and boxes
-  if (!CustomersAuthLogin::offline()) {
+  // the offline shop shows the page alone, without header and boxes; so does the page of a link, whose address holds
+  // its key: no script of the header or of an extension reads it there
+  $customers_auth_email_alone = (CustomersAuthLogin::offline() || $customers_auth_email_action == 'email_link');
+  if (!$customers_auth_email_alone) {
     require (DIR_WS_INCLUDES.'header.php');
 
     $display_mode = 'login';
@@ -386,7 +392,8 @@ if (in_array($customers_auth_email_action, array('email', 'email_code', 'email_l
 
   if ($customers_auth_email_action == 'email_code') {
     $smarty->assign('TITLE', CUSTOMERS_AUTH_LOGIN_EMAIL_CODE_TITLE);
-    $smarty->assign('TEXT', CUSTOMERS_AUTH_LOGIN_EMAIL_CODE_TEXT);
+    // an account may get the link alone, e.g. codes for admins only; the text fits both mails
+    $smarty->assign('TEXT', ((CustomersAuthPolicy::method_enabled('email_link', false) || CustomersAuthPolicy::method_enabled('email_link', true)) ? CUSTOMERS_AUTH_LOGIN_EMAIL_CODE_TEXT_LINK : CUSTOMERS_AUTH_LOGIN_EMAIL_CODE_TEXT));
     $smarty->assign('LABEL_CODE', CUSTOMERS_AUTH_LOGIN_EMAIL_CODE_LABEL);
     $smarty->assign('FORM_ACTION', xtc_draw_form('login_auth_email_code', xtc_href_link(FILENAME_LOGIN_AUTH, '', 'SSL')).xtc_draw_hidden_field('action', 'email_code').secure_form('customers_auth_email'));
     $smarty->assign('INPUT_CODE', xtc_draw_input_field('email_code', '', 'id="customers_auth_email_code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" autofocus', 'text', false));
@@ -404,7 +411,7 @@ if (in_array($customers_auth_email_action, array('email', 'email_code', 'email_l
     if ($customers_auth_email_valid) {
       $smarty->assign('TEXT_ACCOUNT', CUSTOMERS_AUTH_LOGIN_EMAIL_LINK_ACCOUNT);
       $smarty->assign('ACCOUNT_ADDRESS', CustomersAuthLogin::mask_address($customers_auth_email_link_id));
-      $smarty->assign('FORM_ACTION', xtc_draw_form('login_auth_email_link', xtc_href_link(FILENAME_LOGIN_AUTH, '', 'SSL')).xtc_draw_hidden_field('action', 'email_link').xtc_draw_hidden_field('ca_form', (string)$_SESSION['customers_auth_email_link']['form']));
+      $smarty->assign('FORM_ACTION', xtc_draw_form('login_auth_email_link', xtc_href_link(FILENAME_LOGIN_AUTH, '', 'SSL')).xtc_draw_hidden_field('action', 'email_link').xtc_draw_hidden_field('id', (string)$customers_auth_email_link_id).xtc_draw_hidden_field('key', $customers_auth_email_link_token).xtc_draw_hidden_field('ca_form', $_SESSION['customers_auth_email_form']));
       $smarty->assign('BUTTON_SUBMIT', CustomersAuthTemplate::button('button_login.gif', '', IMAGE_BUTTON_LOGIN));
     }
     $customers_auth_email_template = 'login_auth_email_link';
@@ -429,9 +436,9 @@ if (in_array($customers_auth_email_action, array('email', 'email_code', 'email_l
   $smarty->caching = 0;
   $main_content = $smarty->fetch(CustomersAuthTemplate::page($customers_auth_email_template));
 
-  // the offline page is complete, the footer of the shop has no place on it
-  if (CustomersAuthLogin::offline()) {
-    CustomersAuthLogin::offline_display($smarty, $main_content);
+  // the page alone is complete, the footer of the shop has no place on it
+  if ($customers_auth_email_alone) {
+    CustomersAuthLogin::display_alone($smarty, $main_content);
     exit;
   }
 
@@ -502,6 +509,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action'])) {
     if ($customers_auth_result === 'ok') {
       CustomersAuthSession::clear_pending();
       CustomersAuthSession::mark_login((int)$check_customer['customers_id'], 'strong', (($customers_auth_pending['proof'] == 'email') ? 'email_totp' : 'password_totp'));
+      CustomersAuthLogin::back_to_last_page();
 
       // sets the session of the customer under a new session id and redirects
       require (DIR_WS_INCLUDES.'login_customer.php');
@@ -566,7 +574,7 @@ $main_content = $smarty->fetch(CustomersAuthTemplate::page('login_auth'));
 
 // the offline page is complete, the footer of the shop has no place on it
 if (CustomersAuthLogin::offline()) {
-  CustomersAuthLogin::offline_display($smarty, $main_content);
+  CustomersAuthLogin::display_alone($smarty, $main_content);
   exit;
 }
 

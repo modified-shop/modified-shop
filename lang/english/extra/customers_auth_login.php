@@ -42,6 +42,7 @@
   defined('CUSTOMERS_AUTH_LOGIN_EMAIL_SENT_LINK') OR define('CUSTOMERS_AUTH_LOGIN_EMAIL_SENT_LINK', 'If a matching account exists, we have sent an e-mail with a sign-in link. Open the link to sign in.');
   defined('CUSTOMERS_AUTH_LOGIN_EMAIL_CODE_TITLE') OR define('CUSTOMERS_AUTH_LOGIN_EMAIL_CODE_TITLE', 'Code from the e-mail');
   defined('CUSTOMERS_AUTH_LOGIN_EMAIL_CODE_TEXT') OR define('CUSTOMERS_AUTH_LOGIN_EMAIL_CODE_TEXT', 'Enter the 8-digit code from the e-mail. If the e-mail also contains a link, you can open it instead. The code works in this browser only.');
+  defined('CUSTOMERS_AUTH_LOGIN_EMAIL_CODE_TEXT_LINK') OR define('CUSTOMERS_AUTH_LOGIN_EMAIL_CODE_TEXT_LINK', 'Open the link in the e-mail, or enter the 8-digit code here if the e-mail contains one. The code works in this browser only.');
   defined('CUSTOMERS_AUTH_LOGIN_EMAIL_CODE_LABEL') OR define('CUSTOMERS_AUTH_LOGIN_EMAIL_CODE_LABEL', 'Code');
   defined('CUSTOMERS_AUTH_LOGIN_EMAIL_ERROR_CODE') OR define('CUSTOMERS_AUTH_LOGIN_EMAIL_ERROR_CODE', 'The code is invalid or has expired.');
   defined('CUSTOMERS_AUTH_LOGIN_EMAIL_LINK_NEW') OR define('CUSTOMERS_AUTH_LOGIN_EMAIL_LINK_NEW', 'Request a new e-mail');

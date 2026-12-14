@@ -293,8 +293,23 @@
     }
 
 
-    // the content of a page of login_auth.php in the layout of module/offline/login_shop.html, template file first
-    public static function offline_display($smarty, $main_content) {
+    // login_customer.php goes to the last page but one of the history. The pages of the sign-in are not in it, so the
+    // last page gets a stand-in behind it; a login.php at the end is no page to go back to.
+    public static function back_to_last_page() {
+      $history = array();
+      if (isset($_SESSION['tracking']['pageview_history']) && is_array($_SESSION['tracking']['pageview_history'])) {
+        $history = array_values($_SESSION['tracking']['pageview_history']);
+      }
+      while (count($history) > 0 && basename((string)parse_url((string)end($history), PHP_URL_PATH)) == FILENAME_LOGIN) {
+        array_pop($history);
+      }
+      $history[] = FILENAME_LOGIN_AUTH;
+      $_SESSION['tracking']['pageview_history'] = $history;
+    }
+
+
+    // the content of a page of login_auth.php alone, in the layout of module/offline/login_shop.html, template file first
+    public static function display_alone($smarty, $main_content) {
       $heading = (method_exists($smarty, 'getTemplateVars') ? $smarty->getTemplateVars('HEADING') : $smarty->get_template_vars('HEADING'));
 
       $smarty->assign('charset', $_SESSION['language_charset']);
