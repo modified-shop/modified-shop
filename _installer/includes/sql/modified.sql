@@ -1037,6 +1037,7 @@ CREATE TABLE orders_bookings (
   orders_products_id INT(11) NOT NULL DEFAULT 0,
   class VARCHAR(32) NOT NULL,
   reference_id INT(11) NOT NULL,
+  reference_name VARCHAR(255) DEFAULT NULL,
   reference_date DATETIME DEFAULT NULL,
   value DECIMAL(15,4) NOT NULL,
   state INT(3) NOT NULL DEFAULT 30,

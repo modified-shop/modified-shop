@@ -283,7 +283,7 @@ ON DUPLICATE KEY UPDATE
   `edit` = VALUES(`edit`);
 
 #GTB - 2026-12-12 - a booking of an order keeps its amount, its state tells whether it holds it, gave it back or is in doubt
-ALTER TABLE `orders_bookings` ADD `state` INT(3) NOT NULL DEFAULT 30 AFTER `value`, ADD `date_added` DATETIME DEFAULT NULL AFTER `state`, ADD `last_modified` DATETIME DEFAULT NULL AFTER `date_added`, ADD INDEX `idx_state` (`state`), ADD INDEX `idx_class_reference` (`class`, `reference_id`);
+ALTER TABLE `orders_bookings` ADD `state` INT(3) NOT NULL DEFAULT 30 AFTER `value`, ADD `date_added` DATETIME DEFAULT NULL AFTER `state`, ADD `last_modified` DATETIME DEFAULT NULL AFTER `date_added`, ADD `reference_name` VARCHAR(255) DEFAULT NULL AFTER `reference_id`, ADD INDEX `idx_state` (`state`), ADD INDEX `idx_class_reference` (`class`, `reference_id`);
 UPDATE `orders_bookings` SET `state` = 70 WHERE `value` = 0;
 
 #GTB - 2026-12-09 - record the version only after all statements above, a second run adds no row

@@ -560,6 +560,7 @@
         // records kept from a removed order whose number came again are older than this order
         $order_bookings_query = xtc_db_query("SELECT ob.class,
                                                      ob.reference_id,
+                                                     ob.reference_name,
                                                      ob.value,
                                                      ob.state,
                                                      ob.date_added,
@@ -612,7 +613,8 @@
                 echo '                <tr>'.PHP_EOL;
                 echo '                  <td class="smallText'.$class.'" align="center">'.(xtc_not_null($order_booking['date_added']) ? xtc_datetime_short($order_booking['date_added']) : '&nbsp;').'</td>'.PHP_EOL;
                 echo '                  <td class="smallText'.$class.'">'.$order_booking_name('TEXT_ORDER_BOOKING_CLASS_', $order_booking['class']).'</td>'.PHP_EOL;
-                echo '                  <td class="smallText'.$class.'">'.((xtc_not_null($order_booking['products_name'])) ? xtc_db_output($order_booking['products_name']).' ' : '').((xtc_not_null($order_booking['products_options'])) ? '('.xtc_db_output($order_booking['products_options']).': '.xtc_db_output($order_booking['products_options_values']).')' : '#'.(int)$order_booking['reference_id']).'</td>'.PHP_EOL;
+                // a record keeps the name of a position or option the order editor removed
+                echo '                  <td class="smallText'.$class.'">'.xtc_db_output((xtc_not_null($order_booking['reference_name'])) ? $order_booking['reference_name'] : xtc_order_booking_label($order_booking)).'</td>'.PHP_EOL;
                 echo '                  <td class="smallText'.$class.'" align="right">'.$order_booking_value.'</td>'.PHP_EOL;
                 echo '                  <td class="smallText'.$class.'">'.$order_booking_name('TEXT_ORDER_BOOKING_STATE_', (int)$order_booking['state']).'</td>'.PHP_EOL;
                 echo '                </tr>'.PHP_EOL;

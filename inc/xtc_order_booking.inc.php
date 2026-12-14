@@ -20,7 +20,7 @@
   defined('ORDER_BOOKING_STATE_REVERTED') or define('ORDER_BOOKING_STATE_REVERTED', 70);
   defined('ORDER_BOOKING_STATE_REVERT_UNCLEAR') or define('ORDER_BOOKING_STATE_REVERT_UNCLEAR', 80);
 
-  // without all three columns (the structure sync adds them one by one) records work as before, value 0 marks a
+  // without all four columns (the structure sync adds them one by one) records work as before, value 0 marks a
   // revert. Null when the check failed, for the whole request, so a revert and the delete after it decide alike
   function xtc_order_bookings_tracked() {
     static $checked = false, $tracked = null;
@@ -33,7 +33,7 @@
         while ($column = xtc_db_fetch_array($columns_query)) {
           $columns[] = $column['Field'];
         }
-        $tracked = (count(array_diff(array('state', 'date_added', 'last_modified'), $columns)) == 0);
+        $tracked = (count(array_diff(array('state', 'date_added', 'last_modified', 'reference_name'), $columns)) == 0);
       }
     }
 
@@ -98,18 +98,72 @@
   // A failed statement changed nothing; returns whether it changed a row. $open leaves the records in progress
   // for the caller to finish
   function xtc_order_booking_query($bookings, $sql, $open = false) {
-    return xtc_order_booking_run(xtc_order_booking_begin($bookings), $sql, $open);
+    return xtc_order_booking_run(xtc_order_booking_begin($bookings, false), $sql, $open);
   }
 
   // the records of a statement written ahead of it, for one that runs only once a row of the order is gone: an abort
-  // in between leaves them in progress and in sight
-  function xtc_order_booking_begin($bookings) {
+  // in between leaves them in progress and in sight. $required: false when one could not be written while records are
+  // kept or that is unknown, those written are closed with nothing and the caller keeps the row
+  function xtc_order_booking_begin($bookings, $required = true) {
     $booking_ids = array();
     foreach ($bookings as $booking) {
-      $booking_ids[] = xtc_order_booking_start($booking['orders_id'], $booking['class'], $booking['reference_id'], $booking['value'], ((isset($booking['orders_products_id'])) ? $booking['orders_products_id'] : 0));
+      $booking_id = xtc_order_booking_start($booking['orders_id'], $booking['class'], $booking['reference_id'], $booking['value'], ((isset($booking['orders_products_id'])) ? $booking['orders_products_id'] : 0));
+      if ($booking_id === false && $required === true && xtc_order_bookings_tracked() !== false) {
+        xtc_order_booking_run($booking_ids, false);
+        return false;
+      }
+      $booking_ids[] = $booking_id;
     }
 
     return $booking_ids;
+  }
+
+  // the records of a position, or of one of its option rows, keep the name the order details show before the row goes:
+  // a record names its option only by that row. False when that failed while records are kept or that is unknown, the
+  // caller keeps the row
+  function xtc_order_booking_name($orders_id, $orders_products_id, $orders_products_attributes_id = 0) {
+    $tracked = xtc_order_bookings_tracked();
+    if ($tracked !== true) {
+      return ($tracked === false);
+    }
+
+    $name_query = xtc_db_query("SELECT ob.orders_bookings_id,
+                                       ob.reference_id,
+                                       op.products_name,
+                                       opa.products_options,
+                                       opa.products_options_values
+                                  FROM ".TABLE_ORDERS_BOOKINGS." ob
+                                  JOIN ".TABLE_ORDERS_PRODUCTS." op
+                                       ON op.orders_products_id = ob.orders_products_id
+                                          AND op.orders_id = ob.orders_id
+                             LEFT JOIN ".TABLE_ORDERS_PRODUCTS_ATTRIBUTES." opa
+                                       ON opa.orders_products_attributes_id = ob.reference_id
+                                          AND opa.orders_products_id = ob.orders_products_id
+                                          AND ob.class = 'attributes_stock'
+                                 WHERE ob.orders_id = '".(int)$orders_id."'
+                                   AND ob.orders_products_id = '".(int)$orders_products_id."'
+                                   AND ob.reference_name IS NULL
+                                   AND ".xtc_order_bookings_since_order($orders_id, 'ob.')."
+                                       ".(((int)$orders_products_attributes_id > 0) ? "AND ob.class = 'attributes_stock' AND ob.reference_id = '".(int)$orders_products_attributes_id."'" : ''));
+    if ($name_query === false) {
+      return false;
+    }
+    while ($name = xtc_db_fetch_array($name_query)) {
+      // the name is put together here: the tables of an older shop may not share a collation
+      xtc_db_query("UPDATE ".TABLE_ORDERS_BOOKINGS."
+                       SET reference_name = LEFT('".xtc_db_input(xtc_order_booking_label($name))."', 255)
+                     WHERE orders_bookings_id = '".(int)$name['orders_bookings_id']."'", 'db_link', $name_info);
+      if (!is_array($name_info) || $name_info['success'] !== true) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  // the target of a record as the order details show it
+  function xtc_order_booking_label($booking) {
+    return ((xtc_not_null($booking['products_name'])) ? $booking['products_name'].' ' : '').((xtc_not_null($booking['products_options'])) ? '('.$booking['products_options'].': '.$booking['products_options_values'].')' : '#'.(int)$booking['reference_id']);
   }
 
   // the statement of records written ahead, their state from its outcome. Without a statement (false) the row stayed:
