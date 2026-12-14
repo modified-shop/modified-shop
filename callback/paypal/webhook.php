@@ -417,9 +417,15 @@ if (is_array($request)
     }
   
     $check = paypal_webhook_order($payment_id);
-    if ($check === false && $version == 1 && $paypal_webhook_auth->recover_payment_reference($payment_id) === true) {
-      // a kept order whose reference could not be saved has it again
-      $check = paypal_webhook_order($payment_id);
+    if ($check === false && $version == 1) {
+      $recovered = $paypal_webhook_auth->recover_payment_reference($payment_id);
+      if ($recovered === true) {
+        // a kept order whose reference could not be saved has it again
+        $check = paypal_webhook_order($payment_id);
+      } elseif ($recovered === null) {
+        // its note may name an order, the history, PayPal or the shop did not answer
+        $check = 'unanswered';
+      }
     }
     if (is_array($check) && paypal_webhook_lock($check['orders_id']) !== true) {
       $check = 'locked';
@@ -428,8 +434,8 @@ if (is_array($request)
       $check = paypal_webhook_order($payment_id);
     }
 
-    if ($check === 'locked') {
-      // another delivery for this order is running, PayPal delivers this one again
+    if ($check === 'locked' || $check === 'unanswered') {
+      // another delivery for this order is running, or its order is not known yet; PayPal delivers this one again
       header("HTTP/1.0 503 Service Unavailable");
       header("Status: 503 Service Unavailable");
     } elseif (is_array($check)) {
@@ -458,9 +464,11 @@ if (is_array($request)
         header("Status: 503 Service Unavailable");
       } elseif ($version == 1) {
         // a kept order or one whose checkout saved no transaction gets it now, with a capture the automatic policy still
-        // owes and the instructions of PayPal Plus; the event stays open until they are saved
+        // owes and the instructions of PayPal Plus; the event stays open until they are saved, an event of a completed
+        // sale or capture or of a created authorization also until its transaction is saved
+        $transaction_event = in_array($request['event_type'], array('PAYMENT.SALE.COMPLETED', 'PAYMENT.CAPTURE.COMPLETED', 'PAYMENT.AUTHORIZATION.CREATED'), true);
         if (($check['transaction_id'] == '' || $paypal->is_kept_without_instructions($check['orders_id'], $check['payment_id']) === true)
-            && $paypal->complete_kept_payment($check['orders_id'], $check['paypal_id'], $check['payment_id'], $check['transaction_id']) !== true
+            && $paypal->complete_kept_payment($check['orders_id'], $check['paypal_id'], $check['payment_id'], $check['transaction_id'], $transaction_event) !== true
             )
         {
           $recovery_pending = true;

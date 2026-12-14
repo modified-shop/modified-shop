@@ -103,6 +103,8 @@ class PayPalPayment extends PayPalPaymentBase {
   var $transaction_type;
   // a capture request went out in this request, the checkout sends no second one
   var $capture_sent = false;
+  // PayPal refused that capture by name, so it was not made
+  var $capture_refused = false;
 
   // the ends of the history comments of a kept order and of a confirmed payment without its reference, a payment link looks for both;
   // a payment PayPal declined for good gets the third, its notes no longer block the link
@@ -1171,20 +1173,8 @@ class PayPalPayment extends PayPalPaymentBase {
   // PayPal decides after a failed or unreadable execute: the executed payment, false when the checkout keeps the order
   // with its payment still open, or null when PayPal did not execute it
   function check_failed_execute($exception, $apiContext, $transaction_id = '') {
-    // a 4xx answer with an error name proves that PayPal refused the request, a timeout, a 5xx or an empty answer does not;
-    // PAYMENT_ALREADY_DONE answers the repeat of a request PayPal has processed, a rate limit (429) a request PayPal has not looked at
-    $refused = false;
-    if ($exception instanceof \PayPal\Exception\PayPalConnectionException
-        && $exception->getCode() >= 400
-        && $exception->getCode() < 500
-        && $exception->getCode() != 429
-        )
-    {
-      $error = json_decode((string)$exception->getData(), true);
-      $error_name = ((is_array($error) && isset($error['name']) && is_string($error['name'])) ? trim($error['name']) : '');
-      // PayPal names an error in capitals and underscores, e.g. INSTRUMENT_DECLINED; anything else is no readable name
-      $refused = (preg_match('/^[A-Z][A-Z0-9_]*$/', $error_name) === 1 && !in_array($error_name, array('PAYMENT_ALREADY_DONE', 'RATE_LIMIT_REACHED'), true));
-    }
+    // PAYMENT_ALREADY_DONE answers the repeat of a request PayPal has processed
+    $refused = !in_array($this->get_refusal_name($exception), array('', 'PAYMENT_ALREADY_DONE', 'RATE_LIMIT_REACHED'), true);
 
     $payment = $this->read_payment($apiContext);
 
@@ -1213,6 +1203,25 @@ class PayPalPayment extends PayPalPaymentBase {
     }
 
     return null;
+  }
+
+
+  // a 4xx answer with an error name proves that PayPal refused the request, a timeout, a 5xx or an empty answer does not;
+  // the name, or '' without a refusal; a rate limit (429) answers a request PayPal has not looked at
+  function get_refusal_name($exception) {
+    if (!($exception instanceof \PayPal\Exception\PayPalConnectionException)
+        || $exception->getCode() < 400
+        || $exception->getCode() >= 500
+        || $exception->getCode() == 429
+        )
+    {
+      return '';
+    }
+    $error = json_decode((string)$exception->getData(), true);
+    $error_name = ((is_array($error) && isset($error['name']) && is_string($error['name'])) ? trim($error['name']) : '');
+
+    // PayPal names an error in capitals and underscores, e.g. INSTRUMENT_DECLINED; anything else is no readable name
+    return ((preg_match('/^[A-Z][A-Z0-9_]*$/', $error_name) === 1) ? $error_name : '');
   }
 
 
@@ -1439,7 +1448,10 @@ class PayPalPayment extends PayPalPaymentBase {
 
       // the comment keeps the reference even when the link could not be saved; a failed status update writes no entry, then it follows alone
       $comment = 'Payment ID: '.$payment_id.self::UNCLEAR_PAYMENT_NOTE;
-      if ($this->update_order($comment, $this->order_status_pending, $insert_id) === false) {
+      if (in_array($this->code, array('paypallink', 'paypalpluslink'))) {
+        // the order of a payment link keeps its status, only the note is added
+        $this->add_order_history($comment, $insert_id);
+      } elseif ($this->update_order($comment, $this->order_status_pending, $insert_id) === false) {
         $this->add_order_history($comment, $insert_id);
       }
     }
@@ -1460,8 +1472,9 @@ class PayPalPayment extends PayPalPaymentBase {
 
   // the webhook completes an order whose checkout saved no transaction: the transaction, the capture the automatic policy
   // still owes and the instructions of PayPal Plus; false when PayPal or the shop cannot be read or written now, PayPal
-  // delivers the event again; with a saved transaction only the missing instructions are added
-  function complete_kept_payment($orders_id, $paypal_id, $payment_id, $saved_transaction_id = '') {
+  // delivers the event again; with a saved transaction only the missing instructions are added; an event that reports a
+  // transaction ($transaction_event) stays open until its transaction is saved, a read that lists none yet is behind
+  function complete_kept_payment($orders_id, $paypal_id, $payment_id, $saved_transaction_id = '', $transaction_event = false) {
     try {
       $payment = Payment::get($payment_id, $this->apiContext());
     } catch (Throwable $ex) {
@@ -1476,7 +1489,7 @@ class PayPalPayment extends PayPalPaymentBase {
     }
     // only an executed payment has a transaction, a later event brings it
     if ($payment->getState() !== 'approved') {
-      return true;
+      return ($saved_transaction_id != '' || $transaction_event !== true);
     }
 
     // the instructions before the transaction: a delivery that cannot save them leaves the transaction open, the next one tries again;
@@ -1511,7 +1524,14 @@ class PayPalPayment extends PayPalPaymentBase {
     $transaction_id = '';
     if (in_array($payment->getIntent(), array('authorize', 'order'), true) && $this->get_config('PAYPAL_CAPTURE_MANUELL') == '0') {
       // an authorization PayPal has captured already is not captured again, its capture is kept
+      $this->capture_sent = false;
+      $this->capture_refused = false;
       $transaction_id = $this->capture_payment($payment, $orders_id);
+      if ($transaction_id == '' && $this->capture_sent === true && $this->capture_refused !== true) {
+        // the capture may be made without its answer: the authorization is not saved, the next delivery reads the payment
+        // and keeps the capture PayPal lists, or captures the authorization it still lists as open
+        return false;
+      }
     }
     if ($transaction_id == '') {
       $status = $this->get_orders_status($payment);
@@ -1527,7 +1547,7 @@ class PayPalPayment extends PayPalPaymentBase {
       }
     }
 
-    return true;
+    return ($transaction_id != '' || $transaction_event !== true);
   }
 
 
@@ -1559,7 +1579,8 @@ class PayPalPayment extends PayPalPaymentBase {
 
 
   // the history of a kept order notes its payment when the reference could not be saved; the reference comes back for
-  // the one order whose number PayPal holds as the invoice number of this payment, else the merchant decides
+  // the one order whose number PayPal holds as the invoice number of this payment, else the merchant decides;
+  // null when the history, PayPal or the reference cannot be read or written now, PayPal delivers the event again
   function recover_payment_reference($payment_id) {
     $check_query = xtc_db_query("SELECT osh.orders_id,
                                         osh.comments AS note,
@@ -1570,7 +1591,7 @@ class PayPalPayment extends PayPalPaymentBase {
                                   WHERE osh.comments IN ('".xtc_db_input('Payment ID: '.$payment_id.self::UNCLEAR_PAYMENT_NOTE)."',
                                                          '".xtc_db_input('Payment ID: '.$payment_id.self::MISSING_REFERENCE_NOTE)."')");
     if ($check_query === false) {
-      return false;
+      return null;
     }
     $orders = array();
     while ($check = xtc_db_fetch_array($check_query)) {
@@ -1584,7 +1605,10 @@ class PayPalPayment extends PayPalPaymentBase {
     $orders_id = key($orders);
     // a released payment stays released
     $noted = $this->get_noted_payments($orders_id);
-    if ($noted === false || !in_array((string)$payment_id, $noted, true)) {
+    if ($noted === false) {
+      return null;
+    }
+    if (!in_array((string)$payment_id, $noted, true)) {
       return false;
     }
 
@@ -1597,10 +1621,13 @@ class PayPalPayment extends PayPalPaymentBase {
       $payer_id = ((is_object($payer_info) && is_string($payer_info->getPayerId())) ? $payer_info->getPayerId() : '');
     } catch (Throwable $ex) {
       $this->LoggingManager->log('DEBUG', 'Payment', array('exception' => $ex));
-      return false;
+      return null;
     }
-    if ($payment->getId() !== $payment_id
-        || !is_string($invoice_number)
+    // an answer without this payment, e.g. an empty one, says nothing about its invoice number
+    if ($payment->getId() !== $payment_id) {
+      return null;
+    }
+    if (!is_string($invoice_number)
         || $invoice_number !== $this->get_config('PAYPAL_CONFIG_INVOICE_PREFIX').$orders_id
         )
     {
@@ -1619,7 +1646,7 @@ class PayPalPayment extends PayPalPaymentBase {
                                             FROM ".TABLE_PAYPAL_PAYMENT."
                                            WHERE payment_id = '".xtc_db_input($payment_id)."')", 'db_link', $insert_info);
 
-    return (is_array($insert_info) && $insert_info['success'] === true);
+    return ((is_array($insert_info) && $insert_info['success'] === true) ? true : null);
   }
 
 
@@ -1706,6 +1733,8 @@ class PayPalPayment extends PayPalPaymentBase {
         } catch (Exception $ex) {
           $this->LoggingManager->log('DEBUG', 'Capture', array('exception' => $ex));
           $success = false;
+          // AUTHORIZATION_ALREADY_COMPLETED reports a capture made before, a read lists it
+          $this->capture_refused = !in_array($this->get_refusal_name($ex), array('', 'AUTHORIZATION_ALREADY_COMPLETED', 'RATE_LIMIT_REACHED'), true);
 
           if (defined('RUN_MODE_ADMIN') && $ex instanceof \PayPal\Exception\PayPalConnectionException) {
             $error_json = $ex->getData();
