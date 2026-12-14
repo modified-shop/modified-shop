@@ -114,8 +114,9 @@ if (isset($_GET['action'])
 	                                       WHERE customers_email_address = '".xtc_db_input($email_address)."' 
 	                                         AND account_type = '0'");
 
-	if (xtc_db_num_rows($check_customer_query) < 1) {
-		$messageStack->add('login', TEXT_LOGIN_ERROR);
+	// a wrong code ends the attempt before the address and the password, the answer must not show whether they were right
+	if ($captcha_error === true || xtc_db_num_rows($check_customer_query) < 1) {
+		$messageStack->add('login', (($captcha_error === true) ? TEXT_WRONG_CODE : TEXT_LOGIN_ERROR));
 		foreach(auto_include(DIR_FS_CATALOG.'includes/extra/login/login_failed/','php') as $file) require ($file);
 		if (isset($_POST['login']) && $_POST['login'] == 'admin') {
 		  xtc_redirect(xtc_href_link('login_admin.php', '', 'SSL'));
@@ -164,13 +165,6 @@ if (isset($_GET['action'])
 			foreach(auto_include(DIR_FS_CATALOG.'includes/extra/login/login_before_session/','php') as $file) require ($file);
 
 			require (DIR_WS_INCLUDES.'login_customer.php');
-		} else {
-			// right password, but the captcha failed
-			foreach(auto_include(DIR_FS_CATALOG.'includes/extra/login/login_failed/','php') as $file) require ($file);
-			if (isset($_POST['login']) && $_POST['login'] == 'admin') {
-			  $messageStack->add('login', TEXT_WRONG_CODE);
-			  xtc_redirect(xtc_href_link('login_admin.php', '', 'SSL'));
-			}
 		}
 	}
 }
