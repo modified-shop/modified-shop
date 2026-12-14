@@ -118,7 +118,10 @@ class micropayment_callback
         if(!$this->verifyRequest()) {
             $this->exitWithError(MODULE_PAYMENT_MCP_NOTIFICATION_MESSAGE_INVALID_REQUEST);
         }
-        if ($this->isMicropaymentPayment()) {
+        if (!$this->isOwnHandover()) {
+            // an event of an earlier order with this number, the order now under it stays as it is
+            $this->returnStatus = self::STATUS_OK;
+        } elseif ($this->isMicropaymentPayment()) {
             $this->processFunction();
         } else {
             $this->recordPaymentChanged();
@@ -247,6 +250,19 @@ class micropayment_callback
             'order' => $order,
             'total' => $total
         );
+    }
+
+    // the handover sends the date of its order; an event without it comes from a handover before that
+    function isOwnHandover()
+    {
+        if (!isset($_REQUEST['orderdate'])) {
+            return true;
+        }
+        $aOrder = $this->fetchOrder();
+
+        return (is_array($aOrder['order'])
+                && $this->getParam('orderdate',self::REGEX_INTEGER) === preg_replace('/[^0-9]/', '', (string)$aOrder['order']['date_purchased'])
+                );
     }
 
     // the admin changes the payment method of an order, the mapping of the started payment stays

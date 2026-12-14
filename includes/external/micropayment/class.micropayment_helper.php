@@ -43,6 +43,8 @@ class micropayment_helper
             'project'      => MODULE_PAYMENT_MCP_SERVICE_PROJECT_CODE,
             'amount'       => (round($order->info['pp_total'], 2) * 100),
             'orderid'      => $insert_id,
+            // comes back with every event, so one of an earlier order with this number is told apart
+            'orderdate'    => preg_replace('/[^0-9]/', '', (string)$order->info['date_purchased']),
             'paytext'      => str_replace('#ORDER#',$insert_id,MODULE_PAYMENT_MCP_SERVICE_PAYTEXT),
             'theme'        => MODULE_PAYMENT_MCP_SERVICE_THEME,
             get_session_name() => xtc_session_id(),
