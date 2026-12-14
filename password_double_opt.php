@@ -166,9 +166,15 @@ if (isset($_GET['action'])
 if (isset ($_GET['action']) && $_GET['action'] == 'verified') {
   $case = 'second_opt_in';
 
+  // each checked link has its own entry and the form names it, a form already shown stays valid when another link opens
+  $password_reset_flows = array();
+  if (isset($_SESSION['password_double_opt']['flows']) && is_array($_SESSION['password_double_opt']['flows'])) {
+    $password_reset_flows = $_SESSION['password_double_opt']['flows'];
+  }
+
   // the key leaves the address before a page shows, scripts of the page send it on (Google Analytics and others)
   if (isset($password_reset_link['key'])) {
-    unset($_SESSION['password_double_opt']);
+    $password_reset_form = '';
 
     $customers_id = ((isset($password_reset_link['customers_id']) && is_string($password_reset_link['customers_id'])) ? (int)$password_reset_link['customers_id'] : 0);
     $key = (is_string($password_reset_link['key']) ? xtc_db_prepare_input($password_reset_link['key']) : '');
@@ -185,33 +191,61 @@ if (isset ($_GET['action']) && $_GET['action'] == 'verified') {
         && hash_equals((string)$check_customer['password_request_key'], ((strlen((string)$check_customer['password_request_key']) == 64) ? hash('sha256', $key) : $key))
         )
     {
+      foreach ($password_reset_flows as $form_token => $flow) {
+        if ((int)$flow['customers_id'] == (int)$check_customer['customers_id']) {
+          // the same link opened again keeps the form already shown, an older link of the account counts no more
+          if ((string)$flow['password_request_key'] === (string)$check_customer['password_request_key']) {
+            $password_reset_form = (string)$form_token;
+          }
+          unset($password_reset_flows[$form_token]);
+        }
+      }
+      if ($password_reset_form == '') {
+        $password_reset_form = bin2hex(random_bytes(16));
+      }
       // the session keeps the value of the account, it counts only while the account holds it
-      $_SESSION['password_double_opt'] = array(
+      $password_reset_flows[$password_reset_form] = array(
         'customers_id' => (int)$check_customer['customers_id'],
         'password_request_key' => (string)$check_customer['password_request_key'],
       );
-      // the form gets a new token, one of the request page may run out before the link does
-      unset($_SESSION['SFName'], $_SESSION['SFToken']);
+    }
+    // a failed link shows its notice, the forms of other links stay valid
+    if (count($password_reset_flows) > 0) {
+      $_SESSION['password_double_opt'] = array(
+        'form' => $password_reset_form,
+        'flows' => array_slice($password_reset_flows, -5, null, true),
+      );
+    } else {
+      unset($_SESSION['password_double_opt']);
     }
     xtc_redirect(xtc_href_link(FILENAME_PASSWORD_DOUBLE_OPT, 'action=verified', 'SSL'));
   }
 
-  $customers_id = (isset($_SESSION['password_double_opt']['customers_id']) ? (int)$_SESSION['password_double_opt']['customers_id'] : 0);
+  // a sent form names its link, the page shows the form of the link checked last
+  $password_reset_form = '';
+  if (isset($_POST['action']) && $_POST['action'] == 'process') {
+    $password_reset_form = ((isset($_POST['password_reset']) && is_string($_POST['password_reset'])) ? $_POST['password_reset'] : '');
+  } elseif (isset($_SESSION['password_double_opt']['form']) && is_string($_SESSION['password_double_opt']['form'])) {
+    $password_reset_form = $_SESSION['password_double_opt']['form'];
+  }
+  $password_reset_flow = ((($password_reset_form != '') && isset($password_reset_flows[$password_reset_form])) ? $password_reset_flows[$password_reset_form] : array());
+
+  $customers_id = (isset($password_reset_flow['customers_id']) ? (int)$password_reset_flow['customers_id'] : 0);
   $check_customer_query = xtc_db_query("SELECT *
                                           FROM ".TABLE_CUSTOMERS." 
                                          WHERE customers_id = '".(int)$customers_id."'");
   $check_customer = xtc_db_fetch_array($check_customer_query);
   if (!xtc_db_num_rows($check_customer_query)
-      || !isset($_SESSION['password_double_opt']['password_request_key'])
+      || !isset($password_reset_flow['password_request_key'])
       || (string)$check_customer['password_request_key'] == ''
-      || !hash_equals((string)$check_customer['password_request_key'], (string)$_SESSION['password_double_opt']['password_request_key'])
+      || !hash_equals((string)$check_customer['password_request_key'], (string)$password_reset_flow['password_request_key'])
       )
   {
-    unset($_SESSION['password_double_opt']);
+    unset($_SESSION['password_double_opt']['flows'][$password_reset_form]);
     $case = 'no_account';
     $messageStack->add('password_double_opt_in', TEXT_NO_ACCOUNT);
   } elseif (time() > (strtotime($check_customer['password_request_time']) + VALID_REQUEST_TIME)) {
-    unset($_SESSION['password_double_opt']);
+    unset($_SESSION['password_double_opt']['flows'][$password_reset_form]);
     $case = 'double_opt';
     $messageStack->add('password_double_opt_in', TEXT_REQUEST_NOT_VALID);
   } else {
@@ -243,12 +277,6 @@ if (isset ($_GET['action']) && $_GET['action'] == 'verified') {
         $messageStack->add('password_double_opt_in', ENTRY_PASSWORD_ERROR_NOT_MATCHING);
       }
 
-      // the address of the form holds no key, a token of the session guards the form
-      if (check_secure_form($_POST) === false) {
-        $error = true;
-        $messageStack->add('password_double_opt_in', ENTRY_TOKEN_ERROR);
-      }
-
       foreach(auto_include(DIR_FS_CATALOG.'includes/extra/password_double_opt/password_double_opt_check_data/','php') as $file) require ($file);
 
       if ($error === false) {
@@ -269,7 +297,7 @@ if (isset ($_GET['action']) && $_GET['action'] == 'verified') {
         );
         // a parallel change of the token or the address makes this link invalid; the new password version ends all sessions
         if (xtc_password_time_update($check_customer['customers_id'], $sql_data_array, "password_request_key = '".xtc_db_input($check_customer['password_request_key'])."' AND customers_email_address = '".xtc_db_input($check_customer['customers_email_address'])."'") !== false) {
-          unset($_SESSION['password_double_opt']);
+          unset($_SESSION['password_double_opt']['flows'][$password_reset_form]);
 
           foreach(auto_include(DIR_FS_CATALOG.'includes/extra/password_double_opt/password_double_opt_before_redirect/','php') as $file) require ($file);
 
@@ -277,7 +305,7 @@ if (isset ($_GET['action']) && $_GET['action'] == 'verified') {
           $messageStack->add_session('login', SUCCESS_PASSWORD_UPDATED, 'success');
           xtc_redirect(xtc_href_link(FILENAME_LOGIN, '', 'SSL'));
         }
-        unset($_SESSION['password_double_opt']);
+        unset($_SESSION['password_double_opt']['flows'][$password_reset_form]);
         $case = 'no_account';
         $messageStack->add('password_double_opt_in', TEXT_NO_ACCOUNT);
       }
@@ -300,7 +328,7 @@ switch ($case) {
     if ($messageStack->size('password_double_opt_in') > 0) {
       $smarty->assign('error_message', $messageStack->output('password_double_opt_in'));
     }
-    $smarty->assign('FORM_ACTION', xtc_draw_form('password_double_opt_in', xtc_href_link(FILENAME_PASSWORD_DOUBLE_OPT, xtc_get_all_get_params(), 'SSL'), 'post').xtc_draw_hidden_field('action', 'process').secure_form('password_double_opt'));
+    $smarty->assign('FORM_ACTION', xtc_draw_form('password_double_opt_in', xtc_href_link(FILENAME_PASSWORD_DOUBLE_OPT, xtc_get_all_get_params(), 'SSL'), 'post').xtc_draw_hidden_field('action', 'process').xtc_draw_hidden_field('password_reset', $password_reset_form));
     $smarty->assign('INPUT_NEW', xtc_draw_password_fieldNote(array('name' => 'password_new', 'text' => (xtc_not_null(ENTRY_PASSWORD_NEW_TEXT) ? '<span class="inputRequirement">'.ENTRY_PASSWORD_NEW_TEXT.'</span>' : '')), '', 'autocomplete="new-password"'));
     $smarty->assign('INPUT_CONFIRM', xtc_draw_password_fieldNote(array('name' => 'password_confirmation', 'text' => (xtc_not_null(ENTRY_PASSWORD_CONFIRMATION_TEXT) ? '<span class="inputRequirement">'.ENTRY_PASSWORD_CONFIRMATION_TEXT.'</span>' : '')), '', 'autocomplete="new-password"'));
     $smarty->assign('BUTTON_BACK', '<a href="'.xtc_href_link(FILENAME_ACCOUNT, '', 'SSL').'">'.xtc_image_button('button_back.gif', IMAGE_BUTTON_BACK).'</a>');
