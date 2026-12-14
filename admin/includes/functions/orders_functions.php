@@ -567,7 +567,12 @@
       'products_model' => xtc_db_prepare_input($data_array['products_model']),
       'products_weight_origin' => xtc_db_prepare_input($data_array['products_weight_origin']),
     );
-    xtc_db_perform(TABLE_ORDERS_PRODUCTS, $sql_data_array, 'update', "orders_products_id = '".(int)($data_array['opID'])."'");
+    $position_info = null;
+    xtc_db_perform(TABLE_ORDERS_PRODUCTS, $sql_data_array, 'update', "orders_products_id = '".(int)($data_array['opID'])."'", 'db_link', $position_info);
+    // the stock follows the position, a restock counts from its quantity
+    if (!is_array($position_info) || $position_info['success'] !== true) {
+      return;
+    }
 
     // Update Products Stock, recorded as a change of the position: what it gives back counts negative
     $edit_value = (int)sprintf('%d', $new_qty) * (-1);
@@ -697,6 +702,10 @@
     $products_insert_info = null;
     xtc_db_perform(TABLE_ORDERS_PRODUCTS, $sql_data_array, 'insert', '', 'db_link', $products_insert_info);
     $orders_products_id = ((is_array($products_insert_info) && isset($products_insert_info['insert_id'])) ? $products_insert_info['insert_id'] : xtc_db_insert_id());
+    // the stock follows the position, a restock counts from its quantity
+    if (!is_array($products_insert_info) || $products_insert_info['success'] !== true) {
+      return;
+    }
 
     if ($data_array['products_quantity'] != 0) {
       // the specials below are not recorded, they are taken from every special of the product
@@ -734,16 +743,36 @@
     }
     $bookings_exist = (xtc_db_num_rows($bookings_query) > 0);
 
-    foreach(auto_include(DIR_FS_ADMIN.'includes/extra/modules/orders/orders_functions/product_delete/','php') as $file) require ($file);
-
-    // Update Attributes Stock
+    // the options of the position, read before it goes
+    $delete_products_attributes_array = array();
     if (STOCK_LIMITED == 'true') {
       $delete_products_attributes_query = xtc_db_query("SELECT *
                                                           FROM ".TABLE_ORDERS_PRODUCTS_ATTRIBUTES." opa
                                                           JOIN ".TABLE_ORDERS_PRODUCTS." op
                                                                ON op.orders_products_id=opa.orders_products_id
                                                          WHERE op.orders_products_id = '".(int)$data_array['opID']."'");
+      if ($delete_products_attributes_query === false) {
+        return;
+      }
       while ($delete_products_attributes = xtc_db_fetch_array($delete_products_attributes_query)) {
+        $delete_products_attributes_array[] = $delete_products_attributes;
+      }
+    }
+
+    foreach(auto_include(DIR_FS_ADMIN.'includes/extra/modules/orders/orders_functions/product_delete/','php') as $file) require ($file);
+
+    // the stock follows the position: it goes back only once the position is gone, so a restock does not give it again
+    xtc_db_query("DELETE FROM ".TABLE_ORDERS_PRODUCTS." WHERE orders_id = '".(int)($oID)."' AND orders_products_id = '".(int)($data_array['opID'])."'", 'db_link', $position_delete_info);
+    if (!is_array($position_delete_info) || $position_delete_info['success'] !== true || $position_delete_info['affected_rows'] < 1) {
+      return;
+    }
+    xtc_db_query("DELETE FROM ".TABLE_ORDERS_PRODUCTS_ATTRIBUTES." WHERE orders_products_id = '".(int)($data_array['opID'])."'");
+    // the position is gone, so its downloads belong to nothing any more
+    xtc_db_query("DELETE FROM ".TABLE_ORDERS_PRODUCTS_DOWNLOAD." WHERE orders_products_id = '".(int)($data_array['opID'])."'");
+
+    // Update Attributes Stock
+    if (STOCK_LIMITED == 'true') {
+      foreach ($delete_products_attributes_array as $delete_products_attributes) {
         $attributes_value = (int)sprintf('%d', (float)$delete_products_attributes['products_quantity']) * (-1);
         xtc_order_booking_query(xtc_order_booking_rows($oID, $data_array['opID'], 'attributes_stock', $delete_products_attributes['orders_products_attributes_id'], $attributes_value),
                                 "UPDATE " . TABLE_PRODUCTS_ATTRIBUTES . " 
@@ -753,11 +782,6 @@
                                     AND options_values_id = '".(int)$delete_products_attributes['orders_products_options_values_id']."'");
       }
     }
-
-    xtc_db_query("DELETE FROM ".TABLE_ORDERS_PRODUCTS_ATTRIBUTES." WHERE orders_products_id = '".(int)($data_array['opID'])."'");
-    // the position is gone, so its downloads belong to nothing any more
-    xtc_db_query("DELETE FROM ".TABLE_ORDERS_PRODUCTS_DOWNLOAD." WHERE orders_products_id = '".(int)($data_array['opID'])."'");
-    xtc_db_query("DELETE FROM ".TABLE_ORDERS_PRODUCTS." WHERE orders_id = '".(int)($oID)."' AND orders_products_id = '".(int)($data_array['opID'])."'");
 
     $delete_value = (int)sprintf('%d', (float)$data_array['del_qty']) * (-1);
     xtc_order_booking_query(xtc_order_booking_rows($oID, $data_array['opID'], array('stock', 'products_ordered'), $data_array['products_id'], $delete_value),
@@ -1058,8 +1082,12 @@
                                      WHERE op.orders_products_id = '".(int)$data_array['opID']."'");
     $products = xtc_db_fetch_array($products_query);
 
-    // Update Attributes Stock
-    if (STOCK_LIMITED == 'true') {
+    // Update Attributes Stock, only for an option the order holds: a restock gives back by its options
+    if (STOCK_LIMITED == 'true'
+        && is_array($attributes_insert_info)
+        && $attributes_insert_info['success'] === true
+        )
+    {
       $attributes_value = (int)$products['products_quantity'];
       xtc_order_booking_query(xtc_order_booking_rows($oID, $data_array['opID'], 'attributes_stock', $orders_products_attributes_id, $attributes_value),
                               "UPDATE " . TABLE_PRODUCTS_ATTRIBUTES . " 
@@ -1120,7 +1148,8 @@
 
     $status = get_customers_taxprice_status();
 
-    // Update Attributes Stock
+    // the option, read before it goes
+    $delete_products_attributes = false;
     if (STOCK_LIMITED == 'true') {
       $delete_products_attributes_query = xtc_db_query("SELECT *
                                                           FROM ".TABLE_ORDERS_PRODUCTS_ATTRIBUTES." opa
@@ -1128,6 +1157,18 @@
                                                                ON op.orders_products_id=opa.orders_products_id
                                                          WHERE orders_products_attributes_id = '".(int)$data_array['opAID']."'");
       $delete_products_attributes = xtc_db_fetch_array($delete_products_attributes_query);
+    }
+
+    // the stock follows the option: it goes back only once the option is gone, so a restock does not give it again
+    xtc_db_query("DELETE FROM ".TABLE_ORDERS_PRODUCTS_ATTRIBUTES." WHERE orders_products_attributes_id = '".(int)($data_array['opAID'])."'", 'db_link', $attributes_delete_info);
+
+    // Update Attributes Stock
+    if (is_array($delete_products_attributes)
+        && is_array($attributes_delete_info)
+        && $attributes_delete_info['success'] === true
+        && $attributes_delete_info['affected_rows'] > 0
+        )
+    {
       $attributes_value = (int)sprintf('%d', (float)$delete_products_attributes['products_quantity']) * (-1);
       xtc_order_booking_query(xtc_order_booking_rows($oID, $data_array['opID'], 'attributes_stock', $delete_products_attributes['orders_products_attributes_id'], $attributes_value),
                               "UPDATE " . TABLE_PRODUCTS_ATTRIBUTES . " 
@@ -1136,8 +1177,6 @@
                                   AND options_id = '".(int)$delete_products_attributes['orders_products_options_id']."'
                                   AND options_values_id = '".(int)$delete_products_attributes['orders_products_options_values_id']."'");
     }
-               
-    xtc_db_query("DELETE FROM ".TABLE_ORDERS_PRODUCTS_ATTRIBUTES." WHERE orders_products_attributes_id = '".(int)($data_array['opAID'])."'");
 
     orders_product_downloads_cleanup($data_array['opID']);
 

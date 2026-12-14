@@ -245,9 +245,10 @@
   // nothing, so nothing goes back twice, nothing never taken and nothing onto a target created again. Records booked or
   // in doubt from the checkout count as taken, as an order from before the update. What goes back beyond the booked
   // records gets a record in its revert first, so the records hold all that went back, an abort leaves it in sight and
-  // a second attempt does not give it again. Without a quantity, for the switch-off, only what is booked once one went
-  // back; one that changed nothing does not keep the product off. False when it cannot tell: the selection failed or
-  // the records could not be claimed or written; the caller skips the statement
+  // a second attempt does not give it again; a failed claim closes it with nothing. Without a quantity, for the
+  // switch-off, only what is booked once one went back; one that changed nothing does not keep the product off. False
+  // when it cannot tell: the selection failed or the records could not be claimed or written; the caller skips the
+  // statement
   function xtc_order_booking_claim_counter($orders_id, $class, $orders_products_id, $reference_id, $quantity = null, $by_reference = false) {
     $claim = array('ids' => array(), 'value' => 0, 'by_records' => false);
     $bookings_query = xtc_db_query("SELECT orders_bookings_id,
@@ -299,8 +300,16 @@
                      WHERE orders_bookings_id IN ('".implode("', '", $claim['ids'])."')
                        AND state = '".ORDER_BOOKING_STATE_DONE."'", 'db_link', $claim_info);
       if (!is_array($claim_info) || $claim_info['affected_rows'] != count($claim['ids'])) {
-        // nothing goes back; a record this request moved anyway, as another request took one of them, and the record of
-        // the difference stay in their revert and the next attempt finds them in doubt
+        // nothing goes back, so the record of the difference gave nothing and the next attempt counts the quantity again;
+        // a record this request moved anyway, as another request took one of them, stays in its revert, in doubt
+        if ($difference_id !== false) {
+          xtc_db_query("UPDATE ".TABLE_ORDERS_BOOKINGS."
+                           SET state = '".ORDER_BOOKING_STATE_CANCELLED."',
+                               value = 0,
+                               last_modified = now()
+                         WHERE orders_bookings_id = '".(int)$difference_id."'
+                           AND state = '".ORDER_BOOKING_STATE_REVERTING."'");
+        }
         return false;
       }
     }
