@@ -18,14 +18,17 @@
 
 define('VALID_REQUEST_TIME', 60*60);
 
-// customers_id and key of a reset link leave $_GET before application_top.php, whose redirect to cookie_usage.php passes the GET parameters on
+// a reset link keeps only its action in $_GET before application_top.php: its redirect to cookie_usage.php passes
+// the GET parameters on, and an extension may show its own page there (Semknox with q)
 $password_reset_link = array();
 foreach (array('customers_id', 'key') as $password_reset_field) {
   if (isset($_GET[$password_reset_field])) {
     $password_reset_link[$password_reset_field] = $_GET[$password_reset_field];
   }
 }
-unset($_GET['customers_id'], $_GET['key']);
+if (count($password_reset_link) > 0) {
+  $_GET = ((isset($_GET['action']) && is_string($_GET['action'])) ? array('action' => $_GET['action']) : array());
+}
 
 require ('includes/application_top.php');
 
