@@ -305,10 +305,11 @@
         $this->hold_checkout_order($orders_id, $order['orders_status']);
       }
 
-      for ($attempt = 0; $attempt < 6; ++$attempt) {
-        if ($attempt > 0) {
-          usleep($attempt * 500000);
-        }
+      // Preserve the polling intervals used by before_send_order() in these releases.
+      $wait = 0;
+      for ($attempt = 0; $attempt <= 10; ++$attempt) {
+        $wait += $attempt * 0.5;
+        sleep((int)$wait);
         $status = $this->read_checkout_status($bound['tbaId']);
         if (!$this->checkout_links_alive()) {
           break;
