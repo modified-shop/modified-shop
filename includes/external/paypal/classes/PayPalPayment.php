@@ -897,6 +897,7 @@ class PayPalPayment extends PayPalPaymentBase {
     } catch (Exception $ex) {
       $this->LoggingManager->log('DEBUG', 'Payment', array('exception' => $ex));
       
+      $this->return_to_payment_link($insert_id);
       $this->remove_order($insert_id);
       $this->unset_session_payment();
       unset($_SESSION['tmp_oID']);
@@ -1041,6 +1042,7 @@ class PayPalPayment extends PayPalPaymentBase {
         xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
       }
 
+      $this->return_to_payment_link($insert_id);
       $this->remove_order($insert_id);
       $this->unset_session_payment();
       unset($_SESSION['tmp_oID']);
@@ -1088,6 +1090,7 @@ class PayPalPayment extends PayPalPaymentBase {
         return;
       }
       if ($payment === null) {
+        $this->return_to_payment_link($insert_id);
         $this->remove_order($insert_id);
         $this->unset_session_payment();
         $this->unset_tmp_order($insert_id);
@@ -1289,6 +1292,22 @@ class PayPalPayment extends PayPalPaymentBase {
     if (isset($_SESSION['tmp_oID']) && (int)$_SESSION['tmp_oID'] === (int)$orders_id) {
       unset($_SESSION['tmp_oID']);
     }
+  }
+
+
+  // a payment link pays a completed order: a payment that is not made leaves it as it is, the link page offers the payment again
+  function return_to_payment_link($orders_id) {
+    if (!in_array($this->code, array('paypallink', 'paypalpluslink'))) {
+      return;
+    }
+
+    $this->unset_session_payment();
+    $check_query = xtc_db_query("SELECT customers_email_address
+                                   FROM ".TABLE_ORDERS."
+                                  WHERE orders_id = '".(int)$orders_id."'");
+    $check = xtc_db_fetch_array($check_query);
+    $link_token = $this->get_paypal_link_token((int)$orders_id, ((is_array($check)) ? $check['customers_email_address'] : ''));
+    xtc_redirect(xtc_href_link('callback/paypal/'.$this->code.'.php', 'payment_error='.$this->code.'&oID='.(int)$orders_id.'&key='.$link_token, 'SSL'));
   }
 
 
