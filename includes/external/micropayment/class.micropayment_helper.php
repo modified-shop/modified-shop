@@ -102,9 +102,11 @@ class micropayment_helper
     }
     function addToMicropaymentOrders($order_id,$payment_method)
     {
+        // a row left from a removed order with the same number would keep its method and date
         xtc_db_query(
             sprintf(
-                'INSERT INTO micropayment_orders (`order_id`,`payment_method`,`createdon`) VALUES ("%s","%s",NOW())',
+                'INSERT INTO micropayment_orders (`order_id`,`payment_method`,`createdon`) VALUES ("%1$s","%2$s",NOW())
+                 ON DUPLICATE KEY UPDATE `payment_method` = "%2$s", `createdon` = NOW()',
                 xtc_db_prepare_input($order_id),
                 xtc_db_prepare_input($payment_method)
             )
