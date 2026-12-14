@@ -385,13 +385,31 @@ class paypalpui extends PayPalPaymentV2 {
     if ($lock_link === false) {
       $this->stop_paypal_checkout($insert_id, $OrderID);
     }
-    $saved = $this->save_paypal_mapping($data, $inserted)
-             && (!$completed || $this->FinishOrderPui($insert_id, $PayPalOrder) !== false);
-    if ($saved) {
-      $status_id = $completed ? $this->order_status_success : $this->order_status_pending;
-      // A replay must not overwrite an order status already advanced by a webhook.
-      $expected_status = $inserted ? null : $this->order_status_pending;
-      $saved = $this->update_order($comment, $status_id, $insert_id, 0, true, $expected_status) > 0;
+    // A webhook may already have completed this purchase while checkout was interrupted.
+    // Read under the same lock and leave the recorded payment, status and mail state alone.
+    $mapping = $this->get_paypal_mapping($OrderID);
+    if ($mapping === false) {
+      $saved = false;
+    } elseif (is_array($mapping) && (int)$mapping['orders_status'] !== (int)$this->order_status_pending) {
+      $status_id = (int)$mapping['orders_status'];
+      $saved = ((int)$mapping['orders_id'] === (int)$insert_id && $mapping['payment_class'] === 'paypalpui'
+                && $mapping['payment_id'] === $OrderID && !empty($mapping['transaction_id'])
+                && ($data['transaction_id'] === '' || $mapping['transaction_id'] === $data['transaction_id'])
+                && ($data['payer_id'] === '' || $mapping['payer_id'] === '' || $mapping['payer_id'] === $data['payer_id'])
+                && $status_id > 0 && $status_id !== (int)$this->order_status_rejected
+                && ($status_id === (int)$this->order_status_success
+                    || $status_id === (int)$this->get_config('PAYMENT.CAPTURE.COMPLETED'))
+                && $this->paypal_order_available($insert_id));
+      $send = true;
+    } else {
+      $saved = $this->save_paypal_mapping($data, $inserted)
+               && (!$completed || $this->FinishOrderPui($insert_id, $PayPalOrder) !== false);
+      if ($saved) {
+        $status_id = $completed ? $this->order_status_success : $this->order_status_pending;
+        // A replay must not overwrite an order status already advanced by a webhook.
+        $expected_status = $inserted ? null : $this->order_status_pending;
+        $saved = $this->update_order($comment, $status_id, $insert_id, 0, true, $expected_status) > 0;
+      }
     }
     if ($lock_link === 'checkout_lock_link') {
       xtc_db_query("SELECT RELEASE_LOCK('".$this->paypal_order_lock_name($insert_id)."')", $lock_link);
