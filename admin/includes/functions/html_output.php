@@ -311,7 +311,7 @@
     $selText = '';
     if (is_array($values)) {
       foreach ($values as $key=>$val) {
-        $val_text = preg_replace(array('#<!--.*?(-->|$)#s', '#</?[a-z][^>]*>#i'), '', (string)$val['text']);
+        $val_text = preg_replace(array('#<!--.*?(-->|$)#s', '#</?(a|abbr|acronym|b|bdi|bdo|big|cite|code|data|del|dfn|em|font|i|ins|kbd|mark|q|s|samp|small|span|strike|strong|sub|sup|time|tt|u|var|wbr)\b[^>]*>#i', '#</?[a-z][^>]*>#i'), array('', '', ' '), (string)$val['text']);
         $flags = ENT_QUOTES | (defined('ENT_HTML5') ? ENT_HTML5 | ENT_SUBSTITUTE : 0);
         $val_text = htmlspecialchars($val_text, $flags, 'ISO-8859-1', false);
         $field .= '<option value="' .htmlspecialchars((string)$val['id'], ENT_QUOTES, 'ISO-8859-1') . '"';
