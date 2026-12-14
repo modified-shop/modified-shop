@@ -229,6 +229,12 @@ if (isset ($_GET['action']) && $_GET['action'] == 'verified') {
       }
 
       $error = false;
+      // the address of the form holds no key, a token of the session guards the form
+      if (check_secure_form($_POST) === false) {
+        $error = true;
+        $messageStack->add('password_double_opt_in', ENTRY_TOKEN_ERROR);
+      }
+
       $policy = new password_policy();
       if (!$policy->validate($password_new)) {
         $error = true;
@@ -269,6 +275,7 @@ if (isset ($_GET['action']) && $_GET['action'] == 'verified') {
           $messageStack->add_session('login', SUCCESS_PASSWORD_UPDATED, 'success');
           xtc_redirect(xtc_href_link(FILENAME_LOGIN, '', 'SSL'));
         }
+        unset($_SESSION['password_double_opt']);
         $case = 'no_account';
         $messageStack->add('password_double_opt_in', TEXT_NO_ACCOUNT);
       }
@@ -291,7 +298,7 @@ switch ($case) {
     if ($messageStack->size('password_double_opt_in') > 0) {
       $smarty->assign('error_message', $messageStack->output('password_double_opt_in'));
     }
-    $smarty->assign('FORM_ACTION', xtc_draw_form('password_double_opt_in', xtc_href_link(FILENAME_PASSWORD_DOUBLE_OPT, xtc_get_all_get_params(), 'SSL'), 'post').xtc_draw_hidden_field('action', 'process'));
+    $smarty->assign('FORM_ACTION', xtc_draw_form('password_double_opt_in', xtc_href_link(FILENAME_PASSWORD_DOUBLE_OPT, xtc_get_all_get_params(), 'SSL'), 'post').xtc_draw_hidden_field('action', 'process').secure_form('password_double_opt'));
     $smarty->assign('INPUT_NEW', xtc_draw_password_fieldNote(array('name' => 'password_new', 'text' => (xtc_not_null(ENTRY_PASSWORD_NEW_TEXT) ? '<span class="inputRequirement">'.ENTRY_PASSWORD_NEW_TEXT.'</span>' : '')), '', 'autocomplete="new-password"'));
     $smarty->assign('INPUT_CONFIRM', xtc_draw_password_fieldNote(array('name' => 'password_confirmation', 'text' => (xtc_not_null(ENTRY_PASSWORD_CONFIRMATION_TEXT) ? '<span class="inputRequirement">'.ENTRY_PASSWORD_CONFIRMATION_TEXT.'</span>' : '')), '', 'autocomplete="new-password"'));
     $smarty->assign('BUTTON_BACK', '<a href="'.xtc_href_link(FILENAME_ACCOUNT, '', 'SSL').'">'.xtc_image_button('button_back.gif', IMAGE_BUTTON_BACK).'</a>');
