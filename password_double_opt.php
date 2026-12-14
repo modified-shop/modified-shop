@@ -190,6 +190,8 @@ if (isset ($_GET['action']) && $_GET['action'] == 'verified') {
         'customers_id' => (int)$check_customer['customers_id'],
         'password_request_key' => (string)$check_customer['password_request_key'],
       );
+      // the form gets a new token, one of the request page may run out before the link does
+      unset($_SESSION['SFName'], $_SESSION['SFToken']);
     }
     xtc_redirect(xtc_href_link(FILENAME_PASSWORD_DOUBLE_OPT, 'action=verified', 'SSL'));
   }
@@ -229,12 +231,6 @@ if (isset ($_GET['action']) && $_GET['action'] == 'verified') {
       }
 
       $error = false;
-      // the address of the form holds no key, a token of the session guards the form
-      if (check_secure_form($_POST) === false) {
-        $error = true;
-        $messageStack->add('password_double_opt_in', ENTRY_TOKEN_ERROR);
-      }
-
       $policy = new password_policy();
       if (!$policy->validate($password_new)) {
         $error = true;
@@ -245,6 +241,12 @@ if (isset ($_GET['action']) && $_GET['action'] == 'verified') {
       elseif ($password_new != $password_confirmation) {
         $error = true;
         $messageStack->add('password_double_opt_in', ENTRY_PASSWORD_ERROR_NOT_MATCHING);
+      }
+
+      // the address of the form holds no key, a token of the session guards the form
+      if (check_secure_form($_POST) === false) {
+        $error = true;
+        $messageStack->add('password_double_opt_in', ENTRY_TOKEN_ERROR);
       }
 
       foreach(auto_include(DIR_FS_CATALOG.'includes/extra/password_double_opt/password_double_opt_check_data/','php') as $file) require ($file);
