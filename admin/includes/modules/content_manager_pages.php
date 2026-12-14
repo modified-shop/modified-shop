@@ -606,16 +606,15 @@ if (!$action || $action == 'delete') {
                     foreach ($content_files as $file_option) {
                       if (get_content_file_path($file_option['id'], 'content') !== false) {
                         $found_file = ($found_file || $file_option['id'] === $content_lang['content_file']);
-                        $file_option['id'] = encode_htmlspecialchars($file_option['id'], ENT_QUOTES);
                         $file_option['text'] = encode_htmlspecialchars($file_option['text']);
                         $select_files[] = $file_option;
                       }
                     }
                     if (!$found_file && $content_lang['content_file'] !== '') {
                       $encoded_file = encode_htmlspecialchars($content_lang['content_file'], ENT_QUOTES);
-                    $select_files[] = array('id' => $encoded_file, 'text' => $encoded_file);
+                      $select_files[] = array('id' => $content_lang['content_file'], 'text' => $encoded_file);
                     }
-                    echo xtc_draw_pull_down_menu('select_file['.$i.']['.$languages[$l]['id'].']', array_merge(array(array('id' => 'default','text' => (($content_lang['content_file'] != '') ? TEXT_NO_FILE : TEXT_SELECT))), $select_files), encode_htmlspecialchars($content_lang['content_file'], ENT_QUOTES));
+                    echo xtc_draw_pull_down_menu('select_file['.$i.']['.$languages[$l]['id'].']', array_merge(array(array('id' => 'default','text' => (($content_lang['content_file'] != '') ? TEXT_NO_FILE : TEXT_SELECT))), $select_files), $content_lang['content_file']);
                     if ($content_lang['content_file'] != '') {
                       echo ' '.TEXT_CURRENT_FILE.' <b>'.$content_lang['content_file'].'</b><br />';
                     }
