@@ -87,7 +87,8 @@ class cleverreach {
         $messageStack->add_session($response['error_description']);
       }
     } catch (Throwable $e) {
-      $LoggingManager->log('ERROR', 'CleverReach webhook setup failed', array('exception' => $e));
+      // no exception object, its trace holds call arguments such as the API credentials
+      $LoggingManager->log('ERROR', 'CleverReach webhook setup failed', array('type' => get_class($e), 'message' => $e->getMessage(), 'file' => $e->getFile(), 'line' => $e->getLine()));
       $messageStack->add_session(encode_htmlspecialchars($e->getMessage()));
     }
   }

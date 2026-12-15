@@ -87,7 +87,8 @@
           }
         } catch (Throwable $e) {
           // the event was not processed, so it gets no success status
-          $LoggingManager->log('ERROR', 'CleverReach webhook failed', array('exception' => $e));
+          // no exception object, its trace holds call arguments such as the API credentials
+          $LoggingManager->log('ERROR', 'CleverReach webhook failed', array('type' => get_class($e), 'message' => $e->getMessage(), 'file' => $e->getFile(), 'line' => $e->getLine()));
           http_response_code(500);
         }
       }
