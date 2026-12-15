@@ -44,6 +44,24 @@
                                SET q.customer_id = 0
                              WHERE q.customer_id > 0
                                AND c.customers_id IS NULL",
+    TABLE_COUPON_REDEEM_TRACK => "UPDATE ".TABLE_COUPON_REDEEM_TRACK." t
+                             LEFT JOIN ".TABLE_CUSTOMERS." c
+                                       ON c.customers_id = t.customer_id
+                                   SET t.customer_id = 0
+                                 WHERE t.customer_id > 0
+                                   AND c.customers_id IS NULL",
+    TABLE_COUPON_EMAIL_TRACK => "UPDATE ".TABLE_COUPON_EMAIL_TRACK." t
+                            LEFT JOIN ".TABLE_CUSTOMERS." c
+                                      ON c.customers_id = t.customer_id_sent
+                                  SET t.customer_id_sent = 0
+                                WHERE t.customer_id_sent > 0
+                                  AND c.customers_id IS NULL",
+    TABLE_CUSTOMERS_AUTH_SUPPORT_LOG => "UPDATE ".TABLE_CUSTOMERS_AUTH_SUPPORT_LOG." l
+                                    LEFT JOIN ".TABLE_CUSTOMERS." c
+                                              ON c.customers_id = l.customers_id
+                                          SET l.customers_id = 0
+                                        WHERE l.customers_id > 0
+                                          AND c.customers_id IS NULL",
     TABLE_REVIEWS => "UPDATE ".TABLE_REVIEWS." r
                  LEFT JOIN ".TABLE_CUSTOMERS." c
                            ON c.customers_id = r.customers_id
