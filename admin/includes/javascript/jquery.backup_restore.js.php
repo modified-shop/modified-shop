@@ -20,7 +20,8 @@
   var debug = false;
   var ajax_url = "backup_restore.php?ajax=1&action=restoredb&<?php echo xtc_session_name() . '=' . xtc_session_id(); ?>";
   var ajax_type = 'POST';
-  var dataStr = '';
+  // the first step carries the token, the answers of the later steps return it
+  var dataStr = <?php echo json_encode(isset($_SESSION['SECName'], $_SESSION['SECToken']) ? rawurlencode($_SESSION['SECName']) . '=' . rawurlencode($_SESSION['SECToken']) : ''); ?>;
   
   var maxReloads = 100000000;
   

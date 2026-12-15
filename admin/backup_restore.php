@@ -75,11 +75,14 @@
   }
   $session_started = xtc_session_start();  
   
-  // verfiy SECURE Token
-  if (is_array($_POST) && count($_POST) > 0) {
+  // verfiy SECURE Token, the restore steps are only accepted as POST with it
+  if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST'
+      && isset($_SESSION['SECName']) && isset($_SESSION['SECToken'])
+      )
+  {
     if (isset($_POST[$_SESSION['SECName']])) {
       if ($_POST[$_SESSION['SECName']] != $_SESSION['SECToken']) {
-        trigger_error("SECToken manipulation.\n".print_r($_POST, true), E_USER_WARNING);
+        trigger_error("SECToken manipulation.\n".implode(', ', array_keys($_POST)), E_USER_WARNING);
         unset($_POST);
         unset($_GET['action']);
         unset($_GET['saction']);
@@ -87,13 +90,13 @@
 
       }
     } else {
-      trigger_error("SECToken not defined.\n".print_r($_POST, true), E_USER_WARNING);
+      trigger_error("SECToken not defined.\n".implode(', ', array_keys($_POST)), E_USER_WARNING);
       unset($_POST);
       unset($_GET['action']);
       unset($_GET['saction']);
       die('Direct Access to this location is not allowed.');
     }
-  } elseif (!isset($_SESSION['SECName']) || !isset($_SESSION['SECToken'])) {
+  } else {
     die('Direct Access to this location is not allowed.');
   }
   
