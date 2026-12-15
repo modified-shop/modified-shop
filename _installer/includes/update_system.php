@@ -50,6 +50,13 @@
                        SET r.customers_id = NULL
                      WHERE r.customers_id > 0
                        AND c.customers_id IS NULL",
+    // the subscription stays, like on the deletion of an account
+    TABLE_NEWSLETTER_RECIPIENTS => "UPDATE ".TABLE_NEWSLETTER_RECIPIENTS." nr
+                               LEFT JOIN ".TABLE_CUSTOMERS." c
+                                         ON c.customers_id = nr.customers_id
+                                     SET nr.customers_id = 0
+                                   WHERE nr.customers_id > 0
+                                     AND c.customers_id IS NULL",
     TABLE_CUSTOMERS_INFO => "DELETE i
                                FROM ".TABLE_CUSTOMERS_INFO." i
                           LEFT JOIN ".TABLE_CUSTOMERS." c
