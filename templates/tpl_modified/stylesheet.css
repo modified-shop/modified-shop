@@ -3640,8 +3640,8 @@ body:has(> #layout_offline) > .parseTime {
 @media only screen and (max-height: 600px) {
   #layout_offline .offline_icon { display:none; }
 }
-/* short screens such as phones in landscape: the footer in the first screen */
-@media only screen and (max-height: 450px) {
+/* short screens such as phones in landscape, up to the height the layout above needs: the footer in the first screen */
+@media only screen and (max-height: 520px) {
   #layout_offline .offline_header_inner { padding-top:6px; padding-bottom:6px; }
   #layout_offline .offline_header img { width:125px; }
   #layout_offline .offline_main { padding-top:6px; padding-bottom:6px; }

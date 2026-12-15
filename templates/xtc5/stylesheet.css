@@ -2426,19 +2426,19 @@ body:has(> .offline_wrap) > .offline_wrap {
   flex:1 0 auto;
   align-items:center;
 }
-/* short screens: less space, a smaller icon, below 600px none */
-@media only screen and (max-height: 700px) {
+/* short screens: less space, a smaller icon, below 655px none; each step starts where the taller one no longer fits */
+@media only screen and (max-height: 755px) {
   #layout_offline { padding-top:12px; padding-bottom:12px; }
   #layout_offline .offline_box { padding-top:20px; padding-bottom:20px; }
   #layout_offline .offline_icon { width:40px; height:40px; margin-bottom:8px; }
   #layout_offline .offline_icon svg { width:20px; height:20px; }
   #layout_offline .offline_contact { margin-top:12px; padding-top:12px; }
 }
-@media only screen and (max-height: 600px) {
+@media only screen and (max-height: 655px) {
   #layout_offline .offline_icon { display:none; }
 }
 /* short screens such as phones in landscape: the footer in the first screen, the header keeps the logo of its image */
-@media only screen and (max-height: 470px) {
+@media only screen and (max-height: 605px) {
   body:has(> .offline_wrap) { padding-top:6px; padding-bottom:6px; }
   .offline_wrap #header { height:60px; background-position:left bottom; }
   .offline_wrap #logo img { width:auto; height:60px; }
