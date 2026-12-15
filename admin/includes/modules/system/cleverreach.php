@@ -78,7 +78,8 @@ class cleverreach {
             $messageStack->add_session($data['message']);
           }
         } else {
-          $apiManager->deleteWebhook('receiver');
+          // only the hook of this shop, in the documented form /{eventname}/{condition}: without it every shop on the account loses its hook
+          $apiManager->deleteWebhook('receiver/'.(int)MODULE_CLEVERREACH_GROUP);
 
           xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
                            SET configuration_value = ''
