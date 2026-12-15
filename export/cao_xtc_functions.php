@@ -2527,7 +2527,16 @@ function OrderUpdate ()
           $smarty->assign('logo_path', HTTP_SERVER.DIR_WS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/img/');
           $smarty->assign('NAME',encode_htmlspecialchars($check_status['customers_name'], ENT_NOQUOTES));
           $smarty->assign('ORDER_NR',$oID);
-          $smarty->assign('ORDER_LINK',xtc_href_link(FILENAME_ACCOUNT_HISTORY_INFO, 'order_id=' . $oID, 'SSL'));
+          // the order link only for orders of customer accounts, the same condition as the status mail of the admin
+          if ($check_status['account_type'] != '1'
+              && (in_array($check_status['orders_source'], array('shop', 'admin'))
+                  || $check_status['customers_status'] != DEFAULT_CUSTOMERS_STATUS_ID_GUEST
+                  )
+              && (int)$check_status['customers_id'] > 0
+              )
+          {
+            $smarty->assign('ORDER_LINK',xtc_href_link(FILENAME_ACCOUNT_HISTORY_INFO, 'order_id=' . $oID, 'SSL'));
+          }
           $smarty->assign('ORDER_DATE',xtc_date_long($check_status['date_purchased']));
           $smarty->assign('NOTIFY_COMMENTS',$notify_comments);
           $smarty->assign('ORDER_STATUS',$o_status);
