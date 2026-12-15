@@ -56,12 +56,6 @@
                                   SET t.customer_id_sent = 0
                                 WHERE t.customer_id_sent > 0
                                   AND c.customers_id IS NULL",
-    TABLE_CUSTOMERS_AUTH_SUPPORT_LOG => "UPDATE ".TABLE_CUSTOMERS_AUTH_SUPPORT_LOG." l
-                                    LEFT JOIN ".TABLE_CUSTOMERS." c
-                                              ON c.customers_id = l.customers_id
-                                          SET l.customers_id = 0
-                                        WHERE l.customers_id > 0
-                                          AND c.customers_id IS NULL",
     TABLE_REVIEWS => "UPDATE ".TABLE_REVIEWS." r
                  LEFT JOIN ".TABLE_CUSTOMERS." c
                            ON c.customers_id = r.customers_id
@@ -86,6 +80,15 @@
                             WHERE c.customers_id IS NULL
                               AND a.customers_id REGEXP '^[0-9]+$'",
   );
+  // the database update creates the support log only after this step, a missing table has no rows
+  if (xtc_db_num_rows(xtc_db_query("SHOW TABLES LIKE '".TABLE_CUSTOMERS_AUTH_SUPPORT_LOG."'")) == 1) {
+    $orphan_query_array[TABLE_CUSTOMERS_AUTH_SUPPORT_LOG] = "UPDATE ".TABLE_CUSTOMERS_AUTH_SUPPORT_LOG." l
+                                                        LEFT JOIN ".TABLE_CUSTOMERS." c
+                                                                  ON c.customers_id = l.customers_id
+                                                              SET l.customers_id = 0
+                                                            WHERE l.customers_id > 0
+                                                              AND c.customers_id IS NULL";
+  }
   $orphan_array = array(
     TABLE_ADDRESS_BOOK,
     TABLE_CUSTOMERS_BASKET,
