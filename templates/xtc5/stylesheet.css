@@ -2437,7 +2437,7 @@ body:has(> .offline_wrap) > .offline_wrap {
 @media only screen and (max-height: 655px) {
   #layout_offline .offline_icon { display:none; }
 }
-/* short screens such as phones in landscape: the footer in the first screen, the header keeps the logo of its image */
+/* low desktop windows, xtc5 has a fixed width: the footer in the first screen, the header keeps the logo of its image */
 @media only screen and (max-height: 605px) {
   body:has(> .offline_wrap) { padding-top:6px; padding-bottom:6px; }
   .offline_wrap #header { height:60px; background-position:left bottom; }
