@@ -123,11 +123,14 @@ class newsletter {
 
     $addresses = newsletter::CustomerAddresses($customers_id);
     if (!is_array($addresses)) {
+      // the SQL error itself is a warning, which the default log level drops
+      $LoggingManager->log('ERROR', 'Newsletter unsubscribe failed', array('customers_id' => (int)$customers_id));
       return false;
     }
     foreach ($addresses as $mail) {
       try {
         if ($this->RemoveAddress($mail) !== true) {
+          $LoggingManager->log('ERROR', 'Newsletter unsubscribe failed', array('customers_id' => (int)$customers_id));
           return false;
         }
       } catch (Throwable $e) {
