@@ -28,24 +28,108 @@ require_once(DIR_FS_CATALOG.'includes/classes/modified_api.php');
 
 $action = (isset($_GET['action']) ? $_GET['action'] : '');
 
-function rrmdir($dir) {    
-  $dir = rtrim($dir, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR;
-  if (is_dir(DIR_FS_CATALOG.$dir)) {
-    $files = new DirectoryIterator(DIR_FS_CATALOG.$dir);
-  
-    foreach ($files as $file) {
-      $filename = $file->getFilename();
-
-      if ($file->isDot() === false) {
-        if(is_dir(DIR_FS_CATALOG.$dir.$filename)) {
-          rrmdir($dir.$filename);
-        } else {
-          unlink(DIR_FS_CATALOG.$dir.$filename);
-        }
+function rrmdir($dir) {
+  $path = DIR_FS_CATALOG.rtrim($dir, DIRECTORY_SEPARATOR);
+  // a link is removed itself, its target stays untouched
+  if (is_link($path) || is_file($path)) {
+    unlink($path);
+  } elseif (is_dir($path)) {
+    foreach (new DirectoryIterator($path) as $file) {
+      if (!$file->isDot()) {
+        rrmdir($dir.DIRECTORY_SEPARATOR.$file->getFilename());
       }
     }
-    rmdir(DIR_FS_CATALOG.$dir);
+    rmdir($path);
   }
+}
+
+// writes the package into the stream and follows a redirect only to modified-shop.org over https
+function check_update_fetch_package($url, $stream) {
+  for ($redirects = 0; $redirects <= 5 && $url != ''; $redirects++) {
+    $ch = curl_init($url);
+    curl_setopt($ch, CURLOPT_FILE, $stream);
+    curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
+    curl_setopt($ch, CURLOPT_HEADER, false);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 10);
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+    $result = curl_exec($ch);
+    $httpStatus = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+
+    if ($result !== false && $httpStatus >= 200 && $httpStatus < 300) {
+      return true;
+    }
+    if ($result === false || $httpStatus < 300 || $httpStatus >= 400) {
+      trigger_error('Could not download installer. Exit with Status: '.$httpStatus.((curl_errno($ch) > 0) ? ' ('.curl_error($ch).')' : ''), E_USER_WARNING);
+      return false;
+    }
+
+    // the body of the redirect is no part of the package
+    $url = filter_external_url(curl_getinfo($ch, CURLINFO_REDIRECT_URL), array('https'), true);
+    if (!ftruncate($stream, 0) || !rewind($stream)) {
+      return false;
+    }
+  }
+
+  trigger_error('Could not download installer. The redirect was not accepted.', E_USER_WARNING);
+  return false;
+}
+
+// false when the new installer is in place, else the message
+function install_update_package($response) {
+  // an existing stage may belong to another run, so it is neither reused nor deleted
+  $stage = 'download/installer-update';
+  if (!@mkdir(DIR_FS_CATALOG.$stage, 0700)) {
+    return ERROR_CREATE_DIRECTORY;
+  }
+
+  // save install
+  $downloaded = false;
+  $fp = @fopen(DIR_FS_CATALOG.$stage.'/'.$response['filename'], 'wb');
+  if ($fp !== false) {
+    $downloaded = check_update_fetch_package($response['download'], $fp);
+    fclose($fp);
+  }
+  if ($downloaded === false) {
+    rrmdir($stage);
+    return ERROR_UPDATE_NOT_POSSIBLE;
+  }
+
+  // extract install
+  $extracted = false;
+  $zip = new ZipArchive();
+  if ($zip->open(DIR_FS_CATALOG.$stage.'/'.$response['filename']) === true) {
+    $extracted = $zip->extractTo(DIR_FS_CATALOG.$stage.'/install');
+    $zip->close();
+  }
+
+  // the old installer stays in place until the new one is complete
+  $installer = DIR_FS_CATALOG.'_installer';
+  $previous = DIR_FS_CATALOG.$stage.'/previous';
+  $shoproot = DIR_FS_CATALOG.$stage.'/install/_installer';
+  if ($extracted !== true
+      || !is_file($shoproot.'/autoupdate.php')
+      || !is_file($shoproot.'/includes/application_top.php')
+      )
+  {
+    $error = ERROR_CORRUPTED_FILE;
+  } elseif ((file_exists($installer) || is_link($installer)) && !rename($installer, $previous)) {
+    $error = ERROR_MOVE_INSTALLER;
+  } elseif (!rename($shoproot, $installer)) {
+    if ((file_exists($previous) || is_link($previous)) && !rename($previous, $installer)) {
+      // the stage keeps the old installer
+      return sprintf(ERROR_RESTORE_INSTALLER, $stage.'/previous');
+    }
+    $error = ERROR_REPLACE_INSTALLER;
+  } else {
+    $error = false;
+  }
+
+  // cleanup, together with the old installer
+  rrmdir($stage);
+
+  return $error;
 }
 
 // the update starts from the form of this page only, with its own token also when the CSRF check is off
@@ -80,84 +164,15 @@ if (isset($_GET['action'])
         && preg_match('/^[A-Za-z0-9_][A-Za-z0-9._-]*\.zip$/D', $response['filename'])
         && strpos($response['download'], 'https://') === 0
         )
-    {        
-      // cleanup
-      rrmdir('download/tmp');
-
-      // download
-      if (mkdir(DIR_FS_CATALOG.'download/tmp', 0755)) {
-        // save install
-        $fp = fopen (DIR_FS_CATALOG.'download/tmp/'.$response['filename'], 'w+');
-        $ch = curl_init($response['download']);
-        curl_setopt($ch, CURLOPT_FILE, $fp); 
-        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-        curl_setopt($ch, CURLOPT_HEADER, false);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 10);
-        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
-        curl_setopt($ch, CURLOPT_REDIR_PROTOCOLS, CURLPROTO_HTTPS);
-        $result = curl_exec($ch);
-        $httpStatus = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        fclose($fp);
-
-        if ($result === false || $httpStatus < 200 || $httpStatus >= 300) {
-          trigger_error('Could not download installer. Exit with Status: '.$httpStatus.((curl_errno($ch) > 0) ? ' ('.curl_error($ch).')' : ''), E_USER_WARNING);
-          rrmdir('download/tmp');
-          $messageStack->add_session(ERROR_UPDATE_NOT_POSSIBLE);
-          xtc_redirect(xtc_href_link(basename($PHP_SELF)));
-        }
-
-        // extract install
-        $zip = new ZipArchive();
-        if ($zip->open(DIR_FS_CATALOG.'download/tmp/'.$response['filename']) === true) {
-          if (is_dir(DIR_FS_CATALOG.'download/tmp/install')) {
-            rrmdir('download/tmp/install');
-          }
-          mkdir(DIR_FS_CATALOG.'download/tmp/install', 0755, true);
-    
-          $extracted = $zip->extractTo(DIR_FS_CATALOG.'download/tmp/install');
-          $zip->close();
-        } else {
-          rrmdir('download/tmp');
-          $messageStack->add_session(ERROR_CORRUPTED_FILE);
-          xtc_redirect(xtc_href_link(basename($PHP_SELF)));
-        }
-    
-        // delete install
-        unlink(DIR_FS_CATALOG.'download/tmp/'.$response['filename']);
-
-        // process
-        $shoproot = DIR_FS_CATALOG.'download/tmp/install/_installer';
-        if ($extracted === true && is_dir($shoproot)) {
-          // keep the old installer until the new one is complete
-          rrmdir('_installer');
-          foreach ((new RecursiveIteratorIterator(new RecursiveDirectoryIterator($shoproot, RecursiveDirectoryIterator::SKIP_DOTS))) as $file) {
-            $install_path = str_replace($shoproot, DIR_FS_CATALOG.'_installer', $file->getPath());
-            $install_path = rtrim($install_path, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR;
-            $install_path = str_replace(DIRECTORY_SEPARATOR.DIRECTORY_SEPARATOR, DIRECTORY_SEPARATOR, $install_path);
-                    
-            if (!is_dir($install_path)) {
-              mkdir($install_path, 0755, true);
-            }    
-            rename($file->getPathname(), $install_path.$file->getFilename());
-          }
-        } else {
-          rrmdir('download/tmp');
-          $messageStack->add_session(ERROR_CORRUPTED_FILE);
-          xtc_redirect(xtc_href_link(basename($PHP_SELF)));
-        }
-
-        // cleanup
-        rrmdir('download/tmp');
-  
+    {
+      $error = install_update_package($response);
+      if ($error === false) {
         // redirect
         $_SESSION['auth'] = true;
         xtc_redirect(xtc_href_link('../_installer/autoupdate.php'));
-      } else {
-        $messageStack->add_session(ERROR_CREATE_DIRECTORY);
-        xtc_redirect(xtc_href_link(basename($PHP_SELF)));
       }
+      $messageStack->add_session($error);
+      xtc_redirect(xtc_href_link(basename($PHP_SELF)));
     }
   }
 

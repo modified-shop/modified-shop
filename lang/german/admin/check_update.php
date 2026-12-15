@@ -41,3 +41,6 @@ define('TEXT_INFO_UPDATE_NEEDED','<div class="error_message">Ihre Version ist ni
 define('ERROR_CORRUPTED_FILE', 'Datei konnte nicht entpackt werden');
 define('ERROR_CREATE_DIRECTORY', 'Verzeichnis konnte nicht erstellt werden');
 define('ERROR_UPDATE_NOT_POSSIBLE', 'Automatisches Update nicht m&ouml;glich');
+define('ERROR_MOVE_INSTALLER', 'Der vorhandene Installer konnte nicht verschoben werden. Er ist unver&auml;ndert.');
+define('ERROR_REPLACE_INSTALLER', 'Der neue Installer konnte nicht eingesetzt werden. Der vorhandene Installer ist wiederhergestellt.');
+define('ERROR_RESTORE_INSTALLER', 'Der neue Installer konnte nicht eingesetzt werden und der vorhandene Installer nicht zur&uuml;ckverschoben werden. Der vorhandene Installer liegt in %s. Verschieben Sie ihn zur&uuml;ck nach _installer.');

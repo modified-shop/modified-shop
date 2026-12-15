@@ -70,6 +70,7 @@
   define('ERROR_UPDATE_SYSTEM_ORPHANS', 'The system updates could not completely clean up the data of deleted customer accounts. Affected tables: %s. Check the error log and run the system updates again.');
   define('TEXT_UPDATE_REOPEN_SHOP', 'If the automatic update took an online shop offline, check that the update completed successfully before bringing the shop back online in the admin area.');
   define('TEXT_UPDATE_SECURITY_SEQUENCE', 'Complete the SQL update first, then run the system update and the database structure update. If the SQL update stopped, resume it in the same installer session. If the saved progress is unavailable, sign in to the installer in a private browser window. The installer offers the SQL files again, starting at the saved database version. Check the installer log first. If you restore outside the installer, start a new installer session before continuing. '.TEXT_UPDATE_REOPEN_SHOP);
+  define('TEXT_UPDATE_FILES_INCOMPLETE', 'The update stopped before old files were deleted and the database was updated. Some shop files may already have been replaced. Check the file permissions and start the update again, or restore your backup of the shop files. '.TEXT_UPDATE_REOPEN_SHOP);
   define('TEXT_CHECK_UPDATE', 'Check Update');
   define('TEXT_DO_UPDATE', 'Update process');
   define('TEXT_DELETE_FILES', 'Delete obsolete files');
@@ -247,6 +248,9 @@
   define('ERROR_FILE_INTEGRITY', '%s Files have been changed compared to the original installation (e.g. module updates or bugfixes). You can download these files as a backup and continue the update.<br><br><b>ATTENTION:</b> During the update ALL changed files will be overwritten!');
   define('ERROR_CREATE_TMP_DIR', 'Could not create tmp directory');
   define('ERROR_INVALID_UPDATE_DOWNLOAD', 'Update package could not be downloaded');
+  define('ERROR_CREATE_UPDATE_STAGE', 'Could not create the temporary update directory "%s" in the shop directory. If it is left over from an earlier run, remove it only after confirming that no update is running.');
+  define('ERROR_UPDATE_COPY_DIR', 'The directory %s could not be created. '.TEXT_UPDATE_FILES_INCOMPLETE);
+  define('ERROR_UPDATE_COPY_FILE', 'The file %s could not be copied into the shop. '.TEXT_UPDATE_FILES_INCOMPLETE);
   define('ERROR_WRITE_CONFIGURE', 'The configure.php file could not be written.');
 
   // warning

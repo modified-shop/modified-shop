@@ -41,3 +41,6 @@ define('TEXT_INFO_UPDATE_NEEDED','<div class="error_message">Your version is no 
 define('ERROR_CORRUPTED_FILE', 'Corrupted download file');
 define('ERROR_CREATE_DIRECTORY', 'Could not create needed directory');
 define('ERROR_UPDATE_NOT_POSSIBLE', 'Automatic update not possible');
+define('ERROR_MOVE_INSTALLER', 'The existing installer could not be moved. It is unchanged.');
+define('ERROR_REPLACE_INSTALLER', 'The new installer could not be put in place. The existing installer has been restored.');
+define('ERROR_RESTORE_INSTALLER', 'The new installer could not be put in place and the existing installer could not be moved back. The existing installer is in %s. Move it back to _installer.');
