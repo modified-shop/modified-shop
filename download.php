@@ -132,6 +132,9 @@ if (isset ($_GET['order']) && is_numeric($_GET['order']) && isset ($_GET['id']) 
                                           FROM ".TABLE_ORDERS_PRODUCTS_DOWNLOAD." opd
                                           JOIN ".TABLE_ORDERS." o
                                                ON o.orders_id=opd.orders_id
+                                          JOIN ".TABLE_ORDERS_PRODUCTS." op
+                                               ON op.orders_products_id = opd.orders_products_id
+                                                  AND op.orders_id = opd.orders_id
                                          WHERE opd.orders_id = '".(int)$_GET['order']."' 
                                            AND opd.orders_products_download_id = '".(int)$_GET['id']."'
                                            AND opd.download_key = '".xtc_db_input($_GET['key'])."'");
@@ -144,6 +147,9 @@ if (isset ($_GET['order']) && is_numeric($_GET['order']) && isset ($_GET['id']) 
                                            FROM ".TABLE_ORDERS_PRODUCTS_DOWNLOAD." opd
                                            JOIN ".TABLE_ORDERS." o
                                                 ON o.orders_id = opd.orders_id
+                                           JOIN ".TABLE_ORDERS_PRODUCTS." op
+                                                ON op.orders_products_id = opd.orders_products_id
+                                                   AND op.orders_id = opd.orders_id
                                           WHERE o.orders_id = '".$check_status['orders_id']."'
                                             AND opd.orders_products_download_id = '".$check_status['orders_products_download_id']."'
                                             AND opd.orders_products_filename != ''
@@ -158,10 +164,20 @@ if (isset ($_GET['order']) && is_numeric($_GET['order']) && isset ($_GET['id']) 
             $smarty->assign('dl_not_found', 'true');
             $smarty->assign('dl_prevented', 'true');
           } else {
-            // Now decrement counter
-            xtc_db_query("UPDATE ".TABLE_ORDERS_PRODUCTS_DOWNLOAD." 
-                             SET download_count = download_count-1 
-                           WHERE orders_products_download_id = '".(int) $_GET['id']."'");
+            // Reserve one download while the order position and this right still exist.
+            xtc_db_query("UPDATE ".TABLE_ORDERS_PRODUCTS_DOWNLOAD." opd
+                             JOIN ".TABLE_ORDERS_PRODUCTS." op
+                                  ON op.orders_products_id = opd.orders_products_id
+                                     AND opd.orders_id = op.orders_id
+                              SET opd.download_count = opd.download_count - 1
+                            WHERE op.orders_id = '".(int)$_GET['order']."'
+                              AND opd.orders_products_download_id = '".(int)$_GET['id']."'
+                              AND opd.orders_products_filename = '".xtc_db_input($downloads['orders_products_filename'])."'
+                              AND opd.download_count > 0
+                              AND opd.download_key = '".xtc_db_input($_GET['key'])."'", 'db_link', $reserved);
+            if (!is_array($reserved) || !$reserved['success'] || $reserved['affected_rows'] != 1) {
+              die(DOWNLOAD_NOT_ALLOWED);
+            }
 
             if (DOWNLOAD_BY_REDIRECT == 'true' && function_exists('symlink')) {
               // This will work only on Unix/Linux hosts
