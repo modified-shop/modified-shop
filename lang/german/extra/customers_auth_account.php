@@ -117,6 +117,7 @@
   defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_LAST_USED') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_LAST_USED', 'Zuletzt genutzt am %s');
   defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_NEVER_USED') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_NEVER_USED', 'Noch nicht genutzt');
   defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_OTHER_HOST') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_OTHER_HOST', 'Registriert f&uuml;r %s. Unter dieser Adresse funktioniert dieser Passkey nicht.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_UNUSABLE') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_UNUSABLE', 'Mit diesem Passkey ist keine Anmeldung m&ouml;glich.');
   defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_NAME_LABEL') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_NAME_LABEL', 'Name');
   defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_RENAME_BUTTON') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_RENAME_BUTTON', 'Umbenennen');
   defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_UNAVAILABLE_HTTPS') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_UNAVAILABLE_HTTPS', 'Passkeys sind nicht verf&uuml;gbar, weil dieser Shop nicht f&uuml;r HTTPS eingerichtet ist.');
@@ -156,6 +157,7 @@
   defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_CONFIRM') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_CONFIRM', 'Die Best&auml;tigung mit dem Passkey ist fehlgeschlagen.');
   defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_SAVE') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_SAVE', 'Die Aktion konnte nicht ausgef&uuml;hrt werden.');
   defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_BUSY') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_BUSY', 'Ihr Konto wird gerade ge&auml;ndert. Bitte versuchen Sie es gleich noch einmal.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_READ') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_READ', 'Die Sicherheitseinstellungen Ihres Kontos konnten gerade nicht geladen werden. Bitte versuchen Sie es in einigen Minuten erneut.');
 
   // sign-in by e-mail and confirmation with a code by e-mail
   defined('CUSTOMERS_AUTH_ACCOUNT_EMAIL_TITLE') OR define('CUSTOMERS_AUTH_ACCOUNT_EMAIL_TITLE', 'Anmeldung per E-Mail');
@@ -249,6 +251,7 @@
   defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_WAYS') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_WAYS', 'Mit dieser Einrichtung k&ouml;nnten Sie sich danach nicht anmelden oder keine &Auml;nderung best&auml;tigen. Richten Sie bitte zus&auml;tzlich einen Passkey ein.');
   defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_WAYS_PASSWORD') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_WAYS_PASSWORD', 'Mit dieser Einrichtung k&ouml;nnten Sie sich danach nicht anmelden oder keine &Auml;nderung best&auml;tigen. Legen Sie ein neues Passwort fest oder richten Sie zus&auml;tzlich einen Passkey ein.');
   defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_FINISH') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_FINISH', 'Die Wiederherstellung konnte nicht abgeschlossen werden. Ein Teil der neuen Zug&auml;nge kann schon gelten. Bitte schlie&szlig;en Sie die Wiederherstellung gleich erneut ab.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_RESTART') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_RESTART', 'Ein neuer Zugang konnte nicht &uuml;bernommen werden. Bitte schlie&szlig;en Sie die Wiederherstellung noch einmal ab. Gelingt das wieder nicht, brechen Sie sie ab und beginnen Sie neu. Ein Teil der neuen Zug&auml;nge kann schon gelten.');
   defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_EXPIRED') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_EXPIRED', 'Die Wiederherstellung ist abgelaufen. Bitte beginnen Sie erneut. Haben Sie nicht versucht, sie abzuschlie&szlig;en, wurde alles Neue verworfen, und Ihre bisherigen Zug&auml;nge gelten weiter. Ist der Abschluss gescheitert, kann ein Teil der neuen Zug&auml;nge schon gelten.');
   defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_DONE') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_DONE', 'Die Wiederherstellung ist abgeschlossen. Bitte melden Sie sich neu an.');
 ?>

@@ -26,6 +26,7 @@ $filename_array = array(
   'FILENAME_ACCOUNT_HISTORY' => 'account_history.php',
   'FILENAME_ACCOUNT_HISTORY_INFO' => 'account_history_info.php',
   'FILENAME_ACCOUNT_PASSWORD' => 'account_password.php',
+  'FILENAME_ACCOUNT_SECURITY' => 'account_security.php',
   'FILENAME_ACCOUNT_DELETE' => 'account_delete.php',
   'FILENAME_ADDRESS_BOOK' => 'address_book.php',
   'FILENAME_ADDRESS_BOOK_PROCESS' => 'address_book_process.php',
