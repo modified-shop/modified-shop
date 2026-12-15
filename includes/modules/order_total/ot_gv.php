@@ -26,6 +26,8 @@
    Released under the GNU General Public License
    ---------------------------------------------------------------------------------------*/
 
+require_once(DIR_FS_CATALOG.'includes/classes/order_bookings.php');
+
 class ot_gv {
 
   var $code;
@@ -179,6 +181,26 @@ class ot_gv {
   function apply_credit() {
     global $insert_id;
 
+    // a debit recorded before the payment whose statement never ran is taken now, without the cover check as below:
+    // the provider has the reduced total already
+    $order_bookings = new order_bookings($insert_id);
+    foreach ($order_bookings->resume($this->code, (int)$_SESSION['customer_id']) as $gv_resumed) {
+      if ($gv_resumed['result'] !== order_bookings::RESULT_BOOKED) {
+        $status_query = xtc_db_query("SELECT orders_status
+                                        FROM ".TABLE_ORDERS."
+                                       WHERE orders_id = '".(int)$insert_id."'");
+        $status = xtc_db_fetch_array($status_query);
+        $sql_data_array = array(
+          'orders_id' => (int)$insert_id,
+          'orders_status_id' => ((is_array($status)) ? (int)$status['orders_status'] : 0),
+          'date_added' => 'now()',
+          'customer_notified' => 0,
+          'comments' => sprintf(TEXT_GV_SETTLEMENT_FAILED, number_format((float)$gv_resumed['value'], 4, '.', '')),
+        );
+        xtc_db_perform(TABLE_ORDERS_STATUS_HISTORY, $sql_data_array);
+      }
+    }
+
     // book_credit() debits before the payment, only an order written before that still needs it here;
     // the stored order decides, not the session
     $gv_query = xtc_db_query("SELECT ot.value,
@@ -257,26 +279,17 @@ class ot_gv {
       return 'error';
     }
 
-    // one statement that only takes a balance still covering it, so no other checkout spends it twice
-    xtc_db_query("UPDATE ".TABLE_COUPON_GV_CUSTOMER."
-                     SET amount = amount - ".$gv_deduction."
-                   WHERE customer_id = '".(int)$_SESSION['customer_id']."'
-                     AND amount >= ".$gv_deduction, 'db_link', $gv_query_info);
-    // a failed statement debited nothing, no affected row means the balance does not cover it
-    if (!is_array($gv_query_info) || $gv_query_info['success'] !== true) {
-      return 'error';
-    }
-    if ($gv_query_info['affected_rows'] != 1) {
+    // one statement that only takes a balance still covering it, so no other checkout spends it twice;
+    // a removed order gives the debit back by its record
+    $order_bookings = new order_bookings($insert_id);
+    $gv_booked = $order_bookings->book($this->code, (int)$_SESSION['customer_id'], $gv_deduction);
+    if ($gv_booked === order_bookings::RESULT_NOT_COVERED) {
       return false;
     }
-
-    // without its booking a removed order could not give the debit back, so the debit is undone
-    if ($this->insert_booking($gv_deduction) === false) {
-      xtc_db_query("UPDATE ".TABLE_COUPON_GV_CUSTOMER."
-                       SET amount = amount + ".$gv_deduction."
-                     WHERE customer_id = '".(int)$_SESSION['customer_id']."'", 'db_link', $gv_undo_info);
-      // a failed undo is reported like every failed statement, the balance stays lower
-      return ((is_array($gv_undo_info) && $gv_undo_info['affected_rows'] == 1) ? 'error' : 'lost');
+    // a record that could not be written debited nothing; a failed statement is reported like before,
+    // its record shows that it is in doubt
+    if ($gv_booked !== order_bookings::RESULT_BOOKED) {
+      return (($gv_booked === order_bookings::RESULT_LOST) ? 'lost' : 'error');
     }
 
     // totals computed again in this request take the exact deduction, the stored one is rounded
@@ -300,14 +313,8 @@ class ot_gv {
     global $insert_id;
 
     // a removed order gives the debit back
-    $sql_data_array = array(
-      'orders_id' => (int)$insert_id,
-      'orders_products_id' => 0,
-      'class' => $this->code,
-      'reference_id' => (int)$_SESSION['customer_id'],
-      'value' => $gv_deduction,
-    );
-    return xtc_db_perform(TABLE_ORDERS_BOOKINGS, $sql_data_array);
+    $order_bookings = new order_bookings($insert_id);
+    return $order_bookings->record($this->code, (int)$_SESSION['customer_id'], $gv_deduction);
   }
 
   function booked_credit() {
@@ -329,7 +336,7 @@ class ot_gv {
                                    WHERE ob.orders_id = '".(int)$_SESSION['tmp_oID']."'
                                      AND ob.class = '".$this->code."'
                                      AND ob.reference_id = '".(int)$_SESSION['customer_id']."'
-                                     AND ob.value != 0");
+                                     AND ".order_bookings::held_sql('ob'));
     if (xtc_db_num_rows($booked_query) < 1) {
       return false;
     }

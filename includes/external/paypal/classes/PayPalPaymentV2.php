@@ -1193,10 +1193,9 @@
         // a module that pays before the completion block has not done its steps yet
         if (!empty($tmp)) {
           if (isset($_SESSION['disable_products']) && count($_SESSION['disable_products']) > 0) {
-            xtc_db_query("UPDATE ".TABLE_PRODUCTS."
-                             SET products_status = '0'
-                           WHERE products_id IN (".implode(', ', array_map('intval', $_SESSION['disable_products'])).")
-                             AND products_quantity < 1");
+            require_once(DIR_FS_CATALOG.'includes/classes/order_bookings.php');
+            $order_bookings = new order_bookings($insert_id);
+            $order_bookings->book_sold_out($_SESSION['disable_products']);
           }
           $_SESSION['disable_products'] = array();
 

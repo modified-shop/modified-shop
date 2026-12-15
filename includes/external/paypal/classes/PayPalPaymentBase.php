@@ -1635,12 +1635,17 @@ class PayPalPaymentBase extends PayPalCommon {
           } else {
             // the checkout counts the sale also without stock management, only the count goes back
             require_once(DIR_FS_INC.'xtc_update_products_ordered_count.inc.php');
-            $products_query = xtc_db_query("SELECT products_id,
+            $order_bookings = new order_bookings($orders_id);
+            $products_query = xtc_db_query("SELECT orders_products_id,
+                                                   products_id,
                                                    products_quantity
                                               FROM ".TABLE_ORDERS_PRODUCTS."
                                              WHERE orders_id = '".(int)$orders_id."'");
             while ($products = xtc_db_fetch_array($products_query)) {
-              xtc_update_products_ordered_count($products['products_id'], (0 - (int)$products['products_quantity']));
+              // the module is off when the checkout did not count, then there is no record either
+              if (xtc_update_products_ordered_count($products['products_id'], (0 - (int)$products['products_quantity'])) === true) {
+                $order_bookings->mark_reverted(array('products_ordered'), $products['orders_products_id']);
+              }
             }
           }
           xtc_revert_order_bookings((int)$orders_id);

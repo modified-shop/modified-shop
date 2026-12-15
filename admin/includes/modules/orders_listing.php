@@ -286,10 +286,13 @@
               && !xtc_not_null($oInfo->orders_date_finished)
               )
           {
-            $bookings_query = xtc_db_query("SELECT orders_bookings_id
-                                              FROM ".TABLE_ORDERS_BOOKINGS."
-                                             WHERE orders_id = '".(int)$oInfo->orders_id."'
-                                               AND value != 0
+            // only what the revert below gives back
+            require_once(DIR_FS_CATALOG.'includes/classes/order_bookings.php');
+            $bookings_query = xtc_db_query("SELECT ob.orders_bookings_id
+                                              FROM ".TABLE_ORDERS_BOOKINGS." ob
+                                             WHERE ob.orders_id = '".(int)$oInfo->orders_id."'
+                                               AND ob.class IN ('ot_gv', 'specials')
+                                               AND ".order_bookings::held_sql('ob')."
                                              LIMIT 1");
             $revert_open = (xtc_db_num_rows($bookings_query) > 0);
           }
