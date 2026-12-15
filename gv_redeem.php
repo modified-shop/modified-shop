@@ -48,7 +48,8 @@ if (isset($_GET['gv_no'])) {
 	                            FROM ".TABLE_COUPONS." c
 	                            JOIN ".TABLE_COUPON_EMAIL_TRACK." et 
 	                                 ON c.coupon_id = et.coupon_id
-	                           WHERE coupon_code = '".xtc_db_input($_GET['gv_no'])."'");
+	                           WHERE coupon_code = '".xtc_db_input($_GET['gv_no'])."'
+	                             AND c.coupon_type = 'G'");
 	if (xtc_db_num_rows($gv_query) > 0) {
 		$coupon = xtc_db_fetch_array($gv_query);
 		$redeem_query = xtc_db_query("SELECT coupon_id 

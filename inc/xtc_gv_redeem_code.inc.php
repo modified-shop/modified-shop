@@ -38,7 +38,10 @@
                          gv.amount = gv.amount + c.coupon_amount, 
                          crt.redeem_date = NOW() 
                    WHERE c.coupon_id = '" . (int)$coupon_id . "' 
-                     AND c.coupon_active = 'Y' 
+                     AND c.coupon_active = 'Y'
+                     AND c.coupon_type = 'G'
+                     AND c.coupon_amount > 0
+                     AND (gv.amount + c.coupon_amount) BETWEEN -99999999999.9999 AND 99999999999.9999
                      AND crt.redeem_date = '0000-00-00 00:00:00'", 'db_link', $query_info);
     $done = (is_array($query_info) && $query_info['success'] === true);
     $redeemed = ($done && $query_info['affected_rows'] > 0);
