@@ -67,6 +67,7 @@
   define('TEXT_UPDATE_CONFIG', 'Konfiguration aktualisieren');
   define('TEXT_UPDATE_SYSTEM', 'System Updates');
   define('TEXT_UPDATE_SYSTEM_SUCCESS', 'System Updates wurden erfolgreich ausgef&uuml;hrt');
+  define('ERROR_UPDATE_SYSTEM_ORPHANS', 'Die System Updates konnten die Daten gel&ouml;schter Kundenkonten nicht vollst&auml;ndig bereinigen. Betroffene Tabellen: %s. Pr&uuml;fen Sie das Fehlerprotokoll und f&uuml;hren Sie die System Updates erneut aus.');
   define('TEXT_UPDATE_REOPEN_SHOP', 'Falls das automatische Update Ihren Shop offline geschaltet hat, pr&uuml;fen Sie zuerst den erfolgreichen Abschluss des Updates. Schalten Sie den Shop danach im Adminbereich wieder online.');
   define('TEXT_UPDATE_SECURITY_SEQUENCE', 'Schlie&szlig;en Sie zuerst das SQL-Update ab. F&uuml;hren Sie danach das Systemupdate und das Datenbankstruktur-Update aus. Falls das SQL-Update abgebrochen wurde, setzen Sie es in derselben Installer-Sitzung fort. Falls der gespeicherte Fortschritt fehlt, melden Sie sich in einem privaten Browserfenster am Installer an. Der Installer bietet die SQL-Dateien ab der gespeicherten Datenbankversion dort erneut an. Pr&uuml;fen Sie vorher das Installer-Protokoll. Nach einer Wiederherstellung au&szlig;erhalb des Installers starten Sie vor der Fortsetzung eine neue Installer-Sitzung. '.TEXT_UPDATE_REOPEN_SHOP);
   define('TEXT_CHECK_UPDATE', 'Update pr&uuml;fen');

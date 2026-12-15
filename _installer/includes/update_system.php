@@ -30,6 +30,83 @@
     }
   }
 
+  // data of deleted accounts, the database can give their id to a new account
+  $orphan_query_array = array(
+    TABLE_ORDERS => "UPDATE ".TABLE_ORDERS." o
+                LEFT JOIN ".TABLE_CUSTOMERS." c
+                          ON c.customers_id = o.customers_id
+                      SET o.customers_id = 0
+                    WHERE o.customers_id > 0
+                      AND c.customers_id IS NULL",
+    TABLE_COUPON_GV_QUEUE => "UPDATE ".TABLE_COUPON_GV_QUEUE." q
+                         LEFT JOIN ".TABLE_CUSTOMERS." c
+                                   ON c.customers_id = q.customer_id
+                               SET q.customer_id = 0
+                             WHERE q.customer_id > 0
+                               AND c.customers_id IS NULL",
+    TABLE_REVIEWS => "UPDATE ".TABLE_REVIEWS." r
+                 LEFT JOIN ".TABLE_CUSTOMERS." c
+                           ON c.customers_id = r.customers_id
+                       SET r.customers_id = NULL
+                     WHERE r.customers_id > 0
+                       AND c.customers_id IS NULL",
+    TABLE_CUSTOMERS_INFO => "DELETE i
+                               FROM ".TABLE_CUSTOMERS_INFO." i
+                          LEFT JOIN ".TABLE_CUSTOMERS." c
+                                    ON c.customers_id = i.customers_info_id
+                              WHERE c.customers_id IS NULL",
+    TABLE_COUPON_GV_CUSTOMER => "DELETE g
+                                   FROM ".TABLE_COUPON_GV_CUSTOMER." g
+                              LEFT JOIN ".TABLE_CUSTOMERS." c
+                                        ON c.customers_id = g.customer_id
+                                  WHERE c.customers_id IS NULL",
+    // admin_access also holds the row groups
+    TABLE_ADMIN_ACCESS => "DELETE a
+                             FROM ".TABLE_ADMIN_ACCESS." a
+                        LEFT JOIN ".TABLE_CUSTOMERS." c
+                                  ON c.customers_id = a.customers_id
+                            WHERE c.customers_id IS NULL
+                              AND a.customers_id REGEXP '^[0-9]+$'",
+  );
+  $orphan_array = array(
+    TABLE_ADDRESS_BOOK,
+    TABLE_CUSTOMERS_BASKET,
+    TABLE_CUSTOMERS_BASKET_ATTRIBUTES,
+    TABLE_CUSTOMERS_IP,
+    TABLE_CUSTOMERS_MEMO,
+    TABLE_CUSTOMERS_STATUS_HISTORY,
+    TABLE_PRODUCTS_NOTIFICATIONS,
+  );
+  // module tables only while the module is installed, its install cleans them again
+  if (defined('MODULE_CHECKOUT_EXPRESS_STATUS')) {
+    $orphan_array[] = TABLE_CUSTOMERS_CHECKOUT;
+  }
+  if (defined('MODULE_SYSTEM_DSGVO_STATUS')) {
+    $orphan_array[] = 'customers_dsgvo';
+  }
+  if (defined('MODULE_WISHLIST_SYSTEM_STATUS')) {
+    $orphan_array[] = TABLE_CUSTOMERS_WISHLIST;
+    $orphan_array[] = TABLE_CUSTOMERS_WISHLIST_ATTRIBUTES;
+  }
+  if (defined('MODULE_SHOPPING_CART_PAYPAL_PLAN_CART_STATUS')) {
+    $orphan_array[] = 'customers_basket_plans';
+    $orphan_array[] = 'customers_wishlist_plans';
+  }
+  foreach ($orphan_array as $orphan_table) {
+    $orphan_query_array[$orphan_table] = "DELETE t
+                                            FROM `".$orphan_table."` t
+                                       LEFT JOIN ".TABLE_CUSTOMERS." c
+                                                 ON c.customers_id = t.customers_id
+                                           WHERE c.customers_id IS NULL";
+  }
+  // each statement only touches rows of missing accounts, the caller reports the failed ones for a new run
+  $system_update_error = array();
+  foreach ($orphan_query_array as $orphan_table => $orphan_query) {
+    if (xtc_db_query($orphan_query) === false) {
+      $system_update_error[] = $orphan_table;
+    }
+  }
+
   // whos online
   $primary = false;
   $whosonline_query = xtc_db_query("SHOW INDEX FROM ".TABLE_WHOS_ONLINE);

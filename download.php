@@ -84,7 +84,8 @@ if (isset ($_GET['action']) && ($_GET['action'] == 'process')) {
                      SET download_check_count = 0,
                          download_check_time = NULL
                    WHERE orders_products_download_id = '".(int)$_GET['id']."'");
-    $_SESSION['customer_id_download'] = $check_email['customers_id'];
+    // the check opens this order only: orders of deleted accounts all carry customers_id 0
+    $_SESSION['download_orders_id'][(int)$_GET['order']] = true;
   } else {
     if ($check_locked === true) {
       defined('TEXT_DOWNLOAD_CHECK_LOCKED') OR define('TEXT_DOWNLOAD_CHECK_LOCKED', 'Too many failed attempts for this download link. Please try again in 60 minutes.');
@@ -103,7 +104,7 @@ $smarty = new Smarty();
 
 if (isset ($_GET['order']) && is_numeric($_GET['order']) && isset ($_GET['id']) && is_numeric($_GET['id']) && isset($_GET['key']) && is_string($_GET['key']) && strlen($_GET['key']) == '32') {
   // check for Geust Accounts
-  if (!isset($_SESSION['customer_id_download'])) {
+  if (!isset($_SESSION['customer_id_download']) && !isset($_SESSION['download_orders_id'][(int)$_GET['order']])) {
     $smarty->assign('FORM_ACTION', xtc_draw_form('downloads', xtc_href_link(FILENAME_DOWNLOAD, xtc_get_all_get_params().'action=process', 'SSL')));
     $smarty->assign('INPUT_MAIL', xtc_draw_input_field('email_address'));
     $smarty->assign('FORM_END', '</form>');
@@ -149,7 +150,7 @@ if (isset ($_GET['order']) && is_numeric($_GET['order']) && isset ($_GET['id']) 
                                             AND DATE_SUB(CURDATE(), INTERVAL opd.download_maxdays DAY) <= '".$check_status['date_purchased']."'
                                             AND opd.download_count > '0'
                                             AND opd.download_key = '".xtc_db_input($_GET['key'])."'
-                                            AND o.customers_id = '".(int)$_SESSION['customer_id_download']."'");
+                                            ".((isset($_SESSION['download_orders_id'][(int)$_GET['order']])) ? '' : "AND o.customers_id = '".(int)$_SESSION['customer_id_download']."'"));
         if (xtc_db_num_rows($downloads_query) > 0) {
           $downloads = xtc_db_fetch_array($downloads_query);
                 
@@ -213,7 +214,7 @@ if (isset ($_GET['order']) && is_numeric($_GET['order']) && isset ($_GET['id']) 
                                           WHERE o.orders_id = '".$check_status['orders_id']."'
                                             AND opd.orders_products_filename != ''
                                             AND opd.download_key = '".xtc_db_input($_GET['key'])."'
-                                            AND o.customers_id = '".(int)$_SESSION['customer_id_download']."'");
+                                            ".((isset($_SESSION['download_orders_id'][(int)$_GET['order']])) ? '' : "AND o.customers_id = '".(int)$_SESSION['customer_id_download']."'"));
 
         if (xtc_db_num_rows($downloads_query) > 0) {
           $jj = 0;

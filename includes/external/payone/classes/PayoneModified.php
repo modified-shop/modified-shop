@@ -2156,7 +2156,7 @@ class PayoneModified {
     require_once (DIR_FS_INC.'xtc_get_tax_rate.inc.php');
 
     if (!isset($this->order->customer['zone_id'])) {
-      $customers_info = $this->_get_customers_infos($this->order->customer['id'], $this->order->delivery['country_iso_2']);
+      $customers_info = $this->_get_customers_infos($this->order->customer['id'], $this->order->delivery['country_iso_2'], ((isset($this->order->info['orders_id'])) ? $this->order->info['orders_id'] : 0));
     } else {
       $customers_info = array('country_id' => $this->order->customer['country']['id'],
                               'zone_id' => $this->order->customer['zone_id']);
@@ -2170,7 +2170,7 @@ class PayoneModified {
     }
   }
 
-  protected function _get_customers_infos($customers_id, $delivery_country_iso_code_2) {
+  protected function _get_customers_infos($customers_id, $delivery_country_iso_code_2, $orders_id = 0) {
     $countries_query = xtc_db_query("SELECT c.countries_id
                                       FROM  " . TABLE_COUNTRIES . " c
                                      WHERE c.countries_iso_code_2  = '" . $delivery_country_iso_code_2 . "'");
@@ -2181,7 +2181,7 @@ class PayoneModified {
       $zones_query = xtc_db_query("SELECT z.zone_id
                                       FROM " . TABLE_ORDERS . " o,
                                            " . TABLE_ZONES . " z
-                                     WHERE o.customers_id  = '" . $customers_id . "'
+                                     WHERE ".(($orders_id > 0) ? "o.orders_id = '".(int)$orders_id."'" : "o.customers_id = '".(int)$customers_id."'")."
                                        AND z.zone_country_id = '" . $countries['countries_id'] . "'
                                        AND z.zone_name = o.delivery_state");
       $zones = xtc_db_fetch_array($zones_query);
@@ -2575,7 +2575,7 @@ class PayoneModified {
 		$query = "SELECT COUNT(*) AS logs_count
 		            FROM ".$table." l
 		       LEFT JOIN ".TABLE_ORDERS." o
-		                 ON o.customers_id = l.customers_id";
+		                 ON o.customers_id = l.customers_id AND l.customers_id > 0";
 		
 		if ($date_start !== null && $date_end !== null) {
 			$query .= " WHERE l.date_created BETWEEN '".date('Y-m-d 00:00:00', ($date_start))."' AND '".date('Y-m-d 23:59:59', ($date_end))."'";
@@ -2613,7 +2613,7 @@ class PayoneModified {
 		                 o.customers_name
 		            FROM ".$table." l
 			     LEFT JOIN ".TABLE_ORDERS." o 
-			               ON o.customers_id = l.customers_id ";
+			               ON o.customers_id = l.customers_id AND l.customers_id > 0 ";
 
 		if ($date_start !== null && $date_end !== null) {
 			$query .= "WHERE l.date_created BETWEEN '".date('Y-m-d 00:00:00', ($date_start))."' AND '".date('Y-m-d 23:59:59', ($date_end))."' ";

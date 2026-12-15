@@ -21,6 +21,7 @@ include ('includes/application_top.php');
 require_once (DIR_FS_INC.'xtc_validate_password.inc.php');
 require_once (DIR_FS_INC.'secure_form.inc.php');
 require_once (DIR_FS_INC.'clear_checkout_session.inc.php');
+require_once (DIR_FS_INC.'xtc_remove_customer.inc.php');
 
 // the deletion redirects to this page, so the sql conditions are built with the guest group
 $success = false;
@@ -67,18 +68,14 @@ if (isset ($_POST['action']) && ($_POST['action'] == 'process')) {
       $_SESSION['wishlist']->reset(true);
     }
 
-    xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS." WHERE customers_id = '".(int)$_SESSION['customer_id']."'");
-    xtc_db_query("DELETE FROM ".TABLE_ADDRESS_BOOK." WHERE customers_id = '".(int)$_SESSION['customer_id']."'");
-    xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS_INFO." WHERE customers_info_id = '".(int)$_SESSION['customer_id']."'");
-    xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS_IP." WHERE customers_id = '".(int)$_SESSION['customer_id']."'");
-    xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS_MEMO." WHERE customers_id = '".(int)$_SESSION['customer_id']."'");
-    xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS_STATUS_HISTORY." WHERE customers_id = '".(int)$_SESSION['customer_id']."'");
+    if (xtc_remove_customer($_SESSION['customer_id']) === true) {
+      // no destroy, the redirect needs the session and its id for the flag below
+      xtc_session_reset();
     
-    // no destroy, the redirect needs the session and its id for the flag below
-    xtc_session_reset();
-    
-    $_SESSION['account_deleted'] = true;
-    xtc_redirect(xtc_href_link(FILENAME_ACCOUNT_DELETE, '', 'SSL'));
+      $_SESSION['account_deleted'] = true;
+      xtc_redirect(xtc_href_link(FILENAME_ACCOUNT_DELETE, '', 'SSL'));
+    }
+    $messageStack->add('account_delete', ERROR_ACCOUNT_DELETE_FAILED);
   }
 }
 

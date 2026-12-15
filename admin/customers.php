@@ -24,6 +24,8 @@
   require ('includes/application_top.php');
   require_once(DIR_FS_INC.'admin_form_posted.inc.php');
   require_once(DIR_FS_INC.'customers_account_locked.inc.php');
+  require_once(DIR_FS_INC.'xtc_remove_customer.inc.php');
+  require_once(DIR_FS_INC.'xtc_customer_lock.inc.php');
   
   require(DIR_WS_INCLUDES . 'get_states.php');
 
@@ -128,8 +130,14 @@
         // customers default address
         $customers_query = xtc_db_query("SELECT * FROM ".TABLE_ADDRESS_BOOK."
                                           WHERE customers_id = '".$customers_id."'
-                                            AND address_book_id =  '".$customers1['customers_default_address_id']."'");
+                                            AND address_book_id =  '".(is_array($customers1) ? (int)$customers1['customers_default_address_id'] : 0)."'");
         $customers = xtc_db_fetch_array($customers_query);
+
+        // the order takes account, billing and delivery data from the default address
+        if (!is_array($customers)) {
+          $messageStack->add_session(ERROR_NEW_ORDER_NO_DEFAULT_ADDRESS, 'error');
+          xtc_redirect(xtc_href_link(FILENAME_CUSTOMERS, xtc_get_all_get_params(array('cID', 'action')).'cID='.$customers_id));
+        }
 
         // countries
         $country_query = xtc_db_query("SELECT countries_name, countries_iso_code_2, address_format_id
@@ -210,7 +218,11 @@
             'orders_source' => 'admin'
           );
 
-        xtc_db_perform(TABLE_ORDERS, $sql_data_array);
+        // the following rows need the id of this order
+        if (xtc_db_perform(TABLE_ORDERS, $sql_data_array) === false) {
+          $messageStack->add_session(ERROR_NEW_ORDER_FAILED, 'error');
+          xtc_redirect(xtc_href_link(FILENAME_CUSTOMERS, xtc_get_all_get_params(array('cID', 'action')).'cID='.$customers_id));
+        }
         $orders_id = xtc_db_insert_id();
 
         $sql_data_array = array (
@@ -330,6 +342,7 @@
             )
         {
           $locked = false;
+          $busy = false;
           foreach (customers_id_list($_POST['multi_customers_confirm']) as $customers_id) {
             // also giving an account the admin status needs the right
             if (customers_account_locked($customers_id, true)
@@ -337,6 +350,11 @@
                 )
             {
               $locked = true;
+              continue;
+            }
+            // a guest account can be removed at this time, at its logoff, after its order or by the scheduled task
+            if (xtc_customer_lock($customers_id) !== true) {
+              $busy = true;
               continue;
             }
             $error = false;
@@ -350,6 +368,11 @@
                                                   FROM ".TABLE_CUSTOMERS."
                                                  WHERE customers_id = '".$customers_id."'");
             $check_status = xtc_db_fetch_array($check_status_query);
+            // gone when the removal had the lock first
+            if (!is_array($check_status)) {
+              xtc_customer_lock($customers_id, true);
+              continue;
+            }
 
             // the group does not change the account type: a guest account becomes a customer account on request, the admin status needs one too
             if ($check_status['account_type'] == '1'
@@ -387,6 +410,7 @@
                 // newsletter, admin access and history follow only a saved customer row
                 if (!is_array($query_info) || $query_info['success'] !== true) {
                   $messageStack->add_session(sprintf(ERROR_CUSTOMERS_STATUS_NOT_SAVED, encode_htmlspecialchars($check_status['customers_firstname'].' '.$check_status['customers_lastname']), $customers_id), 'error');
+                  xtc_customer_lock($customers_id, true);
                   continue;
                 }
 
@@ -407,6 +431,10 @@
                 xtc_db_perform(TABLE_CUSTOMERS_STATUS_HISTORY, $sql_data_array);  
               }        
             }
+            xtc_customer_lock($customers_id, true);
+          }
+          if ($busy === true) {
+            $messageStack->add_session(WARNING_CUSTOMERS_STATUS_BUSY, 'warning');
           }
           if ($locked === true) {
             $messageStack->add_session((defined('ERROR_CUSTOMERS_ADMIN_ACCOUNT') ? ERROR_CUSTOMERS_ADMIN_ACCOUNT : 'Accounts with admin status can only be changed by administrators with the right to manage admin rights.'), 'warning');
@@ -822,6 +850,7 @@
         
         if (isset($_POST['multi_customers_confirm']) && is_array($_POST['multi_customers_confirm'])) {
           $locked = false;
+          $delete_failed = array();
           foreach (customers_id_list($_POST['multi_customers_confirm']) as $customers_id) {
             if (customers_account_locked($customers_id, true)) {
               $locked = true;
@@ -836,21 +865,19 @@
             } else {
               xtc_db_query("UPDATE ".TABLE_REVIEWS." SET customers_id = null WHERE customers_id = '".$customers_id."'");
             }
-            xtc_db_query("DELETE FROM ".TABLE_ADDRESS_BOOK." WHERE customers_id = '".$customers_id."'");
-            xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS." WHERE customers_id = '".$customers_id."'");
-            xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS_INFO." WHERE customers_info_id = '".$customers_id."'");
-            xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS_BASKET." WHERE customers_id = '".$customers_id."'");
-            xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS_BASKET_ATTRIBUTES." WHERE customers_id = '".$customers_id."'");
-            xtc_db_query("DELETE FROM ".TABLE_PRODUCTS_NOTIFICATIONS." WHERE customers_id = '".$customers_id."'");
-            xtc_db_query("DELETE FROM ".TABLE_WHOS_ONLINE." WHERE customer_id = '".$customers_id."'");
-            xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS_STATUS_HISTORY." WHERE customers_id = '".$customers_id."'");
-            xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS_IP." WHERE customers_id = '".$customers_id."'");
-            xtc_db_query("DELETE FROM ".TABLE_ADMIN_ACCESS." WHERE customers_id = '".$customers_id."'");
             xtc_db_query("DELETE FROM ".TABLE_NEWSLETTER_RECIPIENTS." WHERE customers_id = '".$customers_id."'");
-            xtc_db_query("DELETE FROM ".TABLE_COUPON_GV_CUSTOMER." WHERE customer_id = '".$customers_id."'");
+            if (xtc_remove_customer($customers_id) !== true) {
+              // every failed step keeps the customers row, the name is still there
+              $failed_query = xtc_db_query("SELECT customers_firstname, customers_lastname FROM ".TABLE_CUSTOMERS." WHERE customers_id = '".$customers_id."'");
+              $failed = (($failed_query !== false) ? xtc_db_fetch_array($failed_query) : false);
+              $delete_failed[] = (is_array($failed) ? encode_htmlspecialchars($failed['customers_firstname'].' '.$failed['customers_lastname']).' ' : '').'(ID '.$customers_id.')';
+            }
           }
           if ($locked === true) {
             $messageStack->add_session((defined('ERROR_CUSTOMERS_ADMIN_ACCOUNT') ? ERROR_CUSTOMERS_ADMIN_ACCOUNT : 'Accounts with admin status can only be changed by administrators with the right to manage admin rights.'), 'warning');
+          }
+          if (count($delete_failed) > 0) {
+            $messageStack->add_session(sprintf(ERROR_CUSTOMERS_DELETE_FAILED, implode(', ', $delete_failed)), 'error');
           }
         }
         xtc_redirect(xtc_href_link(FILENAME_CUSTOMERS, xtc_get_all_get_params(array ('cID', 'action'))));

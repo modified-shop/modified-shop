@@ -43,9 +43,13 @@
 
       switch ($bookings['class']) {
         case 'ot_gv':
+          // only while the order still belongs to the account, a deleted id can belong to a new customer
           xtc_db_query("UPDATE ".TABLE_COUPON_GV_CUSTOMER."
                            SET amount = amount + ".number_format((float)$bookings['value'], 4, '.', '')."
-                         WHERE customer_id = '".(int)$bookings['reference_id']."'");
+                         WHERE customer_id = '".(int)$bookings['reference_id']."'
+                           AND customer_id IN (SELECT customers_id
+                                                 FROM ".TABLE_ORDERS."
+                                                WHERE orders_id = '".(int)$order_id."')");
           break;
 
         case 'specials':

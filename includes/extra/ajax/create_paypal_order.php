@@ -100,8 +100,11 @@
       );
     }
 
+    // a guest account is deleted after the order, it keeps no payment method
     if (isset($_POST['save_payment'])
         && $_POST['save_payment'] == 'save_payment'
+        && isset($_SESSION['account_type'])
+        && $_SESSION['account_type'] == '0'
         )
     {
       if ($paypal->code == 'paypalacdc') {

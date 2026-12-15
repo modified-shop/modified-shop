@@ -74,6 +74,8 @@ class paypalacdc extends PayPalPaymentV2 {
 
     if ($this->get_config('MODULE_PAYMENT_'.strtoupper($this->code).'_SAVE_PAYMENT') == '1'
         && function_exists('css_button')
+        && isset($_SESSION['account_type'])
+        && $_SESSION['account_type'] == '0'
         )
     {
       $paypal_smarty->assign('SAVE_PAYMENT_CHECKBOX', xtc_draw_checkbox_field('save_payment', 'save_payment', false, 'id="save_payment"').xtc_draw_hidden_field('payment_method', $this->code));

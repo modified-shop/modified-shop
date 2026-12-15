@@ -59,7 +59,8 @@ class invoice {
     $order_status_ids = array_filter(array_map('intval', explode(',', MODULE_PAYMENT_INVOICE_MIN_ORDER_STATUS_ID)));
     $order_count = 0;
 
-    if (count($order_status_ids) > 0) {
+    // orders of deleted accounts all carry customers_id 0, they count for nobody
+    if ($customer_id > 0 && count($order_status_ids) > 0) {
       $check_order_query = xtc_db_query("SELECT COUNT(*) as count
                                            FROM ".TABLE_ORDERS."
                                           WHERE customers_id = '".$customer_id."'

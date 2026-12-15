@@ -563,6 +563,7 @@ define('_MODULE_UNDEFINED_SHIPPING_RATE', 'Shipping costs cannot be calculated a
 
 define('NAVBAR_TITLE_1_ACCOUNT_DELETE', 'Your account');
 define('NAVBAR_TITLE_2_ACCOUNT_DELETE', 'Delete account');	
+define('ERROR_ACCOUNT_DELETE_FAILED', 'Your account could not be deleted. Please try again later.');
 
 //contact-form error messages
 define('ERROR_EMAIL','<p><b>Your e-mail address:</b> None or invalid input!</p>');

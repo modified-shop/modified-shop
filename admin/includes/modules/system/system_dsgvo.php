@@ -76,6 +76,13 @@ class system_dsgvo
                         `date_confirmed` datetime NOT NULL,
                         PRIMARY KEY (`customers_id`,`content_group`)
                       );");
+
+        // accounts deleted while the module was not installed kept their consents
+        xtc_db_query("DELETE d
+                        FROM `customers_dsgvo` d
+                   LEFT JOIN ".TABLE_CUSTOMERS." c
+                             ON c.customers_id = d.customers_id
+                       WHERE c.customers_id IS NULL");
     }
 
     function remove()

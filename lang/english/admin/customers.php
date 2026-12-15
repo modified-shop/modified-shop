@@ -35,6 +35,7 @@ define('TEXT_INFO_NUMBER_OF_REVIEWS', 'Number of Reviews:');
 define('TEXT_DELETE_INTRO', 'Are you sure you want to delete this customer?');
 define('TEXT_DELETE_REVIEWS', 'Delete %s review(s)');
 define('TEXT_INFO_HEADING_DELETE_CUSTOMER', 'Delete Customer');
+define('ERROR_CUSTOMERS_DELETE_FAILED', 'These customers could not be deleted completely: %s. The accounts still exist, some data such as the link to their orders is already removed. Delete the accounts again.');
 define('TYPE_BELOW', 'Type below');
 define('PLEASE_SELECT', 'Select One');
 define('HEADING_TITLE_STATUS','Customers Group');
@@ -79,6 +80,9 @@ define('TEXT_INFO_HEADING_STATUS_NEW_ORDER','New order');
 define('TEXT_INFO_PAYMENT','Payment:');
 define('TEXT_INFO_SHIPPING','Shipping:');
 define('TEXT_INFO_NO_SHIPPING','No shipping method available. Install a shipping module with a language file for this language to create an order.');
+define('ERROR_NEW_ORDER_NO_DEFAULT_ADDRESS', 'This customer account has no default address. Add a default address in the address book before you create an order.');
+define('ERROR_NEW_ORDER_FAILED', 'The order could not be created.');
+define('WARNING_CUSTOMERS_STATUS_BUSY', 'The customer group and account type of at least one account were not changed. Either another process is working on the account, for example the deletion of a guest account, or the database did not allow a further connection. Please try again.');
 define('TEXT_INFO_NEWSLETTER_AT_REGISTRATION', 'Newsletter at registration:');
 define('TEXT_INFO_NEWSLETTER_STATUS', 'Newsletter subscribed:');
 

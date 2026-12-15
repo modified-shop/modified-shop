@@ -6,6 +6,7 @@
   {
     $content_group_array = explode(',', MODULE_SYSTEM_DSGVO_CONTENT);
   
+    // a consent from before the account was created belongs to a deleted account with the same id
     $check_dsgvo_query = xtc_db_query("SELECT cod.*,
                                               cud.date_confirmed
                                          FROM `content_dsgvo` cod
@@ -17,7 +18,8 @@
                                         WHERE cod.content_group IN ('".implode("','", $content_group_array)."')
                                           AND cod.customers_status = c.customers_status
                                           AND (cod.date_added > cud.date_confirmed
-                                               OR cud.date_confirmed IS NULL)
+                                               OR cud.date_confirmed IS NULL
+                                               OR cud.date_confirmed < c.customers_date_added)
                                      GROUP BY cod.content_group
                                      ORDER BY cod.date_added DESC");
     if (xtc_db_num_rows($check_dsgvo_query) > 0) {

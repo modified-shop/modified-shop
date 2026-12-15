@@ -415,6 +415,15 @@
 
       case '6':
         include(DIR_FS_INSTALLER.'includes/update_system.php');
+        if (count($system_update_error) > 0) {
+          $messageStack->add('update', sprintf(ERROR_UPDATE_SYSTEM_ORPHANS, implode(', ', $system_update_error)).' '.TEXT_UPDATE_REOPEN_SHOP, 'error');
+          $smarty->assign('FORM_ACTION', xtc_draw_form('autoupdate', xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), 'uaction=update&step=6', $request_type), 'post', 'name="db_backup"').xtc_draw_hidden_field(xtc_session_name(), xtc_session_id()));
+          $smarty->assign('BUTTON_SUBMIT', '<button type="submit">'.BUTTON_UPDATE_CONTINUE.'</button>');
+          $smarty->assign('FORM_END', '</form>');
+          $smarty->assign('BUTTON_BACK', '<a href="'.xtc_href_link(DIR_WS_INSTALLER, 'action=shop', $request_type).'">'.BUTTON_SHOP.'</a>');
+          $modulelist[$step - 1]['BUTTON'] = '<i class="fas fa-exclamation-triangle"></i>';
+          break;
+        }
 
         $smarty->assign('FORM_ACTION', xtc_draw_form('autoupdateprocess', xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), 'action=updatenow&uaction=update&step=7', $request_type), 'post', 'name="db_backup"').xtc_draw_hidden_field(xtc_session_name(), xtc_session_id()));
         $modulelist[$step - 1]['BUTTON'] = '<i class="fas fa-clock fa-spin"></i>';

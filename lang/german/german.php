@@ -564,6 +564,7 @@ define('_MODULE_UNDEFINED_SHIPPING_RATE', 'Die Versandkosten k&ouml;nnen im Mome
 
 define('NAVBAR_TITLE_1_ACCOUNT_DELETE', 'Ihr Konto');
 define('NAVBAR_TITLE_2_ACCOUNT_DELETE', 'Konto l&ouml;schen');
+define('ERROR_ACCOUNT_DELETE_FAILED', 'Ihr Konto konnte nicht gel&ouml;scht werden. Bitte versuchen Sie es sp&auml;ter erneut.');
 	
 //contact-form error messages
 define('ERROR_EMAIL','<p><b>Ihre E-Mail-Adresse:</b> Keine oder ung&uuml;ltige Eingabe!</p>');

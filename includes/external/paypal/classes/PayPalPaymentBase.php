@@ -1861,6 +1861,9 @@ class PayPalPaymentBase extends PayPalCommon {
                    KEY idx_paypal_customers_id (paypal_customers_id)
                  );");
 
+    // accounts deleted while the module was not installed kept their rows
+    $this->remove_orphan_customers();
+
     $this->webhook_event_table();
 
     $admin_query = xtc_db_query("SELECT * 
@@ -2306,6 +2309,23 @@ class PayPalPaymentBase extends PayPalCommon {
   }
 
 
+  function remove_customer($customers_id) {
+    // a later account with the same id must not get the stored payment methods
+    return (xtc_db_query("DELETE FROM ".TABLE_PAYPAL_VAULT." WHERE customers_id = '".(int)$customers_id."'") !== false);
+  }
+
+
+  function remove_orphan_customers() {
+    // deleted and guest accounts keep no stored payment methods
+    return (xtc_db_query("DELETE v
+                            FROM ".TABLE_PAYPAL_VAULT." v
+                       LEFT JOIN ".TABLE_CUSTOMERS." c
+                                 ON c.customers_id = v.customers_id
+                           WHERE c.customers_id IS NULL
+                              OR c.account_type = '1'") !== false);
+  }
+
+
   function paypal_update() {
     $installed_paypal_version = $this->get_config('PAYPAL_VERSION', false);
     if ($installed_paypal_version != ''
@@ -2385,6 +2405,15 @@ class PayPalPaymentBase extends PayPalCommon {
                    KEY idx_customers_id (customers_id),
                    KEY idx_paypal_customers_id (paypal_customers_id)
                  );");
+
+    // before 1.119 no deletion of an account removed its vault rows
+    // a failed cleanup stops here: the steps above can repeat, the version stays and the next call runs it again
+    if (version_compare($installed_paypal_version, '1.119', '<')
+        && $this->remove_orphan_customers() !== true
+        )
+    {
+      return;
+    }
 
     $table_array = array(
       array('column' => 'method', 'default' => "varchar(64) NOT NULL AFTER orders_id"),

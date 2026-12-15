@@ -171,7 +171,7 @@ class xtcPrice {
     if ($cedit_id != 0) {
       if (defined('HTTP_CATALOG_SERVER')) {
         global $order; // edit orders in admin guest account
-        $cinfo = get_c_infos($order->customer['ID'], trim($order->delivery['country_iso_2']));
+        $cinfo = get_c_infos($order->customer['ID'], trim($order->delivery['country_iso_2']), $order->info['orders_id']);
       } else {
         $cinfo = xtc_oe_customer_infos($cedit_id);
       }

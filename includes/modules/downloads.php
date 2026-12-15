@@ -40,6 +40,10 @@ if (isset($send_order)) {
     $customer_id = $orders['customers_id'];
     $order_status = $orders['orders_status'];
   }
+} elseif ($customer_id < 1) {
+  // orders of deleted accounts all carry customers_id 0, without a customer no order is shown
+  $last_order = 0;
+  $order_status = '';
 } elseif (basename($PHP_SELF) != FILENAME_ACCOUNT_HISTORY_INFO) {
   // Get last order id for checkout_success, a checkout stopped at its voucher debit is none
   // the success page has chosen its order already

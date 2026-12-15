@@ -48,7 +48,11 @@ class paypal extends PayPalPaymentV2 {
     if ($this->get_config('MODULE_PAYMENT_'.strtoupper($this->code).'_SHOW_CHECKOUT_BNPL') == '1') {
       $paypal_smarty->assign('paypalbnpl', true);
     }
-    if ($this->get_config('MODULE_PAYMENT_'.strtoupper($this->code).'_SAVE_PAYMENT') == '1') {
+    if ($this->get_config('MODULE_PAYMENT_'.strtoupper($this->code).'_SAVE_PAYMENT') == '1'
+        && isset($_SESSION['account_type'])
+        && $_SESSION['account_type'] == '0'
+        )
+    {
       $paypal_smarty->assign('SAVE_PAYMENT_CHECKBOX', xtc_draw_checkbox_field('save_payment', 'save_payment', false, 'id="save_payment"'));
     }
     

@@ -136,9 +136,15 @@
   if (isset($_GET['action'])) {
     switch ($_GET['action']) {
       case 'system_updates':
-        $_SESSION['visited']['system_updates'] = 'system_updates';
         include(DIR_FS_INSTALLER.'includes/update_system.php');
-        $messageStack->add_session('update', TEXT_UPDATE_SYSTEM_SUCCESS, 'success');
+        if (count($system_update_error) > 0) {
+          // an earlier successful run in this session must not keep the step checked
+          unset($_SESSION['visited']['system_updates']);
+          $messageStack->add_session('update', sprintf(ERROR_UPDATE_SYSTEM_ORPHANS, implode(', ', $system_update_error)), 'error');
+        } else {
+          $_SESSION['visited']['system_updates'] = 'system_updates';
+          $messageStack->add_session('update', TEXT_UPDATE_SYSTEM_SUCCESS, 'success');
+        }
         xtc_redirect(xtc_href_link(DIR_WS_INSTALLER.basename($PHP_SELF), '', $request_type));
         break;
         

@@ -75,6 +75,11 @@
                                       FROM " . TABLE_CUSTOMERS . " 
                                      WHERE customers_id = '" . $gv['customer_id'] . "'");
         $mail = xtc_db_fetch_array($mail_query);
+        if (!is_array($mail)) {
+          // the account was deleted, its id can belong to a new customer later
+          $messageStack->add_session(ERROR_GV_QUEUE_RELEASE_FAILED, 'error');
+          xtc_redirect(xtc_href_link('gv_queue.php', xtc_get_all_get_params(array('action', 'gid'))));
+        }
 
         // assign language to template for caching
         $smarty->assign('language', $_SESSION['language']);

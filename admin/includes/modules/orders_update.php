@@ -59,10 +59,12 @@
       $smarty->assign('ORDER_NR', $order->info['order_id']);
       $smarty->assign('ORDER_ID', $oID);
       // send no order link to guest accounts; marketplace imports mark them only by the group
+      // nor for an order of a deleted account, it has no account page any more
       if ($order->info['account_type'] != '1'
           && (in_array($order->info['orders_source'], array('shop', 'admin'))
               || $order->customer['status'] != DEFAULT_CUSTOMERS_STATUS_ID_GUEST
               )
+          && (int)$order->customer['ID'] > 0
           )
       {
         if (defined('RUN_MODE_ADMIN')) {

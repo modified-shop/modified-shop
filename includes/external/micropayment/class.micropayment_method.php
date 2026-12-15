@@ -90,12 +90,16 @@ class micropayment_method extends micropayment_helper
             'description' => $this->info
         );
 
-        if (isset($_GET['orderid']) && is_numeric($_GET['orderid'])) {
+        // orders of deleted accounts all carry customers_id 0, so a customer is needed
+        if (isset($_GET['orderid']) && is_numeric($_GET['orderid'])
+            && isset($_SESSION['customer_id']) && (int)$_SESSION['customer_id'] > 0
+            )
+        {
             // only an order of the customer of this session, the id in the address is anybody's to type
             $check_query = xtc_db_query("SELECT orders_status
                                            FROM " . TABLE_ORDERS . "
                                           WHERE orders_id = '" . (int)$_GET['orderid'] . "'
-                                            AND customers_id = '" . (int)(isset($_SESSION['customer_id']) ? $_SESSION['customer_id'] : 0) . "'
+                                            AND customers_id = '" . (int)$_SESSION['customer_id'] . "'
                                           LIMIT 1");
             if ($result = xtc_db_fetch_array($check_query)) {
                 if ($result['orders_status'] == MODULE_PAYMENT_MCP_SERVICE_ORDER_STATUS_PENDING_PAYMENT_ID) {

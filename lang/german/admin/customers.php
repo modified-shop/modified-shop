@@ -35,6 +35,7 @@ define('TEXT_INFO_NUMBER_OF_REVIEWS', 'Anzahl der Produktrezensionen:');
 define('TEXT_DELETE_INTRO', 'Wollen Sie diesen Kunden wirklich l&ouml;schen?');
 define('TEXT_DELETE_REVIEWS', '%s Rezension(en) l&ouml;schen');
 define('TEXT_INFO_HEADING_DELETE_CUSTOMER', 'Kunden l&ouml;schen');
+define('ERROR_CUSTOMERS_DELETE_FAILED', 'Diese Kunden konnten nicht vollst&auml;ndig gel&ouml;scht werden: %s. Die Konten bestehen weiter, einzelne Daten wie die Zuordnung der Bestellungen sind bereits entfernt. L&ouml;schen Sie die Konten erneut.');
 define('TYPE_BELOW', 'Bitte unten eingeben');
 define('PLEASE_SELECT', 'Ausw&auml;hlen');
 define('HEADING_TITLE_STATUS','Kundengruppe');
@@ -79,6 +80,9 @@ define('TEXT_INFO_HEADING_STATUS_NEW_ORDER','Neue Bestellung');
 define('TEXT_INFO_PAYMENT','Zahlart:');
 define('TEXT_INFO_SHIPPING','Versandart:');
 define('TEXT_INFO_NO_SHIPPING','Keine Versandart verf&uuml;gbar. Installieren Sie ein Versandmodul mit Sprachdatei f&uuml;r diese Sprache, um eine Bestellung anzulegen.');
+define('ERROR_NEW_ORDER_NO_DEFAULT_ADDRESS', 'F&uuml;r dieses Kundenkonto ist keine Standardadresse hinterlegt. Legen Sie im Adressbuch eine Standardadresse an, bevor Sie eine Bestellung anlegen.');
+define('ERROR_NEW_ORDER_FAILED', 'Die Bestellung konnte nicht angelegt werden.');
+define('WARNING_CUSTOMERS_STATUS_BUSY', 'Kundengruppe und Kontotyp mindestens eines Kontos wurden nicht ge&auml;ndert. Entweder bearbeitet gerade ein anderer Vorgang das Konto, z. B. das L&ouml;schen eines Gastkontos, oder die Datenbank hat keine weitere Verbindung zugelassen. Bitte versuchen Sie es erneut.');
 define('TEXT_INFO_NEWSLETTER_AT_REGISTRATION', 'Newsletter bei Registrierung:');
 define('TEXT_INFO_NEWSLETTER_STATUS', 'Newsletter abonniert:');
 

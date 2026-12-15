@@ -62,6 +62,8 @@
             <tr>
               <td colspan="2"><?php echo xtc_draw_separator('pixel_trans.gif', '1', '5'); ?></td>
             </tr>
+            <?php // an order of a deleted account has no customer for memos
+            if ((int)$order->customer['ID'] > 0) { ?>
             <tr>
               <td class="main" valign="top"><b><?php echo CUSTOMERS_MEMO; ?></b></td>
             <?php
@@ -79,6 +81,7 @@
                 ?>
               </td>
             </tr>
+            <?php } ?>
             <tr>
               <td class="main"><b><?php echo ENTRY_TELEPHONE; ?></b></td>
               <td class="main"><?php echo encode_htmlspecialchars($order->customer['telephone']); ?></td>
@@ -629,6 +632,7 @@
             <a class="button" onclick="return postLink(this, event);" href="<?php echo xtc_href_link(FILENAME_ORDERS, xtc_get_all_get_params(array ('oID', 'action')).'oID='.$oID.'&action=send&site=1'); ?>"><?php echo BUTTON_ORDER_CONFIRMATION; ?></a>
             <?php
             if (ACTIVATE_GIFT_SYSTEM == 'true' 
+                && (int)$order->customer['ID'] > 0
                 && ((defined('MODULE_ORDER_TOTAL_GV_STATUS') && MODULE_ORDER_TOTAL_GV_STATUS == 'true') 
                     || (defined('MODULE_ORDER_TOTAL_COUPON_STATUS') && MODULE_ORDER_TOTAL_COUPON_STATUS == 'true')
                     )

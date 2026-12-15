@@ -43,7 +43,7 @@
   require_once (DIR_WS_CLASSES.'currencies.php');
   $currencies = new currencies();
 
-  $c_info = get_c_infos($order->customer['ID'], trim($order->delivery['country_iso_2']));
+  $c_info = get_c_infos($order->customer['ID'], trim($order->delivery['country_iso_2']), $order->info['orders_id']);
   ?>
   <!-- Begin Infotext //-->
   <div class="main important_info"><?php echo TEXT_ORDERS_PRODUCT_EDIT_INFO;?></div>

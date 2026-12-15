@@ -67,6 +67,7 @@
   define('TEXT_UPDATE_CONFIG', 'Update configuration');
   define('TEXT_UPDATE_SYSTEM', 'System updates');
   define('TEXT_UPDATE_SYSTEM_SUCCESS', 'System updates executed successful');
+  define('ERROR_UPDATE_SYSTEM_ORPHANS', 'The system updates could not completely clean up the data of deleted customer accounts. Affected tables: %s. Check the error log and run the system updates again.');
   define('TEXT_UPDATE_REOPEN_SHOP', 'If the automatic update took an online shop offline, check that the update completed successfully before bringing the shop back online in the admin area.');
   define('TEXT_UPDATE_SECURITY_SEQUENCE', 'Complete the SQL update first, then run the system update and the database structure update. If the SQL update stopped, resume it in the same installer session. If the saved progress is unavailable, sign in to the installer in a private browser window. The installer offers the SQL files again, starting at the saved database version. Check the installer log first. If you restore outside the installer, start a new installer session before continuing. '.TEXT_UPDATE_REOPEN_SHOP);
   define('TEXT_CHECK_UPDATE', 'Check Update');

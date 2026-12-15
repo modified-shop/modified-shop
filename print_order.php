@@ -26,7 +26,8 @@ if (DIR_WS_BASE == '') {
 }
 
 $oID = (isset($_GET['oID']) ? (int)$_GET['oID'] : 0);
-$customer_id = (isset($_SESSION['customer_id']) ? (int)$_SESSION['customer_id'] : (isset($_SESSION['customer_gid']) ? (int)$_SESSION['customer_gid'] : 0));
+// a guest only sees the order of the success page, through guest_orders_id
+$customer_id = (isset($_SESSION['customer_id']) ? (int)$_SESSION['customer_id'] : 0);
 
 // check if custmer is allowed to see this order!
 $order_query_check = xtc_db_query("SELECT customers_id
@@ -34,9 +35,10 @@ $order_query_check = xtc_db_query("SELECT customers_id
                                     WHERE orders_id = '".$oID."'");
 $order_check = xtc_db_fetch_array($order_query_check);
 
-if ($customer_id > 0
-    && isset($order_check['customers_id'])
-    && $customer_id == $order_check['customers_id']
+if (isset($order_check['customers_id'])
+    && (($customer_id > 0 && $customer_id == $order_check['customers_id'])
+        || (isset($_SESSION['guest_orders_id']) && $oID > 0 && (int)$_SESSION['guest_orders_id'] === $oID)
+        )
     )
 {
   // get order data

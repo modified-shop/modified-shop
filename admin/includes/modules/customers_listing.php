@@ -93,7 +93,7 @@
                 $search = '';
                 if (isset($_GET['search']) && (xtc_not_null($_GET['search']))) {
                   $keywords = xtc_db_input(xtc_db_prepare_input($_GET['search']));
-                  $search = " JOIN ".TABLE_ADDRESS_BOOK." ab1
+                  $search = " LEFT JOIN ".TABLE_ADDRESS_BOOK." ab1
                                     ON c.customers_id = ab1.customers_id
                              WHERE (c.customers_lastname LIKE '%".$keywords."%'
                                     OR c.customers_firstname LIKE '%".$keywords."%'
@@ -164,6 +164,7 @@
                   $sort = 'ORDER BY c.customers_id DESC';
                 }
 
+                // also accounts without addresses: an interrupted deletion stays selectable for a retry
                 $customers_query_raw = "SELECT c.customers_id,
                                                c.customers_cid,
                                                c.customers_vat_id,
@@ -178,11 +179,12 @@
                                                c.customers_last_modified as date_account_last_modified,
                                                c.member_flag,
                                                c.account_type,
+                                               ab.address_book_id,
                                                ab.entry_company,
                                                ab.entry_country_id,
                                                cgc.amount
                                           FROM ".TABLE_CUSTOMERS." c
-                                          JOIN ".TABLE_ADDRESS_BOOK." ab
+                                     LEFT JOIN ".TABLE_ADDRESS_BOOK." ab
                                                ON c.customers_id = ab.customers_id
                                                   AND c.customers_default_address_id = ab.address_book_id
                                      LEFT JOIN ".TABLE_COUPON_GV_CUSTOMER." cgc
@@ -227,6 +229,9 @@
                     $newsletter_status = array('newsletter_status' => xtc_db_num_rows($newsletter_query));
                     $customers = array_merge($customers, $newsletter_status);
                     
+                    // an interrupted deletion can leave the account without its address and login info
+                    $customers += array('countries_name' => '', 'date_last_logon' => '', 'number_of_logons' => 0);
+
                     $cInfo = new objectInfo($customers);
                   }
 
@@ -566,9 +571,11 @@
                                            'text' => '<a class="button" onclick="this.blur();" href="'.xtc_href_link(FILENAME_ORDERS, 'cID='.$cInfo->customers_id).'">'.BUTTON_ORDERS.'</a>
                                                       <a class="button" onclick="this.blur();" href="'.xtc_href_link(FILENAME_MAIL, xtc_get_all_get_params(array('customer')).'customer='.$cInfo->customers_email_address).'">'.BUTTON_EMAIL.'</a>'
                                            );
+                      // a new order takes its data from the default address
                       $contents[] = array ('align' => 'center',
-                                           'text' => '<a class="button" onclick="this.blur();" href="'.xtc_href_link(FILENAME_CUSTOMERS, xtc_get_all_get_params(array ('cID', 'action')).'cID='.$cInfo->customers_id.'&action=iplog').'">'.BUTTON_IPLOG.'</a>
-                                                      <a class="button" onclick="this.blur();" href="'.xtc_href_link(FILENAME_CUSTOMERS, xtc_get_all_get_params(array ('cID', 'action')).'cID='.$cInfo->customers_id.'&action=new_order').'">'.BUTTON_NEW_ORDER.'</a>'
+                                           'text' => '<a class="button" onclick="this.blur();" href="'.xtc_href_link(FILENAME_CUSTOMERS, xtc_get_all_get_params(array ('cID', 'action')).'cID='.$cInfo->customers_id.'&action=iplog').'">'.BUTTON_IPLOG.'</a>'
+                                                      .(!empty($cInfo->address_book_id) ? '
+                                                      <a class="button" onclick="this.blur();" href="'.xtc_href_link(FILENAME_CUSTOMERS, xtc_get_all_get_params(array ('cID', 'action')).'cID='.$cInfo->customers_id.'&action=new_order').'">'.BUTTON_NEW_ORDER.'</a>' : '')
                                           );
                       if (ACTIVATE_GIFT_SYSTEM == 'true' && $cInfo->account_type != '1') {
                         $contents[] = array ('align' => 'center', 'text' => '<a class="button" href="'.xtc_href_link(FILENAME_GV_MAIL, 'cID='.$cInfo->customers_id).'">'.BUTTON_SEND_COUPON.'</a>');

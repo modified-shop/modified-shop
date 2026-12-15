@@ -2820,15 +2820,13 @@ function CustomersErase ()
   }
   if ($cID > 0)
   {
-    xtc_db_query("update " . TABLE_REVIEWS . " set customers_id = null where customers_id = '" .  $cID . "'");
-    xtc_db_query("delete from " . TABLE_ADDRESS_BOOK . " where customers_id = '" . $cID . "'");
-    $res1 = xtc_db_query("delete from " . TABLE_CUSTOMERS . " where customers_id = '" .$cID . "'");
-    xtc_db_query("delete from " . TABLE_CUSTOMERS_INFO . " where customers_info_id = '" . $cID. "'");
-    xtc_db_query("delete from " . TABLE_CUSTOMERS_BASKET . " where customers_id = '" . $cID . "'");
-    xtc_db_query("delete from " . TABLE_CUSTOMERS_BASKET_ATTRIBUTES . " where customers_id = '" . $cID . "'");
-    xtc_db_query("delete from " . TABLE_WHOS_ONLINE . " where customer_id = '" . $cID . "'");
-
-    print_xml_status (0, $_POST['action'], 'OK', '', 'SQL_RES1', $res1);
+    require_once (DIR_FS_INC.'xtc_remove_customer.inc.php');
+    $res1 = xtc_remove_customer($cID);
+    if ($res1 === true) {
+      print_xml_status (0, $_POST['action'], 'OK', '', 'SQL_RES1', $res1);
+    } else {
+      print_xml_status (-1, $_POST['action'], 'DELETE FAILED', '', 'SQL_RES1', $res1);
+    }
   }
     else
   {

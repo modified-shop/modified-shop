@@ -194,7 +194,7 @@
   }
 
 
-  function get_c_infos($customers_id, $delivery_country_iso_code_2) {
+  function get_c_infos($customers_id, $delivery_country_iso_code_2, $orders_id = 0) {
     $countries_query = xtc_db_query("SELECT countries_id
                                        FROM ".TABLE_COUNTRIES."
                                       WHERE countries_iso_code_2 = '".$delivery_country_iso_code_2."'");
@@ -206,7 +206,7 @@
                                      FROM " . TABLE_ORDERS . " o
                                      JOIN " . TABLE_ZONES . " z
                                           ON z.zone_name = o.delivery_state
-                                    WHERE o.customers_id = '" . $customers_id . "'
+                                    WHERE ".(($orders_id > 0) ? "o.orders_id = '".(int)$orders_id."'" : "o.customers_id = '".(int)$customers_id."'")."
                                       AND z.zone_country_id = '" . $countries['countries_id'] . "'");
       if (xtc_db_num_rows($zones_query) > 0) {
         $zones = xtc_db_fetch_array($zones_query);
@@ -326,6 +326,9 @@
   function orders_curr_edit($oID, $data_array) {
     global $order, $xtPrice;
 
+    // an order of a deleted account has customers_id 0, its tax still comes from the order address
+    $cedit_id = (((int)$order->customer['ID'] > 0) ? (int)$order->customer['ID'] : -1);
+
     $curr_query = xtc_db_query("SELECT currencies_id,
                                        title,
                                        code,
@@ -357,15 +360,15 @@
     while ($order_products = xtc_db_fetch_array($order_products_query)) {
       if ($old_curr['code'] == DEFAULT_CURRENCY) {
         $xtPrice = new xtcPrice($curr['code'], $order->info['status']);
-        $products_price = $xtPrice->xtcGetPrice($order_products['products_id'], $format = false, '', '', $order_products['products_price'], '', $order->customer['ID']);
-        $final_price = $xtPrice->xtcGetPrice($order_products['products_id'], $format = false, '', '', $order_products['final_price'], '', $order->customer['ID']);
+        $products_price = $xtPrice->xtcGetPrice($order_products['products_id'], $format = false, '', '', $order_products['products_price'], '', $cedit_id);
+        $final_price = $xtPrice->xtcGetPrice($order_products['products_id'], $format = false, '', '', $order_products['final_price'], '', $cedit_id);
       } else {
         $xtPrice = new xtcPrice($old_curr['code'], $order->info['status']);
         $p_price = $xtPrice->xtcRemoveCurr($order_products['products_price']);
         $f_price = $xtPrice->xtcRemoveCurr($order_products['final_price']);
         $xtPrice = new xtcPrice($curr['code'], $order->info['status']);
-        $products_price = $xtPrice->xtcGetPrice($order_products['products_id'], $format = false, '', '', $p_price, '', $order->customer['ID']);
-        $final_price = $xtPrice->xtcGetPrice($order_products['products_id'], $format = false, '', '', $f_price, '', $order->customer['ID']);
+        $products_price = $xtPrice->xtcGetPrice($order_products['products_id'], $format = false, '', '', $p_price, '', $cedit_id);
+        $final_price = $xtPrice->xtcGetPrice($order_products['products_id'], $format = false, '', '', $f_price, '', $cedit_id);
       }
     
       $sql_data_array = array(
@@ -382,12 +385,12 @@
     while ($order_total = xtc_db_fetch_array($order_total_query)) {
       if ($old_curr['code'] == DEFAULT_CURRENCY) {
         $xtPrice = new xtcPrice($curr['code'], $order->info['status']);
-        $value = $xtPrice->xtcGetPrice('', $format = false, '', '', $order_total['value'], '', $order->customer['ID']);
+        $value = $xtPrice->xtcGetPrice('', $format = false, '', '', $order_total['value'], '', $cedit_id);
       } else {
         $xtPrice = new xtcPrice($old_curr['code'], $order->info['status']);
         $nvalue = $xtPrice->xtcRemoveCurr($order_total['value']);
         $xtPrice = new xtcPrice($curr['code'], $order->info['status']);
-        $value = $xtPrice->xtcGetPrice('', $format = false, '', '', $nvalue, '', $order->customer['ID']);
+        $value = $xtPrice->xtcGetPrice('', $format = false, '', '', $nvalue, '', $cedit_id);
       }
       $text = $xtPrice->xtcFormat($value, true);
 
@@ -509,7 +512,7 @@
 
     $status = get_customers_taxprice_status();
 
-    $c_info = get_c_infos($order->customer['ID'], $order->delivery['country_iso_2']);
+    $c_info = get_c_infos($order->customer['ID'], $order->delivery['country_iso_2'], $order->info['orders_id']);
 
     $allow_tax = get_allow_tax($c_info, $status);
 
@@ -600,6 +603,9 @@
 
   function orders_product_insert($oID, $data_array) {
     global $order, $xtPrice, $lang;
+
+    // an order of a deleted account has customers_id 0, its tax still comes from the order address
+    $cedit_id = (((int)$order->customer['ID'] > 0) ? (int)$order->customer['ID'] : -1);
   
     $lang_query = xtc_db_query("SELECT languages_id 
                                   FROM ".TABLE_LANGUAGES." 
@@ -608,7 +614,7 @@
 
     $status = get_customers_taxprice_status();
 
-    $c_info = get_c_infos($order->customer['ID'], $order->delivery['country_iso_2']);
+    $c_info = get_c_infos($order->customer['ID'], $order->delivery['country_iso_2'], $order->info['orders_id']);
 
     $allow_tax = get_allow_tax($c_info, $status);
 
@@ -650,7 +656,7 @@
       $tax_rate = 0;
     }
 
-    $price = $xtPrice->xtcGetPrice($data_array['products_id'], $format = false, $data_array['products_quantity'], $product['products_tax_class_id'], '', '', $order->customer['ID']);
+    $price = $xtPrice->xtcGetPrice($data_array['products_id'], $format = false, $data_array['products_quantity'], $product['products_tax_class_id'], '', '', $cedit_id);
     if ($status['customers_status_show_price_tax'] != 1) {
       $price = round($price, $xtPrice->currencies[$xtPrice->actualCurr]['decimal_places']);
     }
@@ -772,6 +778,9 @@
   function orders_product_update($oID, $data_array, $status) {
     global $order, $xtPrice, $lang;
 
+    // an order of a deleted account has customers_id 0, its tax still comes from the order address
+    $cedit_id = (((int)$order->customer['ID'] > 0) ? (int)$order->customer['ID'] : -1);
+
     $products_query = xtc_db_query("SELECT op.products_id, 
                                            op.products_quantity,
                                            op.products_discount_made, 
@@ -843,7 +852,7 @@
 
     $products_price = $ov_price;
     if ($price_prefix === false) {
-      $products_old_price = $xtPrice->xtcGetPrice($products['products_id'], $format = false, $products['products_quantity'], '', '', '', $order->customer['ID']);
+      $products_old_price = $xtPrice->xtcGetPrice($products['products_id'], $format = false, $products['products_quantity'], '', '', '', $cedit_id);
       $products_price = ($products_old_price + $ov_price);
     }
 
@@ -1186,7 +1195,7 @@
 
     $status = get_customers_taxprice_status();
 
-    $c_info = get_c_infos($order->customer['ID'], trim($order->delivery['country_iso_2']));
+    $c_info = get_c_infos($order->customer['ID'], trim($order->delivery['country_iso_2']), $order->info['orders_id']);
 
     $allow_tax = get_allow_tax($c_info, $status);
     

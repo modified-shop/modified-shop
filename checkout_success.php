@@ -124,20 +124,20 @@ if (isset($_SESSION['NO_SHIPPING']) && $_SESSION['NO_SHIPPING'] === true) {
 
 //delete Guests from Database
 if ($_SESSION['account_type'] == '1') {
-  if (DELETE_GUEST_ACCOUNT == 'true') {
-    // the database decides: the admin may have converted the account while the guest was logged in
-    xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS." WHERE customers_id = '".(int)$_SESSION['customer_id']."' AND account_type = 1", 'db_link', $query_info);
-    // the count of this statement, a db_query hook runs its own queries after it
-    if (is_array($query_info) && $query_info['affected_rows'] === 1) {
-      xtc_db_query("DELETE FROM ".TABLE_ADDRESS_BOOK." WHERE customers_id = '".(int)$_SESSION['customer_id']."'");
-      xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS_INFO." WHERE customers_info_id = '".(int)$_SESSION['customer_id']."'");
-      xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS_IP." WHERE customers_id = '".(int)$_SESSION['customer_id']."'");
-    }
-  } 
   $customer_id = $_SESSION['customer_id'];
+  $guest_deleted = false;
+  if (DELETE_GUEST_ACCOUNT == 'true') {
+    // the admin can turn the guest into a customer account while the session still says guest
+    require_once (DIR_FS_INC.'xtc_remove_guest_customer.inc.php');
+    $guest_deleted = xtc_remove_guest_customer($customer_id, ((isset($_SESSION['customer_time'])) ? (int)$_SESSION['customer_time'] : -1));
+  } 
   
   xtc_session_reset();
-  $_SESSION['customer_gid'] = $customer_id;
+  // the print view finds the order by its number, a deleted id can belong to a new account later
+  $_SESSION['guest_orders_id'] = (int)$last_order;
+  if ($guest_deleted !== true) {
+    $_SESSION['customer_gid'] = $customer_id;
+  }
 
   // write customers status guest in session again
   require (DIR_WS_INCLUDES.'write_customers_status.php');

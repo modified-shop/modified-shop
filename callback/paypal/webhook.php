@@ -641,11 +641,15 @@ if (is_array($request)
         
       case 'VAULT.PAYMENT-TOKEN.CREATED':
         if (isset($request['resource']['metadata']['order_id'])) {
+          // only an existing customer account keeps a vault, a guest account is deleted after the order
           $orders_query = xtc_db_query("SELECT o.customers_id,
                                                o.payment_class
                                           FROM ".TABLE_PAYPAL_PAYMENT." p
                                           JOIN ".TABLE_ORDERS." o
                                                ON p.orders_id = o.orders_id
+                                          JOIN ".TABLE_CUSTOMERS." c
+                                               ON c.customers_id = o.customers_id
+                                                  AND c.account_type = '0'
                                          WHERE p.payment_id = '".xtc_db_input($request['resource']['metadata']['order_id'])."'");
           if (xtc_db_num_rows($orders_query) > 0) {
             $orders = xtc_db_fetch_array($orders_query);
