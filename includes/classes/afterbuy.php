@@ -481,7 +481,7 @@ class xtc_afterbuy_functions {
             $DATAstring .= "PaymentTransactionId=".$payment_order_info_array->id."&";
             if ($payment_order_info_array->status == 'COMPLETED') $DATAstring .= "SetPay=1&";
           } else {
-            if ($payment_order_info_array['transactions']['0']['relatedResource']['0']['state'] == 'completed') {
+            if (isset($payment_order_info_array['transactions']['0']['relatedResource']['0']['state']) && $payment_order_info_array['transactions']['0']['relatedResource']['0']['state'] == 'completed') {
               $DATAstring .= "PaymentStatus=".$payment_order_info_array['transactions']['0']['relatedResource']['0']['state']."&";
               $DATAstring .= "PaymentTransactionId=".$payment_order_info_array['transactions']['0']['relatedResource']['0']['id']."&";
               $DATAstring .= "SetPay=1&";

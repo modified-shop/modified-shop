@@ -92,7 +92,10 @@ if (isset($oID) && $oID != '') {
           }
           break;
         case 'delete':
-          xtc_db_query("DELETE FROM ".TABLE_PAYPAL_PAYMENT." WHERE orders_id = '".(int)$order->info['order_id']."'");
+          // a payment PayPal declined for good also opens the link its history notes block, the history keeps it
+          if ($paypal->release_declined_payment($order->info['order_id']) !== true) {
+            xtc_db_query("DELETE FROM ".TABLE_PAYPAL_PAYMENT." WHERE orders_id = '".(int)$order->info['order_id']."'");
+          }
           break;
       }
     }
