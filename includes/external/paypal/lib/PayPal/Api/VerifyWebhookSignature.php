@@ -241,12 +241,13 @@ class VerifyWebhookSignature extends PayPalResourceModel
             unset($valuesToEncode['webhook_event']);
             unset($valuesToEncode['request_body']);
 
-            $payLoad = "{";
-            foreach ($valuesToEncode as $field => $value) {
-                $payLoad .= "\"$field\": \"$value\",";
+            // the body is signed as received, so it is inserted as is, but only when it is a JSON object
+            $fields = json_encode((object)$valuesToEncode, JSON_UNESCAPED_SLASHES);
+            if (!is_string($fields) || !is_object(json_decode($this->request_body))) {
+                throw new \InvalidArgumentException('Invalid PayPal webhook request');
             }
-            $payLoad .= "\"webhook_event\": $this->request_body";
-            $payLoad .= "}";
+            $fields = substr($fields, 1, -1);
+            $payLoad = '{' . $fields . (($fields === '') ? '' : ',') . '"webhook_event":' . $this->request_body . '}';
             return $payLoad;
         } else {
             $payLoad = parent::toJSON($options);

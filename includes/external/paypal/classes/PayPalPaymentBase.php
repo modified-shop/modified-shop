@@ -1379,6 +1379,11 @@ class PayPalPaymentBase extends PayPalCommon {
       }
     }
 
+    // the body is part of the request to PayPal, it must be a JSON object
+    if (!is_string($body) || !is_object(json_decode($body))) {
+      return false;
+    }
+
     $webhook_id = $this->get_config($this->get_webhook_config_key(), false);
     if ($webhook_id == '') {
       $webhook_id = $this->lookup_webhook_id();
