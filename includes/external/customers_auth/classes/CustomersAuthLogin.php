@@ -401,6 +401,38 @@
     }
 
 
+    // password_double_opt.php: while the support recovers the account no reset link goes out and none sets a password;
+    // a failed read blocks as well
+    public static function reset_blocked($customers_id) {
+      if (!CustomersAuthSession::active()) {
+        return false;
+      }
+      try {
+        $account = CustomersAuthAccount::get((int)$customers_id);
+      } catch (RuntimeException $e) {
+        return true;
+      }
+      return !empty($account['state']);
+    }
+
+
+    // password_double_opt.php after the new password: the account has a known password again, the owner learns of it
+    public static function password_reset($customer) {
+      if (!CustomersAuthSession::active() || !is_array($customer) || (string)$customer['account_type'] !== '0') {
+        return;
+      }
+      try {
+        $account = CustomersAuthAccount::get((int)$customer['customers_id']);
+        if (!empty($account['password_removed'])) {
+          CustomersAuthAccount::update((int)$customer['customers_id'], array('password_removed' => 0));
+        }
+      } catch (RuntimeException $e) {
+        // the mark stays, the security page offers to set the password
+      }
+      CustomersAuthNotify::send((int)$customer['customers_id'], 'password_reset');
+    }
+
+
     // after a recovery code or the support link login_customer.php leads to the security page of the account
     public static function to_account_security() {
       $_SESSION['tracking']['pageview_history'] = array(FILENAME_ACCOUNT_SECURITY, FILENAME_LOGIN_AUTH);

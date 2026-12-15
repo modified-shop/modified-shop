@@ -81,6 +81,10 @@ if (isset($_GET['action'])
       $check_customer = xtc_db_fetch_array($check_customer_query);
 
       $send_mail = true;
+      // customer sign-in: no reset link while the support recovers the account, the answer stays the same
+      if (CustomersAuthLogin::reset_blocked($check_customer['customers_id'])) {
+        $send_mail = false;
+      }
       foreach(auto_include(DIR_FS_CATALOG.'includes/extra/password_double_opt/password_double_opt_request/','php') as $file) require ($file);
 
       if ($send_mail === true) {
@@ -212,6 +216,12 @@ if (isset ($_GET['action']) && $_GET['action'] == 'verified' && isset($_GET['key
         $messageStack->add('password_double_opt_in', ENTRY_PASSWORD_ERROR_NOT_MATCHING);
       }
 
+      // customer sign-in: an older reset link sets nothing while the support recovers the account
+      if (CustomersAuthLogin::reset_blocked($check_customer['customers_id'])) {
+        $error = true;
+        $messageStack->add('password_double_opt_in', CUSTOMERS_AUTH_LOGIN_SUPPORT_RESET_BLOCKED);
+      }
+
       foreach(auto_include(DIR_FS_CATALOG.'includes/extra/password_double_opt/password_double_opt_check_data/','php') as $file) require ($file);
 
       if ($error === false) {
@@ -233,6 +243,9 @@ if (isset ($_GET['action']) && $_GET['action'] == 'verified' && isset($_GET['key
         // a parallel change of the token or the address makes this link invalid; the new password version ends all sessions
         if (xtc_password_time_update($check_customer['customers_id'], $sql_data_array, "password_request_key = '".xtc_db_input($check_customer['password_request_key'])."' AND customers_email_address = '".xtc_db_input($check_customer['customers_email_address'])."'") !== false) {
           foreach(auto_include(DIR_FS_CATALOG.'includes/extra/password_double_opt/password_double_opt_before_redirect/','php') as $file) require ($file);
+
+          // customer sign-in: the password is known again, the owner gets a notice
+          CustomersAuthLogin::password_reset($check_customer);
 
           // redirect to login
           $messageStack->add_session('login', SUCCESS_PASSWORD_UPDATED, 'success');
