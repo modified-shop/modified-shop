@@ -87,7 +87,7 @@
           }
         } catch (Throwable $e) {
           // the event was not processed, so it gets no success status
-          trigger_error('CleverReach webhook failed: '.$e->getMessage(), E_USER_WARNING);
+          $LoggingManager->log('ERROR', 'CleverReach webhook failed', array('exception' => $e));
           http_response_code(500);
         }
       }
