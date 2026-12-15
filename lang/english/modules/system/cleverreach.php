@@ -43,3 +43,5 @@
   define('MODULE_CLEVERREACH_TEXT_RENEW_ERROR', 'The access could not be renewed (%s).');
   define('MODULE_CLEVERREACH_TEXT_DISCONNECTED', 'The connection to CleverReach was removed.');
   define('MODULE_CLEVERREACH_TEXT_DISCONNECT_ERROR', 'The shop removed the connection, but CleverReach could not be told (%s). If needed, remove the access in your CleverReach account.');
+  // plain text without entities, the admin encodes the error it is part of
+  define('MODULE_CLEVERREACH_TEXT_DISCONNECT_WEBHOOK', 'the webhook of the shop is still registered at CleverReach, remove it in your CleverReach account');

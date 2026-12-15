@@ -42,6 +42,9 @@
 
     var $error = '';
 
+    // false while the merchant disconnects: a refusal then needs no reconnect mail
+    private $notify_refusal = true;
+
     private $adapter_config = array('connect_timeout' => 5, 'timeout' => 10);
     private $relay_url = self::RELAY_URL;
 
@@ -284,9 +287,14 @@
             $this->replace($stored['raw'], $new);
           }
         }
-        if ($replaced === true && $result['ok'] !== true) {
+        if ($replaced === true && $result['ok'] !== true && $this->notify_refusal === true) {
           // the refusal clears the refresh token, so this runs once per refusal
-          $this->notify($new);
+          try {
+            $this->notify($new);
+          } catch (Throwable $e) {
+            // the refusal is stored, a failing mail must not break the request; it is not sent again
+            $this->log('CleverReach reconnect mail not sent', $this->exception_context($e));
+          }
         }
 
         return $this->token();
@@ -374,15 +382,19 @@
     function disconnect() {
       $done = true;
       $token = $this->token();
+      $hook = (defined('MODULE_CLEVERREACH_WEBHOOK_TOKEN') && MODULE_CLEVERREACH_WEBHOOK_TOKEN != '');
+      $hook_removed = false;
 
       if ($token['refresh_token'] != '' || ($token['access_token'] != '' && $token['expires'] > time())) {
+        $this->notify_refusal = false;
         try {
           $access_token = $this->access_token();
           if ($access_token !== null) {
             $adapter = $this->adapter($access_token);
-            if (defined('MODULE_CLEVERREACH_WEBHOOK_TOKEN') && MODULE_CLEVERREACH_WEBHOOK_TOKEN != '') {
-              // only the hook of this shop: another shop on the same account keeps its own
-              if ($this->delete($adapter, '/hooks/eventhook/receiver/'.(int)MODULE_CLEVERREACH_GROUP, array(404)) !== true) {
+            if ($hook === true) {
+              // only the hook of this shop: another shop on the same account keeps its own; the condition as query like the CleverReach SDK
+              $hook_removed = $this->delete($adapter, '/hooks/eventhook/receiver?condition='.(int)MODULE_CLEVERREACH_GROUP, array(404));
+              if ($hook_removed !== true) {
                 $done = false;
               }
             }
@@ -393,9 +405,17 @@
           }
         } catch (Throwable $e) {
           $this->error = $e->getMessage();
-          $this->log('CleverReach disconnect failed', array('exception' => $e));
+          $this->log('CleverReach disconnect failed', $this->exception_context($e));
           $done = false;
+        } finally {
+          $this->notify_refusal = true;
         }
+      }
+
+      // the shop forgets the webhook token below, the merchant has to remove the hook at CleverReach then
+      if ($hook === true && $hook_removed !== true) {
+        $this->error = (($this->error != '') ? $this->error.'; ' : '').MODULE_CLEVERREACH_TEXT_DISCONNECT_WEBHOOK;
+        $done = false;
       }
 
       xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
@@ -517,10 +537,16 @@
       require_once(DIR_FS_INC.'xtc_php_mail.inc.php');
       require_once(DIR_FS_INC.'html_encoding.php');
 
-      $text = sprintf(MODULE_CLEVERREACH_MAIL_RECONNECT_TEXT, STORE_NAME, date(MODULE_CLEVERREACH_MAIL_DATE_FORMAT, $token['expires']));
-      xtc_php_mail(STORE_OWNER_EMAIL_ADDRESS, STORE_OWNER, STORE_OWNER_EMAIL_ADDRESS, STORE_OWNER, '', STORE_OWNER_EMAIL_ADDRESS, STORE_OWNER, '', '',
-                   MODULE_CLEVERREACH_MAIL_RECONNECT_SUBJECT, nl2br(encode_htmlspecialchars($text)), $text, 5, null, false,
-                   array('language' => $language['directory']));
+      // the texts carry HTML entities, xtc_php_mail() decodes them for the plain part in the charset of the language
+      $date = date(MODULE_CLEVERREACH_MAIL_DATE_FORMAT, $token['expires']);
+      $sent = xtc_php_mail(STORE_OWNER_EMAIL_ADDRESS, STORE_OWNER, STORE_OWNER_EMAIL_ADDRESS, STORE_OWNER, '', STORE_OWNER_EMAIL_ADDRESS, STORE_OWNER, '', '',
+                           MODULE_CLEVERREACH_MAIL_RECONNECT_SUBJECT,
+                           nl2br(sprintf(MODULE_CLEVERREACH_MAIL_RECONNECT_TEXT, encode_htmlspecialchars(STORE_NAME), $date)),
+                           sprintf(MODULE_CLEVERREACH_MAIL_RECONNECT_TEXT, STORE_NAME, $date), 5, null, false,
+                           array('language' => $language['directory']));
+      if ($sent === false) {
+        $this->log('CleverReach reconnect mail not sent', array());
+      }
     }
 
 
@@ -581,6 +607,19 @@
       global $LoggingManager;
 
       $LoggingManager->log('ERROR', $message, $context);
+    }
+
+
+    /**
+     * exception_context
+     *
+     * no exception object: its trace holds call arguments such as the tokens
+     *
+     * @param Throwable $e
+     * @return array
+     */
+    private function exception_context($e) {
+      return array('type' => get_class($e), 'message' => $e->getMessage(), 'file' => $e->getFile(), 'line' => $e->getLine());
     }
 
 
