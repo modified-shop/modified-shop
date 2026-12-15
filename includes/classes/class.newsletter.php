@@ -282,21 +282,26 @@ class newsletter {
         $smarty->assign('EMAIL', xtc_db_input($mail));
         $smarty->assign('LINK', $link);
         
-        try {
-          foreach(auto_include(DIR_FS_CATALOG.'includes/extra/newsletter/opt_in/','php') as $file) require_once ($file);
-        } catch (Throwable $e) {
-          // an error entry with the origin of the exception, the default log level drops warnings
-          $LoggingManager->log('ERROR', 'Newsletter opt-in failed', array('exception' => $e));
-          $hooks_done = false;
+        // one failing service does not stop the others
+        foreach(auto_include(DIR_FS_CATALOG.'includes/extra/newsletter/opt_in/','php') as $file) {
+          try {
+            require_once ($file);
+          } catch (Throwable $e) {
+            // error level, the default log level drops warnings; no exception object, its trace holds call arguments such as the API credentials
+            $LoggingManager->log('ERROR', 'Newsletter opt-in failed', array('type' => get_class($e), 'message' => $e->getMessage(), 'file' => $e->getFile(), 'line' => $e->getLine()));
+            $hooks_done = false;
+          }
         }
         break;
       
       case 'unsubscribe':
-        try {
-          foreach(auto_include(DIR_FS_CATALOG.'includes/extra/newsletter/unsubscribe/','php') as $file) require_once ($file);
-        } catch (Throwable $e) {
-          $LoggingManager->log('ERROR', 'Newsletter unsubscribe failed', array('exception' => $e));
-          $hooks_done = false;
+        foreach(auto_include(DIR_FS_CATALOG.'includes/extra/newsletter/unsubscribe/','php') as $file) {
+          try {
+            require_once ($file);
+          } catch (Throwable $e) {
+            $LoggingManager->log('ERROR', 'Newsletter unsubscribe failed', array('type' => get_class($e), 'message' => $e->getMessage(), 'file' => $e->getFile(), 'line' => $e->getLine()));
+            $hooks_done = false;
+          }
         }
         break;
         
@@ -382,11 +387,13 @@ class newsletter {
         }
         
         // the voucher is already booked, its mail goes out even when a newsletter service fails
-        try {
-          foreach(auto_include(DIR_FS_CATALOG.'includes/extra/newsletter/subscribe/','php') as $file) require_once ($file);
-        } catch (Throwable $e) {
-          $LoggingManager->log('ERROR', 'Newsletter subscribe failed', array('exception' => $e));
-          $hooks_done = false;
+        foreach(auto_include(DIR_FS_CATALOG.'includes/extra/newsletter/subscribe/','php') as $file) {
+          try {
+            require_once ($file);
+          } catch (Throwable $e) {
+            $LoggingManager->log('ERROR', 'Newsletter subscribe failed', array('type' => get_class($e), 'message' => $e->getMessage(), 'file' => $e->getFile(), 'line' => $e->getLine()));
+            $hooks_done = false;
+          }
         }
         break;
     }
