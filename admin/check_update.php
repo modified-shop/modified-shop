@@ -81,7 +81,7 @@ function install_update_package($response) {
   // an existing stage may belong to another run, so it is neither reused nor deleted
   $stage = 'download/installer-update';
   if (!@mkdir(DIR_FS_CATALOG.$stage, 0700)) {
-    return ERROR_CREATE_DIRECTORY;
+    return sprintf(ERROR_CREATE_UPDATE_STAGE, $stage);
   }
 
   // save install
@@ -119,7 +119,7 @@ function install_update_package($response) {
   } elseif (!rename($shoproot, $installer)) {
     if ((file_exists($previous) || is_link($previous)) && !rename($previous, $installer)) {
       // the stage keeps the old installer
-      return sprintf(ERROR_RESTORE_INSTALLER, $stage.'/previous');
+      return sprintf(ERROR_RESTORE_INSTALLER, $stage.'/previous', $stage);
     }
     $error = ERROR_REPLACE_INSTALLER;
   } else {

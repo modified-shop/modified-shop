@@ -246,11 +246,11 @@
   define('ERROR_SQL_UPDATE_DATABASE_CHANGED', 'Der Datenbank-Versionseintrag wurde au&szlig;erhalb dieses SQL-Updates ge&auml;ndert. Der gespeicherte Fortschritt wurde verworfen. Falls Sie eine Sicherung wiederhergestellt haben, starten Sie das SQL-Update in einer neuen Installer-Sitzung. Andernfalls nutzen Sie zuerst die Datenbank Wiederherstellung im Installer. '.TEXT_UPDATE_REOPEN_SHOP);
   define('ERROR_SQL_UPDATE_DATABASE_UNKNOWN', 'Der Installer konnte die Datenbankversion nach Ausf&uuml;hrung einer SQL-Anweisung nicht pr&uuml;fen. Das SQL-Update wurde angehalten. '.TEXT_UPDATE_SECURITY_SEQUENCE);
   define('ERROR_FILE_INTEGRITY', 'Es wurden %s Dateien im Vergleich zur originalen Installation ver&auml;ndert (z.B. durch Modulupdates oder Bugfixes). Sie k&ouml;nnen diese Dateien als Backup herunterladen und das Update fortf&uuml;hren.<br><br><b>ACHTUNG:</b> Beim Update werden ALLE ge&auml;nderten Dateien &uuml;berschrieben!');
-  define('ERROR_CREATE_TMP_DIR', 'Das tempor&auml;re Verzeichnis f&uuml;r das Update konnte nicht erstellt werden');
   define('ERROR_INVALID_UPDATE_DOWNLOAD', 'Das Update Paket konnte nicht heruntergeladen werden');
   define('ERROR_CREATE_UPDATE_STAGE', 'Das tempor&auml;re Updateverzeichnis &quot;%s&quot; konnte im Shopverzeichnis nicht erstellt werden. Falls es aus einem fr&uuml;heren Lauf stammt, entfernen Sie es erst, wenn kein Update mehr l&auml;uft.');
   define('ERROR_UPDATE_COPY_DIR', 'Das Verzeichnis %s konnte nicht angelegt werden. '.TEXT_UPDATE_FILES_INCOMPLETE);
   define('ERROR_UPDATE_COPY_FILE', 'Die Datei %s konnte nicht in den Shop kopiert werden. '.TEXT_UPDATE_FILES_INCOMPLETE);
+  define('ERROR_UPDATE_COPY_LINK', 'Die Datei %s ist ein Link, das Update ersetzt keine Links. Das Update wurde angehalten, bevor alte Dateien gel&ouml;scht und die Datenbank aktualisiert wurden. Ein Teil der Shopdateien kann bereits ersetzt sein. Ersetzen Sie den Link durch eine normale Datei und starten Sie das Update erneut oder spielen Sie Ihre Sicherung der Shopdateien ein. '.TEXT_UPDATE_REOPEN_SHOP);
   define('ERROR_WRITE_CONFIGURE', 'Die configure.php konnte nicht geschrieben werden.');
 
   // warning

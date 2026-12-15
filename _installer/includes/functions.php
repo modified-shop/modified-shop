@@ -1233,11 +1233,12 @@
           $messageStack->add('update', sprintf(ERROR_UPDATE_COPY_DIR, htmlspecialchars(substr($install_path, strlen(DIR_FS_CATALOG)), ENT_QUOTES, 'UTF-8')));
           return false;
         }
-        // a link would carry the new file to its target
-        if (is_link($install_path.$file->getFilename())
-            || !rename($file->getPathname(), $install_path.$file->getFilename())
-            )
-        {
+        // across file systems rename() copies, and the copy would write into the target of a link
+        if (is_link($install_path.$file->getFilename())) {
+          $messageStack->add('update', sprintf(ERROR_UPDATE_COPY_LINK, htmlspecialchars(substr($install_path.$file->getFilename(), strlen(DIR_FS_CATALOG)), ENT_QUOTES, 'UTF-8')));
+          return false;
+        }
+        if (!rename($file->getPathname(), $install_path.$file->getFilename())) {
           $messageStack->add('update', sprintf(ERROR_UPDATE_COPY_FILE, htmlspecialchars(substr($install_path.$file->getFilename(), strlen(DIR_FS_CATALOG)), ENT_QUOTES, 'UTF-8')));
           return false;
         }
