@@ -82,8 +82,8 @@ define('SHOW_COUNTS_DESC' , 'Display number of products after each category name
 
 define('DEFAULT_CUSTOMERS_STATUS_ID_ADMIN_TITLE' , 'Customer Status of Administrators for the frontend');
 define('DEFAULT_CUSTOMERS_STATUS_ID_ADMIN_DESC' , 'Choose the default customer status for administrators for the frontend');
-define('DEFAULT_CUSTOMERS_STATUS_ID_GUEST_TITLE' , 'Customer Status of Guests');
-define('DEFAULT_CUSTOMERS_STATUS_ID_GUEST_DESC' , 'Choose the default customer status for guest accounts');
+define('DEFAULT_CUSTOMERS_STATUS_ID_GUEST_TITLE' , 'Customer Status of Visitors');
+define('DEFAULT_CUSTOMERS_STATUS_ID_GUEST_DESC' , 'Customer group of visitors who are not logged in. Guest accounts get their group like customer accounts. The payment and shipping modules this group may not use are not allowed for guest accounts either.');
 define('DEFAULT_CUSTOMERS_STATUS_ID_TITLE' , 'Customer Status of New Customers');
 define('DEFAULT_CUSTOMERS_STATUS_ID_DESC' , 'Choose the default customer status for a new customer');
 

@@ -237,7 +237,7 @@ if (isset($_GET['action']) && $_GET['action'] == 'verify_email') {
 if (!isset($_SESSION['customer_id'])) { 
   xtc_redirect(xtc_href_link(FILENAME_LOGIN, '', 'SSL'));
 } elseif (isset($_SESSION['customer_id']) 
-          && $_SESSION['customers_status']['customers_status_id'] == DEFAULT_CUSTOMERS_STATUS_ID_GUEST
+          && $_SESSION['account_type'] == '1'
           && GUEST_ACCOUNT_EDIT != 'true'
           )
 { 
@@ -301,7 +301,7 @@ if (isset ($_POST['action']) && ($_POST['action'] == 'process')) {
     if (!isset($vat)) $vat = '';
     $country = xtc_get_customers_country($_SESSION['customer_id']);
     require_once(DIR_WS_CLASSES.'vat_validation.php');
-    $vatID = new vat_validation($vat, $_SESSION['customer_id'], '', $country, ($_SESSION['account_type'] != '0'));
+    $vatID = new vat_validation($vat, $_SESSION['customer_id'], '', $country);
     if (ACCOUNT_COMPANY_VAT_GROUP == 'true' 
         && $_SESSION['customers_status']['customers_status'] != '0'
         && $vat != '' 
@@ -392,7 +392,7 @@ if (isset ($_POST['action']) && ($_POST['action'] == 'process')) {
       'customers_last_modified' => 'now()'
     );
 
-    if (isset($customers_status) && $_SESSION['account_type'] == '0') {
+    if (isset($customers_status)) {
       if ((int)$customers_status == 0) {
         if (DEFAULT_CUSTOMERS_STATUS_ID != 0) {
           $customers_status = DEFAULT_CUSTOMERS_STATUS_ID;

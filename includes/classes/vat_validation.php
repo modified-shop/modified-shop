@@ -27,6 +27,7 @@ class vat_validation {
   var $live_check_url = 'https://ec.europa.eu/taxation_customs/vies/checkVatService.wsdl';
   
   
+  // $guest only stays for existing callers: a guest account gets its group like a customer account
   function __construct($vat_id = '', $customers_id = '', $customers_status = '', $country_id = '', $guest = false) {
     $vat_id = str_replace(' ', '', $vat_id);
     $this->vat_info = array ();
@@ -43,11 +44,7 @@ class vat_validation {
     if (xtc_not_null($vat_id)) {
       $this->getInfo($vat_id, $customers_id, $customers_status, $country_id, $guest);
     } else {
-      if ($guest === true) {
-        $this->vat_info = array ('status' => DEFAULT_CUSTOMERS_STATUS_ID_GUEST);
-      } else {
-        $this->vat_info = array ('status' => DEFAULT_CUSTOMERS_STATUS_ID);
-      }
+      $this->vat_info = array ('status' => DEFAULT_CUSTOMERS_STATUS_ID);
     }
   }
 
@@ -117,10 +114,6 @@ class vat_validation {
       }
     }
     
-    if ($guest === true) {
-      $status = DEFAULT_CUSTOMERS_STATUS_ID_GUEST;
-    }
-
     // check if is admin
     if ($customers_id != '') {
       $customers_status_query = xtc_db_query("SELECT customers_status 

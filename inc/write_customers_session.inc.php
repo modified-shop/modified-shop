@@ -12,8 +12,10 @@
 
 
   function write_customers_session($customer_id) {
-    $customers_query = xtc_db_query("SELECT *
-                                       FROM ".TABLE_CUSTOMERS." c 
+    // Klarna Payments up to 3.3.0 added address_book.account_type, it must not hide the one of the customer
+    $customers_query = xtc_db_query("SELECT *,
+                                            c.account_type
+                                       FROM ".TABLE_CUSTOMERS." c
                                        JOIN ".TABLE_ADDRESS_BOOK." ab
                                             ON c.customers_id = ab.customers_id
                                                AND c.customers_default_address_id = ab.address_book_id
