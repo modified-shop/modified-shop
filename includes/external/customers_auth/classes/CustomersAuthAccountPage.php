@@ -285,4 +285,96 @@
       }
       return CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_FINISH;
     }
+
+
+    // the regular account of this session; the other pages of the account leave guests to the shop
+    private static function regular() {
+      return (CustomersAuthSession::active()
+              && isset($_SESSION['customer_id'], $_SESSION['account_type'])
+              && $_SESSION['account_type'] == '0'
+              );
+    }
+
+
+    // account_edit.php: a fresh confirmation replaces the current password for a new address
+    public static function email_change_fresh() {
+      return (self::regular() && CustomersAuthSession::fresh());
+    }
+
+
+    // account_edit.php and account_password.php: an account with the strong level changes the address or the password
+    // only after a fresh confirmation; false adds the message with the link to it, also when the account cannot be read
+    public static function change_allowed($stack, $text, $return) {
+      global $messageStack;
+
+      if (!self::regular() || CustomersAuthSession::fresh()) {
+        return true;
+      }
+      try {
+        $customers_id = (int)$_SESSION['customer_id'];
+        $customer = CustomersAuthPolicy::customer($customers_id);
+        if (!is_array($customer) || CustomersAuthPolicy::required_level($customer, CustomersAuthAccount::get($customers_id)) != 'strong') {
+          return true;
+        }
+      } catch (RuntimeException $e) {
+        $messageStack->add($stack, CUSTOMERS_AUTH_ACCOUNT_ERROR_READ);
+        return false;
+      }
+      $messageStack->add($stack, sprintf($text, self::url('action=confirm&return='.self::return_key($return))));
+      return false;
+    }
+
+
+    // account_password.php: the lock holds until the end of the request, so the support and the recovery write before
+    // or after the new password; a change by them since the start of the request has ended this session
+    public static function password_change_allowed() {
+      global $messageStack;
+
+      if (!self::regular()) {
+        return true;
+      }
+      if (!self::change_allowed('account_password', CUSTOMERS_AUTH_CONFIRM_REQUIRED_PASSWORD, 'password')) {
+        return false;
+      }
+      if (!CustomersAuthLock::account((int)$_SESSION['customer_id'])) {
+        $messageStack->add('account_password', CUSTOMERS_AUTH_ACCOUNT_ERROR_BUSY);
+        return false;
+      }
+      try {
+        $customer = CustomersAuthPolicy::customer((int)$_SESSION['customer_id']);
+      } catch (RuntimeException $e) {
+        CustomersAuthLock::release();
+        $messageStack->add('account_password', CUSTOMERS_AUTH_ACCOUNT_ERROR_READ);
+        return false;
+      }
+      if (!is_array($customer) || (int)$_SESSION['customer_time'] !== (int)$customer['customers_password_time']) {
+        CustomersAuthLock::release();
+        CustomersAuthSession::end(false);
+      }
+      return true;
+    }
+
+
+    // account_password.php: the owner learns of the new password
+    public static function password_changed() {
+      if (self::regular()) {
+        CustomersAuthNotify::send((int)$_SESSION['customer_id'], 'password_changed');
+      }
+    }
+
+
+    // account_password.php asks for the current password; an account without one sets a new one on this page
+    public static function password_removed_redirect() {
+      if (!self::regular()) {
+        return;
+      }
+      try {
+        $account = CustomersAuthAccount::get((int)$_SESSION['customer_id']);
+      } catch (RuntimeException $e) {
+        return;
+      }
+      if (!empty($account['password_removed'])) {
+        xtc_redirect(self::url('action=password'));
+      }
+    }
   }

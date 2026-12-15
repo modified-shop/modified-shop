@@ -367,6 +367,14 @@ if (isset ($_POST['action']) && ($_POST['action'] == 'process')) {
 
   $email_change_confirmed = false;
 
+  // customer sign-in: a fresh confirmation replaces the password, an account with the strong level needs one
+  if ($email_changed === true) {
+    $email_change_confirmed = CustomersAuthAccountPage::email_change_fresh();
+    if (!CustomersAuthAccountPage::change_allowed('account_edit', CUSTOMERS_AUTH_CONFIRM_REQUIRED_ACCOUNT_EDIT, 'account_edit')) {
+      $error = true;
+    }
+  }
+
   foreach(auto_include(DIR_FS_CATALOG.'includes/extra/account/account_edit_check_data/','php') as $file) require ($file);
 
   if ($email_changed === true && $email_change_password === true && $email_change_confirmed !== true) {
