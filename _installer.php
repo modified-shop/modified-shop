@@ -37,7 +37,11 @@
     if (!is_file($file)) {
       return false;
     }
-    $content = (string)file_get_contents($file);
+    // a file that cannot be read may still configure a shop
+    $content = @file_get_contents($file);
+    if ($content === false) {
+      return true;
+    }
 
     if (!function_exists('token_get_all')) {
       return (strpos($content, 'DB_SERVER_USERNAME') !== false || strpos($content, 'DB_DATABASE') !== false);
@@ -117,29 +121,21 @@
     }
   }
   
-  function rrmdir($dir) {    
-    $dir = rtrim($dir, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR;
-    if (is_dir(DIR_FS_CATALOG.$dir)) {
-      $files = new DirectoryIterator(DIR_FS_CATALOG.$dir);
-    
-      foreach ($files as $file) {
-        $filename = $file->getFilename();
-
-        if ($file->isDot() === false) {
-          if(is_dir(DIR_FS_CATALOG.$dir.$filename)) {
-            rrmdir($dir.$filename);
-          } else {
-            unlink(DIR_FS_CATALOG.$dir.$filename);
-          }
+  function rrmdir($dir) {
+    $path = DIR_FS_CATALOG.rtrim($dir, DIRECTORY_SEPARATOR);
+    // a link is removed itself, its target stays untouched
+    if (is_link($path) || is_file($path)) {
+      unlink($path);
+    } elseif (is_dir($path)) {
+      foreach (new DirectoryIterator($path) as $file) {
+        if (!$file->isDot()) {
+          rrmdir($dir.DIRECTORY_SEPARATOR.$file->getFilename());
         }
       }
-      rmdir(DIR_FS_CATALOG.$dir);
+      rmdir($path);
     }
   }
   
-  // cleanup
-  rrmdir('tmp');
-
   // get latest version
   set_time_limit(0);
   $ch = curl_init('https://api.modified-shop.org/modified/version/install/');
@@ -172,10 +168,11 @@
     die('Invalid response from Install API');
   }
   
-  // download
-  if (mkdir(DIR_FS_CATALOG.'tmp', 0755)) {
+  // download into a directory of its own, an existing one may belong to the webspace or to another run
+  $stage = 'installer-download';
+  if (@mkdir(DIR_FS_CATALOG.$stage, 0700)) {
     // save install
-    $fp = fopen (DIR_FS_CATALOG.'tmp/'.$response['filename'], 'w+');
+    $fp = fopen (DIR_FS_CATALOG.$stage.'/'.$response['filename'], 'w+');
     $ch = curl_init($response['download']);
     curl_setopt($ch, CURLOPT_FILE, $fp); 
     curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
@@ -190,30 +187,25 @@
     fclose($fp);
 
     if ($result === false || $httpStatus < 200 || $httpStatus >= 300) {
-      rrmdir('tmp');
+      rrmdir($stage);
       die('Could not download install file. Exit with Status: '.$httpStatus.((curl_errno($ch) > 0) ? ' ('.curl_error($ch).')' : ''));
     }
 
     // extract install
     $zip = new ZipArchive();
-    if ($zip->open(DIR_FS_CATALOG.'tmp/'.$response['filename']) === true) {
-      if (is_dir(DIR_FS_CATALOG.'tmp/install')) {
-        rrmdir('tmp/install');
-      }
-      mkdir(DIR_FS_CATALOG.'tmp/install', 0755, true);
-    
-      $extracted = $zip->extractTo(DIR_FS_CATALOG.'tmp/install');
+    if ($zip->open(DIR_FS_CATALOG.$stage.'/'.$response['filename']) === true) {
+      $extracted = $zip->extractTo(DIR_FS_CATALOG.$stage.'/install');
       $zip->close();
     } else {
-      rrmdir('tmp');
+      rrmdir($stage);
       die('Corrupted download file');
     }
     
     // delete install
-    unlink(DIR_FS_CATALOG.'tmp/'.$response['filename']);
+    unlink(DIR_FS_CATALOG.$stage.'/'.$response['filename']);
 
     // process
-    $shoproot = DIR_FS_CATALOG.'tmp/install/'.substr($response['filename'], 0, -4).'/shoproot';
+    $shoproot = DIR_FS_CATALOG.$stage.'/install/'.substr($response['filename'], 0, -4).'/shoproot';
     if ($extracted === true && is_dir($shoproot)) {
       foreach ((new RecursiveIteratorIterator(new RecursiveDirectoryIterator($shoproot, RecursiveDirectoryIterator::SKIP_DOTS))) as $file) {
         $install_path = str_replace($shoproot, DIR_FS_CATALOG, $file->getPath());
@@ -227,12 +219,12 @@
         rename($file->getPathname(), $install_path.$file->getFilename());
       }
     } else {
-      rrmdir('tmp');
+      rrmdir($stage);
       die('Corrupted download file');
     }
   
     // cleanup
-    rrmdir('tmp');
+    rrmdir($stage);
 
     // the web installer is only needed once
     @unlink(__FILE__);
@@ -240,5 +232,6 @@
     // redirect
     header('Location: _installer');
   } else {
-    die('Could not create needed directory');
+    die('Could not create the installation directory "installer-download" in the shop directory. '
+        .'If it is left over from an earlier run, remove it only after confirming that no installation is running.');
   }

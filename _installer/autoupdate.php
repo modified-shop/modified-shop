@@ -22,9 +22,6 @@
   require_once (DIR_WS_CLASSES.'modified_api.php');
 
   // include needed functions
-  require_once (DIR_FS_INC.'xtc_random_name.inc.php');
-  require_once (DIR_FS_INC.'xtc_unlink_temp_dir.inc.php');
-  require_once (DIR_FS_INC.'readfile_chunked.inc.php');
   require_once (DIR_FS_INC.'xtc_get_shop_conf.inc.php'); 
   require_once (DIR_FS_INC.'xtc_php_mail.inc.php');
 
@@ -506,33 +503,21 @@
   if (isset($_GET['action'])) {
     switch ($_GET['action']) {
       case 'download':
+        // streamed by the installer, a backup gets no public link
         $filename = ((isset($_GET['file'])) ? $_GET['file'] : '');
-        if (is_file(DIR_FS_CATALOG.DIR_ADMIN.'backups/'.$filename)) {
-          if (function_exists('symlink')) {
-            xtc_unlink_temp_dir(DIR_FS_DOWNLOAD_PUBLIC);
-            $tempdir = xtc_random_name();
-            umask(0000);
-            mkdir(DIR_FS_DOWNLOAD_PUBLIC.$tempdir, 0777);
-            if (!symlink(DIR_FS_CATALOG.DIR_ADMIN.'backups/'.$filename, DIR_FS_DOWNLOAD_PUBLIC.$tempdir.'/'.$filename)) {
-              link(DIR_FS_CATALOG.DIR_ADMIN.'backups/'.$filename, DIR_FS_DOWNLOAD_PUBLIC.$tempdir.'/'.$filename); 
-            }
-            xtc_redirect(DIR_WS_DOWNLOAD_PUBLIC.$tempdir.'/'.$filename);
-          } else {
-            //Set chunk size for download
-            $chunksize = 1 * (1024 * 1024);
-            // Now send the file with header() magic
-            header("Expires: Mon, 26 Nov 1962 00:00:00 GMT");
-            header("Last-Modified: ".gmdate("D,d M Y H:i:s")." GMT");
-            header("Cache-Control: no-cache, must-revalidate");
-            header("Pragma: no-cache");
-            header("Content-Type: Application/octet-stream");
-            header("Content-Length: ".filesize(DIR_FS_CATALOG.DIR_ADMIN.'backups/'.$filename));
-            header("Content-disposition: attachment; filename=\"".$filename."\"");
-            // This will work on all systems, but will need considerable resources
-            // We could also loop with fread($fp, 4096) to save memory
-            readfile_chunked(DIR_FS_CATALOG.DIR_ADMIN.'backups/'.$filename, $chunksize);
-            exit();
-          }
+        $stream = installer_open_diff_backup($filename);
+        if ($stream !== false) {
+          $stat = fstat($stream);
+          header("Expires: Mon, 26 Nov 1962 00:00:00 GMT");
+          header("Last-Modified: ".gmdate("D,d M Y H:i:s")." GMT");
+          header("Cache-Control: no-cache, must-revalidate");
+          header("Pragma: no-cache");
+          header("Content-Type: Application/octet-stream");
+          header("Content-Length: ".$stat['size']);
+          header("Content-disposition: attachment; filename=\"".$filename."\"");
+          fpassthru($stream);
+          fclose($stream);
+          exit();
         }
         break;
 
