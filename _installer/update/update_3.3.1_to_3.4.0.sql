@@ -282,6 +282,27 @@ VALUES
 ON DUPLICATE KEY UPDATE
   `edit` = VALUES(`edit`);
 
+#GTB - 2026-12-15 - the group settings for visitors, new customers and the VAT check list no admin status; a stored admin status takes the group of a new installation, the lowest group if that one is missing, the VAT groups take the group for new customers
+UPDATE `configuration`
+   SET `set_function` = 'xtc_cfg_pull_down_customers_status_list_no_admin('
+ WHERE `configuration_key` IN ('DEFAULT_CUSTOMERS_STATUS_ID_GUEST', 'DEFAULT_CUSTOMERS_STATUS_ID', 'DEFAULT_CUSTOMERS_VAT_STATUS_ID', 'DEFAULT_CUSTOMERS_VAT_STATUS_ID_LOCAL');
+UPDATE `configuration`
+   SET `configuration_value` = (SELECT IF(SUM(`customers_status_id` = 1) > 0, 1, MIN(`customers_status_id`)) FROM `customers_status` WHERE `customers_status_id` > 0)
+ WHERE `configuration_key` = 'DEFAULT_CUSTOMERS_STATUS_ID_GUEST'
+   AND `configuration_value` = '0'
+   AND EXISTS (SELECT 1 FROM `customers_status` WHERE `customers_status_id` > 0);
+UPDATE `configuration`
+   SET `configuration_value` = (SELECT IF(SUM(`customers_status_id` = 2) > 0, 2, MIN(`customers_status_id`)) FROM `customers_status` WHERE `customers_status_id` > 0)
+ WHERE `configuration_key` = 'DEFAULT_CUSTOMERS_STATUS_ID'
+   AND `configuration_value` = '0'
+   AND EXISTS (SELECT 1 FROM `customers_status` WHERE `customers_status_id` > 0);
+UPDATE `configuration` AS `vat`
+  JOIN `configuration` AS `new_customers` ON `new_customers`.`configuration_key` = 'DEFAULT_CUSTOMERS_STATUS_ID'
+   SET `vat`.`configuration_value` = `new_customers`.`configuration_value`
+ WHERE `vat`.`configuration_key` IN ('DEFAULT_CUSTOMERS_VAT_STATUS_ID', 'DEFAULT_CUSTOMERS_VAT_STATUS_ID_LOCAL')
+   AND `vat`.`configuration_value` = '0'
+   AND `new_customers`.`configuration_value` != '0';
+
 #GTB - 2026-12-09 - record the version only after all statements above, a second run adds no row
 INSERT INTO `database_version` (`version`, `date_added`)
 SELECT 'MOD_3.4.0', NOW() FROM DUAL

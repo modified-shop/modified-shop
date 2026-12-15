@@ -542,7 +542,7 @@ class PayPalCommon extends PayPalAuth {
     
     // a guest keeps the visitor group, the payer approved the amount with its prices before the account exists
     $sql_data_array = array(
-      'customers_status' => DEFAULT_CUSTOMERS_STATUS_ID_GUEST,
+      'customers_status' => ((DEFAULT_CUSTOMERS_STATUS_ID_GUEST != 0) ? (int)DEFAULT_CUSTOMERS_STATUS_ID_GUEST : 1),
       'customers_gender' => $customer['info']['gender'],
       'customers_firstname' => $customer['customers']['customers_firstname'],
       'customers_lastname' => $customer['customers']['customers_lastname'],
