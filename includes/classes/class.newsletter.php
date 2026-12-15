@@ -76,7 +76,7 @@ class newsletter {
   }
 
 
-  // the history and the newsletter services get the unsubscription as well; false on a failed statement
+  // the history and the newsletter services get the unsubscription as well; false when the update fails
   function RemoveAddress($mail, $where = '') {
     $this->sendRequestMail($mail, 'unsubscribe');
 
@@ -112,14 +112,19 @@ class newsletter {
   }
 
 
-  // for the deletion of an account on request; false when a statement failed, the account is then kept
+  // for the deletion of an account on request; false when a statement or a newsletter service failed, the account is then kept
   function RemoveCustomer($customers_id) {
     $addresses = newsletter::CustomerAddresses($customers_id);
     if (!is_array($addresses)) {
       return false;
     }
     foreach ($addresses as $mail) {
-      if ($this->RemoveAddress($mail) !== true) {
+      try {
+        if ($this->RemoveAddress($mail) !== true) {
+          return false;
+        }
+      } catch (Throwable $e) {
+        trigger_error('Newsletter unsubscribe failed: '.$e->getMessage(), E_USER_WARNING);
         return false;
       }
     }
