@@ -256,7 +256,7 @@ class newsletter {
 
 
   function sendRequestMail($mail, $action = 'opt_in') {
-    global $xtPrice;
+    global $xtPrice, $LoggingManager;
     
     $sendmail = false;
     $hooks_done = true;
@@ -285,7 +285,8 @@ class newsletter {
         try {
           foreach(auto_include(DIR_FS_CATALOG.'includes/extra/newsletter/opt_in/','php') as $file) require_once ($file);
         } catch (Throwable $e) {
-          trigger_error('Newsletter opt-in failed: '.$e->getMessage(), E_USER_WARNING);
+          // an error entry with the origin of the exception, the default log level drops warnings
+          $LoggingManager->log('ERROR', 'Newsletter opt-in failed', array('exception' => $e));
           $hooks_done = false;
         }
         break;
@@ -294,7 +295,7 @@ class newsletter {
         try {
           foreach(auto_include(DIR_FS_CATALOG.'includes/extra/newsletter/unsubscribe/','php') as $file) require_once ($file);
         } catch (Throwable $e) {
-          trigger_error('Newsletter unsubscribe failed: '.$e->getMessage(), E_USER_WARNING);
+          $LoggingManager->log('ERROR', 'Newsletter unsubscribe failed', array('exception' => $e));
           $hooks_done = false;
         }
         break;
@@ -384,7 +385,7 @@ class newsletter {
         try {
           foreach(auto_include(DIR_FS_CATALOG.'includes/extra/newsletter/subscribe/','php') as $file) require_once ($file);
         } catch (Throwable $e) {
-          trigger_error('Newsletter subscribe failed: '.$e->getMessage(), E_USER_WARNING);
+          $LoggingManager->log('ERROR', 'Newsletter subscribe failed', array('exception' => $e));
           $hooks_done = false;
         }
         break;

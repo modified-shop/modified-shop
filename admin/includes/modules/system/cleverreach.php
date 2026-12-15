@@ -51,7 +51,7 @@ class cleverreach {
   }
 
   function custom() {
-    global $messageStack;
+    global $messageStack, $LoggingManager;
     
     // include needed classes
     require_once(DIR_FS_CATALOG.'includes/classes/cleverreach_connection.php');
@@ -91,7 +91,7 @@ class cleverreach {
         $messageStack->add_session(MODULE_CLEVERREACH_TEXT_STATUS_NONE . (($cleverreach->error != '') ? ' (' . encode_htmlspecialchars($cleverreach->error) . ')' : ''));
       }
     } catch (Throwable $e) {
-      trigger_error('CleverReach webhook setup failed: '.$e->getMessage(), E_USER_WARNING);
+      $LoggingManager->log('ERROR', 'CleverReach webhook setup failed', array('exception' => $e));
       $messageStack->add_session(encode_htmlspecialchars($e->getMessage()));
     }
   }
