@@ -68,7 +68,11 @@ if (isset ($_POST['action']) && ($_POST['action'] == 'process')) {
       $_SESSION['wishlist']->reset(true);
     }
 
-    if (xtc_remove_customer($_SESSION['customer_id']) === true) {
+    // unsubscribed like by the admin deletion, xtc_remove_customer() only detaches the subscription
+    if (xtc_db_query("DELETE FROM ".TABLE_NEWSLETTER_RECIPIENTS." WHERE customers_id = '".(int)$_SESSION['customer_id']."'") !== false
+        && xtc_remove_customer($_SESSION['customer_id']) === true
+        )
+    {
       // no destroy, the redirect needs the session and its id for the flag below
       xtc_session_reset();
     
