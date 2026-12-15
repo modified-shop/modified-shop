@@ -9,8 +9,8 @@
       <div class="offline_icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></div>
       <div class="offline_label">{#offline_label#}</div>
       <h1>{#offline_heading#}</h1>
-      {* older messages: a run of line breaks becomes one *}
-      <div class="offline_msg">{$shop_offline_msg|regex_replace:'/<br(\s[^>]*)?\/?>(\s*<br(\s[^>]*)?\/?>)+/i':'<br />'}</div>
+      {* older messages: a run of plain line breaks becomes one *}
+      <div class="offline_msg">{$shop_offline_msg|compact_breaks}</div>
       {if $offline_contact_email}
       <div class="offline_contact">
         <strong>{#offline_contact_heading#}</strong><br />

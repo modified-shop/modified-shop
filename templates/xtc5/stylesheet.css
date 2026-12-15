@@ -2437,4 +2437,18 @@ body:has(> .offline_wrap) > .offline_wrap {
 @media only screen and (max-height: 600px) {
   #layout_offline .offline_icon { display:none; }
 }
+/* short screens such as phones in landscape: the footer in the first screen, the header keeps the logo of its image */
+@media only screen and (max-height: 470px) {
+  body:has(> .offline_wrap) { padding-top:6px; padding-bottom:6px; }
+  .offline_wrap #header { height:60px; background-position:left bottom; }
+  .offline_wrap #logo img { width:auto; height:60px; }
+  #layout_offline { padding-top:6px; padding-bottom:6px; }
+  #layout_offline .offline_box { width:760px; padding:12px 24px; }
+  #layout_offline .offline_label { display:none; }
+  #layout_offline h1 { font-size:22px; margin-bottom:4px; }
+  #layout_offline .offline_msg { line-height:1.35; }
+  #layout_offline .offline_contact { margin-top:8px; padding-top:8px; }
+  #layout_offline .offline_contact br { display:none; }
+  .offline_wrap .offline_footer { padding-top:6px; padding-bottom:6px; }
+}
 /* END offline */
