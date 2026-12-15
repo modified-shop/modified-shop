@@ -20,8 +20,11 @@ defined('_VALID_XTC') or die('Direct Access to this location is not allowed.');
 define('SSL_VERSION_MIN', '1.2');
 define('PHP_VERSION_MIN', '8.0.0');
 define('PHP_VERSION_MAX', '8.5.99');
+define('DB_MYSQL_VERSION_MIN', '8.0.0');
+define('DB_MARIADB_VERSION_MIN', '10.2.4');
 
 require_once (DIR_FS_INC.'get_database_version.inc.php');
+require_once (DIR_FS_INC.'get_database_server_version.inc.php');
 require_once (DIR_WS_INCLUDES.'file_permissions.php');
 
 $check = array();
