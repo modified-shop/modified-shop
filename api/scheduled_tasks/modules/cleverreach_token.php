@@ -10,9 +10,10 @@
    Released under the GNU General Public License
    ---------------------------------------------------------------------------------------*/
 
-  // a shop without newsletter traffic would lose the CleverReach connection when the refresh token runs out
+  // a shop without newsletter traffic would lose the CleverReach connection when the refresh token runs out,
+  // a module switched off for a while keeps it too
   function cron_cleverreach_token() {
-    if (!defined('MODULE_CLEVERREACH_STATUS') || MODULE_CLEVERREACH_STATUS != 'true') {
+    if (!defined('MODULE_CLEVERREACH_STATUS')) {
       return true;
     }
 

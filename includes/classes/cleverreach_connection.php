@@ -195,11 +195,14 @@
      *
      * for the scheduled task: without traffic the refresh token would run out
      *
-     * @return boolean  false when the renewal failed
+     * @return boolean  false when the renewal failed or the merchant has to connect again
      */
     function renew_due() {
       $token = $this->token();
-      if ($token['refresh_token'] == '' || $token['expires'] > time() + self::RENEW_BEFORE_TASK) {
+      if ($token['refresh_token'] == '') {
+        return ($token['access_token'] == '');
+      }
+      if ($token['expires'] > time() + self::RENEW_BEFORE_TASK) {
         return true;
       }
 
@@ -292,6 +295,11 @@
         $this->error = $result['error'];
         return false;
       }
+      // without it the connection would end with the first access token
+      if ($result['refresh_token'] == '') {
+        $this->error = 'no_refresh_token';
+        return false;
+      }
 
       $token = array(
         'access_token' => $result['access_token'],
@@ -339,10 +347,17 @@
           if ($access_token !== null) {
             $adapter = $this->adapter($access_token);
             if (defined('MODULE_CLEVERREACH_WEBHOOK_TOKEN') && MODULE_CLEVERREACH_WEBHOOK_TOKEN != '') {
-              $apiManager = new ApiManager($adapter);
-              $apiManager->deleteWebhook('receiver');
+              // only the hook of this shop: another shop on the same account keeps its own
+              $response = $adapter->action('delete', '/hooks/eventhook/receiver/'.(int)MODULE_CLEVERREACH_GROUP);
+              if ($this->refused($response, array(404))) {
+                $done = false;
+              }
             }
-            $adapter->action('delete', '/v3/oauth/token');
+            // a token that is no longer valid needs no revoke
+            $response = $adapter->action('delete', '/v3/oauth/token');
+            if ($this->refused($response, array(401))) {
+              $done = false;
+            }
           }
         } catch (Throwable $e) {
           $this->error = $e->getMessage();
@@ -409,11 +424,35 @@
         );
       }
 
+      // only a clear refusal ends the connection
       return array(
         'ok' => false,
-        'retry' => (isset($data['retry']) && $data['retry'] === true),
+        'retry' => !($data['ok'] === false && isset($data['retry']) && $data['retry'] === false),
         'error' => ((isset($data['error']) && is_string($data['error'])) ? $data['error'] : 'token_failed'),
       );
+    }
+
+
+    /**
+     * refused
+     *
+     * the adapter returns a 4xx answer of CleverReach as data instead of throwing
+     *
+     * @param mixed $response
+     * @param array $accepted  status codes that count as done
+     * @return boolean
+     */
+    private function refused($response, $accepted) {
+      if (!is_array($response) || !isset($response['error'])) {
+        return false;
+      }
+      $code = ((is_array($response['error']) && isset($response['error']['code'])) ? (int)$response['error']['code'] : 0);
+      if (in_array($code, $accepted)) {
+        return false;
+      }
+      $this->error = ((is_array($response['error']) && isset($response['error']['message'])) ? (string)$response['error']['message'] : 'refused');
+      trigger_error('CleverReach disconnect refused: '.$this->error, E_USER_WARNING);
+      return true;
     }
 
 

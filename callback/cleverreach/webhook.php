@@ -74,6 +74,9 @@
                 }
                 break;
             }
+          } else {
+            // not connected: the event stays unprocessed
+            http_response_code(503);
           }
         } catch (Throwable $e) {
           // the event was not processed, so it gets no success status

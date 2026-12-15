@@ -29,7 +29,7 @@
   define('MODULE_CLEVERREACH_TEXT_RENEW', 'Test renewal');
   define('MODULE_CLEVERREACH_TEXT_DISCONNECT', 'Disconnect');
   define('MODULE_CLEVERREACH_TEXT_STATUS_OAUTH', 'The shop has been connected through the CleverReach app of modified since %s. The access is valid until %s and is renewed automatically.');
-  define('MODULE_CLEVERREACH_TEXT_STATUS_RECONNECT', 'The connection to CleverReach has expired. Please connect the service again with "Connect with CleverReach".');
+  define('MODULE_CLEVERREACH_TEXT_STATUS_RECONNECT', 'CleverReach refused to renew the access. Please connect the service again with "Connect with CleverReach".');
   define('MODULE_CLEVERREACH_TEXT_STATUS_LEGACY', 'The shop still uses the old connection with API Client ID and Secret. Please connect the service again with "Connect with CleverReach". After that the shop no longer needs Client ID and Secret.');
   define('MODULE_CLEVERREACH_TEXT_STATUS_NONE', 'The shop is not connected to CleverReach.');
   define('MODULE_CLEVERREACH_TEXT_CONNECT_INFO', 'You are sent to CleverReach, where you allow the shop to access your account. The redirect runs through api.modified-shop.org.');
