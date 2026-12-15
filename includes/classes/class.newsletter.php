@@ -93,13 +93,16 @@ class newsletter {
 
 
   // subscribed or unconfirmed addresses of an account, also one it used before a change of its address; false on a failed query
+  // rows linked by id before the account was created are not its own
   static function CustomerAddresses($customers_id) {
     $check_mail_query = xtc_db_query("SELECT nr.customers_email_address
                                         FROM ".TABLE_NEWSLETTER_RECIPIENTS." nr
                                         JOIN ".TABLE_CUSTOMERS." c
                                              ON c.customers_id = '".(int)$customers_id."'
-                                       WHERE (nr.customers_id = c.customers_id
-                                              OR nr.customers_email_address = c.customers_email_address)
+                                       WHERE (nr.customers_email_address = c.customers_email_address
+                                              OR (nr.customers_id = c.customers_id
+                                                  AND (c.customers_date_added IS NULL
+                                                       OR nr.date_added >= c.customers_date_added)))
                                          AND nr.mail_status != '2'");
     if ($check_mail_query === false) {
       return false;
@@ -114,6 +117,8 @@ class newsletter {
 
   // for the deletion of an account on request; false when a statement or a newsletter service failed, the account is then kept
   function RemoveCustomer($customers_id) {
+    global $LoggingManager;
+
     $addresses = newsletter::CustomerAddresses($customers_id);
     if (!is_array($addresses)) {
       return false;
@@ -124,7 +129,8 @@ class newsletter {
           return false;
         }
       } catch (Throwable $e) {
-        trigger_error('Newsletter unsubscribe failed: '.$e->getMessage(), E_USER_WARNING);
+        // error level, the default log level drops warnings
+        $LoggingManager->log('ERROR', 'Newsletter unsubscribe failed', array('exception' => $e));
         return false;
       }
     }

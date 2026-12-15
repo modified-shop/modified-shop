@@ -862,16 +862,18 @@
               $locked = true;
               continue;
             }
-            if (isset($_POST['delete_reviews']) && $_POST['delete_reviews'] == 'on') {
+            // first, so a failing newsletter service keeps the reviews
+            $newsletter_removed = (!is_object($newsletter) || $newsletter->RemoveCustomer($customers_id) === true);
+            if ($newsletter_removed === true && isset($_POST['delete_reviews']) && $_POST['delete_reviews'] == 'on') {
               $reviews_query = xtc_db_query("SELECT reviews_id FROM ".TABLE_REVIEWS." WHERE customers_id = '".$customers_id."'");
               while ($reviews = xtc_db_fetch_array($reviews_query)) {
                 xtc_db_query("DELETE FROM ".TABLE_REVIEWS_DESCRIPTION." WHERE reviews_id = '".$reviews['reviews_id']."'");
               }
               xtc_db_query("DELETE FROM ".TABLE_REVIEWS." WHERE customers_id = '".$customers_id."'");
-            } else {
+            } elseif ($newsletter_removed === true) {
               xtc_db_query("UPDATE ".TABLE_REVIEWS." SET customers_id = null WHERE customers_id = '".$customers_id."'");
             }
-            if ((is_object($newsletter) && $newsletter->RemoveCustomer($customers_id) !== true)
+            if ($newsletter_removed !== true
                 || xtc_remove_customer($customers_id) !== true
                 )
             {

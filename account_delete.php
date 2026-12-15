@@ -63,17 +63,20 @@ if (isset ($_POST['action']) && ($_POST['action'] == 'process')) {
   } elseif (!xtc_validate_password($password, $check_customer['customers_password'], $_SESSION['customer_id'])) {
     $messageStack->add('account_delete', TEXT_LOGIN_ERROR);
   } else {
-    $_SESSION['cart']->reset(true);
-    
-    if (defined('MODULE_WISHLIST_SYSTEM_STATUS') && MODULE_WISHLIST_SYSTEM_STATUS == 'true') {
-      $_SESSION['wishlist']->reset(true);
-    }
-
     // the subscription is a consent of its own, it ends only on request
+    // first, so a failing newsletter service keeps cart and wishlist
     $newsletter_removed = true;
     if (isset($_POST['newsletter_unsubscribe']) && $_POST['newsletter_unsubscribe'] == '1') {
       $newsletter = new newsletter();
       $newsletter_removed = $newsletter->RemoveCustomer($_SESSION['customer_id']);
+    }
+
+    if ($newsletter_removed === true) {
+      $_SESSION['cart']->reset(true);
+      
+      if (defined('MODULE_WISHLIST_SYSTEM_STATUS') && MODULE_WISHLIST_SYSTEM_STATUS == 'true') {
+        $_SESSION['wishlist']->reset(true);
+      }
     }
 
     if ($newsletter_removed === true
