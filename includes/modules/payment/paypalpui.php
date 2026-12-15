@@ -381,102 +381,22 @@ class paypalpui extends PayPalPaymentV2 {
                           ? $PayPalOrder->purchase_units[0]->payments->captures[0]->id : '',
       'send_order' => $send ? 1 : 0,
     );
-    $lock_link = $this->lock_pui_order($insert_id);
-    if ($lock_link === false) {
+    if (!$this->save_paypal_mapping($data, $inserted)
+        || ($completed && $this->FinishOrderPui($insert_id, $PayPalOrder) === false)
+        )
+    {
       $this->stop_paypal_checkout($insert_id, $OrderID);
     }
-    // A webhook may already have completed this purchase while checkout was interrupted.
-    // Read under the same lock and leave the recorded payment, status and mail state alone.
-    $mapping = $this->get_paypal_mapping($OrderID);
-    if ($mapping === false) {
-      $saved = false;
-    } elseif (is_array($mapping) && (int)$mapping['orders_status'] !== (int)$this->order_status_pending) {
-      $status_id = (int)$mapping['orders_status'];
-      $saved = ((int)$mapping['orders_id'] === (int)$insert_id && $mapping['payment_class'] === 'paypalpui'
-                && $mapping['payment_id'] === $OrderID && !empty($mapping['transaction_id'])
-                && ($data['transaction_id'] === '' || $mapping['transaction_id'] === $data['transaction_id'])
-                && ($data['payer_id'] === '' || $mapping['payer_id'] === '' || $mapping['payer_id'] === $data['payer_id'])
-                && $status_id > 0 && $status_id !== (int)$this->order_status_rejected
-                && ($status_id === (int)$this->order_status_success
-                    || $status_id === (int)$this->get_config('PAYMENT.CAPTURE.COMPLETED'))
-                && $this->paypal_order_available($insert_id));
-      $send = true;
-    } else {
-      $saved = $this->save_paypal_mapping($data, $inserted)
-               && (!$completed || $this->FinishOrderPui($insert_id, $PayPalOrder) !== false);
-      if ($saved) {
-        $status_id = $completed ? $this->order_status_success : $this->order_status_pending;
-        // A replay must not overwrite an order status already advanced by a webhook.
-        $expected_status = $inserted ? null : $this->order_status_pending;
-        $saved = $this->update_order($comment, $status_id, $insert_id, 0, true, $expected_status) > 0;
-      }
+
+    if (!$inserted && !$completed) {
+      return $send;
     }
-    if ($lock_link === 'checkout_lock_link') {
-      xtc_db_query("SELECT RELEASE_LOCK('".$this->paypal_order_lock_name($insert_id)."')", $lock_link);
-    } else {
-      xtc_db_close($lock_link);
-    }
-    if (!$saved) {
-      $this->stop_paypal_checkout($insert_id, $OrderID);
-    }
+
+    $status_id = $completed ? $this->order_status_success : $this->order_status_pending;
+    // A delayed status refresh must not put a payment completed by the webhook back on hold.
+    $this->update_order($comment, $status_id, $insert_id, 0, true, $this->order_status_pending);
 
     return $send;
-  }
-
-
-  private function can_share_checkout_lock($orders_id) {
-    global $db_link, $checkout_lock_link, $checkout_lock;
-
-    $order_lock = 'MODord_'.md5(DB_DATABASE.'|'.TABLE_ORDERS).'_'.(int)$orders_id;
-    if ($checkout_lock !== $order_lock || !is_object($checkout_lock_link) || $checkout_lock_link === $db_link) {
-      return false;
-    }
-
-    $query = xtc_db_query("SELECT VERSION() AS server_version,
-                                  IS_USED_LOCK('".$order_lock."') = CONNECTION_ID() AS owns_lock", 'checkout_lock_link');
-    $state = ($query !== false) ? xtc_db_fetch_array($query) : false;
-    if (empty($state['owns_lock'])) {
-      return false;
-    }
-
-    // Older servers release the current named lock when acquiring another one.
-    $version = $state['server_version'];
-    $mariadb = stripos($version, 'MariaDB') !== false;
-    if ($mariadb && strpos($version, '5.5.5-') === 0) {
-      $version = substr($version, 6);
-    }
-    return preg_match('/^\d+\.\d+\.\d+/', $version, $match)
-           && version_compare($match[0], $mariadb ? '10.0.2' : '5.7.5', '>=');
-  }
-
-
-  private function lock_pui_order($orders_id) {
-    global $db_link, $paypal_pui_lock_link;
-
-    $link = 'checkout_lock_link';
-    if (!$this->can_share_checkout_lock($orders_id)) {
-      $link = 'paypal_pui_lock_link';
-      if (is_resource($db_link)) {
-        // The legacy mysql wrapper may reuse the session connection. Force a new link.
-        $paypal_pui_lock_link = @mysql_connect(DB_SERVER, DB_SERVER_USERNAME, DB_SERVER_PASSWORD, true);
-      } else {
-        $paypal_pui_lock_link = xtc_db_connect(DB_SERVER, DB_SERVER_USERNAME, DB_SERVER_PASSWORD, DB_DATABASE, $link, false);
-      }
-      if (!$paypal_pui_lock_link || $paypal_pui_lock_link === $db_link) {
-        return false;
-      }
-    }
-
-    $name = $this->paypal_order_lock_name($orders_id);
-    $query = xtc_db_query("SELECT GET_LOCK('".$name."', 10) AS acquired", $link, $info);
-    $lock = ($query !== false) ? xtc_db_fetch_array($query) : false;
-    if (!is_array($lock) || (int)$lock['acquired'] !== 1) {
-      if ($link === 'paypal_pui_lock_link') {
-        xtc_db_close($link);
-      }
-      return false;
-    }
-    return $link;
   }
 
 
