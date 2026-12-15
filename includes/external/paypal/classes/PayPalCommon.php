@@ -558,7 +558,7 @@ class PayPalCommon extends PayPalAuth {
     if (ACCOUNT_OPTIONS == 'account' && $force_guest !== true) {
       $sql_data_array['account_type'] = '0';
       $sql_data_array['customers_cid'] = generate_customers_cid(true);
-      $sql_data_array['customers_status'] = DEFAULT_CUSTOMERS_STATUS_ID;
+      $sql_data_array['customers_status'] = ((DEFAULT_CUSTOMERS_STATUS_ID != 0) ? (int)DEFAULT_CUSTOMERS_STATUS_ID : 2);
       $sql_data_array['password_request_time'] = 'now()';
       
       // send password with order mail

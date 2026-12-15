@@ -303,6 +303,14 @@ UPDATE `configuration` AS `vat`
    AND `vat`.`configuration_value` IN ('0', '')
    AND `new_customers`.`configuration_value` NOT IN ('0', '');
 
+#GTB - 2026-12-15 - guest accounts never belong to the admin status, they take the group for visitors
+UPDATE `customers` AS `guests`
+  JOIN `configuration` AS `visitors` ON `visitors`.`configuration_key` = 'DEFAULT_CUSTOMERS_STATUS_ID_GUEST'
+   SET `guests`.`customers_status` = `visitors`.`configuration_value`
+ WHERE `guests`.`account_type` = 1
+   AND `guests`.`customers_status` = 0
+   AND `visitors`.`configuration_value` NOT IN ('0', '');
+
 #GTB - 2026-12-09 - record the version only after all statements above, a second run adds no row
 INSERT INTO `database_version` (`version`, `date_added`)
 SELECT 'MOD_3.4.0', NOW() FROM DUAL
