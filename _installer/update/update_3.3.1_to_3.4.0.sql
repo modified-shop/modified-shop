@@ -282,6 +282,43 @@ VALUES
 ON DUPLICATE KEY UPDATE
   `edit` = VALUES(`edit`);
 
+#GTB - 2026-12-15 - the group settings for visitors, new customers and the VAT check list no admin status; a stored admin status or an empty value takes the group of a new installation, the lowest group if that one is missing, the VAT groups take the group for new customers
+UPDATE `configuration`
+   SET `set_function` = 'xtc_cfg_pull_down_customers_status_list_no_admin('
+ WHERE `configuration_key` IN ('DEFAULT_CUSTOMERS_STATUS_ID_GUEST', 'DEFAULT_CUSTOMERS_STATUS_ID', 'DEFAULT_CUSTOMERS_VAT_STATUS_ID', 'DEFAULT_CUSTOMERS_VAT_STATUS_ID_LOCAL');
+UPDATE `configuration`
+   SET `configuration_value` = (SELECT IF(SUM(`customers_status_id` = 1) > 0, 1, MIN(`customers_status_id`)) FROM `customers_status` WHERE `customers_status_id` > 0)
+ WHERE `configuration_key` = 'DEFAULT_CUSTOMERS_STATUS_ID_GUEST'
+   AND `configuration_value` IN ('0', '')
+   AND EXISTS (SELECT 1 FROM `customers_status` WHERE `customers_status_id` > 0);
+UPDATE `configuration`
+   SET `configuration_value` = (SELECT IF(SUM(`customers_status_id` = 2) > 0, 2, MIN(`customers_status_id`)) FROM `customers_status` WHERE `customers_status_id` > 0)
+ WHERE `configuration_key` = 'DEFAULT_CUSTOMERS_STATUS_ID'
+   AND `configuration_value` IN ('0', '')
+   AND EXISTS (SELECT 1 FROM `customers_status` WHERE `customers_status_id` > 0);
+UPDATE `configuration` AS `vat`
+  JOIN `configuration` AS `new_customers` ON `new_customers`.`configuration_key` = 'DEFAULT_CUSTOMERS_STATUS_ID'
+   SET `vat`.`configuration_value` = `new_customers`.`configuration_value`
+ WHERE `vat`.`configuration_key` IN ('DEFAULT_CUSTOMERS_VAT_STATUS_ID', 'DEFAULT_CUSTOMERS_VAT_STATUS_ID_LOCAL')
+   AND `vat`.`configuration_value` IN ('0', '')
+   AND `new_customers`.`configuration_value` NOT IN ('0', '');
+
+#GTB - 2026-12-15 - guest accounts never belong to the admin status, they take the group for visitors; their newsletter recipients go first, like a group change in the admin, so only the recipients of these accounts move
+UPDATE `newsletter_recipients` AS `recipients`
+  JOIN `customers` AS `guests` ON `guests`.`customers_id` = `recipients`.`customers_id`
+  JOIN `configuration` AS `visitors` ON `visitors`.`configuration_key` = 'DEFAULT_CUSTOMERS_STATUS_ID_GUEST'
+   SET `recipients`.`customers_status` = `visitors`.`configuration_value`
+ WHERE `guests`.`account_type` = 1
+   AND `guests`.`customers_status` = 0
+   AND `recipients`.`customers_status` = 0
+   AND `visitors`.`configuration_value` NOT IN ('0', '');
+UPDATE `customers` AS `guests`
+  JOIN `configuration` AS `visitors` ON `visitors`.`configuration_key` = 'DEFAULT_CUSTOMERS_STATUS_ID_GUEST'
+   SET `guests`.`customers_status` = `visitors`.`configuration_value`
+ WHERE `guests`.`account_type` = 1
+   AND `guests`.`customers_status` = 0
+   AND `visitors`.`configuration_value` NOT IN ('0', '');
+
 #GTB - 2026-12-15 - CleverReach: daily renewal of the app connection, active like in a new installation, a second run keeps the merchant's choice
 INSERT INTO `scheduled_tasks`
   (`time_next`, `time_offset`, `time_regularity`, `time_unit`, `status`, `edit`, `tasks`)

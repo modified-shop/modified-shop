@@ -30,6 +30,12 @@ $value_limits['MAX_DISPLAY_PRODUCTS_STARTPAGE'] = array('min' => 0);
 
 $value_limits['DELETE_GUEST_ACCOUNT_DAYS'] = array('min' => 1);
 
+// customer groups for accounts, the admin status 0 is none
+$value_limits['DEFAULT_CUSTOMERS_STATUS_ID_GUEST'] = array('min' => 1);
+$value_limits['DEFAULT_CUSTOMERS_STATUS_ID'] = array('min' => 1);
+$value_limits['DEFAULT_CUSTOMERS_VAT_STATUS_ID'] = array('min' => 1);
+$value_limits['DEFAULT_CUSTOMERS_VAT_STATUS_ID_LOCAL'] = array('min' => 1);
+
 $value_limits['STORE_DB_SLOW_QUERY_TIME'] = array('min' => 0);
 $value_limits['STORE_PAGE_PARSE_TIME_THRESHOLD'] = array('min' => 0);
 $value_limits['SECURITY_CODE_LENGTH'] = array('min' => 0);

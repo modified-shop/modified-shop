@@ -321,10 +321,17 @@ if (isset ($_POST['action']) && ($_POST['action'] == 'process')) {
     $messageStack->add('account_edit', ENTRY_EMAIL_ADDRESS_ERROR);
   }
 
+  // the address the account already has stays allowed, a guest account may share it with a customer account
+  $own_email_query = xtc_db_query("SELECT customers_email_address
+                                     FROM ".TABLE_CUSTOMERS."
+                                    WHERE customers_id = '".(int)$_SESSION['customer_id']."'");
+  $own_email = xtc_db_fetch_array($own_email_query);
+  $email_kept = (is_array($own_email) && mb_strtolower($email_address) == mb_strtolower($own_email['customers_email_address']));
+
   if (xtc_validate_email($email_address) == false) {
     $error = true;
     $messageStack->add('account_edit', ENTRY_EMAIL_ADDRESS_CHECK_ERROR);
-  } else { 
+  } elseif ($email_kept === false) {
     $check_email_query = xtc_db_query("SELECT count(*) as total 
                                          FROM ".TABLE_CUSTOMERS." 
                                         WHERE customers_email_address = '".xtc_db_input($email_address)."' 
