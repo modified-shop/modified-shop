@@ -41,6 +41,7 @@ class cleverreach {
       $status = $cleverreach->status();
       if ($status != 'oauth') {
         $status_text = array(
+          'expired' => MODULE_CLEVERREACH_TEXT_STATUS_EXPIRED,
           'reconnect' => MODULE_CLEVERREACH_TEXT_STATUS_RECONNECT,
           'legacy' => MODULE_CLEVERREACH_TEXT_STATUS_LEGACY,
           'none' => MODULE_CLEVERREACH_TEXT_STATUS_NONE,
@@ -130,12 +131,16 @@ class cleverreach {
   }
 
   function remove() {
+    global $messageStack;
+
     // include needed classes
     require_once(DIR_FS_CATALOG.'includes/classes/cleverreach_connection.php');
 
     // the app connection ends with the module, CleverReach would keep it otherwise
     $cleverreach = new cleverreach_connection();
-    $cleverreach->disconnect();
+    if ($cleverreach->disconnect() !== true) {
+      $messageStack->add_session(sprintf(MODULE_CLEVERREACH_TEXT_DISCONNECT_ERROR, encode_htmlspecialchars($cleverreach->error)), 'warning');
+    }
 
         xtc_db_query("DELETE FROM " . TABLE_CONFIGURATION . " WHERE configuration_key LIKE 'MODULE_CLEVERREACH_%'");
   }

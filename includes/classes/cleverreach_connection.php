@@ -60,13 +60,13 @@
     /**
      * status
      *
-     * @return string  oauth, reconnect (the renewal was refused), legacy (client ID and secret) or none
+     * @return string  oauth, expired (renewals keep failing), reconnect (the renewal was refused), legacy (client ID and secret) or none
      */
     function status() {
       $token = $this->token();
 
       if ($token['refresh_token'] != '') {
-        return 'oauth';
+        return (($token['expires'] > time()) ? 'oauth' : 'expired');
       }
       if ($token['access_token'] != '') {
         return 'reconnect';
@@ -237,30 +237,53 @@
      * @return array|false  the token now stored, false when the relay or CleverReach could not be reached
      */
     private function renew($token) {
-      $result = $this->relay(array('grant_type' => 'refresh_token', 'refresh_token' => $token['refresh_token']));
+      // one renewal at a time: a parallel request would send the refresh token this one uses up
+      $locked = $this->lock();
 
-      $new = $token;
-      if ($result['ok'] === true) {
-        $new['access_token'] = $result['access_token'];
-        if ($result['refresh_token'] != '') {
-          $new['refresh_token'] = $result['refresh_token'];
+      try {
+        if ($locked === true) {
+          $stored = $this->token();
+          if ($stored['raw'] !== $token['raw']) {
+            // renewed or disconnected by the request that held the lock before
+            return $stored;
+          }
         }
-        $new['expires'] = time() + $result['expires_in'];
-      } elseif ($result['retry'] === false) {
-        // the merchant has to connect again, the access token serves until it runs out
-        $this->error = $result['error'];
-        trigger_error('CleverReach token renewal refused: '.$result['error'], E_USER_WARNING);
-        $new['refresh_token'] = '';
-      } else {
-        $this->error = $result['error'];
-        trigger_error('CleverReach token renewal failed: '.$result['error'], E_USER_WARNING);
-        return false;
+
+        $result = $this->relay(array('grant_type' => 'refresh_token', 'refresh_token' => $token['refresh_token']));
+
+        $new = $token;
+        if ($result['ok'] === true) {
+          $new['access_token'] = $result['access_token'];
+          if ($result['refresh_token'] != '') {
+            $new['refresh_token'] = $result['refresh_token'];
+          }
+          $new['expires'] = time() + $result['expires_in'];
+        } elseif ($result['retry'] === false) {
+          // the merchant has to connect again, the access token serves until it runs out
+          $this->error = $result['error'];
+          $this->log('CleverReach token renewal refused', array('error' => $result['error']));
+          $new['refresh_token'] = '';
+        } else {
+          $this->error = $result['error'];
+          $this->log('CleverReach token renewal failed', array('error' => $result['error']));
+          return false;
+        }
+
+        // only over the value read before: when a parallel request renewed first, its token stays
+        if ($this->replace($token['raw'], $new) !== true && $result['ok'] === true) {
+          // without the lock a parallel request may have stored the refusal of the refresh token this renewal used up
+          $stored = $this->token();
+          if ($stored['refresh_token'] == '' && $stored['access_token'] === $token['access_token']) {
+            $this->replace($stored['raw'], $new);
+          }
+        }
+
+        return $this->token();
+      } finally {
+        if ($locked === true) {
+          $this->lock(true);
+        }
       }
-
-      // only over the value read before: when a parallel request renewed first, its token stays
-      $this->replace($token['raw'], $new);
-
-      return $this->token();
     }
 
 
@@ -348,20 +371,18 @@
             $adapter = $this->adapter($access_token);
             if (defined('MODULE_CLEVERREACH_WEBHOOK_TOKEN') && MODULE_CLEVERREACH_WEBHOOK_TOKEN != '') {
               // only the hook of this shop: another shop on the same account keeps its own
-              $response = $adapter->action('delete', '/hooks/eventhook/receiver/'.(int)MODULE_CLEVERREACH_GROUP);
-              if ($this->refused($response, array(404))) {
+              if ($this->delete($adapter, '/hooks/eventhook/receiver/'.(int)MODULE_CLEVERREACH_GROUP, array(404)) !== true) {
                 $done = false;
               }
             }
             // a token that is no longer valid needs no revoke
-            $response = $adapter->action('delete', '/v3/oauth/token');
-            if ($this->refused($response, array(401))) {
+            if ($this->delete($adapter, '/v3/oauth/token', array(401)) !== true) {
               $done = false;
             }
           }
         } catch (Throwable $e) {
           $this->error = $e->getMessage();
-          trigger_error('CleverReach disconnect failed: '.$e->getMessage(), E_USER_WARNING);
+          $this->log('CleverReach disconnect failed', array('exception' => $e));
           $done = false;
         }
       }
@@ -434,25 +455,93 @@
 
 
     /**
-     * refused
+     * delete
      *
-     * the adapter returns a 4xx answer of CleverReach as data instead of throwing
+     * by the status code: the adapter would turn a 4xx answer into data of a form CleverReach does not document
      *
-     * @param mixed $response
+     * @param HttpAdapter $adapter
+     * @param string $path
      * @param array $accepted  status codes that count as done
      * @return boolean
      */
-    private function refused($response, $accepted) {
-      if (!is_array($response) || !isset($response['error'])) {
+    private function delete($adapter, $path, $accepted) {
+      $response = $adapter->request('DELETE', $path, array(
+        'headers' => array(
+          'Authorization' => 'Bearer '.$adapter->getAccessToken(),
+          'Accept' => 'application/json',
+        ),
+        'http_errors' => false,
+      ));
+
+      $status = $response->getStatusCode();
+      if (($status >= 200 && $status < 300) || in_array($status, $accepted)) {
+        return true;
+      }
+
+      $data = json_decode((string)$response->getBody(), true);
+      $this->error = ((is_array($data) && isset($data['error']['message']) && is_string($data['error']['message'])) ? $data['error']['message'] : 'HTTP '.$status);
+      $this->log('CleverReach disconnect refused', array('path' => $path, 'status' => $status, 'error' => $this->error));
+      return false;
+    }
+
+
+    /**
+     * lock
+     *
+     * a named lock instead of a transaction; a connection of its own like xtc_customer_lock(), because old servers
+     * keep one named lock per connection
+     *
+     * @param boolean $release
+     * @return boolean  false when the lock could not be had in time
+     */
+    private function lock($release = false) {
+      if ($release === true) {
+        xtc_db_query("SELECT RELEASE_LOCK('".xtc_db_input($this->lock_name())."')", 'cleverreach_lock_link');
+        xtc_db_close('cleverreach_lock_link');
+        return true;
+      }
+
+      if (!is_object(xtc_db_connect(DB_SERVER, DB_SERVER_USERNAME, DB_SERVER_PASSWORD, DB_DATABASE, 'cleverreach_lock_link', false))) {
         return false;
       }
-      $code = ((is_array($response['error']) && isset($response['error']['code'])) ? (int)$response['error']['code'] : 0);
-      if (in_array($code, $accepted)) {
-        return false;
+
+      // longer than a renewal at the relay may take
+      $lock_query = xtc_db_query("SELECT GET_LOCK('".xtc_db_input($this->lock_name())."', 15) AS cleverreach_lock", 'cleverreach_lock_link');
+      $lock = (($lock_query !== false) ? xtc_db_fetch_array($lock_query) : false);
+      if (is_array($lock) && isset($lock['cleverreach_lock']) && $lock['cleverreach_lock'] == '1') {
+        return true;
       }
-      $this->error = ((is_array($response['error']) && isset($response['error']['message'])) ? (string)$response['error']['message'] : 'refused');
-      trigger_error('CleverReach disconnect refused: '.$this->error, E_USER_WARNING);
-      return true;
+
+      // closing the connection lets go of a lock whose answer got lost
+      xtc_db_close('cleverreach_lock_link');
+      return false;
+    }
+
+
+    /**
+     * lock_name
+     *
+     * named locks are server wide, the name carries the database of this shop
+     *
+     * @return string
+     */
+    private function lock_name() {
+      return 'MODcr_'.md5(DB_DATABASE.'|'.TABLE_CONFIGURATION);
+    }
+
+
+    /**
+     * log
+     *
+     * error level: the shipped log level drops warnings
+     *
+     * @param string $message
+     * @param array $context
+     */
+    private function log($message, $context) {
+      global $LoggingManager;
+
+      $LoggingManager->log('ERROR', $message, $context);
     }
 
 

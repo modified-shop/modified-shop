@@ -117,8 +117,12 @@ require (DIR_WS_INCLUDES.'head.php');
             <tr>
               <td class="main" style="padding:10px;">
                 <?php
-                if ($cleverreach_status == 'oauth') {
-                  echo '<div class="success_message">'.sprintf(MODULE_CLEVERREACH_TEXT_STATUS_OAUTH, xtc_datetime_short(date('Y-m-d H:i:s', $cleverreach_token['connected'])), xtc_datetime_short(date('Y-m-d H:i:s', $cleverreach_token['expires']))).'</div><br />';
+                if ($cleverreach_status == 'oauth' || $cleverreach_status == 'expired') {
+                  if ($cleverreach_status == 'oauth') {
+                    echo '<div class="success_message">'.sprintf(MODULE_CLEVERREACH_TEXT_STATUS_OAUTH, xtc_datetime_short(date('Y-m-d H:i:s', $cleverreach_token['connected'])), xtc_datetime_short(date('Y-m-d H:i:s', $cleverreach_token['expires']))).'</div><br />';
+                  } else {
+                    echo '<div class="error_message">'.MODULE_CLEVERREACH_TEXT_STATUS_EXPIRED.'</div><br />';
+                  }
                   echo xtc_draw_form('cleverreach_renew', FILENAME_CLEVERREACH, 'action=renew', 'post', 'style="display:inline;"').xtc_button(MODULE_CLEVERREACH_TEXT_RENEW).'</form> ';
                   echo xtc_draw_form('cleverreach_disconnect', FILENAME_CLEVERREACH, 'action=disconnect', 'post', 'style="display:inline;"').xtc_button(MODULE_CLEVERREACH_TEXT_DISCONNECT).'</form>';
                 } else {
