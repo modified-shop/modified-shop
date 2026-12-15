@@ -123,7 +123,7 @@ if (isset($oID) && $oID != '') {
                 $messages = $response->getMessage();
                 $messages = json_decode($messages, true);
                 if (isset($messages['details'])) {
-                  $_SESSION['pp_error'] = $messages['details'][0]['description'];
+                  $_SESSION['pp_error'] = encode_htmlspecialchars((string)$messages['details'][0]['description'], ENT_QUOTES);
                 }
               }
             }
@@ -139,7 +139,7 @@ if (isset($oID) && $oID != '') {
               $messages = $response->getMessage();
               $messages = json_decode($messages, true);
               if (isset($messages['details'])) {
-                $_SESSION['pp_error'] = $messages['details'][0]['description'];
+                $_SESSION['pp_error'] = encode_htmlspecialchars((string)$messages['details'][0]['description'], ENT_QUOTES);
               }
             }
           } else {
