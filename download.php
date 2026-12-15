@@ -42,11 +42,22 @@ if (isset ($_GET['action']) && ($_GET['action'] == 'process')) {
   $check_captcha_error = false;
   // check the email address only for an existing download link
   if (isset($_GET['order']) && isset($_GET['id']) && isset($_GET['key']) && is_string($_GET['key']) && strlen($_GET['key']) == 32) {
+    // the right counts only while its order position exists
+    $download_check_link = "orders_products_download_id = '".(int)$_GET['id']."'
+                            AND orders_id = '".(int)$_GET['order']."'
+                            AND download_key = '".xtc_db_input($_GET['key'])."'
+                            AND EXISTS (SELECT 1
+                                          FROM ".TABLE_ORDERS_PRODUCTS." op
+                                         WHERE op.orders_products_id = ".TABLE_ORDERS_PRODUCTS_DOWNLOAD.".orders_products_id
+                                           AND op.orders_id = ".TABLE_ORDERS_PRODUCTS_DOWNLOAD.".orders_id)";
     $check_email_query = xtc_db_query("SELECT o.customers_email_address,
                                               o.customers_id
                                          FROM ".TABLE_ORDERS." o
                                          JOIN ".TABLE_ORDERS_PRODUCTS_DOWNLOAD." opd
                                               ON opd.orders_id = o.orders_id
+                                         JOIN ".TABLE_ORDERS_PRODUCTS." op
+                                              ON op.orders_products_id = opd.orders_products_id
+                                                 AND op.orders_id = opd.orders_id
                                         WHERE o.orders_id = '".(int)$_GET['order']."'
                                           AND opd.orders_products_download_id = '".(int)$_GET['id']."'
                                           AND opd.download_key = '".xtc_db_input($_GET['key'])."'");
@@ -61,9 +72,7 @@ if (isset ($_GET['action']) && ($_GET['action'] == 'process')) {
     xtc_db_query("UPDATE ".TABLE_ORDERS_PRODUCTS_DOWNLOAD."
                      SET download_check_count = LAST_INSERT_ID(IF(".$window_over.", 1, download_check_count + 1)),
                          download_check_time = UTC_TIMESTAMP()
-                   WHERE orders_products_download_id = '".(int)$_GET['id']."'
-                     AND orders_id = '".(int)$_GET['order']."'
-                     AND download_key = '".xtc_db_input($_GET['key'])."'
+                   WHERE ".$download_check_link."
                      AND (".$window_over." OR download_check_count < 5)", 'db_link', $check_info);
     if (!is_array($check_info) || $check_info['affected_rows'] != 1) {
       $check_locked = true;
@@ -83,7 +92,7 @@ if (isset ($_GET['action']) && ($_GET['action'] == 'process')) {
     xtc_db_query("UPDATE ".TABLE_ORDERS_PRODUCTS_DOWNLOAD."
                      SET download_check_count = 0,
                          download_check_time = NULL
-                   WHERE orders_products_download_id = '".(int)$_GET['id']."'");
+                   WHERE ".$download_check_link);
     // the check opens this order only: orders of deleted accounts all carry customers_id 0
     $_SESSION['download_orders_id'][(int)$_GET['order']] = true;
   } else {
@@ -111,11 +120,16 @@ if (isset ($_GET['order']) && is_numeric($_GET['order']) && isset ($_GET['id']) 
     $smarty->assign('BUTTON_LOGIN', xtc_image_submit('button_confirm.gif', IMAGE_BUTTON_CONFIRM));
 
     // captcha from the 2nd failed check of this link within the last 60 minutes
+    $download_check_link = "orders_products_download_id = '".(int)$_GET['id']."'
+                            AND orders_id = '".(int)$_GET['order']."'
+                            AND download_key = '".xtc_db_input($_GET['key'])."'
+                            AND EXISTS (SELECT 1
+                                          FROM ".TABLE_ORDERS_PRODUCTS." op
+                                         WHERE op.orders_products_id = ".TABLE_ORDERS_PRODUCTS_DOWNLOAD.".orders_products_id
+                                           AND op.orders_id = ".TABLE_ORDERS_PRODUCTS_DOWNLOAD.".orders_id)";
     $check_captcha_query = xtc_db_query("SELECT download_check_count
                                            FROM ".TABLE_ORDERS_PRODUCTS_DOWNLOAD."
-                                          WHERE orders_products_download_id = '".(int)$_GET['id']."'
-                                            AND orders_id = '".(int)$_GET['order']."'
-                                            AND download_key = '".xtc_db_input($_GET['key'])."'
+                                          WHERE ".$download_check_link."
                                             AND TIMESTAMPDIFF(SECOND, download_check_time, UTC_TIMESTAMP()) < 3600");
     $check_captcha = xtc_db_fetch_array($check_captcha_query);
     if (is_array($check_captcha) && $check_captcha['download_check_count'] >= 2) {
@@ -195,7 +209,7 @@ if (isset ($_GET['order']) && is_numeric($_GET['order']) && isset ($_GET['id']) 
               // Now send the file with header() magic
               header("Expires: Mon, 26 Nov 1962 00:00:00 GMT");
               header("Last-Modified: ".gmdate("D,d M Y H:i:s")." GMT");
-              header("Cache-Control: no-cache, must-revalidate");
+              header("Cache-Control: private, no-store, no-cache, must-revalidate");
               header("Pragma: no-cache");
               header("Content-Type: Application/octet-stream");
               header("Content-Length: ".filesize(DIR_FS_DOWNLOAD.$downloads['orders_products_filename']));
