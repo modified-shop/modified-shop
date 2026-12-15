@@ -388,49 +388,9 @@
     //check for suhosin
     if (suhosin_check()) return 'ENCRYPTED';
 
-    //check for correct session value
-    if (strpos($session_data, 'customers_status|') === false) $session_data = '';
-
-    if ($session_data != '') {
-      $variables = array();
-      $offset = 0;
-      $length = strlen($session_data);
-      // keys never contain "|", values may, so the value end comes from the serialize format
-      while ($offset < $length
-             && ($pos = strpos($session_data, '|', $offset)) !== false
-             && ($end = session_data_value_end($session_data, $pos + 1)) !== false
-             )
-      {
-        $variables[substr($session_data, $offset, $pos - $offset)] = unserialize(substr($session_data, $pos + 1, $end - $pos - 1));
-        $offset = $end;
-      }
-      return($variables);
-    }
-    return '';
-  }
-
-  function session_data_value_end($data, $offset) {
-    if (!preg_match('/\G(?:[NbidrR][^;]*;|[sE]:(\d+):"|(?:a|O:\d+:"[^"]*"):(\d+):\{|C:\d+:"[^"]*":(\d+):\{)/', $data, $match, PREG_UNMATCHED_AS_NULL, $offset)) {
-      return false;
-    }
-    $offset += strlen($match[0]);
-
-    if (isset($match[1])) {
-      $offset += (int)$match[1];
-      return ((substr($data, $offset, 2) == '";') ? $offset + 2 : false);
-    }
-    if (isset($match[2])) {
-      for ($i = 0, $n = 2 * (int)$match[2]; $i < $n; $i++) {
-        if (($offset = session_data_value_end($data, $offset)) === false) {
-          return false;
-        }
-      }
-    } elseif (isset($match[3])) {
-      $offset += (int)$match[3];
-    } else {
-      return $offset;
-    }
-    return ((substr($data, $offset, 1) == '}') ? $offset + 1 : false);
+    // reads only the fields whos_online shows, without creating stored objects
+    require_once(DIR_FS_INC.'xtc_read_session_fields.inc.php');
+    return xtc_read_session_cart($session_data);
   }
 
   function suhosin_check() {
