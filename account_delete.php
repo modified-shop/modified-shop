@@ -22,6 +22,7 @@ require_once (DIR_FS_INC.'xtc_validate_password.inc.php');
 require_once (DIR_FS_INC.'secure_form.inc.php');
 require_once (DIR_FS_INC.'clear_checkout_session.inc.php');
 require_once (DIR_FS_INC.'xtc_remove_customer.inc.php');
+require_once (DIR_WS_CLASSES.'class.newsletter.php');
 
 // the deletion redirects to this page, so the sql conditions are built with the guest group
 $success = false;
@@ -68,8 +69,14 @@ if (isset ($_POST['action']) && ($_POST['action'] == 'process')) {
       $_SESSION['wishlist']->reset(true);
     }
 
-    // unsubscribed like by the admin deletion, xtc_remove_customer() only detaches the subscription
-    if (xtc_db_query("DELETE FROM ".TABLE_NEWSLETTER_RECIPIENTS." WHERE customers_id = '".(int)$_SESSION['customer_id']."'") !== false
+    // the subscription is a consent of its own, it ends only on request
+    $newsletter_removed = true;
+    if (isset($_POST['newsletter_unsubscribe']) && $_POST['newsletter_unsubscribe'] == '1') {
+      $newsletter = new newsletter();
+      $newsletter_removed = $newsletter->RemoveCustomer($_SESSION['customer_id']);
+    }
+
+    if ($newsletter_removed === true
         && xtc_remove_customer($_SESSION['customer_id']) === true
         )
     {
@@ -101,6 +108,13 @@ if ($messageStack->size('account_delete') > 0) {
 $smarty->assign('FORM_ACTION', xtc_draw_form('account_delete', xtc_href_link(FILENAME_ACCOUNT_DELETE, '', 'SSL'), 'post').xtc_draw_hidden_field('action', 'process').secure_form('account_delete'));
 
 $smarty->assign('INPUT_PASSWORD', xtc_draw_password_field('password', '', 'autocomplete="current-password"'));
+
+if (isset($_SESSION['customer_id'])) {
+  $newsletter_addresses = newsletter::CustomerAddresses($_SESSION['customer_id']);
+  if (is_array($newsletter_addresses) && count($newsletter_addresses) > 0) {
+    $smarty->assign('CHECKBOX_NEWSLETTER_UNSUBSCRIBE', xtc_draw_checkbox_field('newsletter_unsubscribe', '1', (isset($_POST['newsletter_unsubscribe']) && $_POST['newsletter_unsubscribe'] == '1'), 'id="newsletter_unsubscribe"'));
+  }
+}
 
 $smarty->assign('BUTTON_BACK', '<a href="'.xtc_href_link(FILENAME_ACCOUNT, '', 'SSL').'">'.xtc_image_button('button_back.gif', IMAGE_BUTTON_BACK).'</a>');
 $smarty->assign('BUTTON_SUBMIT', xtc_image_submit('button_continue.gif', IMAGE_BUTTON_CONTINUE));

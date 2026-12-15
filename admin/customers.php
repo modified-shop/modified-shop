@@ -851,6 +851,12 @@
         if (isset($_POST['multi_customers_confirm']) && is_array($_POST['multi_customers_confirm'])) {
           $locked = false;
           $delete_failed = array();
+          // the subscription is a consent of its own, it ends only on request
+          $newsletter = false;
+          if (isset($_POST['delete_newsletter']) && $_POST['delete_newsletter'] == 'on') {
+            require_once (DIR_FS_CATALOG.DIR_WS_CLASSES.'class.newsletter.php');
+            $newsletter = new newsletter();
+          }
           foreach (customers_id_list($_POST['multi_customers_confirm']) as $customers_id) {
             if (customers_account_locked($customers_id, true)) {
               $locked = true;
@@ -865,8 +871,10 @@
             } else {
               xtc_db_query("UPDATE ".TABLE_REVIEWS." SET customers_id = null WHERE customers_id = '".$customers_id."'");
             }
-            xtc_db_query("DELETE FROM ".TABLE_NEWSLETTER_RECIPIENTS." WHERE customers_id = '".$customers_id."'");
-            if (xtc_remove_customer($customers_id) !== true) {
+            if ((is_object($newsletter) && $newsletter->RemoveCustomer($customers_id) !== true)
+                || xtc_remove_customer($customers_id) !== true
+                )
+            {
               // every failed step keeps the customers row, the name is still there
               $failed_query = xtc_db_query("SELECT customers_firstname, customers_lastname FROM ".TABLE_CUSTOMERS." WHERE customers_id = '".$customers_id."'");
               $failed = (($failed_query !== false) ? xtc_db_fetch_array($failed_query) : false);

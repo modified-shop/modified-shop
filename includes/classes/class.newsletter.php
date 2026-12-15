@@ -64,17 +64,7 @@ class newsletter {
                                                ".$where);
       if (xtc_db_num_rows($check_mail_query) > 0) {
         $check_mail = xtc_db_fetch_array($check_mail_query);
-        $this->sendRequestMail($check_mail['customers_email_address'], 'unsubscribe');
-
-        $sql_data_array = array (
-          'mail_status' => '2',
-          'mail_key' => '',
-          'date_added' => '0000-00-00 00:00:00',
-          'ip_date_added' => '',
-          'date_confirmed' => '0000-00-00 00:00:00',
-          'ip_date_confirmed' => '',
-        );
-        xtc_db_perform(TABLE_NEWSLETTER_RECIPIENTS, $sql_data_array, 'update', "customers_email_address = '".xtc_db_input($check_mail['customers_email_address'])."'".$where);
+        $this->RemoveAddress($check_mail['customers_email_address'], $where);
 
         $this->message = TEXT_EMAIL_DEL;
         $this->message_class = 'info';
@@ -83,6 +73,57 @@ class newsletter {
         $this->message_class = 'error';
       }
     }
+  }
+
+
+  // the history and the newsletter services get the unsubscription as well; false on a failed statement
+  function RemoveAddress($mail, $where = '') {
+    $this->sendRequestMail($mail, 'unsubscribe');
+
+    $sql_data_array = array (
+      'mail_status' => '2',
+      'mail_key' => '',
+      'date_added' => '0000-00-00 00:00:00',
+      'ip_date_added' => '',
+      'date_confirmed' => '0000-00-00 00:00:00',
+      'ip_date_confirmed' => '',
+    );
+    return (xtc_db_perform(TABLE_NEWSLETTER_RECIPIENTS, $sql_data_array, 'update', "customers_email_address = '".xtc_db_input($mail)."'".$where) !== false);
+  }
+
+
+  // subscribed or unconfirmed addresses of an account, also one it used before a change of its address; false on a failed query
+  static function CustomerAddresses($customers_id) {
+    $check_mail_query = xtc_db_query("SELECT nr.customers_email_address
+                                        FROM ".TABLE_NEWSLETTER_RECIPIENTS." nr
+                                        JOIN ".TABLE_CUSTOMERS." c
+                                             ON c.customers_id = '".(int)$customers_id."'
+                                       WHERE (nr.customers_id = c.customers_id
+                                              OR nr.customers_email_address = c.customers_email_address)
+                                         AND nr.mail_status != '2'");
+    if ($check_mail_query === false) {
+      return false;
+    }
+    $addresses = array();
+    while ($check_mail = xtc_db_fetch_array($check_mail_query)) {
+      $addresses[] = $check_mail['customers_email_address'];
+    }
+    return $addresses;
+  }
+
+
+  // for the deletion of an account on request; false when a statement failed, the account is then kept
+  function RemoveCustomer($customers_id) {
+    $addresses = newsletter::CustomerAddresses($customers_id);
+    if (!is_array($addresses)) {
+      return false;
+    }
+    foreach ($addresses as $mail) {
+      if ($this->RemoveAddress($mail) !== true) {
+        return false;
+      }
+    }
+    return true;
   }
 
 
@@ -280,7 +321,8 @@ class newsletter {
         break;
       
       case 'unsubscribe':
-        foreach(auto_include(DIR_FS_CATALOG.'includes/extra/newsletter/unsubscribe/','php') as $file) require_once ($file);
+        // once per address, the admin deletes several accounts in one request
+        foreach(auto_include(DIR_FS_CATALOG.'includes/extra/newsletter/unsubscribe/','php') as $file) require ($file);
         break;
         
       case 'subscribe':

@@ -13,6 +13,9 @@
 
 {$FORM_ACTION}
   <p>{$INPUT_PASSWORD}</p>
+  {if $CHECKBOX_NEWSLETTER_UNSUBSCRIBE}
+  <p>{$CHECKBOX_NEWSLETTER_UNSUBSCRIBE} <label for="newsletter_unsubscribe">{#text_newsletter_unsubscribe#}</label></p>
+  {/if}
   <p>{$BUTTON_BACK}&nbsp;{$BUTTON_SUBMIT}</p>
 {$FORM_END}
 
