@@ -1,0 +1,231 @@
+<div class="customers_auth_account account_security">
+
+  <style>
+  .customers_auth_item { border:1px solid #e1e1e1; border-radius:4px; padding:10px; margin:0 0 10px 0; }
+  .customers_auth_item .button_row { margin-top:5px; }
+  .customers_auth_row { margin-top:10px; }
+  .customers_auth_row .flex_2column_item, .customers_auth_row .flex_2column_item:nth-child(odd), .customers_auth_row .flex_2column_item:nth-child(even) { padding:0 10px; display:flex; flex-direction:column; }
+  .customers_auth_row .flex_2column_item > .customers_auth_item { flex:1 1 auto; display:flex; flex-direction:column; }
+  .customers_auth_row .flex_2column_item:last-child > .customers_auth_item { margin-bottom:0; }
+  @media only screen and (min-width: 759px) {
+    .customers_auth_row .flex_2column_item > .customers_auth_item { margin-bottom:0; }
+  }
+  .customers_auth_item p { margin:0 0 8px 0; }
+  .customers_auth_item_foot { margin-top:auto; padding-top:5px; }
+  .customers_auth_passkey { background:#fafafa; }
+  .customers_auth_rename { margin-top:8px; }
+  .customers_auth_rename_field { flex:1 1 0; min-width:0; }
+  .customers_auth_rename_field input { width:100%; min-width:0; box-sizing:border-box; }
+  .customers_auth_rename button { overflow:hidden; }
+  /* the delete link covers its square button like the submit of the update button */
+  .customers_auth_delete .cssButton a { position:absolute; left:0; top:0; width:100%; height:100%; opacity:0; overflow:hidden; }
+  /* text in the look of a read only input field */
+  .customers_auth_pseudo_input { display:block; box-sizing:border-box; height:44px; padding:0 11px; line-height:42px; border:1px solid #d9d9d9; border-radius:4px; background:#f2f2f2; color:#555; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  </style>
+
+  <h1>{$T.heading}</h1>
+
+  <div class="flex_account_row">
+
+    {if !$ACCOUNT_RESTRICTED}
+      <div class="flex_account_col_1">
+        {include file="module/account_navigation.html"}
+      </div>
+    {/if}
+
+    <div class="flex_account_col_2"{if $ACCOUNT_RESTRICTED} style="padding-left:0"{/if}>
+      {if $error_message}<div class="errormessage my_0">{$error_message}</div>{/if}
+      {if $success_message}<div class="infomessage my_0">{$success_message}</div>{/if}
+
+      <div class="contentbox customers_auth_level">
+        <div class="subline">{$T.level_title}</div>
+        <p>{$T.overview_intro}</p>
+        <p><strong>{$LEVEL_TEXT}</strong></p>
+        {if $LEVEL_STRONG}<p>{$T.level_strong_info}</p>{/if}
+        {if $LEVEL_DUTY}<p>{$T.level_duty}</p>{/if}
+        {if $PASSWORD_REMOVED}<p>{$T.password_removed_menu}</p>{/if}
+        {if $SETUP_MODE}
+          <div class="errormessage customers_auth_setup" role="alert">
+            <p><strong>{$T.setup_notice_title}</strong></p>
+            <p class="mt_5"><strong>{$T.setup_notice_text}</strong></p>
+            {if $SETUP_CAUSE}<p class="mt_10">{$SETUP_CAUSE}</p>{/if}
+            <ol class="mt_10 mb_10">
+              {foreach from=$SETUP_STEPS item=setup_step}
+                <li>{$setup_step.text}{if $setup_step.done} ({$T.setup_notice_done}){/if}</li>
+              {/foreach}
+            </ol>
+            <p class="mt_10">{$T.setup_notice_logoff}</p>
+          </div>
+        {/if}
+      </div>
+
+      <div class="contentbox">
+        <div class="subline">{$T.methods_title}</div>
+        <p>{$T.methods_intro}</p>
+        <div class="flex_column_row customers_auth_row">
+          <div class="flex_2column_item">
+            <div class="customers_auth_item">
+              <p class="my_0"><strong>{$T.passkey_title}</strong></p>
+              <p class="font_midi mt_5">{$T.passkey_desc}</p>
+              {if $PASSKEY_LIST_SHOWN}
+                {if $PASSKEYS}
+                  {foreach from=$PASSKEYS item=passkey}
+                    <div class="customers_auth_item customers_auth_passkey">
+                      <p class="my_0"><strong>{$passkey.name}</strong></p>
+                      <p class="font_midi my_0">
+                        {$passkey.added}<br />
+                        {$passkey.last_used}
+                      </p>
+                      {$passkey.form_rename}
+                        <div class="of_col_qty_inner customers_auth_rename">
+                          <div class="customers_auth_rename_field">{$passkey.input_name}</div>
+                          <div class="of_quantity_update">
+                            <span class="cssButton cssButtonColor1">
+                              <span class="cssButtonIcon"><i class="fa-solid fa-rotate"></i></span>
+                              <button type="submit" class="cssButtonText" title="{$T.passkey_rename_button}" aria-label="{$T.passkey_rename_button}">{$T.passkey_rename_button}</button>
+                            </span>
+                          </div>
+                          {if $passkey.remove_allowed}
+                            <div class="of_quantity_update customers_auth_delete">
+                              <span class="cssButton cssButtonColor1">
+                                <span class="cssButtonIcon"><i class="fa-regular fa-trash-can"></i></span>
+                                <a href="{$passkey.remove_url}" title="{$T.button_delete}" aria-label="{$T.button_delete}">{$T.button_delete}</a>
+                              </span>
+                            </div>
+                          {/if}
+                        </div>
+                      </form>
+                      {if !$passkey.remove_allowed}<p class="font_midi mb_0 mt_5"><span>{$passkey.remove_blocked}</span></p>{/if}
+                    </div>
+                  {/foreach}
+                {else}
+                  <p class="font_midi">{$T.passkey_none}</p>
+                {/if}
+              {/if}
+              {if $PASSKEY_NOTICE}<p class="font_midi">{$PASSKEY_NOTICE}</p>{/if}
+              {if $PASSKEY_ADD}
+                <div class="customers_auth_item_foot">
+                  <div class="button_row">
+                    <div class="br_left">
+                      <div class="br_btn_1">{$PASSKEY_ADD}</div>
+                    </div>
+                  </div>
+                </div>
+              {/if}
+            </div>
+          </div>
+
+          <div class="flex_2column_item">
+            <div class="customers_auth_item">
+              <p class="my_0"><strong>{$T.totp_title}</strong></p>
+              {if $TOTP_ENABLED || $HAS_TOTP}
+                <p class="font_midi mt_5">{$T.totp_desc}</p>
+              {/if}
+              {if $HAS_TOTP}
+                <div class="of_col_qty_inner customers_auth_rename">
+                  <div class="customers_auth_rename_field"><span class="customers_auth_pseudo_input">{$TOTP_STATUS}</span></div>
+                  {if $REMOVE_ALLOWED}
+                    <div class="of_quantity_update customers_auth_delete">
+                      <span class="cssButton cssButtonColor1">
+                        <span class="cssButtonIcon"><i class="fa-regular fa-trash-can"></i></span>
+                        <a href="{$TOTP_REMOVE_URL}" title="{$T.button_delete}" aria-label="{$T.button_delete}">{$T.button_delete}</a>
+                      </span>
+                    </div>
+                  {/if}
+                </div>
+                {if !$REMOVE_ALLOWED}<p class="font_midi">{$T.totp_remove_blocked}</p>{/if}
+              {elseif $TOTP_ENABLED}
+                <p class="font_midi">{$T.totp_off}</p>
+                <div class="customers_auth_item_foot">
+                  {$FORM_TOTP_SETUP}
+                    <div class="button_row">
+                      <div class="br_left">
+                        <div class="br_btn_1">{$BUTTON_TOTP_SETUP}</div>
+                      </div>
+                    </div>
+                  {$FORM_END}
+                </div>
+              {else}
+                <p class="font_midi mt_5">{$T.totp_unavailable}</p>
+              {/if}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="contentbox">
+        <div class="subline">{$T.email_title}</div>
+        <p>{$T.email_info}</p>
+        {if $EMAIL_UNVERIFIED_TEXT}
+          <div class="errormessage" role="alert"><p class="my_0"><strong>{$T.email_unverified_title}</strong></p></div>
+          {* the text and the button stay outside the message, nova colours every span of an error message red *}
+          <div class="customers_auth_item mb_20">
+            <p class="my_0">{$T.email_unverified_info}{if $EMAIL_VERIFY_PENDING} {$T.verify_resend_hint}{/if}</p>
+            {if $EMAIL_VERIFY_PENDING}
+              {$EMAIL_VERIFY_FORM}
+                <div class="button_row">
+                  <div class="br_left">
+                    <div class="br_btn_1">{$EMAIL_VERIFY_BUTTON}</div>
+                  </div>
+                </div>
+              </form>
+            {/if}
+          </div>
+        {/if}
+        <div class="flex_column_row customers_auth_row">
+          {foreach from=$EMAIL_ROWS item=email_row}
+            <div class="flex_2column_item">
+              <div class="customers_auth_item">
+                <p class="my_0"><strong>{$email_row.title}</strong></p>
+                <p class="font_midi mt_5">{$email_row.desc}</p>
+                <p class="font_midi my_0">
+                  {$email_row.status}
+                  {if $email_row.hint}<br />{$email_row.hint}{/if}
+                </p>
+                {if $email_row.form}
+                  <div class="customers_auth_item_foot">
+                    {$email_row.form}
+                      <div class="button_row">
+                        <div class="br_left">
+                          <div class="br_btn_1">{$email_row.button}</div>
+                        </div>
+                      </div>
+                    </form>
+                  </div>
+                {/if}
+              </div>
+            </div>
+          {/foreach}
+        </div>
+      </div>
+
+      {if $SHOW_RECOVERY}
+        <div class="contentbox">
+          <div class="subline">{$T.recovery_title}</div>
+          {if $LINK_RECOVERY_PENDING}
+            {* the button stays outside the message, nova colours every span of an error message red *}
+            <div class="errormessage customers_auth_pending" role="alert"><p class="my_0"><strong>{$T.recovery_pending}</strong></p></div>
+          {/if}
+          <p>{$T.recovery_desc}</p>
+          {if $RECOVERY_LEFT_TEXT}
+            <p><strong>{$RECOVERY_LEFT_TEXT}</strong></p>
+          {else}
+            <p><strong>{$T.recovery_none}</strong></p>
+          {/if}
+          {if $RECOVERY_CREATED_TEXT}
+            <p>{$RECOVERY_CREATED_TEXT} {if $RECOVERY_CONFIRMED}{$T.recovery_confirmed_yes}{else}{$T.recovery_confirmed_no}{/if}</p>
+          {/if}
+          {if $HAS_STRONG || $LINK_RECOVERY_PENDING}
+            <div class="button_row">
+              <div class="br_left">
+                {if $LINK_RECOVERY_PENDING}<div class="br_btn_1">{$BUTTON_RECOVERY_PENDING}</div>{/if}
+                {if $HAS_STRONG}<div class="br_btn_1">{$BUTTON_RECOVERY_NEW}</div>{/if}
+              </div>
+            </div>
+          {/if}
+        </div>
+      {/if}
+
+    </div>
+  </div>
+</div>

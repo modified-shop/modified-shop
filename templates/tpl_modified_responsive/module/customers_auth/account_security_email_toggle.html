@@ -1,0 +1,20 @@
+<div class="customers_auth_account cf">
+  <h1>{$TOGGLE_HEADING}</h1>
+  {if $error_message}<div class="errormessage">{$error_message}</div>{/if}
+  {if $success_message}<div class="infomessage">{$success_message}</div>{/if}
+
+  {if $TOGGLE_ALLOWED}
+    {$FORM_ACTION}
+      <div class="highlightbox cf">
+        <p>{$TOGGLE_TEXT}</p>
+      </div>
+      <div class="button_right cf"><div class="cssButtonPos4">{$BUTTON_SUBMIT}</div></div>
+    {$FORM_END}
+  {else}
+    <div class="highlightbox cf">
+      <p>{$TOGGLE_BLOCKED}</p>
+    </div>
+  {/if}
+
+  <div class="button_left cf"><div class="cssButtonPos4">{$BUTTON_BACK}</div></div>
+</div>

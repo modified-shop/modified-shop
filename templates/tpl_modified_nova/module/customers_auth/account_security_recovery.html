@@ -1,0 +1,139 @@
+<div class="customers_auth_account account_security_recovery">
+
+  <style>
+  .customers_auth_item { border:1px solid #e1e1e1; border-radius:4px; padding:10px; margin:0 0 10px 0; }
+  .customers_auth_item .button_row { margin-top:5px; }
+  .customers_auth_item p { margin:0 0 8px 0; }
+  .customers_auth_row { margin-top:10px; }
+  .customers_auth_row .flex_2column_item, .customers_auth_row .flex_2column_item:nth-child(odd), .customers_auth_row .flex_2column_item:nth-child(even) { padding:0 10px; display:flex; flex-direction:column; }
+  .customers_auth_row .flex_2column_item > .customers_auth_item { flex:1 1 auto; display:flex; flex-direction:column; }
+  .customers_auth_row .flex_2column_item:last-child > .customers_auth_item { margin-bottom:0; }
+  @media only screen and (min-width: 759px) {
+    .customers_auth_row .flex_2column_item > .customers_auth_item { margin-bottom:0; }
+  }
+  .customers_auth_item_foot { margin-top:auto; padding-top:5px; }
+  </style>
+
+  <h1>{$T.wizard_title}</h1>
+
+  <div class="flex_account_row">
+
+    {if !$ACCOUNT_RESTRICTED}
+      <div class="flex_account_col_1">
+        {include file="module/account_navigation.html"}
+      </div>
+    {/if}
+
+    <div class="flex_account_col_2"{if $ACCOUNT_RESTRICTED} style="padding-left:0"{/if}>
+      {if $error_message}<div class="errormessage my_0">{$error_message}</div>{/if}
+      {if $success_message}<div class="infomessage my_0">{$success_message}</div>{/if}
+
+      <p class="mb_0">{$T.wizard_intro}</p>
+      <p class="mt_0">{$WIZARD_TIME}</p>
+
+      <div class="contentbox">
+        <div class="subline">{$T.wizard_step1_title} ({if $STEP1_DONE}{$T.wizard_status_done}{else}{$T.wizard_status_open}{/if})</div>
+        {if $STEP1_DONE}
+          {foreach from=$STEP1_DONE_TEXTS item=step1_text}
+            <p>{$step1_text}</p>
+          {/foreach}
+        {else}
+          <p>{$T.wizard_step1_info}</p>
+          <div class="flex_column_row customers_auth_row">
+            <div class="flex_2column_item">
+              <div class="customers_auth_item">
+                <p class="my_0"><strong>{$T.passkey_title}</strong></p>
+                <p class="font_midi mt_5">{$T.passkey_desc}</p>
+                {if $PASSKEY_NOTICE}<p class="font_midi">{$PASSKEY_NOTICE}</p>{/if}
+                {if $PASSKEY_ADD}
+                  <div class="customers_auth_item_foot">
+                    <div class="button_row">
+                      <div class="br_left">
+                        <div class="br_btn_1">{$PASSKEY_ADD}</div>
+                      </div>
+                    </div>
+                  </div>
+                {/if}
+              </div>
+            </div>
+            <div class="flex_2column_item">
+              <div class="customers_auth_item">
+                <p class="my_0"><strong>{$T.totp_title}</strong></p>
+                {if $TOTP_ENABLED}
+                  <p class="font_midi mt_5">{$T.totp_desc}</p>
+                  {if $HAS_TOTP}<p class="font_midi">{$T.wizard_step1_totp_replace}</p>{/if}
+                  <div class="customers_auth_item_foot">
+                    {$FORM_TOTP_SETUP}
+                      <div class="button_row">
+                        <div class="br_left">
+                          <div class="br_btn_1">{$BUTTON_TOTP_SETUP}</div>
+                        </div>
+                      </div>
+                    {$FORM_END}
+                  </div>
+                {else}
+                  <p class="font_midi mt_5">{$T.totp_unavailable}</p>
+                {/if}
+              </div>
+            </div>
+          </div>
+        {/if}
+      </div>
+
+      <div class="contentbox">
+        <div class="subline">{$T.wizard_step2_title} ({if $STEP2_DONE}{$T.wizard_status_done}{else}{$T.wizard_status_open}{/if})</div>
+        {if $STEP2_DONE}
+          <p>{$T.wizard_step2_done}</p>
+        {elseif $STEP2_OPEN}
+          <p>{$T.wizard_step2_info}</p>
+          {if $LINK_CODES}
+            <div class="button_row">
+              <div class="br_left">
+                <div class="br_btn_1">{$LINK_CODES}</div>
+              </div>
+            </div>
+          {else}
+            {$FORM_CODES}
+              <div class="button_row">
+                <div class="br_left">
+                  <div class="br_btn_1">{$BUTTON_CODES}</div>
+                </div>
+              </div>
+            {$FORM_END}
+          {/if}
+        {else}
+          <p>{$T.wizard_step2_needs_step1}</p>
+        {/if}
+      </div>
+
+      <div class="contentbox">
+        <div class="subline">{$T.wizard_step3_title}</div>
+        <p>{$T.wizard_step3_info}</p>
+        {if $PASSWORD_KEEP}<p>{$T.wizard_password_keep}</p>{/if}
+        {if $PASSWORD_VOID}<p>{$T.wizard_password_void}</p>{/if}
+        {if $PASSWORD_NEW}
+          <p>{$PASSWORD_NEW}</p>
+          <div class="button_row">
+            <div class="br_left">
+              <div class="br_btn_1">{$BUTTON_PASSWORD_NEW}</div>
+            </div>
+          </div>
+        {/if}
+        {if !$STEP3_READY}<p>{$T.wizard_step3_wait}</p>{/if}
+        {$FORM_FINISH}
+          <div class="button_row">
+            <div class="br_left">
+              <div class="br_btn_1">{$BUTTON_FINISH}</div>
+            </div>
+          </div>
+        {$FORM_END}
+      </div>
+
+      <div class="contentbox">
+        <p class="mt_0">{$T.wizard_cancel_info}</p>
+        <p class="mb_0"><a class="arrow" href="{$LINK_CANCEL_URL}">{$T.wizard_cancel_button}</a></p>
+      </div>
+
+    </div>
+  </div>
+</div>

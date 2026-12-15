@@ -563,6 +563,11 @@ if ($customers_auth_email_action == 'support') {
 // recovery without the second factor: after the password or the e-mail login a recovery code replaces it once,
 // after the proof by e-mail the code opens the recovery session
 if (in_array($customers_auth_email_action, array('recovery', 'recovery_mail_code', 'recovery_code'), true)) {
+  // only the code after the password or the e-mail login works without the proof by e-mail
+  if ($customers_auth_email_action != 'recovery_code' && !CustomersAuthLogin::recovery_by_mail()) {
+    xtc_redirect(CustomersAuthLogin::login_link());
+  }
+
   defined('MODULE_CAPTCHA_LOGIN_NUM') OR define('MODULE_CAPTCHA_LOGIN_NUM', 2);
   defined('MODULE_CAPTCHA_CODE_LENGTH') OR define('MODULE_CAPTCHA_CODE_LENGTH', 6);
 
@@ -937,8 +942,10 @@ $smarty->assign('TEXT_BACK', CUSTOMERS_AUTH_LOGIN_LINK_BACK);
 if ($customers_auth_has_recovery) {
   $smarty->assign('LINK_RECOVERY_CODE', xtc_href_link(FILENAME_LOGIN_AUTH, 'action=recovery_code', 'SSL'));
   $smarty->assign('TEXT_RECOVERY_CODE', CUSTOMERS_AUTH_LOGIN_RECOVERY_LINK_CODE);
-  $smarty->assign('LINK_RECOVERY', xtc_href_link(FILENAME_LOGIN_AUTH, 'action=recovery', 'SSL'));
-  $smarty->assign('TEXT_RECOVERY', CUSTOMERS_AUTH_LOGIN_RECOVERY_OPTION);
+  if (CustomersAuthLogin::recovery_by_mail()) {
+    $smarty->assign('LINK_RECOVERY', xtc_href_link(FILENAME_LOGIN_AUTH, 'action=recovery', 'SSL'));
+    $smarty->assign('TEXT_RECOVERY', CUSTOMERS_AUTH_LOGIN_RECOVERY_OPTION);
+  }
 }
 
 $smarty->assign('FORM_ACTION', xtc_draw_form('login_auth', xtc_href_link(FILENAME_LOGIN_AUTH, '', 'SSL')).xtc_draw_hidden_field('action', 'totp').xtc_draw_hidden_field('ca_form', $_SESSION['customers_auth_factor_form']));

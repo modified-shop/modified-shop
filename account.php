@@ -158,6 +158,9 @@ if ((isset($_SESSION['customer_id']) && $_SESSION['account_type'] == '0')) {
   if (defined('MODULE_CHECKOUT_EXPRESS_STATUS') && MODULE_CHECKOUT_EXPRESS_STATUS == 'true') {
     $smarty->assign('LINK_EXPRESS', xtc_href_link(FILENAME_ACCOUNT_CHECKOUT_EXPRESS, '', 'SSL'));
   }
+  if (CustomersAuthSession::active()) {
+    $smarty->assign('LINK_ACCOUNT_SECURITY', xtc_href_link(FILENAME_ACCOUNT_SECURITY, '', 'SSL'));
+  }
 }
 
 if (isset($_SESSION['customer_id'])) {

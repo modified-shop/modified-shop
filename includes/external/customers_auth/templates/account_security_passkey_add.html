@@ -1,0 +1,17 @@
+<div class="customers_auth_account">
+  <h1>{$T.passkey_add_title}</h1>
+  {if $error_message}<div class="errormessage">{$error_message}</div>{/if}
+  {if $success_message}<div class="infomessage">{$success_message}</div>{/if}
+
+  <p>{$T.passkey_add_intro}</p>
+  {if $PASSKEY_STRONG_NOTE}<p><strong>{$PASSKEY_STRONG_NOTE}</strong></p>{/if}
+  <p>
+    <label for="customers_auth_passkey_name">{$T.passkey_add_name}</label><br />
+    {$INPUT_NAME}
+  </p>
+  <p>{$PASSKEY_BUTTON}</p>
+
+  <p>{$BUTTON_BACK}</p>
+
+  <script src="{$SCRIPT_PASSKEY}" defer="defer"></script>
+</div>

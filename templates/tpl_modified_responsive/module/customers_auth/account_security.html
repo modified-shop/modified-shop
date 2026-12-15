@@ -1,0 +1,151 @@
+{literal}
+<style type="text/css">
+.customers_auth_setup ol { margin: 8px 0 8px 20px; }
+.customers_auth_account li { margin-bottom: 10px; }
+</style>
+{/literal}
+<div class="customers_auth_account cf">
+  <h1>{$T.heading}</h1>
+  {if $error_message}<div class="errormessage">{$error_message}</div>{/if}
+  {if $success_message}<div class="infomessage">{$success_message}</div>{/if}
+
+  {if $SETUP_MODE}
+    <div class="errormessage customers_auth_setup" role="alert">
+      <p><strong>{$T.setup_notice_title}</strong></p>
+      <p><strong>{$T.setup_notice_text}</strong></p>
+      {if $SETUP_CAUSE}<p>{$SETUP_CAUSE}</p>{/if}
+      <ol>
+        {foreach from=$SETUP_STEPS item=setup_step}
+          <li>{$setup_step.text}{if $setup_step.done} ({$T.setup_notice_done}){/if}</li>
+        {/foreach}
+      </ol>
+      {if $SETUP_CODES_LINK}<p>{$T.recovery_pending} {$SETUP_CODES_LINK}</p>{/if}
+      <p>{$T.setup_notice_logoff}</p>
+    </div>
+  {/if}
+
+  <p>{$T.overview_intro}</p>
+
+  <div class="cf">
+    <div class="twoColums">
+      <div class="highlightbox cf">
+        <h4>{$T.password_title}</h4>
+        <p>{if $PASSWORD_REMOVED}{$T.password_removed}{else}{$T.password_set}{/if}</p>
+        {if $PASSWORD_REMOVED}
+          <div class="cf"><div class="button_left cf"><div class="cssButtonPos4">{$BUTTON_PASSWORD_SET}</div></div></div>
+        {else}
+          <p>{$LINK_PASSWORD}</p>
+        {/if}
+      </div>
+
+      <div class="highlightbox cf">
+        <h4>{$T.level_title}</h4>
+        <p><strong>{$LEVEL_TEXT}</strong></p>
+        {if $LEVEL_STRONG}<p>{$T.level_strong_info}</p>{/if}
+        {if $LEVEL_DUTY}<p>{$T.level_duty}</p>{/if}
+      </div>
+
+      <div class="highlightbox cf">
+        <h4>{$T.totp_title}</h4>
+        {if $HAS_TOTP}
+          <p>{$TOTP_STATUS}</p>
+          {if $REMOVE_ALLOWED}
+            <div class="cf"><div class="button_left cf"><div class="cssButtonPos4">{$BUTTON_TOTP_REMOVE}</div></div></div>
+          {else}
+            <p>{$T.totp_remove_blocked}</p>
+          {/if}
+        {elseif $TOTP_ENABLED}
+          <p>{$T.totp_info}</p>
+          <p>{$T.totp_off}</p>
+          {$FORM_TOTP_SETUP}
+            <div class="cf"><div class="button_left cf"><div class="cssButtonPos4">{$BUTTON_TOTP_SETUP}</div></div></div>
+          {$FORM_END}
+        {else}
+          <p>{$T.totp_unavailable}</p>
+        {/if}
+      </div>
+    </div>
+
+    <div class="twoColums last">
+      <div class="highlightbox cf">
+        <h4>{$T.passkey_title}</h4>
+        <p>{$T.passkey_info}</p>
+        {if $PASSKEY_LIST_SHOWN}
+          {if $PASSKEYS}
+            <ul>
+              {foreach from=$PASSKEYS item=passkey}
+                <li>
+                  <strong>{$passkey.name}</strong><br />
+                  {$passkey.added}<br />
+                  {$passkey.last_used}
+                  {$passkey.form_rename}
+                    <table>
+                      <tr>
+                        <td>{$passkey.input_name}</td>
+                      </tr>
+                    </table>
+                    <div class="cf"><div class="button_left cf"><div class="cssButtonPos4">{$passkey.button_rename}</div></div></div>
+                  </form>
+                  {if $passkey.remove_allowed}
+                    <div class="cf"><div class="button_left cf"><div class="cssButtonPos4">{$passkey.button_remove}</div></div></div>
+                  {else}
+                    <span>{$passkey.remove_blocked}</span>
+                  {/if}
+                </li>
+              {/foreach}
+            </ul>
+          {else}
+            <p>{$T.passkey_none}</p>
+          {/if}
+        {/if}
+        {if $PASSKEY_NOTICE}<p>{$PASSKEY_NOTICE}</p>{/if}
+        {if $PASSKEY_ADD}<div class="cf"><div class="button_left cf"><div class="cssButtonPos4">{$PASSKEY_ADD}</div></div></div>{/if}
+      </div>
+
+      <div class="highlightbox cf">
+        <h4>{$T.email_title}</h4>
+        <p>{$T.email_info}</p>
+        <ul>
+          {foreach from=$EMAIL_ROWS item=email_row}
+            <li>
+              <strong>{$email_row.title}</strong><br />
+              {$email_row.status}
+              {if $email_row.hint}<br />{$email_row.hint}{/if}
+              {if $email_row.form}
+                {$email_row.form}
+                  <div class="cf"><div class="button_left cf"><div class="cssButtonPos4">{$email_row.button}</div></div></div>
+                </form>
+              {/if}
+            </li>
+          {/foreach}
+        </ul>
+        {if $EMAIL_VERIFY_PENDING}
+          <p>{$EMAIL_UNVERIFIED_TEXT} {$T.verify_resend_hint}</p>
+          {$EMAIL_VERIFY_FORM}
+            <div class="cf"><div class="button_left cf"><div class="cssButtonPos4">{$EMAIL_VERIFY_BUTTON}</div></div></div>
+          </form>
+        {/if}
+      </div>
+
+      {if $SHOW_RECOVERY}
+        <div class="highlightbox cf">
+          <h4>{$T.recovery_title}</h4>
+          {if $RECOVERY_LEFT_TEXT}
+            <p>{$RECOVERY_LEFT_TEXT}</p>
+          {else}
+            <p>{$T.recovery_none}</p>
+          {/if}
+          {if $RECOVERY_CREATED_TEXT}
+            <p>{$RECOVERY_CREATED_TEXT} {if $RECOVERY_CONFIRMED}{$T.recovery_confirmed_yes}{else}{$T.recovery_confirmed_no}{/if}</p>
+          {/if}
+          {if $LINK_RECOVERY_PENDING}
+            <p>{$T.recovery_pending} <a href="{$LINK_RECOVERY_PENDING}">{$T.recovery_pending_link}</a></p>
+          {/if}
+          {if $HAS_STRONG}<div class="cf"><div class="button_left cf"><div class="cssButtonPos4">{$BUTTON_RECOVERY_NEW}</div></div></div>{/if}
+        </div>
+      {/if}
+    </div>
+  </div>
+
+  <div class="button_left cf"><div class="cssButtonPos4">{$BUTTON_BACK}</div></div>
+</div>

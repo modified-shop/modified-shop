@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="{$LANGUAGE_CODE}">
+<head>
+<meta charset="{$CHARSET}" />
+<meta name="robots" content="noindex, nofollow" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="icon" href="data:," />
+<title>{$TITLE} - {$SHOP}</title>
+{literal}
+<style>
+  body { margin:15mm; color:#000; background:#fff; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:20px; }
+  h1 { margin:0 0 10px 0; font-size:20px; line-height:26px; }
+  p { margin:0 0 4px 0; }
+  ol { margin:20px 0; padding:0 0 0 30px; columns:2; column-gap:40px; font-family:"Courier New", Courier, monospace; font-size:18px; line-height:34px; }
+  .hint { margin-top:10px; font-weight:bold; }
+  @page { margin:15mm; }
+  @media print { body { margin:0; } }
+</style>
+{/literal}
+</head>
+<body>
+  <h1>{$TITLE}</h1>
+  <p>{$SHOP}</p>
+  <p>{$ACCOUNT}</p>
+  <p>{$DATE}</p>
+  <ol>
+    {foreach from=$CODES item=code}
+      <li>{$code}</li>
+    {/foreach}
+  </ol>
+  <p class="hint">{$HINT}</p>
+{literal}
+<script>
+  window.addEventListener('load', function () {
+    window.print();
+  });
+</script>
+{/literal}
+</body>
+</html>

@@ -1,0 +1,28 @@
+<div class="customers_auth_account">
+<h1>{$T.recovery_show_title}</h1>
+{if $error_message}<div class="errormessage">{$error_message}</div>{/if}
+{if $success_message}<div class="infomessage">{$success_message}</div>{/if}
+
+<div class="twoColums">
+  <div class="highlightbox cf">
+    <p>{$T.recovery_show_intro}</p>
+    <pre>{foreach from=$CODES item=code}{$code}
+{/foreach}</pre>
+    <p>{$BUTTON_DOWNLOAD} {$BUTTON_PRINT}</p>
+  </div>
+</div>
+
+<div class="twoColums last">
+  <div class="highlightbox cf">
+    {$FORM_ACTION}
+      <p>
+        {$INPUT_SAVED}
+        <label for="customers_auth_codes_saved">{$T.recovery_saved}</label>
+      </p>
+      <div class="button_right" style="width:auto">{$BUTTON_SUBMIT}</div>
+    {$FORM_END}
+  </div>
+</div>
+<br class="clearfix" />
+
+</div>

@@ -1,0 +1,29 @@
+<div class="customers_auth_account">
+<h1>{$T.passkey_remove_title}</h1>
+{if $error_message}<div class="errormessage">{$error_message}</div>{/if}
+{if $success_message}<div class="infomessage">{$success_message}</div>{/if}
+
+{if $REMOVE_ALLOWED}
+{$FORM_ACTION}
+<div class="twoColums cf">
+  <div class="highlightbox">
+    <p>{$PASSKEY_REMOVE_INTRO}</p>
+    {if $PASSKEY_REMOVE_LAST}<p><strong>{$PASSKEY_REMOVE_LAST}</strong></p>{/if}
+    <p>{$T.passkey_remove_device}</p>
+  </div>
+</div>
+<br class="clearfix" />
+<div class="button_left" style="width:auto">{$BUTTON_BACK}</div>
+<div class="button_right" style="width:auto">{$BUTTON_SUBMIT}</div>
+{$FORM_END}
+{else}
+<div class="twoColums cf">
+  <div class="highlightbox">
+    <p>{$REMOVE_BLOCKED}</p>
+  </div>
+</div>
+<br class="clearfix" />
+<div class="button_left" style="width:auto">{$BUTTON_BACK}</div>
+{/if}
+<br class="clearfix" />
+</div>

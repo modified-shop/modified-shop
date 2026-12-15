@@ -1,0 +1,16 @@
+<div class="customers_auth_account">
+  <h1>{$TOGGLE_HEADING}</h1>
+  {if $error_message}<div class="errormessage">{$error_message}</div>{/if}
+  {if $success_message}<div class="infomessage">{$success_message}</div>{/if}
+
+  {if $TOGGLE_ALLOWED}
+    <p>{$TOGGLE_TEXT}</p>
+    {$FORM_ACTION}
+      <p>{$BUTTON_SUBMIT}</p>
+    {$FORM_END}
+  {else}
+    <p>{$TOGGLE_BLOCKED}</p>
+  {/if}
+
+  <p>{$BUTTON_BACK}</p>
+</div>

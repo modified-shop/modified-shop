@@ -11,6 +11,15 @@
   {if $error_message}<div class="errormessage">{$error_message}</div>{/if}
 
   <div class="cf">
+    {if $SHOW_LOST && $HAS_TOTP}
+    <div class="twoColums">
+      <div class="highlightbox cf">
+        <h4>{$TITLE}</h4>
+        <p>{$TEXT_LOST}</p>
+        <p><a href="{$LINK_BACK}">{$TEXT_BACK}</a></p>
+      </div>
+    </div>
+    {else}
     {if $HAS_TOTP}
     <div class="twoColums">
       {$FORM_ACTION}
@@ -22,6 +31,7 @@
             <td><label class="fieldtext" for="customers_auth_totp_code">{$LABEL_CODE}</label>{$INPUT_CODE}</td>
           </tr>
         </table>
+        <div class="button_left"><a href="{$LINK_LOST}">{$TEXT_LINK_LOST}</a></div>
         <div class="button_right cf"><div class="cssButtonPos4">{$BUTTON_SUBMIT}</div></div>
       </div>
       {$FORM_END}
@@ -40,7 +50,15 @@
       </div>
     </div>
     {/if}
+    {/if}
   </div>
+
+  {if $LINK_RECOVERY_CODE || $LINK_RECOVERY}
+  <div class="highlightbox cf customers_auth_login_recovery">
+    {if $LINK_RECOVERY_CODE}<p><a href="{$LINK_RECOVERY_CODE}">{$TEXT_RECOVERY_CODE}</a></p>{/if}
+    {if $LINK_RECOVERY}<p><a href="{$LINK_RECOVERY}">{$TEXT_RECOVERY}</a></p>{/if}
+  </div>
+  {/if}
 
   {$FORM_CANCEL}
   <div class="button_left cf"><div class="cssButtonPos4">{$BUTTON_CANCEL}</div></div>

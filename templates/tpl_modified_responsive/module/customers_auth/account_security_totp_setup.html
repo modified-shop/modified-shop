@@ -1,0 +1,37 @@
+<div class="customers_auth_account cf">
+  <h1>{$T.setup_title}</h1>
+  {if $error_message}<div class="errormessage">{$error_message}</div>{/if}
+  {if $success_message}<div class="infomessage">{$success_message}</div>{/if}
+
+  {if $RECOVERY_NOTE}<p>{$RECOVERY_NOTE}</p>{/if}
+
+  <div class="highlightbox cf">
+    <div class="twoColumsInner">
+      {* the QR code replaces the first text and the key stays as the manual way *}
+      <p data-ca-qr-off="1">{$T.setup_step1_manual}</p>
+      <div data-ca-qr-on="1" hidden="hidden" style="display:none">
+        <p>{$T.setup_step1}</p>
+        <div data-otpauth="{$OTPAUTH_URI}" data-alt="{$T.setup_qr_alt}"></div>
+      </div>
+      <p>{$T.setup_secret}<br /><code>{$SECRET_TEXT}</code></p>
+      <p>{$T.setup_multi}</p>
+    </div>
+
+    <div class="twoColumsInner last">
+      <p>{$T.setup_step2}</p>
+      {$FORM_ACTION}
+        <table>
+          <tr>
+            <td><label class="fieldtext" for="customers_auth_totp_code">{$T.setup_code}</label>{$INPUT_CODE}</td>
+          </tr>
+        </table>
+        <div class="button_right cf"><div class="cssButtonPos4">{$BUTTON_SUBMIT}</div></div>
+      {$FORM_END}
+    </div>
+  </div>
+
+  <div class="button_left cf"><div class="cssButtonPos4">{$BUTTON_BACK}</div></div>
+
+  <script src="{$SCRIPT_QRCODE}"></script>
+  <script src="{$SCRIPT_TOTP}"></script>
+</div>

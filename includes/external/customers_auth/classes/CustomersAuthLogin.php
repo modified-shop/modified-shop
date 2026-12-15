@@ -157,9 +157,11 @@
         $token = (string)CustomersAuthPasskey::endpoint_token('login');
       }
       $email = (CustomersAuthEmailLogin::available(false) || CustomersAuthEmailLogin::available(true));
+      // the way back for an account without access, the page tells nothing about the account
+      $recovery = self::recovery_by_mail();
 
       $page = CustomersAuthTemplate::page('login_options');
-      if ($page == '' || ($token === '' && !$email)) {
+      if ($page == '' || ($token === '' && !$email && !$recovery)) {
         return '';
       }
 
@@ -181,6 +183,12 @@
         self::$ways['link'] = xtc_href_link(FILENAME_LOGIN_AUTH, 'action=email', 'SSL');
         $options->assign('LINK_EMAIL', self::$ways['link']);
         $options->assign('T_EMAIL', CUSTOMERS_AUTH_LOGIN_EMAIL_OPTION);
+      }
+
+      if ($recovery) {
+        self::$ways['recovery'] = xtc_href_link(FILENAME_LOGIN_AUTH, 'action=recovery', 'SSL');
+        $options->assign('LINK_RECOVERY', self::$ways['recovery']);
+        $options->assign('T_RECOVERY', CUSTOMERS_AUTH_LOGIN_RECOVERY_OPTION);
       }
 
       // a template with this page shows the passkey button in the column of the login button
@@ -252,6 +260,12 @@
       if (isset(self::$ways['link']) && strpos($content, self::$ways['link']) === false) {
         $options->assign('LINK_EMAIL', self::$ways['link']);
         $options->assign('T_EMAIL', CUSTOMERS_AUTH_LOGIN_EMAIL_OPTION);
+        $missing = true;
+      }
+
+      if (isset(self::$ways['recovery']) && strpos($content, self::$ways['recovery']) === false) {
+        $options->assign('LINK_RECOVERY', self::$ways['recovery']);
+        $options->assign('T_RECOVERY', CUSTOMERS_AUTH_LOGIN_RECOVERY_OPTION);
         $missing = true;
       }
 
@@ -378,6 +392,12 @@
       }
       $history[] = FILENAME_LOGIN_AUTH;
       $_SESSION['tracking']['pageview_history'] = $history;
+    }
+
+
+    // the recovery with the proof by e-mail needs the mails of the shop and the key of the module for the code
+    public static function recovery_by_mail() {
+      return (defined('SEND_EMAILS') && SEND_EMAILS == 'true' && CustomersAuthEmailLogin::code_ready());
     }
 
 

@@ -4,6 +4,13 @@
 </style>{/literal}
 <h1>{$HEADING}</h1>
 {if $error_message}<div class="errormessage">{$error_message}</div>{/if}
+{if $SHOW_LOST && $HAS_TOTP}
+<div class="highlightbox">
+  <h1>{$TITLE}</h1>
+  <p>{$TEXT_LOST}</p>
+  <p><a href="{$LINK_BACK}">{$TEXT_BACK}</a></p>
+</div>
+{else}
 {if $HAS_TOTP}
 {$FORM_ACTION}
 <div class="highlightbox">
@@ -15,6 +22,7 @@
       <td>{$INPUT_CODE}</td>
     </tr>
   </table>
+  <p><a href="{$LINK_LOST}">{$TEXT_LINK_LOST}</a></p>
 </div>
 <p>{$BUTTON_SUBMIT}</p>
 {$FORM_END}
@@ -30,6 +38,13 @@
   <script src="{$SCRIPT_PASSKEY}" defer="defer"></script>
 </div>
 <br />
+{/if}
+{/if}
+{if $LINK_RECOVERY_CODE || $LINK_RECOVERY}
+<div class="highlightbox customers_auth_login_recovery">
+  {if $LINK_RECOVERY_CODE}<p><a href="{$LINK_RECOVERY_CODE}">{$TEXT_RECOVERY_CODE}</a></p>{/if}
+  {if $LINK_RECOVERY}<p><a href="{$LINK_RECOVERY}">{$TEXT_RECOVERY}</a></p>{/if}
+</div>
 {/if}
 {$FORM_CANCEL}
 <p>{$BUTTON_CANCEL}</p>

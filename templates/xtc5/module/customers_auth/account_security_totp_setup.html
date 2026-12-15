@@ -1,0 +1,29 @@
+<div class="customers_auth_account">
+<h1>{$T.setup_title}</h1>
+{if $error_message}<div class="errormessage">{$error_message}</div>{/if}
+{if $success_message}<div class="infomessage">{$success_message}</div>{/if}
+{if $RECOVERY_NOTE}<p>{$RECOVERY_NOTE}</p>{/if}
+<div class="highlightbox">
+  {* the QR code replaces the first text and the key stays as the manual way *}
+  <p data-ca-qr-off="1">{$T.setup_step1_manual}</p>
+  <div data-ca-qr-on="1" hidden="hidden" style="display:none">
+    <p>{$T.setup_step1}</p>
+    <div data-otpauth="{$OTPAUTH_URI}" data-alt="{$T.setup_qr_alt}"></div>
+  </div>
+  <p>{$T.setup_secret}<br /><code>{$SECRET_TEXT}</code></p>
+  <p>{$T.setup_multi}</p>
+  <p>{$T.setup_step2}</p>
+  {$FORM_ACTION}
+    <table width="100%" border="0" cellspacing="2" cellpadding="4">
+      <tr>
+        <td width="31%"><label for="customers_auth_totp_code">{$T.setup_code}</label></td>
+        <td width="69%">{$INPUT_CODE}</td>
+      </tr>
+    </table>
+    <p>{$BUTTON_SUBMIT}</p>
+  {$FORM_END}
+</div>
+<p>{$BUTTON_BACK}</p>
+<script src="{$SCRIPT_QRCODE}"></script>
+<script src="{$SCRIPT_TOTP}"></script>
+</div>

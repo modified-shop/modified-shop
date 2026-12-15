@@ -1,0 +1,27 @@
+{literal}
+<style type="text/css">
+.customers_auth_passkey { margin: 10px 0 0 0; text-align: right; }
+.customers_auth_passkey a[role="button"] { display: inline-block; min-width: 130px; vertical-align: top; }
+.customers_auth_passkey [data-ca-message], .customers_auth_passkey [data-ca-unsupported] { display: block; margin: 5px 0 0 0; color: #e74c3c; font-size: 12px; line-height: 16px; }
+</style>
+{/literal}
+<div class="customers_auth_account cf">
+  <h1>{$T.passkey_add_title}</h1>
+  {if $error_message}<div class="errormessage">{$error_message}</div>{/if}
+  {if $success_message}<div class="infomessage">{$success_message}</div>{/if}
+
+  <div class="highlightbox cf">
+    <p>{$T.passkey_add_intro}</p>
+    {if $PASSKEY_STRONG_NOTE}<p><strong>{$PASSKEY_STRONG_NOTE}</strong></p>{/if}
+    <table>
+      <tr>
+        <td><label class="fieldtext" for="customers_auth_passkey_name">{$T.passkey_add_name}</label>{$INPUT_NAME}</td>
+      </tr>
+    </table>
+    <div class="customers_auth_passkey cf"><div class="cssButtonPos4">{$PASSKEY_BUTTON}</div></div>
+  </div>
+
+  <div class="cf"><div class="button_left cf"><div class="cssButtonPos4">{$BUTTON_BACK}</div></div></div>
+
+  <script src="{$SCRIPT_PASSKEY}" defer="defer"></script>
+</div>

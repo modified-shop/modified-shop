@@ -1,0 +1,25 @@
+<div class="customers_auth_login_auth customers_auth_login_support">
+<h1>{$HEADING}</h1>
+{if $error_message}<div class="errormessage">{$error_message}</div>{/if}
+
+{if $LINK_VALID}
+{$FORM_ACTION}
+<div class="twoColums">
+  <div class="highlightbox cf">
+    <h4>{$TITLE}</h4>
+    <p>{$TEXT_ACCOUNT} <strong>{$ACCOUNT_ADDRESS}</strong></p>
+    <p>{$TEXT}</p>
+    <div class="button_right" style="width:auto">{$BUTTON_SUBMIT}</div>
+  </div>
+</div>
+{$FORM_END}
+{else}
+<div class="twoColums">
+  <div class="highlightbox cf">
+    <p>{$TEXT_INVALID}</p>
+    <p><a class="black" href="{$LINK_LOGIN}">{$TEXT_LOGIN}</a></p>
+  </div>
+</div>
+{/if}
+<br class="clearfix" />
+</div>

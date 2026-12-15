@@ -11,40 +11,61 @@
 
   <div class="flex_column_row">
 
-    {if $HAS_TOTP}
+    {if $SHOW_LOST && $HAS_TOTP}
       <div class="flex_2column_item">
-        {$FORM_ACTION}
-          <div class="contentbox cf">
-            <div class="subline">{$TITLE}</div>
-            <p class="mb_20">{$TEXT}</p>
+        <div class="contentbox cf">
+          <div class="subline">{$TITLE}</div>
+          <p>{$TEXT_LOST}</p>
+          <p class="font_midi"><a class="arrow" href="{$LINK_BACK}">{$TEXT_BACK}</a></p>
+        </div>
+      </div>
+    {else}
+      {if $HAS_TOTP}
+        <div class="flex_2column_item">
+          {$FORM_ACTION}
+            <div class="contentbox cf">
+              <div class="subline">{$TITLE}</div>
+              <p class="mb_20">{$TEXT}</p>
 
-            <div class="field_item_1">
-              <label for="customers_auth_totp_code"><span class="field_text">{$LABEL_CODE}</span>{$INPUT_CODE}</label>
+              <div class="field_item_1">
+                <label for="customers_auth_totp_code"><span class="field_text">{$LABEL_CODE}</span>{$INPUT_CODE}</label>
+              </div>
+
+              <div class="button_row">
+                <div class="br_left">
+                  <div class="br_btn_1">{$BUTTON_SUBMIT}</div>
+                </div>
+              </div>
+
+              <p class="font_midi"><a class="arrow" href="{$LINK_LOST}">{$TEXT_LINK_LOST}</a></p>
             </div>
+          {$FORM_END}
+        </div>
+      {/if}
 
+      {if $HAS_PASSKEY}
+        <div class="flex_2column_item customers_auth_login_passkey">
+          <div class="contentbox cf">
+            <div class="subline">{$PASSKEY_TITLE}</div>
+            <p class="mb_20">{$PASSKEY_TEXT}</p>
             <div class="button_row">
               <div class="br_left">
-                <div class="br_btn_1">{$BUTTON_SUBMIT}</div>
+                <div class="br_btn_1">{$PASSKEY_BUTTON|replace:'cssButtonColor2':'cssButtonColor4'}</div>
               </div>
             </div>
+            <p class="customers_auth_message" role="alert" aria-live="polite" data-ca-message="1"></p>
+            <p class="font_midi" hidden="hidden" style="display:none" data-ca-unsupported="1">{$PASSKEY_UNSUPPORTED}</p>
+            <script src="{$SCRIPT_PASSKEY}" defer="defer"></script>
           </div>
-        {$FORM_END}
-      </div>
+        </div>
+      {/if}
     {/if}
 
-    {if $HAS_PASSKEY}
-      <div class="flex_2column_item customers_auth_login_passkey">
+    {if $LINK_RECOVERY_CODE || $LINK_RECOVERY}
+      <div class="flex_2column_item customers_auth_login_recovery">
         <div class="contentbox cf">
-          <div class="subline">{$PASSKEY_TITLE}</div>
-          <p class="mb_20">{$PASSKEY_TEXT}</p>
-          <div class="button_row">
-            <div class="br_left">
-              <div class="br_btn_1">{$PASSKEY_BUTTON|replace:'cssButtonColor2':'cssButtonColor4'}</div>
-            </div>
-          </div>
-          <p class="customers_auth_message" role="alert" aria-live="polite" data-ca-message="1"></p>
-          <p class="font_midi" hidden="hidden" style="display:none" data-ca-unsupported="1">{$PASSKEY_UNSUPPORTED}</p>
-          <script src="{$SCRIPT_PASSKEY}" defer="defer"></script>
+          {if $LINK_RECOVERY_CODE}<p class="font_midi mt_0"><a class="arrow" href="{$LINK_RECOVERY_CODE}">{$TEXT_RECOVERY_CODE}</a></p>{/if}
+          {if $LINK_RECOVERY}<p class="font_midi"><a class="arrow" href="{$LINK_RECOVERY}">{$TEXT_RECOVERY}</a></p>{/if}
         </div>
       </div>
     {/if}

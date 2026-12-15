@@ -1,0 +1,30 @@
+<div class="customers_auth_login_auth customers_auth_login_recovery cf">
+  <h1>{$HEADING}</h1>
+  {if $error_message}<div class="errormessage">{$error_message}</div>{/if}
+  {if $success_message}<div class="infomessage">{$success_message}</div>{/if}
+
+  <div class="twoColums">
+    {$FORM_ACTION}
+    <div class="highlightbox cf">
+      <p>{$TEXT}</p>
+      <table>
+        <tr>
+          <td><label class="fieldtext" for="customers_auth_email_address">{$LABEL_EMAIL}</label>{$INPUT_EMAIL}</td>
+        </tr>
+        {if $VVIMG}
+        <tr class="vvcode_img">
+          <td><span class="fieldtext">{$LABEL_CAPTCHA}</span>{$VVIMG}</td>
+        </tr>
+        {/if}
+        {if $INPUT_CODE}
+        <tr class="vvcode_sec">
+          <td><span class="fieldtext">{$LABEL_CAPTCHA}</span>{$INPUT_CODE}</td>
+        </tr>
+        {/if}
+      </table>
+      <div class="button_left"><a href="{$LINK_LOGIN}">{$TEXT_LOGIN}</a></div>
+      <div class="button_right cf"><div class="cssButtonPos4">{$BUTTON_SUBMIT}</div></div>
+    </div>
+    {$FORM_END}
+  </div>
+</div>
