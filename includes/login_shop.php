@@ -17,6 +17,9 @@ defined( '_MODIFIED_SHOP_LOGIN' ) or die( 'Direct Access to this location is not
 
 include ('includes/application_top.php');
 
+// the page shows without header.php, which sends the frame protection of the shop
+header('X-Frame-Options: SAMEORIGIN');
+
 defined('MODULE_CAPTCHA_LOGIN_NUM') OR define('MODULE_CAPTCHA_LOGIN_NUM', 2);
 defined('MODULE_CAPTCHA_CODE_LENGTH') OR define('MODULE_CAPTCHA_CODE_LENGTH', 6);
 
@@ -34,6 +37,11 @@ if (is_file(DIR_FS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/module/offline/login_
   // create smarty elements
   $smarty = new Smarty();
 
+  // a session that ended leads here while the shop is offline, like login.php?action=relogin
+  if (isset($_GET['action']) && $_GET['action'] === 'relogin') {
+    $messageStack->add('login', TEXT_RELOGIN_NEEDED);
+  }
+
   if ($messageStack->size('login') > 0) {
     $smarty->assign('error_message', $messageStack->output('login'));
   }
@@ -50,13 +58,17 @@ if (is_file(DIR_FS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/module/offline/login_
     $smarty->assign('INPUT_CODE', $mod_captcha->get_input_code());
   }
 
+  // customer sign-in: passkey and email login
+  CustomersAuthLogin::form($smarty);
+
   foreach(auto_include(DIR_FS_CATALOG.'includes/extra/login/login_shop_smarty_data/','php') as $file) require ($file);
 
   $smarty->assign('charset', $_SESSION['language_charset']);
   $smarty->assign('language', $_SESSION['language']);
   $smarty->caching = 0;
 
-  $smarty->display(CURRENT_TEMPLATE.'/module/offline/login_shop.html');
+  // customer sign-in: an older or own offline page gets the ways it does not show
+  echo CustomersAuthLogin::add_options_page($smarty->fetch(CURRENT_TEMPLATE.'/module/offline/login_shop.html'));
   exit();
 }
 
@@ -248,6 +260,10 @@ table td {
       </table>  
       <input type="submit" class="login" name="Submit" value="Anmelden" />
     </form>
+    <?php
+    // customer sign-in: this page has no slots, the options page brings the passkey button along
+    echo CustomersAuthLogin::form(new Smarty());
+    ?>
   </div>
 </body>
 </html>

@@ -1,0 +1,11 @@
+<div class="customers_auth_login_options">
+  {literal}<style type="text/css">
+  /* the offline login page loads no template css */
+  #layout_login .customers_auth_login_options { padding-top:6px; }
+  #layout_login .customers_auth_login_options a { color:#333; text-decoration:none; }
+  #layout_login .customers_auth_login_options a:hover { text-decoration:underline; }
+  </style>{/literal}
+  {if $LINK_EMAIL}
+  <p class="customers_auth_login_email"><a class="black" href="{$LINK_EMAIL}">{$T_EMAIL}</a></p>
+  {/if}
+</div>

@@ -47,6 +47,7 @@ $filename_array = array(
   'FILENAME_MODULES' => DIR_ADMIN.'modules.php',
   'FILENAME_NEW_PRODUCTS' => 'new_products.php',
   'FILENAME_LOGIN' => 'login.php',
+  'FILENAME_LOGIN_AUTH' => 'login_auth.php',
   'FILENAME_LOGOFF' => 'logoff.php',
   'FILENAME_NEWSLETTER' => 'newsletter.php',
   'FILENAME_POPUP_SEARCH_HELP' => 'popup_search_help.php',

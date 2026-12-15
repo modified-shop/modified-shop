@@ -101,53 +101,21 @@
     }
 
 
-    // the shop renews the session id itself at every login, in login_customer.php
-    public static function core_renews() {
-      return function_exists('xtc_session_renew');
-    }
-
-
-    // before login_customer.php: older shops renew the id there only with the setting SESSION_RECREATE
-    public static function renew_before_login() {
-      if (!self::core_renews() && SESSION_RECREATE != 'True') {
-        xtc_session_recreate();
-      }
-    }
-
-
-    // the partial login does not pass login_customer.php and needs its own new id; false when the shop could not change it
-    public static function renew_partial() {
-      if (!self::core_renews()) {
-        return true;
-      }
-      return (xtc_session_renew() === true);
-    }
-
-
-    // the shop needs the session lock for a new id; checked before a proof is used up, so a login that
+    // xtc_session_renew() needs the session lock for a new id; checked before a proof is used up, so a login that
     // cannot take place leaves link, code and passkey as they are
     public static function renewable() {
       global $http_domain, $https_domain, $modified_session_handler;
 
-      if (!self::core_renews() || $http_domain != $https_domain) {
+      if ($http_domain != $https_domain) {
         return true;
       }
       if (session_status() !== PHP_SESSION_ACTIVE) {
         return false;
       }
-      if (STORE_SESSIONS == 'mysql'
-          && (!is_object($modified_session_handler)
-              || (method_exists($modified_session_handler, 'holds_lock') && $modified_session_handler->holds_lock() !== true))
-          )
-      {
+      if (STORE_SESSIONS == 'mysql' && (!is_object($modified_session_handler) || $modified_session_handler->holds_lock() !== true)) {
         return false;
       }
       return true;
-    }
-
-
-    public static function renew_error() {
-      return (function_exists('xtc_session_renew_error') ? xtc_session_renew_error() : '');
     }
 
 
@@ -244,6 +212,10 @@
       if ($admin_area === true) {
         xtc_redirect(xtc_catalog_href_link(self::login_page(), 'action=relogin', 'SSL'));
       }
+      // a page that opens a link from a mail opens again, in the new session
+      if (!empty($GLOBALS['relogin_same_page']) && $_SERVER['REQUEST_METHOD'] == 'GET') {
+        xtc_redirect(((isset($GLOBALS['request_type']) && $GLOBALS['request_type'] == 'SSL') ? HTTPS_SERVER : HTTP_SERVER).$_SERVER['REQUEST_URI']);
+      }
       xtc_redirect(xtc_href_link(self::login_page(), 'action=relogin', 'SSL'));
     }
 
@@ -329,6 +301,10 @@
       $decision = self::decide($required, $level, $has_strong, $account['recovery_confirmed'], $mode);
       if ($decision['end'] === true) {
         return 'end';
+      }
+      // the setup takes place on the account page; without it the duty waits, a redirect there would lead nowhere
+      if ($decision['mode'] == 'setup' && !is_file(DIR_FS_CATALOG.self::filename('FILENAME_ACCOUNT_SECURITY', 'account_security.php'))) {
+        $decision['mode'] = 'normal';
       }
       if ($decision['mode'] != $mode) {
         $_SESSION[self::KEY]['mode'] = $decision['mode'];

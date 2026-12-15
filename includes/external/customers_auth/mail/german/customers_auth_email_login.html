@@ -1,0 +1,34 @@
+<div style="width:700px;margin: 0px auto;">
+<table width="700" border="0" align="center" cellpadding="5" cellspacing="0">
+    <tr>
+        <td align="center" style="padding: 10px 0px;"><img src="{$logo_path}{'logo.gif'|versioning}" /></td>
+    </tr>
+    <tr>
+        <td style="font-size:14px;text-transform:uppercase;padding:10px 5px;border-top: 1px dotted #999;border-bottom: 1px dotted #999;">
+        <font face="Tahoma, Verdana, sans-serif">Anmeldung per E-Mail</font>
+      </td>
+    </tr>
+    <tr>
+        <td>
+        <br />
+        <font size="2" face="Tahoma, Verdana, sans-serif"><b>Guten Tag {$NAME|escape:'html'},</b>
+        <br /><br />
+        {$INTRO}<br /><br />
+{if $LINK != ''}
+        Mit diesem Link melden Sie sich an. Auf der Seite best&auml;tigen Sie die Anmeldung mit einem Klick:<br />
+        <a href="{$LINK}">{$LINK}</a><br /><br />
+{/if}
+{if $CODE != ''}
+        {if $LINK != ''}Alternativ geben Sie diesen Code im Browser ein, in dem Sie die E-Mail angefordert haben:{else}Geben Sie diesen Code im Browser ein, in dem Sie die E-Mail angefordert haben:{/if}<br />
+        <b style="font-size:20px;letter-spacing:3px;">{$CODE}</b><br /><br />
+{/if}
+        Diese Angaben sind {$VALID_MINUTES} Minuten g&uuml;ltig. Eine neue Anforderung macht die bisherigen ung&uuml;ltig. Geben Sie Link und Code an niemanden weiter.<br /><br />
+        Sie haben das nicht angefordert? Dann ignorieren Sie diese Mail.
+        </font>
+
+        </td>
+    </tr>
+</table>
+
+[SIGNATUR]
+</div>

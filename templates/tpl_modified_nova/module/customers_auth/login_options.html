@@ -1,0 +1,11 @@
+<div class="customers_auth_login_options">
+  <style>
+  /* the offline login page loads no template css */
+  #layout_login .customers_auth_login_options { margin-top:10px; }
+  #layout_login .customers_auth_login_options a { color:#555; font-size:12px; line-height:16px; text-decoration:none; }
+  #layout_login .customers_auth_login_options a.arrow:before { content:"\2192"; margin:0 5px 0 0; }
+  </style>
+  {if $LINK_EMAIL}
+  <p class="font_midi customers_auth_login_email"><a class="arrow" href="{$LINK_EMAIL}">{$T_EMAIL}</a></p>
+  {/if}
+</div>

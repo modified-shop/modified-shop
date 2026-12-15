@@ -1,0 +1,22 @@
+Sign-in by e-mail
+
+Hello {$NAME},
+
+{$INTRO}
+
+{if $LINK != ''}
+Use this link to sign in. On the page you confirm the sign-in with one click:
+{$LINK}
+
+{/if}
+{if $CODE != ''}
+{if $LINK != ''}Or enter this code in the browser where you requested the e-mail:{else}Enter this code in the browser where you requested the e-mail:{/if}
+
+{$CODE}
+
+{/if}
+This information is valid for {$VALID_MINUTES} minutes. A new request makes the previous one invalid. Do not share the link or the code with anyone.
+
+You did not request this? Then ignore this e-mail.
+
+[SIGNATUR]

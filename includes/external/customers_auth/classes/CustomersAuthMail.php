@@ -150,11 +150,8 @@
         require_once(DIR_FS_INC.'xtc_php_mail.inc.php');
       }
 
-      // the mailer takes the language of the session for its signature, so the session has the language of the mail meanwhile
-      $session_language = self::use_language($language);
-      if ($session_language === null) {
-        return false;
-      }
+      // confidential: no archive copy and no SMTP transcript keep a link or code; the signature and the charset
+      // follow the language of the mail, not the session or a loaded order
       try {
         $sent = (xtc_php_mail(EMAIL_SUPPORT_ADDRESS,
                               EMAIL_SUPPORT_NAME,
@@ -168,22 +165,23 @@
                               (string)$subject,
                               $html_mail,
                               $txt_mail,
-                              1
+                              1,
+                              null,
+                              false,
+                              array('confidential' => true, 'language' => $language)
                               ) === true);
       } catch (Throwable $e) {
         // an exception of the mailer is a mail that did not go out, so the caller drops its link or code
         $sent = false;
       }
-      self::restore_language($session_language);
       return $sent;
     }
 
 
-    // true while a mail in $language can get its language values: the session has them, or the row of the shop was read
-    // (also when it has none, the session language stays then). A caller that changes something before the mail checks
-    // this first; the row is kept for the request, so the mail reads nothing again
+    // true when the shop has the language of the mail: xtc_php_mail() sends nothing without its row. A caller that
+    // changes something before the mail checks this first; the row is kept for the request
     public static function language_ready($language) {
-      return ((isset($_SESSION['language']) && $_SESSION['language'] === $language) || self::language_row($language) !== null);
+      return is_array(self::language_row($language));
     }
 
 
@@ -194,58 +192,24 @@
         return false;
       }
       if (!array_key_exists($language, $rows)) {
-        $language_query = xtc_db_query("SELECT languages_id, code, language_charset
+        $language_query = xtc_db_query("SELECT languages_id, code, language_charset, directory
                                           FROM ".TABLE_LANGUAGES."
                                          WHERE directory = '".xtc_db_input($language)."'");
-        $row = xtc_db_fetch_array($language_query);
-        // a failed read is not kept, the next mail reads again
-        if ($row === false) {
-          return null;
+        // the collation may ignore case and trailing spaces; like xtc_php_mail() only the exact directory counts
+        $found = false;
+        while (($row = xtc_db_fetch_array($language_query)) !== null) {
+          // a failed read is not kept, the next mail reads again
+          if (!is_array($row)) {
+            return null;
+          }
+          if ($row['directory'] === $language) {
+            $found = $row;
+            break;
+          }
         }
-        $rows[$language] = (is_array($row) ? $row : false);
+        $rows[$language] = $found;
       }
       return $rows[$language];
-    }
-
-
-    // sets the language values of the session to $language; the old values, false when nothing changed,
-    // null when the row could not be read: the mail would get the signature of another language
-    private static function use_language($language) {
-      if (isset($_SESSION['language']) && $_SESSION['language'] === $language) {
-        return false;
-      }
-      $row = self::language_row($language);
-      if ($row === null) {
-        return null;
-      }
-      if (!is_array($row)) {
-        return false;
-      }
-      $old = array('main' => (isset($GLOBALS['main']) ? $GLOBALS['main'] : null));
-      foreach (array('language', 'language_charset', 'language_code', 'languages_id') as $key) {
-        $old[$key] = (isset($_SESSION[$key]) ? $_SESSION[$key] : null);
-      }
-      $_SESSION['language'] = $language;
-      $_SESSION['language_charset'] = $row['language_charset'];
-      $_SESSION['language_code'] = $row['code'];
-      $_SESSION['languages_id'] = $row['languages_id'];
-      return $old;
-    }
-
-
-    private static function restore_language($old) {
-      if (!is_array($old)) {
-        return;
-      }
-      foreach (array('language', 'language_charset', 'language_code', 'languages_id') as $key) {
-        if ($old[$key] === null) {
-          unset($_SESSION[$key]);
-        } else {
-          $_SESSION[$key] = $old[$key];
-        }
-      }
-      // the mailer makes a main object in the language of the mail when the request has none
-      $GLOBALS['main'] = $old['main'];
     }
 
   }

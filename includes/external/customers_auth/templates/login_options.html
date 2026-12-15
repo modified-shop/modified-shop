@@ -1,0 +1,17 @@
+<div class="customers_auth_login_options">
+  {if $T_BUTTON}
+  {literal}<style type="text/css">
+  .customers_auth_message:empty { display:none; }
+  </style>{/literal}
+  <p>
+    {$T_BUTTON}
+  </p>
+  <p class="customers_auth_message" role="alert" aria-live="polite" data-ca-message="1"></p>
+  {/if}
+  {if $SCRIPT_PASSKEY}
+  <script src="{$SCRIPT_PASSKEY}" defer="defer"></script>
+  {/if}
+  {if $LINK_EMAIL}
+  <p class="customers_auth_login_email"><a href="{$LINK_EMAIL}">{$T_EMAIL}</a></p>
+  {/if}
+</div>
