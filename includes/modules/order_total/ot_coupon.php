@@ -433,9 +433,9 @@ class ot_coupon {
          'customer_id' => (int)$_SESSION['customer_id'],
          'order_id' => $insert_id
       );
-      // the redemption gets a record, a removed order deletes it
+      // the redemption gets a record, a removed order deletes it; a derived module records under ot_coupon as well
       $order_bookings = new order_bookings($insert_id);
-      $order_bookings->book_row($this->code, (int)$_SESSION['cc_id'], $sql_data_array);
+      $order_bookings->book_row('ot_coupon', (int)$_SESSION['cc_id'], $sql_data_array);
     }
     unset ($_SESSION['cc_id']);
   }

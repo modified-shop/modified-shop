@@ -117,8 +117,8 @@
 
 
     // once per request: true, false without the columns, null when the check failed; null books as without
-    // the columns, while a revert asks for the state, as a record given back keeps its amount; if the columns
-    // are missing after all, its statements fail and give nothing back
+    // the columns, while a revert and the readers ask for the state, as a record given back keeps its amount;
+    // if the columns are missing after all, their statements fail and give nothing back
     static function available() {
       static $checked = false;
       static $available = null;
@@ -139,11 +139,12 @@
     // a record that holds its booking; without the columns a record given back has the value 0,
     // and so do older records whose state the column check added later
     static function held_sql($alias = 'ob') {
-      return ((self::available() === true) ? $alias.".state = '".self::BOOKED."' AND " : '').$alias.".value != 0";
+      return ((self::available() !== false) ? $alias.".state = '".self::BOOKED."' AND " : '').$alias.".value != 0";
     }
 
 
-    function book($class, $reference_id, $value, $orders_products_id = 0, $target = array(), $reference_date = null) {
+    // without a position the record gets the one written next, 0 keeps it without
+    function book($class, $reference_id, $value, $orders_products_id = null, $target = array(), $reference_date = null) {
       $this->booking_id = 0;
       if ($this->orders_id < 1 || !isset($this->classes[$class]['book'])) {
         return self::RESULT_FAILED;
@@ -194,7 +195,7 @@
         $this->booking_id = $booking_id;
       }
 
-      // the row is written as before, also without its record
+      // the row is written as before, also when its record cannot be written
       xtc_db_perform($definition['table'], $data, 'insert', '', 'db_link', $row_info);
       $written = (is_array($row_info) && $row_info['success'] === true);
       if ($booking_id > 0) {
@@ -231,7 +232,7 @@
     // decides that the debit is due, as the payment has the reduced total already
     function resume($class, $reference_id) {
       $results = array();
-      if ($this->orders_id < 1 || self::available() === false || !isset($this->classes[$class]['key'])) {
+      if ($this->orders_id < 1 || self::available() === false || !isset($this->classes[$class]['key']) || !isset($this->classes[$class]['book'])) {
         return $results;
       }
       $definition = $this->classes[$class];
@@ -328,7 +329,7 @@
           if ((int)$orders_products_id < 1) {
             $this->revert_rows($class, $this->classes[$class]);
           }
-        } elseif (isset($this->classes[$class]['revert'])) {
+        } elseif (isset($this->classes[$class]['revert']) && isset($this->classes[$class]['key'])) {
           $revert_classes[] = xtc_db_input($class);
         }
       }
@@ -341,7 +342,7 @@
                                         FROM ".TABLE_ORDERS_BOOKINGS." ob
                                        WHERE ob.orders_id = '".$this->orders_id."'
                                          AND ob.class IN ('".implode("', '", $revert_classes)."')
-                                         AND ".((self::available() !== false) ? "ob.state = '".self::BOOKED."' AND ob.value != 0" : self::held_sql('ob'))."
+                                         AND ".self::held_sql('ob')."
                                              ".(((int)$orders_products_id > 0) ? "AND ob.orders_products_id = '".(int)$orders_products_id."'" : ''));
       if ($bookings_query === false) {
         return;
@@ -350,7 +351,7 @@
         $definition = $this->classes[$bookings['class']];
         $reverted = ((self::available() !== false) ? $this->run_revert($bookings, $definition) : $this->revert_legacy($bookings, $definition));
         if ($reverted === true && isset($definition['after_revert']) && is_callable($definition['after_revert'])) {
-          call_user_func($definition['after_revert'], $bookings);
+          call_user_func($definition['after_revert'], $bookings, (int)$orders_products_id);
         }
       }
     }
@@ -373,7 +374,7 @@
     }
 
 
-    function specials_back_on($bookings) {
+    function specials_back_on($bookings, $orders_products_id = 0) {
       // the mark only belongs to an inactive special
       xtc_db_query("UPDATE ".TABLE_SPECIALS."
                        SET specials_sold_out = '0'
@@ -387,6 +388,8 @@
                                           FROM ".TABLE_SPECIALS."
                                          WHERE specials_id = '".(int)$bookings['reference_id']."'");
         $specials = xtc_db_fetch_array($specials_query);
+        // the hooks see the variables they saw in xtc_revert_order_bookings()
+        $order_id = $this->orders_id;
         foreach(auto_include(DIR_FS_CATALOG.'includes/extra/modules/revert_order_bookings_specials/','php') as $file) require ($file);
       }
     }
@@ -412,7 +415,7 @@
       }
 
       $this->booking_id = (int)$insert_info['insert_id'];
-      if ((int)$orders_products_id < 1) {
+      if ($orders_products_id === null) {
         $this->unassigned[] = $this->booking_id;
       }
 

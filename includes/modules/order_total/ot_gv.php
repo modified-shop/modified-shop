@@ -183,7 +183,7 @@ class ot_gv {
 
     // a debit recorded before the payment whose statement never ran is taken now, without the cover check as below:
     // the provider has the reduced total already
-    $order_bookings = new order_bookings($insert_id);
+    $order_bookings = $this->order_bookings($insert_id);
     foreach ($order_bookings->resume($this->code, (int)$_SESSION['customer_id']) as $gv_resumed) {
       if ($gv_resumed['result'] !== order_bookings::RESULT_BOOKED) {
         $status_query = xtc_db_query("SELECT orders_status
@@ -281,7 +281,7 @@ class ot_gv {
 
     // one statement that only takes a balance still covering it, so no other checkout spends it twice;
     // a removed order gives the debit back by its record
-    $order_bookings = new order_bookings($insert_id);
+    $order_bookings = $this->order_bookings($insert_id);
     $gv_booked = $order_bookings->book($this->code, (int)$_SESSION['customer_id'], $gv_deduction);
     if ($gv_booked === order_bookings::RESULT_NOT_COVERED) {
       return false;
@@ -309,11 +309,21 @@ class ot_gv {
     return (((float)$rate > 0) ? (float)$amount / (float)$rate : (float)$amount);
   }
 
+  // a module derived from this one books its balance under its own code, as before
+  function order_bookings($orders_id) {
+    $order_bookings = new order_bookings($orders_id);
+    if (!isset($order_bookings->classes[$this->code])) {
+      $order_bookings->classes[$this->code] = $order_bookings->classes['ot_gv'];
+    }
+
+    return $order_bookings;
+  }
+
   function insert_booking($gv_deduction) {
     global $insert_id;
 
     // a removed order gives the debit back
-    $order_bookings = new order_bookings($insert_id);
+    $order_bookings = $this->order_bookings($insert_id);
     return $order_bookings->record($this->code, (int)$_SESSION['customer_id'], $gv_deduction);
   }
 
