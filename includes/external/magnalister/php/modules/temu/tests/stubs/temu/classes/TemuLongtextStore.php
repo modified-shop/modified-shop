@@ -33,7 +33,11 @@ class TemuLongtextStore {
 		), self::$aRow);
 	}
 
+	/** @var array every write() call, in order: array(pID, field, value), for tests that check what was saved */
+	public static $aWritten = array();
+
 	public static function write($mpID, $pID, $sField, $sValue) {
+		self::$aWritten[] = array((int)$pID, $sField, $sValue);
 	}
 
 	public static function clear($mpID, $pID, $sField) {

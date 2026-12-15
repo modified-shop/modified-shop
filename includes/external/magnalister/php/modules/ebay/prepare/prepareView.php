@@ -55,6 +55,35 @@ function eBayRenderCategoryOptions($type = 'PrimaryCategory', $selectedCat = 0, 
 	return $opt;
 }
 
+# Checkbox "Titel/Beschreibung aus dem Web-Shop verwenden".
+# Das Hidden-Feld davor sorgt dafuer, dass "nicht angehakt" als 0 ankommt - fehlt das Feld ganz
+# (anderes Formular), bleibt beim Speichern alles wie bisher.
+function eBayUseShopCheckboxHtml($sName, $blChecked, $sLabel) {
+	return '<input type="hidden" name="'.$sName.'" value="0" />'
+		.'<label title="'.ML_EBAY_INFO_USE_SHOP_TITLE_DESCRIPTION.'">'
+		.'<input type="checkbox" name="'.$sName.'" id="'.$sName.'" value="1"'.($blChecked ? ' checked="checked"' : '').' /> '
+		.$sLabel.'</label>';
+}
+
+# Graut Titel bzw. Beschreibung aus, solange die jeweilige Checkbox angehakt ist.
+function eBayUseShopFieldsJs() {
+	return '
+<style type="text/css">
+	.mlUseShopGreyed { opacity: 0.45; pointer-events: none; }
+	input.mlUseShopGreyed { background-color: #eee; }
+</style>
+<script type="text/javascript">/*<![CDATA[*/
+$(document).ready(function() {
+	$("#useShopTitle").change(function() {
+		$("#Title").prop("readonly", this.checked).toggleClass("mlUseShopGreyed", this.checked);
+	}).change();
+	$("#useShopDescription").change(function() {
+		$(".mlUseShopDescriptionArea").toggleClass("mlUseShopGreyed", this.checked);
+	}).change();
+});
+/*]]>*/</script>';
+}
+
 /**
  * @param $data	enthaelt bereits vorausgefuellte daten aus Config oder User-eingaben
  */
@@ -68,7 +97,10 @@ function renderSinglePrepareView($data) {
 	} else {
 		$iVariationDimensionForPictures = $data[0]['VariationDimensionForPictures'];
 	}
-	$html = '
+	# Titel/Beschreibung aus dem Web-Shop: Feld bleibt leer gespeichert, erzeugt wird beim Hochladen
+	$blUseShopTitle       = !empty($data[0]['UseShopTitle']);
+	$blUseShopDescription = !empty($data[0]['UseShopDescription']);
+	$html = eBayUseShopFieldsJs().'
 		<tbody>
 			<tr class="headline">
 				<td colspan="3"><h4>'.ML_EBAY_PRODUCT_DETAILS.'</h4></td>
@@ -76,6 +108,7 @@ function renderSinglePrepareView($data) {
 			<tr class="odd">
 				<th>'.ML_LABEL_PRODUCT_NAME.'</th>
 				<td class="input">
+					<div style="margin-bottom: 4px;">'.eBayUseShopCheckboxHtml('useShopTitle', $blUseShopTitle, ML_EBAY_LABEL_USE_SHOP_TITLE).'</div>
 					<input class="fullwidth" type="text" maxlength="'.EbayHelper::TITLE_MAX_LENGTH.'" value="'.fixHTMLUTF8Entities(EbayHelper::truncateTitle($data[0]['Title']), ENT_COMPAT).'" name="Title" id="Title"/>
 				</td>
 				<td class="info">'.ML_EBAY_MAX_80_CHARS.'</td>
@@ -90,6 +123,7 @@ function renderSinglePrepareView($data) {
 			</tr>
 			<tr class="odd">
 				<th colspan=3 class="input">
+				<span class="mlUseShopDescriptionArea">
 				<span id="sDescButtonRowStandard" name="sDescButtonRowStandard">
 				<input class="ml-button" style="float: left; position: relative; top: 7px; border-radius: 3px 3px 0px 0px;background-color: #666;border-color: #666;color: #fff !important;text-shadow: none;" type="button" value="'.ML_EBAY_DESCRIPTION.'" name="sstandardTemplateButton" id="sstandardTemplateButton" />
 				<input class="ml-button" style="float: none; position: relative; top: 7px; border-radius: 3px 3px 0px 0px;" type="button" value="'.ML_EBAY_MOBILE_DESCRIPTION.'" name="mobileTemplateButton" id="mobileTemplateButton"/>
@@ -98,11 +132,14 @@ function renderSinglePrepareView($data) {
 				<input class="ml-button" style="float: left; position: relative; top: 7px; border-radius: 3px 3px 0px 0px;" type="button" value="'.ML_EBAY_DESCRIPTION.'" name="standardTemplateButton" id="standardTemplateButton" />
 				<input class="ml-button" style="float: none; position: relative; top: 7px; border-radius: 3px 3px 0px 0px;background-color: #666;border-color: #666;color: #fff !important;text-shadow: none;" type="button" value="'.ML_EBAY_MOBILE_DESCRIPTION.'" name="mmobileTemplateButton" id="mmobileTemplateButton"/>
 				</span>
+				</span>
 				</td>
 			</tr>
 			<tr class="even">
-				<th>&nbsp;</th>
+				<th>'.ML_EBAY_DESCRIPTION.'</th>
 				<td class="input">
+					<div style="margin-bottom: 4px;">'.eBayUseShopCheckboxHtml('useShopDescription', $blUseShopDescription, ML_EBAY_LABEL_USE_SHOP_DESCRIPTION).'</div>
+					<div class="mlUseShopDescriptionArea">
 					<span name="sDescription" id="sDescription">
 					'.magna_wysiwyg(array (
 						'id' => 'Description',
@@ -122,6 +159,7 @@ function renderSinglePrepareView($data) {
 						'wrap'=>'virtual'
 					), $data[0]['MobileDescription']).'
 					</span>
+					</div>
 				</td>
 				<td class="info">
 				<span name="sDescInfoColStandard" id="sDescInfoColStandard">
@@ -370,15 +408,19 @@ function renderMultiPrepareView($data) {
 	$DispatchTimeMaxArray      = array();
 	$blBusinessPoliciesSet     = geteBayBusinessPolicies();
 	$ePidsFilled = 0;
+	# Index des zuletzt in $prefilledCatsArray aufgenommenen Eintrags. Verglichen wird mit diesem,
+	# nicht mit der Vorzeile ($lastI) - sonst landet ab dem 3. Artikel auch bei gleichen Kategorien
+	# ein zweiter Eintrag im Array und die Kategorie wird nie vorausgefuellt.
+	$lastCatI = null;
 
 	foreach ($data as $row) {
 		if (   isset($row['PrimaryCategory'])
 		    && (0 != $row['PrimaryCategory'])
-		    && (     (0 == $i)
-                  || ($prefilledCatsArray[$lastI]['PrimaryCategory']   != $row['PrimaryCategory'])
-		          || ($prefilledCatsArray[$lastI]['SecondaryCategory'] != $row['SecondaryCategory'])
-		          || ($prefilledCatsArray[$lastI]['StoreCategory']     != $row['StoreCategory'])
-		          || ($prefilledCatsArray[$lastI]['StoreCategory2']    != $row['StoreCategory2'])
+		    && (     (null === $lastCatI)
+                  || ($prefilledCatsArray[$lastCatI]['PrimaryCategory']   != $row['PrimaryCategory'])
+		          || ($prefilledCatsArray[$lastCatI]['SecondaryCategory'] != $row['SecondaryCategory'])
+		          || ($prefilledCatsArray[$lastCatI]['StoreCategory']     != $row['StoreCategory'])
+		          || ($prefilledCatsArray[$lastCatI]['StoreCategory2']    != $row['StoreCategory2'])
 		       )
 		) {
 		    $prefilledCatsArray[$i] = array (
@@ -387,6 +429,7 @@ function renderMultiPrepareView($data) {
 			    'StoreCategory'    => $row['StoreCategory'],
 			    'StoreCategory2'   => $row['StoreCategory2']
 		    );
+		    $lastCatI = $i;
 		    $lastI = $i;
 		}
 		if (!empty($row['StrikePriceConf'])) { // brauchen wir wahrscheinlich nicht
@@ -678,6 +721,10 @@ function renderMultiPrepareView($data) {
 	- alle gleich => aus Vorbereitung
 	- sonst aus Konfig
 */
+	// auctions store no strike prices: if the item is switched to fixed price, take the setting from the config
+	if ('Chinese' == $ListingType) {
+		$prefilledStrikePriceConf = json_decode(getStrikePriceConfigForPrepareTable(), true);
+	}
 	if ($prefilledStrikePriceConf['ebay.strike.price.kind'] === 'DontUse') {
 		$blUseStrikePrice = false;
 	} else {
@@ -685,7 +732,7 @@ function renderMultiPrepareView($data) {
 	}
 	if (getDBConfigValue('ebay.strike.price.kind', $_MagnaSession['mpID'], 'DontUse') != 'DontUse') {
 		$html .= '
-			<tr class="'.(($oddEven = !$oddEven) ? 'odd' : 'even').'">
+			<tr id="TrUseStrikePrice" class="'.(($oddEven = !$oddEven) ? 'odd' : 'even').'">
 				<th>'.ML_EBAY_STRIKE_PRICES.'</th>
 				<td>
 					<input type="checkbox" '.($blUseStrikePrice ? 'checked="checked"':'').' value="true" name="UseStrikePrice" id="UseStrikePrice" />'.ML_LABEL_ACTIVATE.'
@@ -913,6 +960,22 @@ function renderMultiPrepareView($data) {
 						<td class="info">'.ML_EBAY_START_TIME.'<input type="hidden" value="'.$data[0]['products_id'].'" name="pID" id="pID"/></td>
 					</tr>';
 			if (count($data) > 1) {
+				# Titel/Beschreibung aus dem Web-Shop: bei mehreren Artikeln standardmaessig an - dann
+				# wird beim Speichern nichts berechnet, das macht das Speichern vieler Artikel schnell.
+				# Nach einem Fehler beim Speichern wird das Formular erneut gezeigt: dann die Auswahl behalten.
+				$blUseShopTitle       = isset($_POST['useShopTitle'])       ? ('1' === (string)$_POST['useShopTitle'])       : true;
+				$blUseShopDescription = isset($_POST['useShopDescription']) ? ('1' === (string)$_POST['useShopDescription']) : true;
+				$html .= '
+					<tr class="'.(($oddEven = !$oddEven) ? 'odd' : 'even').'">
+						<th>'.ML_LABEL_PRODUCT_NAME.'</th>
+						<td class="input">'.eBayUseShopCheckboxHtml('useShopTitle', $blUseShopTitle, ML_EBAY_LABEL_USE_SHOP_TITLE).'</td>
+						<td class="info">'.ML_EBAY_INFO_USE_SHOP_TITLE_DESCRIPTION.'</td>
+					</tr>
+					<tr class="'.(($oddEven = !$oddEven) ? 'odd' : 'even').'">
+						<th>'.ML_EBAY_DESCRIPTION.'</th>
+						<td class="input">'.eBayUseShopCheckboxHtml('useShopDescription', $blUseShopDescription, ML_EBAY_LABEL_USE_SHOP_DESCRIPTION).'</td>
+						<td class="info">&nbsp;</td>
+					</tr>';
 				if (MagnaDB::gi()->columnExistsInTable('products_short_description', TABLE_PRODUCTS_DESCRIPTION)) {
 					# Subtitel aus products_short_description (in OsCommerce nicht vorhanden)
 					$html .= '
@@ -1041,6 +1104,18 @@ function renderMultiPrepareView($data) {
 										<input class="fullWidth ml-button smallmargin" type="button" value="'.ML_EBAY_CHOOSE.'" id="selectStoreCategory2"/>
 									</td>
 								</tr>';
+			}
+
+			// "Varianten uebermitteln" aus, Artikel hat aber Varianten: sonst wirkt das
+			// Varianten-Matching gematcht, die Merkmale kommen aber nie bei eBay an.
+			// Eigene Zeile, damit das Kategorie-JS (VariationsEnabled) sie nicht ueberschreibt.
+			if (   !getDBConfigValue(array($_MagnaSession['currentPlatform'].'.usevariations', 'val'), $_MagnaSession['mpID'], true)
+			    && eBayPrepareProductsHaveVariations($data)
+			) {
+				$html .= '
+								<tr><td colspan=3>
+									<div id="noteVariationsOffInConfig">'.ML_EBAY_NOTE_VARIATIONS_OFF_IN_CONFIG.'</div>
+								</td></tr>';
 			}
 
 			$html .= '
@@ -1457,6 +1532,8 @@ function toggleChineseAuction() {
 	$('#buyNowPriceLabel').css({'display': 'none'});
 	$('#TrFixedPrice').css({'display': 'none'});
 	$('#TrStrikePrice').css({'display': 'none'});
+	// auctions have no strike prices
+	$('#TrUseStrikePrice').css({'display': 'none'});
 	$('#chinesePrice').css({'display': 'table-row'});
 	$('#chinesePrice2').css({'display': 'table-row'});
 }
@@ -1465,6 +1542,7 @@ function toggleFixedPriceAuction() {
 	$('#bidPriceLabel').css({'display': 'none'});
 	$('#buyNowPriceLabel').css({'display': 'inline'});
 	$('#TrFixedPrice').css({'display': 'table-row'});
+	$('#TrUseStrikePrice').css({'display': 'table-row'});
 	updateStrikePrice();
 	$('#chinesePrice').css({'display': 'none'});
 	$('#chinesePrice2').css({'display': 'none'});
@@ -1885,6 +1963,41 @@ jQuery.blockUI(blockUILoading);
 			</table>
 		</form>';
 	return $renderedView;
+}
+
+/**
+ * Prueft, ob mindestens einer der vorbereiteten Artikel Varianten hat.
+ * Gleiche Quelle wie der Upload (eBayCheckinSubmit::setUpMLProduct):
+ * Gambio-Eigenschaften, wenn general.options = gambioProperties, sonst Attribute.
+ *
+ * @param array $data Artikel der Vorbereitung (je Eintrag mit products_id)
+ * @return bool
+ */
+function eBayPrepareProductsHaveVariations($data) {
+	$aProductIds = array();
+	foreach ($data as $item) {
+		if (isset($item['products_id'])) {
+			$aProductIds[] = (int)$item['products_id'];
+		}
+	}
+	if (empty($aProductIds)) {
+		return false;
+	}
+	$sProductIds = implode(', ', $aProductIds);
+
+	if (getDBConfigValue('general.options', '0', 'old') == 'gambioProperties') {
+		if (!MagnaDB::gi()->tableExists('products_properties_combis')) {
+			return false;
+		}
+		$sTable = 'products_properties_combis';
+	} else {
+		$sTable = TABLE_PRODUCTS_ATTRIBUTES;
+	}
+	return 0 < (int)MagnaDB::gi()->fetchOne('
+		SELECT COUNT(*)
+		  FROM '.$sTable.'
+		 WHERE products_id IN ('.$sProductIds.')
+	');
 }
 
 function ebayPicturePackPropertiesListHtml($products_id, $selected_property ){

@@ -1072,8 +1072,13 @@ class PayPalPaymentBase extends PayPalCommon {
   }
 
 
-  function save_payment_instructions($orders_id) {
-    $payment = $this->get_order_details($orders_id);
+  function save_payment_instructions($orders_id, $payment = null) {
+    // a payment the checkout has read does not depend on its saved reference; one without instructions needs no details
+    if (is_object($payment)) {
+      $payment = ((is_object($payment->getPaymentInstruction())) ? $this->get_payment_details($payment) : array());
+    } else {
+      $payment = $this->get_order_details($orders_id);
+    }
   
     if (isset($payment['instruction'])) {
       
@@ -1253,7 +1258,11 @@ class PayPalPaymentBase extends PayPalCommon {
                                    FROM ".TABLE_PAYPAL_PAYMENT."
                                   WHERE orders_id = '".(int)$orders_id."'");
   
-    if (xtc_db_num_rows($check_query) < 1) {
+    // the REST V1 class also knows a payment that is only noted in the order history; a failed read keeps the link
+    if (xtc_db_num_rows($check_query) < 1
+        && (!method_exists($this, 'has_payment_started') || $this->has_payment_started($orders_id, false) === false)
+        )
+    {
       require_once (DIR_WS_CLASSES . 'order.php');
       $order = new order($orders_id);
       $hash = $this->get_paypal_link_token($orders_id, $order->customer['email_address']);

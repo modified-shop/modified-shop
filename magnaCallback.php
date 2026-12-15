@@ -35,12 +35,12 @@ defined('MAGNA_DEBUG')         OR define('MAGNA_DEBUG', false);
 defined('MAGNA_SHOW_WARNINGS') OR define('MAGNA_SHOW_WARNINGS', false);
 defined('MAGNA_SHOW_FATAL')    OR define('MAGNA_SHOW_FATAL', false);
 
-defined('MAGNA_SERVICE_URL')   OR define('MAGNA_SERVICE_URL', 'http://api.magnalister.com/');
+defined('MAGNA_SERVICE_URL')   OR define('MAGNA_SERVICE_URL', 'https://api.magnalister.com/');
 define('MAGNA_API_SCRIPT', 'API/');
 define('MAGNA_PLUGIN_DIR', 'magnalister/');
 define('MAGNA_UPDATE_PATH', 'update/oscommerce/');
 defined('MAGNA_UPDATE_FILEURL') OR define('MAGNA_UPDATE_FILEURL', MAGNA_SERVICE_URL.MAGNA_UPDATE_PATH);
-define('MAGNA_PUBLIC_SERVER', 'http://magnalister.com/');
+define('MAGNA_PUBLIC_SERVER', 'https://magnalister.com/');
 define('MAGNA_SUPPORT_URL', '<a href="'.MAGNA_PUBLIC_SERVER.'" title="'.MAGNA_PUBLIC_SERVER.'">'.MAGNA_PUBLIC_SERVER.'</a>');
 
 $_magnacallbacktimer = $_executionTime = microtime(true);
@@ -259,40 +259,32 @@ function magnaCompartCheck() {
 	$newMaxRam = ini_get('memory_limit');
 	ini_set('memory_limit', $maxRam);
 
-	$currentClientURL = MAGNA_SERVICE_URL.MAGNA_UPDATE_PATH.'ClientVersion';
-	/* cURL Check */
+	$currentClientURL = magnaToHttps(MAGNA_SERVICE_URL.MAGNA_UPDATE_PATH.'ClientVersion');
+	$caBundle = magnaCaBundleFile();
+	/* cURL Check: one verified HTTPS request (and one more with the shipped root certificates), no session change. */
 	if (function_exists('curl_version')) {
-		$url = $currentClientURL;
-
 		$cURLVersion = curl_version();
-
-		$ch = curl_init();
 		$hasSSL = @in_array('https', $cURLVersion['protocols']);
+		$localClientVersionCURL = false;
 		if ($hasSSL) {
-			$url = str_replace('http://', 'https://', $url);
-			curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, 0);
-			curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
-			if (defined('MAGNA_CURLOPT_SSLVERSION')) {
-				curl_setopt($ch, CURLOPT_SSLVERSION, MAGNA_CURLOPT_SSLVERSION);
+			$errno = 0;
+			$localClientVersionCURL = magnaCurlGetVerified($currentClientURL, 30, false, $errno, $foo);
+			if (($localClientVersionCURL === false) && magnaIsCertificateError($errno) && ($caBundle !== false)) {
+				$localClientVersionCURL = magnaCurlGetVerified($currentClientURL, 30, $caBundle, $errno, $foo);
 			}
 		}
-		curl_setopt($ch, CURLOPT_URL, $url);
-
-		curl_setopt($ch, CURLOPT_HEADER, 0);
-		curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-		curl_setopt($ch, CURLOPT_TIMEOUT, 30);
-
-		$localClientVersionCURL = curl_exec($ch);
-		if (curl_errno($ch) == CURLE_OPERATION_TIMEOUTED) {
-			$localClientVersionCURL = false;
-		}
-		curl_close($ch);
-
 	} else {
 		$cURLVersion = array();
 		$cURLVersion['version'] = false;
 		$localClientVersionCURL = false;
 		$hasSSL = false;
+	}
+
+	/* PHP stream check: the same, over file_get_contents(). */
+	$tlsError = false;
+	$streamClientVersion = magnaStreamGetVerified($currentClientURL, 10, false, $foo, $tlsError);
+	if (($streamClientVersion === false) && $tlsError && ($caBundle !== false)) {
+		$streamClientVersion = magnaStreamGetVerified($currentClientURL, 10, $caBundle, $foo, $tlsError);
 	}
 
 	if (file_exists(DIR_MAGNALISTER_FS_INCLUDES . 'lib/MagnaDB.php')) {
@@ -323,7 +315,7 @@ function magnaCompartCheck() {
 			'hasSSL' => $hasSSL,
 			'connects' => ($localClientVersionCURL != 0)
 		),
-		'file_get_contents' => (@file_get_contents($currentClientURL) !== false),
+		'file_get_contents' => ($streamClientVersion !== false),
 		'sapi_name' => php_sapi_name(),
 		'ml_installed' => magnaInstalled(),
 		'ml_activated' => magnaActivated(),
@@ -383,107 +375,241 @@ function __ml_useCURL($bl = null) {
 	}
 }
 
+/**
+ * The list of trusted root certificates shipped with the module (Mozilla, via curl.se). It is used when the
+ * certificate store of the server cannot verify the magnalister server.
+ *
+ * @return string|bool The path, or false when the file is not there (yet).
+ */
+function magnaCaBundleFile() {
+	if (!defined('DIR_MAGNALISTER_FS')) {
+		return false;
+	}
+	$file = DIR_MAGNALISTER_FS.'resource/cacert.pem';
+	return is_readable($file) ? $file : false;
+}
+
+/**
+ * Whether the shipped root certificates are used for the rest of this PHP process, because the certificate store of
+ * the server could not verify the magnalister server.
+ */
+function magnaUseCaBundle($set = null) {
+	static $use = false;
+	if ($set !== null) {
+		$use = (bool)$set;
+	}
+	return $use;
+}
+
+/**
+ * The magnalister servers are only reached over HTTPS: an http:// URL is switched to https:// on the same host.
+ */
+function magnaToHttps($path) {
+	if (stripos($path, 'http://') === 0) {
+		return 'https://'.substr($path, 7);
+	}
+	return $path;
+}
+
+/**
+ * cURL errors after which the shipped root certificates are tried: the certificate could not be verified
+ * (CURLE_PEER_FAILED_VERIFICATION = 51, CURLE_SSL_CACERT = 60, CURLE_SSL_CACERT_BADFILE = 77,
+ * CURLE_SSL_ISSUER_ERROR = 83), or CURLE_SSL_CONNECT_ERROR (35), which some TLS libraries (NSS, Schannel, older
+ * GnuTLS) report for a failed certificate check. None of them is worth a retry with the same settings.
+ */
+function magnaIsCertificateError($errno) {
+	return in_array((int)$errno, array(35, 51, 60, 77, 83));
+}
+
+/**
+ * One cURL request over HTTPS with a verified certificate chain and host name. No retry, and no change to the
+ * shared cURL setting.
+ *
+ * @param string|bool $caFile     The shipped root certificates, or false for the store of the server.
+ * @param int         $httpStatus The HTTP status of the answer, 0 if there was none.
+ * @return string|bool The content (HTTP 2xx only), or false.
+ */
+function magnaCurlGetVerified($path, $timeout, $caFile, &$errno, &$warnings, &$httpStatus = null) {
+	$ch = curl_init();
+	curl_setopt($ch, CURLOPT_URL, $path);
+	curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+	curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
+	if ($caFile !== false) {
+		curl_setopt($ch, CURLOPT_CAINFO, $caFile);
+	}
+	// An SSL version from an old setting is only used when it asks for at least TLS 1.2 (CURL_SSLVERSION_TLSv1_2 = 6).
+	if (defined('MAGNA_CURLOPT_SSLVERSION') && ((int)MAGNA_CURLOPT_SSLVERSION >= 6)) {
+		curl_setopt($ch, CURLOPT_SSLVERSION, MAGNA_CURLOPT_SSLVERSION);
+	}
+	curl_setopt($ch, CURLOPT_HEADER, 0);
+	curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+	if ($timeout > 0) {
+		curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
+		curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, $timeout);
+	}
+	$return = curl_exec($ch);
+	$errno = curl_errno($ch);
+	$warnings = curl_error($ch);
+	// A status only counts when the transfer completed: a break after the status line (timeout, reset) is a network
+	// error, and must still allow the retry and the fallback to the PHP stream.
+	$httpStatus = ($errno == 0) ? (int)curl_getinfo($ch, CURLINFO_HTTP_CODE) : 0;
+	curl_close($ch);
+	if ($errno != 0) {
+		return false;
+	}
+	// Only a 2xx answer is content. Anything else, e.g. the 404 page of a server without this update path, must never
+	// be saved as a plugin file.
+	if (($httpStatus < 200) || ($httpStatus > 299)) {
+		$warnings = 'HTTP status '.$httpStatus;
+		return false;
+	}
+	return $return;
+}
+
+/**
+ * One read over a PHP stream: a local file, or a URL over HTTPS with a verified certificate chain and host name.
+ *
+ * @param string|bool $caFile   The shipped root certificates, or false for the store of the server.
+ * @param bool        $tlsError Whether a URL failed at TLS (certificate, handshake) and not on the network.
+ * @return string|bool The content, or false.
+ */
+function magnaStreamGetVerified($path, $timeout, $caFile, &$warnings, &$tlsError) {
+	$isUrl = (bool)preg_match('#^[a-z]+://#i', $path);
+	$options = array();
+	if ($timeout > 0) {
+		$options['http'] = array('timeout' => $timeout);
+	}
+	if ($isUrl) {
+		$options['ssl'] = array(
+			'verify_peer' => true,
+			'verify_peer_name' => true,
+			'allow_self_signed' => false,
+			'SNI_enabled' => true,
+			'disable_compression' => true,
+		);
+		if ($caFile !== false) {
+			$options['ssl']['cafile'] = $caFile;
+		}
+	}
+	// PHP reports the reason only as warnings: collect them for this call.
+	$collected = array();
+	set_error_handler(function ($level, $message) use (&$collected) {
+		$collected[] = $message;
+		return true;
+	});
+	$return = empty($options)
+		? file_get_contents($path)
+		: file_get_contents($path, false, stream_context_create($options));
+	restore_error_handler();
+	$warnings = implode("\n", $collected);
+	$tlsError = $isUrl
+		&& ($return === false)
+		&& (bool)preg_match('/certificate|SSL operation failed|SSL routines|crypto|handshake|did not match/i', $warnings);
+	return $return;
+}
+
+/**
+ * Reads a local file, or a URL over HTTPS with a verified certificate chain and host name.
+ */
 function fileGetContentsPHP($path, &$warnings = null, $timeout = 10) {
-        //echo __METHOD__."\n";
-        if ($timeout > 0) {
-                $context = stream_context_create(array(
-                        'http' => array('timeout' => $timeout)
-                ));
-        } else {
-                $context = null;
-        }
-        $timeout_ts = time() + $timeout;
-        $next_try = false;
+	$isUrl = (bool)preg_match('#^[a-z]+://#i', $path);
+	if ($isUrl && (stripos($path, 'https://') !== 0)) {
+		$warnings = 'only HTTPS URLs are loaded';
+		return false;
+	}
+	if ($isUrl && !extension_loaded('openssl')) {
+		$warnings = 'PHP extension openssl is missing';
+		return false;
+	}
 
-        ob_start();
-        do {
-                if ($next_try) usleep(rand(500000, 1500000));
-                $return = file_get_contents($path, false, $context);
-                $warnings = ob_get_contents();
-                $next_try = true;
-        } while ((false === $return) && (time() < $timeout_ts));
-        ob_end_clean();
+	$timeout_ts = time() + $timeout;
+	$next_try = false;
+	$tlsError = false;
+	do {
+		if ($next_try) usleep(rand(500000, 1500000));
+		$caFile = ($isUrl && magnaUseCaBundle()) ? magnaCaBundleFile() : false;
+		$return = magnaStreamGetVerified($path, $timeout, $caFile, $warnings, $tlsError);
+		// The server answered with an HTTP error (PHP fails on 4xx/5xx): asking again gives the same answer. PHP also
+		// writes "HTTP request failed!" when no status line arrived at all (timeout, reset): that one is retried.
+		$httpError = ($return === false) && (bool)preg_match('~HTTP request failed! *HTTP/\S+ +\d{3}~i', (string)$warnings);
+		// The certificate store of the server may be missing or outdated: try the shipped one, and keep it.
+		$retryWithCaBundle = ($return === false) && $tlsError && ($caFile === false) && (magnaCaBundleFile() !== false);
+		if ($retryWithCaBundle) {
+			magnaUseCaBundle(true);
+		} else {
+			$next_try = true;
+		}
+	} while ((false === $return) && ($retryWithCaBundle || (!$tlsError && !$httpError && (time() < $timeout_ts))));
 
-        return $return;
+	return $return;
 }
 
-function fileGetContentsCURL($path, &$warnings = null, $timeout = 10, $forceSSLOff = false) {
-        $useCURL = __ml_useCURL();
-        if ($useCURL === false) {
-                $warnings = 'cURL disabled';
-                return false;
-        }
+/**
+ * Loads a URL with cURL over HTTPS with a verified certificate chain and host name. There is no plain HTTP.
+ */
+function fileGetContentsCURL($path, &$warnings = null, $timeout = 10, &$httpStatus = null) {
+	$useCURL = __ml_useCURL();
+	if ($useCURL === false) {
+		$warnings = 'cURL disabled';
+		return false;
+	}
 
-        //echo __METHOD__."\n";
-        if (!function_exists('curl_init') || (strpos($path, 'http') !== 0)) {
-                return false;
-        }
-        $cURLVersion = curl_version();
-        if (!is_array($cURLVersion) || !array_key_exists('version', $cURLVersion)) {
-                return false;
-        }
+	if (!function_exists('curl_init') || (stripos($path, 'https://') !== 0)) {
+		return false;
+	}
+	$cURLVersion = curl_version();
+	if (   !is_array($cURLVersion)
+	    || !array_key_exists('version', $cURLVersion)
+	    || !isset($cURLVersion['protocols'])
+	    || !in_array('https', $cURLVersion['protocols'])
+	) {
+		$warnings = 'cURL without HTTPS';
+		return false;
+	}
 
-        $warnings = '';
-        $ch = curl_init();
+	$timeout_ts = time() + $timeout;
+	$next_try = false;
+	$errno = 0;
+	$httpStatus = 0;
+	do {
+		if ($next_try) usleep(rand(500000, 1500000));
+		$caFile = magnaUseCaBundle() ? magnaCaBundleFile() : false;
+		$return = magnaCurlGetVerified($path, $timeout, $caFile, $errno, $warnings, $httpStatus);
+		// The certificate store of the server may be missing or outdated: try the shipped one, and keep it.
+		$retryWithCaBundle = ($return === false) && magnaIsCertificateError($errno) && ($caFile === false) && (magnaCaBundleFile() !== false);
+		if ($retryWithCaBundle) {
+			magnaUseCaBundle(true);
+		} else {
+			$next_try = true;
+		}
+	// No retry once the server has answered with an HTTP error: it would give the same answer again.
+	} while (($return === false) && ($retryWithCaBundle || (!magnaIsCertificateError($errno) && ($httpStatus == 0) && (time() < $timeout_ts))));
 
-        $hasSSL = is_array($cURLVersion) && array_key_exists('protocols', $cURLVersion) && in_array('https', $cURLVersion['protocols']);
-        if ($hasSSL && !$forceSSLOff) {
-                $path = str_replace('http://', 'https://', $path);
-                curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, 0);
-                curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
-                if (defined('MAGNA_CURLOPT_SSLVERSION')) {
-                        curl_setopt($ch, CURLOPT_SSLVERSION, MAGNA_CURLOPT_SSLVERSION);
-                }
-        }
+	if ($errno == CURLE_OPERATION_TIMEOUTED) {
+		__ml_useCURL(false);
+	}
+	if (!empty($return)) {
+		__ml_useCURL('ForceCURL');
+	}
 
-        curl_setopt($ch, CURLOPT_URL, $path);
-        curl_setopt($ch, CURLOPT_HEADER, 0);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        if ($timeout > 0) {
-                curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
-                curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, $timeout);
-        }
-        //*
-        $timeout_ts = time() + $timeout;
-        $next_try = false;
-        $return = false;
-
-        do {
-                //break;
-                if ($next_try) usleep(rand(500000, 1500000));
-                $return = curl_exec($ch);
-                $next_try = true;
-        } while (curl_errno($ch) && (time() < $timeout_ts));
-        //*/
-        if (curl_errno($ch) == CURLE_OPERATION_TIMEOUTED) {
-                __ml_useCURL(false);
-                $return = false;
-        }
-
-        $warnings = curl_error($ch);
-        /*
-        __ml_useCURL(false);
-        $return = false;
-        $warnings = 'Timeout';
-        //*/
-
-        if (!empty($return)) {
-                __ml_useCURL('ForceCURL');
-        }
-
-        curl_close($ch);
-
-        return $return;
+	return $return;
 }
 
+/**
+ * Loads a local file or a file from the magnalister server. URLs are only loaded over verified HTTPS. When cURL
+ * cannot (e.g. built against an old OpenSSL), the PHP stream tries, with the same checks.
+ */
 function fileGetContents($path, &$warnings = null, $timeout = 10) {
-        if (!defined('Magna_CURL_NO_SSL') && ($contents = fileGetContentsCURL($path, $warnings, $timeout)) !== false) {
-                return $contents;
-        } elseif (($contents = fileGetContentsCURL($path, $warnings, $timeout, true)) !== false) {// no-ssl
-                defined('Magna_CURL_NO_SSL') or define('Magna_CURL_NO_SSL', true);
-                return $contents;
-        }
-        return fileGetContentsPHP($path, $warnings, $timeout);
+	$path = magnaToHttps($path);
+	$httpStatus = 0;
+	if (($contents = fileGetContentsCURL($path, $warnings, $timeout, $httpStatus)) !== false) {
+		return $contents;
+	}
+	// The server answered, but with an HTTP error: the PHP stream would only get the same answer.
+	if ($httpStatus > 0) {
+		return false;
+	}
+	return fileGetContentsPHP($path, $warnings, $timeout);
 }
 
 function defineMagnalisterDir() {

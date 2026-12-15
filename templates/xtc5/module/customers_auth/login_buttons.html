@@ -1,0 +1,29 @@
+<div class="customers_auth_login_buttons">
+{literal}<style type="text/css">
+.customers_auth_login_buttons .customers_auth_pair { display:table; border-spacing:0; }
+.customers_auth_login_buttons .customers_auth_or { display:flex; align-items:center; margin:4px 0; color:#999; font-size:10px; line-height:16px; text-transform:uppercase; }
+.customers_auth_login_buttons .customers_auth_or:before, .customers_auth_login_buttons .customers_auth_or:after { content:''; flex:1; border-top:1px solid #ccc; }
+.customers_auth_login_buttons .customers_auth_or span { padding:0 8px; }
+.customers_auth_login_buttons a[role="button"] { display:block; }
+.customers_auth_login_buttons a[role="button"] img { vertical-align:top; }
+.customers_auth_login_buttons .customers_auth_text { display:none; }
+.customers_auth_message { width:0; min-width:100%; margin:4px 0 0 0; color:#c00; }
+.customers_auth_message:empty { display:none; }
+/* the offline login page loads no template css: both buttons get the look and the width of its login button */
+#layout_login .login, #layout_login .customers_auth_login_buttons { width:240px; max-width:100%; }
+#layout_login .login { line-height:20px; }
+#layout_login .customers_auth_login_buttons { clear:right; float:right; }
+#layout_login .customers_auth_login_buttons .customers_auth_pair { display:block; }
+#layout_login .customers_auth_login_buttons img { display:none; }
+#layout_login .customers_auth_login_buttons .customers_auth_text { display:block; box-sizing:border-box; padding:2px 20px; border:1px solid #101010; border-radius:2px; background:#3a3a3a; background:linear-gradient(#494949, #242424); color:#fff; font-family:Tahoma, sans-serif; font-size:16px; line-height:20px; text-align:center; }
+#layout_login .customers_auth_login_buttons a[role="button"]:hover .customers_auth_text { background:linear-gradient(#242424, #494949); }
+#layout_login .customers_auth_login_buttons a[role="button"] { text-decoration:none; }
+</style>{/literal}
+{capture assign=customers_auth_text}<span class="customers_auth_text">{$smarty.const.CUSTOMERS_AUTH_BUTTON_PASSKEY}</span></a>{/capture}
+<div class="customers_auth_pair">
+<div class="customers_auth_or" data-ca-with-passkey="1" hidden="hidden" style="display:none"><span>{$T_OR}</span></div>
+{$T_BUTTON|replace:'</a>':$customers_auth_text}
+</div>
+<p class="customers_auth_message" role="alert" aria-live="polite" data-ca-message="1"></p>
+<script src="{$SCRIPT_PASSKEY}" defer="defer"></script>
+</div>

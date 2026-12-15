@@ -1088,7 +1088,8 @@ function makePrice($pID, $priceType, $takePrepared = false, $variationPrice = 0.
     switch ($priceType) {
         case 'Chinese':
             {
-                $which = 'chinese';
+                // config instead of 'chinese', because the pre-defined start price has eBay specific rules
+                $which = EbayHelper::adjustAuctionStartPriceConfig(SimplePrice::loadPriceSettings($_MagnaSession['mpID'], 'chinese'));
                 break;
             }
         case 'BuyItNowPrice':
@@ -1553,8 +1554,10 @@ function importeBayCategoryPath($CategoryID) {
 # Streichpreis Felder für die Properties Table aufbereiten
 function convertStrikePriceFields(&$itemDetails) {
     global $_MagnaSession;
-    if (    !isset($itemDetails['UseStrikePrice']) 
-         || ($itemDetails['UseStrikePrice'] !== 'true')) {
+    // auctions have no strike prices
+    if (    !isset($itemDetails['UseStrikePrice'])
+         || ($itemDetails['UseStrikePrice'] !== 'true')
+         || (isset($itemDetails['ListingType']) && ('Chinese' == $itemDetails['ListingType']))) {
         $itemDetails['StrikePriceKind'] = 'DontUse';
     }
     $aRes = array();
@@ -1590,22 +1593,74 @@ function convertStrikePriceFields(&$itemDetails) {
 
 # Hilfsfunktion fuer SaveEBaySingleProductProperties und SaveEBayMultipleProductProperties
 # bereite die DB-Zeile vor mit allen Daten die sowohl fuer Single als auch Multiple inserts gelten
-function prepareEBayPropertiesRow($pID, $itemDetails) {
+# Liest Attributes, ItemSpecifics und ePID der bestehenden Vorbereitungen in einer Abfrage.
+# Rueckgabe: array(products_id => Zeile). Gibt es zu einer products_id mehr als eine Zeile,
+# steht dort false - so wie fetchOne() es bei mehreren Zeilen auch liefert.
+function eBayFetchOldPrepareProperties($pIDs) {
     global $_MagnaSession;
+    $aResult = array();
+    if (empty($pIDs)) {
+        return $aResult;
+    }
+    $aRows = MagnaDB::gi()->fetchArray('
+        SELECT products_id, Attributes, ItemSpecifics, ePID
+          FROM '.TABLE_MAGNA_EBAY_PROPERTIES.'
+         WHERE mpID = '.$_MagnaSession['mpID'].'
+               AND products_id IN ('.implode(', ', $pIDs).')
+    ');
+    if (!is_array($aRows)) {
+        return $aResult;
+    }
+    foreach ($aRows as $aRow) {
+        $pID = $aRow['products_id'];
+        $aResult[$pID] = isset($aResult[$pID]) ? false : $aRow;
+    }
+    return $aResult;
+}
+
+# Kategoriename nur einmal pro Request aus der DB holen.
+function eBayGetCategoryNameCached($categoryId) {
+    static $aNames = array();
+    $sKey = (string)$categoryId;
+    if (!array_key_exists($sKey, $aNames)) {
+        $aNames[$sKey] = MagnaDB::gi()->fetchOne('SELECT CategoryName FROM '.TABLE_MAGNA_EBAY_CATEGORIES.' WHERE CategoryID ='.$categoryId.' LIMIT 1');
+    }
+    return $aNames[$sKey];
+}
+
+# $aPrefetched (optional, fuer Massenvorbereitung): bereits geladene Daten, damit nicht
+# jede Zeile einzeln abgefragt wird. Schluessel:
+#   'products_model' => Artikelnummer aus TABLE_PRODUCTS
+#   'oldProperties'  => Zeile aus eBayFetchOldPrepareProperties() oder false
+function prepareEBayPropertiesRow($pID, $itemDetails, $aPrefetched = null) {
+    global $_MagnaSession;
+    # Das Matching ist fuer alle Artikel einer Massenvorbereitung gleich - nur einmal berechnen.
+    static $aShopVariationMatching = array();
 
     convertStrikePriceFields($itemDetails);
     $row = array();
     $row['mpID'] = $_MagnaSession['mpID'];
     $row['products_id'] = $pID;
-    $row['products_model'] = MagnaDB::gi()->fetchOne('SELECT products_model FROM '.TABLE_PRODUCTS.' WHERE products_id ='.$pID);
+    if (is_array($aPrefetched) && array_key_exists('products_model', $aPrefetched)) {
+        # fetchOne() liefert bei NULL false - genauso halten
+        $row['products_model'] = ($aPrefetched['products_model'] === null) ? false : $aPrefetched['products_model'];
+    } else {
+        $row['products_model'] = MagnaDB::gi()->fetchOne('SELECT products_model FROM '.TABLE_PRODUCTS.' WHERE products_id ='.$pID);
+    }
+    if (is_array($aPrefetched) && array_key_exists('oldProperties', $aPrefetched)) {
+        $aOldProperties = $aPrefetched['oldProperties'];
+    } else {
+        $aOldProperties = eBayFetchOldPrepareProperties(array($pID));
+        $aOldProperties = isset($aOldProperties[$pID]) ? $aOldProperties[$pID] : false;
+    }
     $row['Site'] = $itemDetails['Site'];
     $row['PrimaryCategory'] = $itemDetails['PrimaryCategory'];
     if (!empty($itemDetails['PrimaryCategory'])) {
-        $row['PrimaryCategoryName'] = MagnaDB::gi()->fetchOne('SELECT CategoryName FROM '.TABLE_MAGNA_EBAY_CATEGORIES.' WHERE CategoryID ='.$itemDetails['PrimaryCategory'].' LIMIT 1');
+        $row['PrimaryCategoryName'] = eBayGetCategoryNameCached($itemDetails['PrimaryCategory']);
     }
     if (!empty($itemDetails['SecondaryCategory'])) {
         $row['SecondaryCategory'] = $itemDetails['SecondaryCategory'];
-        $row['SecondaryCategoryName'] = MagnaDB::gi()->fetchOne('SELECT CategoryName FROM '.TABLE_MAGNA_EBAY_CATEGORIES.' WHERE CategoryID ='.$itemDetails['SecondaryCategory'].' LIMIT 1');
+        $row['SecondaryCategoryName'] = eBayGetCategoryNameCached($itemDetails['SecondaryCategory']);
     }
     if (!empty($itemDetails['StoreCategory'])) {
         $row['StoreCategory'] = $itemDetails['StoreCategory'];
@@ -1627,11 +1682,11 @@ function prepareEBayPropertiesRow($pID, $itemDetails) {
 
     if (!empty($itemDetails['Attributes'])) {
         $row['Attributes'] = json_encode($itemDetails['Attributes']);
-    } elseif ($oldAttributes = MagnaDB::gi()->fetchOne('SELECT Attributes FROM '.TABLE_MAGNA_EBAY_PROPERTIES.' WHERE products_id ='.$pID.' AND mpID = '.$_MagnaSession['mpID'])) {
-        $row['Attributes'] = $oldAttributes;
+    } elseif (is_array($aOldProperties) && !empty($aOldProperties['Attributes'])) {
+        $row['Attributes'] = $aOldProperties['Attributes'];
     }
 
-    $oldItemSpecifics = MagnaDB::gi()->fetchOne('SELECT ItemSpecifics FROM '.TABLE_MAGNA_EBAY_PROPERTIES.' WHERE products_id ='.$pID.' AND mpID = '.$_MagnaSession['mpID']);
+    $oldItemSpecifics = is_array($aOldProperties) ? $aOldProperties['ItemSpecifics'] : false;
     $row['ItemSpecifics'] = array();
     if (!empty($oldItemSpecifics)) {
         $row['ItemSpecifics'] = json_decode($oldItemSpecifics, true);
@@ -1644,15 +1699,18 @@ function prepareEBayPropertiesRow($pID, $itemDetails) {
         }
     }
 
-    $ePID = (string)MagnaDB::gi()->fetchOne('SELECT ePID FROM '.TABLE_MAGNA_EBAY_PROPERTIES.' WHERE products_id ='.$pID.' AND mpID = '.$_MagnaSession['mpID']);
+    $ePID = is_array($aOldProperties) ? (string)$aOldProperties['ePID'] : '';
     if (!empty($ePID)) $row['ePID'] = $ePID;
 
     if (!empty($itemDetails['ml']['match']['ShopVariation'])) {
         $sIdentifier = $row['PrimaryCategory'];
-        $matching = array('ShopVariation' => $itemDetails['ml']['match']['ShopVariation']);
-
-        $errors = EbayHelper::gi()->saveMatching($sIdentifier, $matching, false, true, false);
-        $row['ItemSpecifics']['ShopVariation'] = $matching['ShopVariation'];
+        $sMatchingCacheKey = md5($sIdentifier.'|'.serialize($itemDetails['ml']['match']['ShopVariation']));
+        if (!array_key_exists($sMatchingCacheKey, $aShopVariationMatching)) {
+            $matching = array('ShopVariation' => $itemDetails['ml']['match']['ShopVariation']);
+            EbayHelper::gi()->saveMatching($sIdentifier, $matching, false, true, false);
+            $aShopVariationMatching[$sMatchingCacheKey] = $matching['ShopVariation'];
+        }
+        $row['ItemSpecifics']['ShopVariation'] = $aShopVariationMatching[$sMatchingCacheKey];
     } else {
         unset($row['ItemSpecifics']['ShopVariation']);
     }
@@ -1799,7 +1857,108 @@ function prepareEBayPropertiesRow($pID, $itemDetails) {
     return $row;
 }
 
+# Titel/Beschreibung aus dem Web-Shop verwenden (Checkboxen im Vorbereitungsformular).
+# Nur ein ausdrueckliches '1' zaehlt - fehlt das Feld (anderes Formular), bleibt alles wie bisher.
+function eBayUseShopField($itemDetails, $sName) {
+    return isset($itemDetails[$sName]) && ('1' === (string)$itemDetails[$sName]);
+}
+
+# Shop-Beschreibung fuer eBay: lokale Windows-Links entfernen - ausser die globale Einstellung
+# "Editor" steht auf "Einfaches Textfeld, Daten direkt uebernehmen" (none_none): dann bleibt der
+# Text unveraendert, wie es diese Einstellung zusagt. Gilt beim Vorbereiten und beim Hochladen.
+function eBayCleanShopDescription($sDescription) {
+    if ('none_none' == getDBConfigValue('general.editor', 0, 'tinyMCE')) {
+        return $sDescription;
+    }
+    return stripLocalWindowsLinks($sDescription);
+}
+
 function eBayInsertPrepareData($data) {
+    MagnaDB::gi()->insert(TABLE_MAGNA_EBAY_PROPERTIES, eBayPrepareInsertData($data), true);
+}
+
+# Speichert viele vorbereitete Zeilen auf einmal: eine DELETE-Abfrage fuer die alten Zeilen, dann
+# REPLACE in Bloecken (MagnaDB::batchinsert, 20 Zeilen je Abfrage). Ergebnis wie einzeln
+# loeschen + eBayInsertPrepareData() je Zeile.
+function eBaySavePrepareRowsBatch($aRows) {
+    global $_MagnaSession;
+    if (empty($aRows)) {
+        return;
+    }
+    $blArtNr = ('artNr' == getDBConfigValue('general.keytype', '0'));
+    # gleicher Schluessel mehrfach: wie beim einzelnen Loeschen + Einfuegen bleibt der letzte
+    $aUnique = array();
+    foreach ($aRows as $row) {
+        $aUnique[$blArtNr ? 'm'.$row['products_model'] : 'p'.$row['products_id']] = $row;
+    }
+    $aKeys = array();
+    foreach ($aUnique as $row) {
+        $aKeys[] = $blArtNr
+            ? "'".MagnaDB::gi()->escape($row['products_model'])."'"
+            : (int)$row['products_id'];
+    }
+    MagnaDB::gi()->query('
+        DELETE FROM '.TABLE_MAGNA_EBAY_PROPERTIES.'
+         WHERE mpID = '.(int)$_MagnaSession['mpID'].'
+               AND '.($blArtNr ? 'products_model' : 'products_id').' IN ('.implode(', ', $aKeys).')
+    ');
+    # batchinsert nimmt die Spalten aus der ersten Zeile - daher nach Spalten gruppieren
+    $aGroups = array();
+    foreach ($aUnique as $row) {
+        $row = eBayPrepareInsertData($row);
+        $aGroups[implode(',', array_keys($row))][] = $row;
+    }
+    # Bloecke hoechstens 20 Zeilen und klein genug fuer max_allowed_packet (Beschreibungen koennen gross sein)
+    $iMaxBytes = eBayPrepareBatchMaxBytes();
+    foreach ($aGroups as $aGroupRows) {
+        $aBlock = array();
+        $iBlockBytes = 0;
+        foreach ($aGroupRows as $row) {
+            $iRowBytes = 0;
+            foreach ($row as $mValue) {
+                $iRowBytes += strlen((string)$mValue) + 8;
+            }
+            if (!empty($aBlock) && ((count($aBlock) >= 20) || ($iBlockBytes + $iRowBytes > $iMaxBytes))) {
+                eBayInsertPrepareRows($aBlock);
+                $aBlock = array();
+                $iBlockBytes = 0;
+            }
+            $aBlock[] = $row;
+            $iBlockBytes += $iRowBytes;
+        }
+        if (!empty($aBlock)) {
+            eBayInsertPrepareRows($aBlock);
+        }
+    }
+}
+
+# Ein Block fuer eBaySavePrepareRowsBatch(). Schlaegt das gemeinsame REPLACE fehl, wird jede Zeile
+# einzeln versucht - so geht wie frueher hoechstens die Zeile verloren, die selbst nicht passt
+# (die alten Zeilen sind zu diesem Zeitpunkt schon geloescht).
+function eBayInsertPrepareRows($aRows) {
+    if ((count($aRows) > 1) && MagnaDB::gi()->batchinsert(TABLE_MAGNA_EBAY_PROPERTIES, $aRows, true)) {
+        return;
+    }
+    foreach ($aRows as $row) {
+        MagnaDB::gi()->insert(TABLE_MAGNA_EBAY_PROPERTIES, $row, true);
+    }
+}
+
+# Hoechstgroesse eines REPLACE-Blocks: halbes max_allowed_packet (Platz fuer Escaping), hoechstens 2 MB.
+function eBayPrepareBatchMaxBytes() {
+    static $iMaxBytes = null;
+    if (null === $iMaxBytes) {
+        $iPacket = (int)MagnaDB::gi()->fetchOne('SELECT @@max_allowed_packet');
+        if ($iPacket <= 0) {
+            $iPacket = 1048576;
+        }
+        $iMaxBytes = (int)min(2097152, $iPacket / 2);
+    }
+    return $iMaxBytes;
+}
+
+# Bereitet eine Zeile fuer magnalister_ebay_properties auf (Filter, Hook, Kuerzen) und gibt sie zurueck.
+function eBayPrepareInsertData($data) {
     global $_MagnaSession;
     $data['topPrimaryCategory'] = $data['PrimaryCategory'] == null ? '' : $data['PrimaryCategory'];
     $data['topSecondaryCategory'] = !array_key_exists('topSecondaryCategory', $data) || $data['topSecondaryCategory'] == null ? '' : $data['SecondaryCategory'];
@@ -1831,19 +1990,32 @@ function eBayInsertPrepareData($data) {
     if (($hp = magnaContribVerify('eBayInsertPrepareData', 1)) !== false) {
         require($hp);
     }
+    # "Aus dem Web-Shop verwenden": das Feld muss leer bleiben, auch wenn der Hook etwas
+    # angehaengt hat - sonst wuerde beim Hochladen nur dieser Teil als Titel/Beschreibung verwendet.
+    if (!empty($data['__mlUseShopTitle'])) {
+        $data['Title'] = '';
+    }
+    if (!empty($data['__mlUseShopDescription'])) {
+        $data['Description'] = '';
+        $data['MobileDescription'] = '';
+    }
+    unset($data['__mlUseShopTitle'], $data['__mlUseShopDescription']);
     if (isset($data['Title'])) {
         $data['Title'] = EbayHelper::truncateTitle($data['Title']);
     }
     if (isset($data['Subtitle'])) {
         $data['Subtitle'] = EbayHelper::truncateSubtitle($data['Subtitle']);
     }
-    MagnaDB::gi()->insert(TABLE_MAGNA_EBAY_PROPERTIES, $data, true);
+    return $data;
 }
 
 function SaveEBaySingleProductProperties($pID, $itemDetails) {
     global $_MagnaSession;
     $row = prepareEBayPropertiesRow($pID, $itemDetails);
-    $row['Title'] = EbayHelper::truncateTitle(trim(strip_tags($itemDetails['Title'])));
+    # Aus dem Web-Shop: leer speichern, erzeugt wird beim Hochladen (wie nach "Vorbereitung zuruecksetzen")
+    $row['Title'] = eBayUseShopField($itemDetails, 'useShopTitle')
+        ? ''
+        : EbayHelper::truncateTitle(trim(strip_tags($itemDetails['Title'])));
     if (array_key_exists('enableSubtitle', $itemDetails) && ('on' == $itemDetails['enableSubtitle']) && !empty($itemDetails['Subtitle'])) {
         $row['Subtitle'] = EbayHelper::truncateSubtitle(trim(strip_tags($itemDetails['Subtitle'])));
     }
@@ -1877,6 +2049,7 @@ function SaveEBaySingleProductProperties($pID, $itemDetails) {
         # Einfrieren, aber nicht ausgefuellt => berechneten Preis einfrieren
         if (0.00 == $row['Price'])
             $row['Price'] = priceToFloat($itemDetails['Price']);
+        $row['Price'] = EbayHelper::adjustAuctionStartPrice($row['Price']);
     } else {
         $row['Price'] = (float)0;
     }
@@ -1893,7 +2066,10 @@ function SaveEBaySingleProductProperties($pID, $itemDetails) {
         }
     }
     $row['Description'] = htmlEncodeUmlauts(trim($itemDetails['Description']));
-    if (getDBConfigValue('ebay.template.usemobile', $_MagnaSession['mpID'], false) === 'true') {
+    if (eBayUseShopField($itemDetails, 'useShopDescription')) {
+        $row['Description'] = '';
+        $row['MobileDescription'] = '';
+    } else if (getDBConfigValue('ebay.template.usemobile', $_MagnaSession['mpID'], false) === 'true') {
         $row['MobileDescription'] = trim(strip_tags($itemDetails['MobileDescription'], '<ol></ol><ul></ul><li></li><br><br/><br />'));
     } else {
         $row['MobileDescription'] = '';
@@ -1913,6 +2089,9 @@ function SaveEBaySingleProductProperties($pID, $itemDetails) {
     }
     $row['mwst'] = $itemDetails['mwst'];
     $row['PreparedTs'] = date('Y-m-d H:i:s');
+    # fuer eBayPrepareInsertData(): Felder nach dem Hook leer halten (keine DB-Spalten)
+    $row['__mlUseShopTitle']       = eBayUseShopField($itemDetails, 'useShopTitle');
+    $row['__mlUseShopDescription'] = eBayUseShopField($itemDetails, 'useShopDescription');
     eBayInsertPrepareData($row);
 }
 
@@ -1948,14 +2127,14 @@ function SaveEBayMultipleProductProperties($pIDs, $itemDetails) {
     } else {
         $more_data_select .= ' \'\' products_short_description, ';
     }
-    $more_data_select .= ' pd.products_description description,
+    $blUseShopTitle       = eBayUseShopField($itemDetails, 'useShopTitle');
+    $blUseShopDescription = eBayUseShopField($itemDetails, 'useShopDescription');
+    $more_data_select .= ($blUseShopDescription ? ' \'\' description,' : ' pd.products_description description,').'
                 p.products_price Price, p.products_image image, p.products_weight products_weight
 				FROM '.TABLE_PRODUCTS.' p, '.TABLE_PRODUCTS_DESCRIPTION.' pd
 				WHERE p.products_id = pd.products_id
 				AND pd.language_id = \''.getDBConfigValue('ebay.lang', $_MagnaSession['mpID'], $_SESSION['languages_id']).'\'
-				AND p.products_id IN ('.implode(', ', $pIDs).')';
-
-    $more_data = MagnaDB::gi()->fetchArray($more_data_select);
+				AND p.products_id IN ';
     #$prefilled_data_select = 'SELECT products_id, Title, Subtitle FROM '.TABLE_MAGNA_EBAY_PROPERTIES.' WHERE products_id IN ('.implode(', ', $pIDs).') AND mpID = '.$_MagnaSession['mpID'];
     #$prefilled_data = MagnaDB::gi()->fetchArray($prefilled_data_select);
     #if (is_array($prefilled_data)) {
@@ -1970,106 +2149,143 @@ function SaveEBayMultipleProductProperties($pIDs, $itemDetails) {
     $eBayTemplate = getDBConfigValue('ebay.template.content', $_MagnaSession['mpID']);
     $eBayTitleTemplate = getDBConfigValue('ebay.template.name', $_MagnaSession['mpID'], '#TITLE#');
     $preparedTs = date('Y-m-d H:i:s');
-    foreach ($more_data as $dataRow) {
-        $row = prepareEBayPropertiesRow($dataRow['products_id'], $itemDetails);
-        $pID = $dataRow['products_id'];
-        #$row['Title'] = (isset($prefilled_data_by_pID[$pID]) && isset($prefilled_data_by_pID[$pID]['Title']))
-        #	? $prefilled_data_by_pID[$pID]['Title']
-        $row['Title'] = EbayHelper::truncateTitle(eBaySubstituteTemplate($_MagnaSession['mpID'], $dataRow['products_id'], $eBayTitleTemplate, array(
-            '#TITLE#' => strip_tags($dataRow['products_name']),
-            '#ARTNR#' => $dataRow['products_model']
-        )));
-        if ('on' == $itemDetails['enableSubtitle'] && !empty($dataRow['products_short_description'])) {
-            #$row['Subtitle'] = (isset($prefilled_data_by_pID[$pID]) && isset($prefilled_data_by_pID[$pID]['Subtitle']))
-            #? $prefilled_data_by_pID[$pID]['Subtitle']
-            $row['Subtitle'] = EbayHelper::truncateSubtitle(trim(strip_tags($dataRow['products_short_description'])));
-        }
-        if ('on' == $itemDetails['privateListing']) {
-            $row['PrivateListing'] = '1';
-        }
-        if ('on' == $itemDetails['autoPay']) {
-            $row['AutoPay'] = '1';
-        }
-        if (('on' == $itemDetails['bestOfferEnabled']) && ('Chinese' != $itemDetails['ListingType'])) {
-            $row['BestOfferEnabled'] = '1';
-        }
-        if (!empty($itemDetails['startTime'])) {
-            $row['StartTime'] = $itemDetails['startTime'];
-        }
-        $row['Price'] = (float)0; # Preis nicht einfrieren
-        if (('Chinese' == $itemDetails['ListingType']) && getDBConfigValue(array('ebay.chinese.buyitnow.price.active', 'val'), $_MagnaSession['mpID'])) {
-            $row['BuyItNowPrice'] = makePrice($dataRow['products_id'], 'BuyItNowPrice');
-        }
-        if ((ML_ShopAddOns::mlAddOnIsBooked('EbayPicturePack'))
-            && (getDBConfigValue(array('ebay.picturepack', 'val'), $_MagnaSession['mpID'], false))) {
-            $aPictureUrls = array_unique(MLProduct::gi()->getAllImagesByProductsId($dataRow['products_id']));
-            if (is_array($aPictureUrls) && (count($aPictureUrls) > 1)) {
-                foreach ($aPictureUrls as &$image) {
-                    $image = ebayEncodeImageUrl($image);
-                }
-                $row['PictureURL'] = json_encode($aPictureUrls);
-            } else if (is_array($aPictureUrls) && !empty($aPictureUrls)) {
-                $row['PictureURL'] = $imagePath.ebayEncodeImageUrl(current($aPictureUrls));
-            } else {
-                $row['PictureURL'] = '';
-            }
-        } else {
-            $row['PictureURL'] = empty($dataRow['image']) ? '' : $imagePath.ebayEncodeImageUrl($dataRow['image']);
-        }
-        #if ('on' == $itemDetails['enableGallery']) {
-        #	$galleryPath = getDBConfigValue('ebay.gallery.imagepath',$_MagnaSession['mpID']);
-        #	$row['GalleryURL'] = empty($dataRow['image'])? '': $galleryPath . $dataRow['image'];
-        #}
-        # Descriptions zusammenbauen
-        $substitution = array(
-            '#TITLE#' => fixHTMLUTF8Entities($dataRow['products_name']),
-            '#ARTNR#' => $dataRow['products_model'],
-            '#PID#' => $dataRow['products_id'],
-            '#SKU#' => magnaPID2SKU($dataRow['products_id']),
-            '#SHORTDESCRIPTION#' => $dataRow['products_short_description'],
-            '#DESCRIPTION#' => stripLocalWindowsLinks($dataRow['description']),
-            '#PICTURE1#' => empty($dataRow['image']) ? '' : $imagePath.$dataRow['image'],
-            '#WEIGHT#' => ((float)$dataRow['products_weight'] > 0) ? $dataRow['products_weight'] : '',
-        );
-        $row['Description'] = substitutePictures(eBaySubstituteTemplate(
-            $_MagnaSession['mpID'], $dataRow['products_id'], $eBayTemplate, $substitution
-        ), $dataRow['products_id'], $imagePath);
 
-        # Mobile Descriptions
-        if (getDBConfigValue('ebay.template.usemobile', $_MagnaSession['mpID'], false) === 'true') {
-            $msubstitution = array(
+    # Bei tausenden Artikeln: Abfrage-Protokoll im Speicher abschalten (sonst waechst es mit
+    # jeder Abfrage samt Stacktrace) und Produktdaten in Bloecken laden statt alle auf einmal.
+    MagnaDB::gi()->logQueryTimes(false);
+    foreach (array_chunk($pIDs, 500) as $pIDsChunk) {
+        $more_data = MagnaDB::gi()->fetchArray($more_data_select.'('.implode(', ', $pIDsChunk).')');
+        if (!is_array($more_data)) {
+            continue;
+        }
+        $aOldPropertiesByPID = eBayFetchOldPrepareProperties($pIDsChunk);
+        $aRowsToSave = array();
+        foreach ($more_data as $dataRow) {
+            $row = prepareEBayPropertiesRow($dataRow['products_id'], $itemDetails, array(
+                'products_model' => $dataRow['products_model'],
+                'oldProperties'  => isset($aOldPropertiesByPID[$dataRow['products_id']]) ? $aOldPropertiesByPID[$dataRow['products_id']] : false,
+            ));
+            $pID = $dataRow['products_id'];
+            #$row['Title'] = (isset($prefilled_data_by_pID[$pID]) && isset($prefilled_data_by_pID[$pID]['Title']))
+            #	? $prefilled_data_by_pID[$pID]['Title']
+            # Titel aus dem Web-Shop: leer speichern, erzeugt wird beim Hochladen
+            $row['Title'] = $blUseShopTitle ? '' : EbayHelper::truncateTitle(eBaySubstituteTemplate($_MagnaSession['mpID'], $dataRow['products_id'], $eBayTitleTemplate, array(
+                '#TITLE#' => strip_tags($dataRow['products_name']),
+                '#ARTNR#' => $dataRow['products_model']
+            )));
+            if ('on' == $itemDetails['enableSubtitle'] && !empty($dataRow['products_short_description'])) {
+                #$row['Subtitle'] = (isset($prefilled_data_by_pID[$pID]) && isset($prefilled_data_by_pID[$pID]['Subtitle']))
+                #? $prefilled_data_by_pID[$pID]['Subtitle']
+                $row['Subtitle'] = EbayHelper::truncateSubtitle(trim(strip_tags($dataRow['products_short_description'])));
+            }
+            if ('on' == $itemDetails['privateListing']) {
+                $row['PrivateListing'] = '1';
+            }
+            if ('on' == $itemDetails['autoPay']) {
+                $row['AutoPay'] = '1';
+            }
+            if (('on' == $itemDetails['bestOfferEnabled']) && ('Chinese' != $itemDetails['ListingType'])) {
+                $row['BestOfferEnabled'] = '1';
+            }
+            if (!empty($itemDetails['startTime'])) {
+                $row['StartTime'] = $itemDetails['startTime'];
+            }
+            $row['Price'] = (float)0; # Preis nicht einfrieren
+            if (('Chinese' == $itemDetails['ListingType']) && getDBConfigValue(array('ebay.chinese.buyitnow.price.active', 'val'), $_MagnaSession['mpID'])) {
+                $row['BuyItNowPrice'] = makePrice($dataRow['products_id'], 'BuyItNowPrice');
+            }
+            if ((ML_ShopAddOns::mlAddOnIsBooked('EbayPicturePack'))
+                && (getDBConfigValue(array('ebay.picturepack', 'val'), $_MagnaSession['mpID'], false))) {
+                $aPictureUrls = array_unique(MLProduct::gi()->getAllImagesByProductsId($dataRow['products_id']));
+                if (is_array($aPictureUrls) && (count($aPictureUrls) > 1)) {
+                    foreach ($aPictureUrls as &$image) {
+                        $image = ebayEncodeImageUrl($image);
+                    }
+                    $row['PictureURL'] = json_encode($aPictureUrls);
+                } else if (is_array($aPictureUrls) && !empty($aPictureUrls)) {
+                    $row['PictureURL'] = $imagePath.ebayEncodeImageUrl(current($aPictureUrls));
+                } else {
+                    $row['PictureURL'] = '';
+                }
+            } else {
+                $row['PictureURL'] = empty($dataRow['image']) ? '' : $imagePath.ebayEncodeImageUrl($dataRow['image']);
+            }
+            #if ('on' == $itemDetails['enableGallery']) {
+            #	$galleryPath = getDBConfigValue('ebay.gallery.imagepath',$_MagnaSession['mpID']);
+            #	$row['GalleryURL'] = empty($dataRow['image'])? '': $galleryPath . $dataRow['image'];
+            #}
+            # Beschreibung aus dem Web-Shop: leer speichern, erzeugt wird beim Hochladen.
+            # Spart Template, Bilder-Abfrage und ~15 KB je Zeile.
+            if ($blUseShopDescription) {
+                $row['Description'] = '';
+                $row['MobileDescription'] = '';
+            } else {
+            # SKU wie magnaPID2SKU(), aber ohne extra Abfrage - products_model ist schon geladen
+            $sSKU = ('artNr' == getDBConfigValue('general.keytype', '0')) ? $dataRow['products_model'] : '';
+            if (empty($sSKU)) {
+                $sSKU = 'ML'.$dataRow['products_id'];
+            }
+            $sSKU = trim($sSKU);
+            # Descriptions zusammenbauen
+            $substitution = array(
                 '#TITLE#' => fixHTMLUTF8Entities($dataRow['products_name']),
                 '#ARTNR#' => $dataRow['products_model'],
                 '#PID#' => $dataRow['products_id'],
-                '#SKU#' => magnaPID2SKU($dataRow['products_id']),
+                '#SKU#' => $sSKU,
                 '#SHORTDESCRIPTION#' => $dataRow['products_short_description'],
-                '#DESCRIPTION#' => stripLocalWindowsLinks($dataRow['description']),
+                '#DESCRIPTION#' => eBayCleanShopDescription($dataRow['description']),
+                '#PICTURE1#' => empty($dataRow['image']) ? '' : $imagePath.$dataRow['image'],
                 '#WEIGHT#' => ((float)$dataRow['products_weight'] > 0) ? $dataRow['products_weight'] : '',
             );
-            $row['MobileDescription'] = strip_tags(eBaySubstituteTemplate(
-                $_MagnaSession['mpID'], $dataRow['products_id'], $eBayTemplate, $msubstitution
-            ), '<ol></ol><ul></ul><li></li><br><br/><br />');
-        } else {
-            $row['MobileDescription'] = '';
-        }
+            $row['Description'] = substitutePictures(eBaySubstituteTemplate(
+                $_MagnaSession['mpID'], $dataRow['products_id'], $eBayTemplate, $substitution
+            ), $dataRow['products_id'], $imagePath);
 
-        # ggf vorher eingefrorene Preise nicht plattmachen &
-        # doppelte Eintraege verhindern
-        if ('artNr' == getDBConfigValue('general.keytype', '0')) {
-            $row['Price'] = (float)MagnaDB::gi()->fetchOne('SELECT Price FROM '.TABLE_MAGNA_EBAY_PROPERTIES.' WHERE mpID = '.$_MagnaSession['mpID'].' AND products_model = \''.MagnaDB::gi()->escape($row['products_model']).'\'');
-            MagnaDB::gi()->delete(TABLE_MAGNA_EBAY_PROPERTIES, array('mpID' => $_MagnaSession['mpID'], 'products_model' => $row['products_model']));
-        } else {
-            $row['Price'] = (float)MagnaDB::gi()->fetchOne('SELECT Price FROM '.TABLE_MAGNA_EBAY_PROPERTIES.' WHERE mpID = '.$_MagnaSession['mpID'].' AND products_id = '.$dataRow['products_id']);
-            MagnaDB::gi()->delete(TABLE_MAGNA_EBAY_PROPERTIES, array('mpID' => $_MagnaSession['mpID'], 'products_id' => $dataRow['products_id']));
-        }
-        // reset frozen price if not chinese auction
-        if ('Chinese' != $itemDetails['ListingType']) {
-            $row['Price'] = (float)0;
-        }
+            # Mobile Descriptions
+            if (getDBConfigValue('ebay.template.usemobile', $_MagnaSession['mpID'], false) === 'true') {
+                $msubstitution = array(
+                    '#TITLE#' => fixHTMLUTF8Entities($dataRow['products_name']),
+                    '#ARTNR#' => $dataRow['products_model'],
+                    '#PID#' => $dataRow['products_id'],
+                    '#SKU#' => $sSKU,
+                    '#SHORTDESCRIPTION#' => $dataRow['products_short_description'],
+                    '#DESCRIPTION#' => eBayCleanShopDescription($dataRow['description']),
+                    '#WEIGHT#' => ((float)$dataRow['products_weight'] > 0) ? $dataRow['products_weight'] : '',
+                );
+                $row['MobileDescription'] = strip_tags(eBaySubstituteTemplate(
+                    $_MagnaSession['mpID'], $dataRow['products_id'], $eBayTemplate, $msubstitution
+                ), '<ol></ol><ul></ul><li></li><br><br/><br />');
+            } else {
+                $row['MobileDescription'] = '';
+            }
+            } # !$blUseShopDescription
 
-        $row['PreparedTs'] = $preparedTs;
-        eBayInsertPrepareData($row);
+            # ggf vorher eingefrorene Preise nicht plattmachen &
+            # doppelte Eintraege verhindern
+            # Preis wird nur bei Chinese behalten, sonst auf 0 gesetzt - nur dann lesen.
+            $blKeepPrice = ('Chinese' == $itemDetails['ListingType']);
+            # (alte Zeilen werden in eBaySavePrepareRowsBatch() geloescht)
+            if ($blKeepPrice) {
+                if ('artNr' == getDBConfigValue('general.keytype', '0')) {
+                    $row['Price'] = (float)MagnaDB::gi()->fetchOne('SELECT Price FROM '.TABLE_MAGNA_EBAY_PROPERTIES.' WHERE mpID = '.$_MagnaSession['mpID'].' AND products_model = \''.MagnaDB::gi()->escape($row['products_model']).'\'');
+                } else {
+                    $row['Price'] = (float)MagnaDB::gi()->fetchOne('SELECT Price FROM '.TABLE_MAGNA_EBAY_PROPERTIES.' WHERE mpID = '.$_MagnaSession['mpID'].' AND products_id = '.$dataRow['products_id']);
+                }
+            }
+            // reset frozen price if not chinese auction
+            if (!$blKeepPrice) {
+                $row['Price'] = (float)0;
+            }
+
+            $row['PreparedTs'] = $preparedTs;
+            # fuer eBayPrepareInsertData(): Felder nach dem Hook leer halten (keine DB-Spalten)
+            $row['__mlUseShopTitle']       = $blUseShopTitle;
+            $row['__mlUseShopDescription'] = $blUseShopDescription;
+            $aRowsToSave[] = $row;
+        }
+        eBaySavePrepareRowsBatch($aRowsToSave);
     }
+    MagnaDB::gi()->logQueryTimes(true);
 }
 
 function magnalisterEbayGetPriceByType($iProductsId, $sPriceType = false) {
@@ -2093,7 +2309,12 @@ function magnalisterEbayGetPriceByType($iProductsId, $sPriceType = false) {
 		";
     }
 
-    return MagnaDB::gi()->fetchOne($preparedPriceQuery);
+    $mPrice = MagnaDB::gi()->fetchOne($preparedPriceQuery);
+    // prepared auction start price (column Price is only filled for auctions), also for rows saved before
+    if ('BuyItNowPrice' != $sPriceType) {
+        $mPrice = EbayHelper::adjustAuctionStartPrice($mPrice);
+    }
+    return $mPrice;
 }
 
 /* Zahlungsarten eBay:
@@ -2385,14 +2606,26 @@ function updateMainAddressFromOrder($iOrdersId) {
  * doesn't match the one in the product table, and there's an other record where it does,
  * remove the unmatching one
  */
-function eBayRemoveDoublePrepareEntries() {
+# $blOnlySelection: nur die Artikel der aktuellen Vorbereitungs-Auswahl pruefen, statt die ganze
+# Tabelle zu durchsuchen (die ist bei grossen Shops hunderte MB gross).
+function eBayRemoveDoublePrepareEntries($blOnlySelection = false) {
     global $_MagnaSession;
+    $sSelectionFrom = '';
+    $sSelectionWhere = '';
+    if ($blOnlySelection) {
+        $sSelectionFrom = ', '.TABLE_MAGNA_SELECTION.' ms';
+        $sSelectionWhere = '
+               AND ms.pID = p.products_id
+               AND ms.mpID = \''.$_MagnaSession['mpID'].'\'
+               AND ms.selectionname = \'prepare\'
+               AND ms.session_id = \''.session_id().'\'';
+    }
     if ('artNr' == getDBConfigValue('general.keytype', '0')) {
         $aPidChangedEntries = MagnaDB::gi()->fetchArray('
-            SELECT p.products_id, ep.products_id as ep_products_id, p.products_model
-              FROM '.TABLE_MAGNA_EBAY_PROPERTIES.' ep, '.TABLE_PRODUCTS.' p
+            SELECT DISTINCT p.products_id, ep.products_id as ep_products_id, p.products_model
+              FROM '.TABLE_MAGNA_EBAY_PROPERTIES.' ep, '.TABLE_PRODUCTS.' p'.$sSelectionFrom.'
              WHERE ep.products_model=p.products_model
-               AND ep.products_id<>p.products_id AND ep.mpID='.$_MagnaSession['mpID']);
+               AND ep.products_id<>p.products_id AND ep.mpID='.$_MagnaSession['mpID'].$sSelectionWhere);
         foreach ($aPidChangedEntries as $prow) {
             if (MagnaDB::gi()->recordExists(TABLE_MAGNA_EBAY_PROPERTIES, array (
                 'products_id' => $prow['products_id'],
@@ -2406,10 +2639,10 @@ function eBayRemoveDoublePrepareEntries() {
         }
     } else {
         $aArtNrChangedEntries = MagnaDB::gi()->fetchArray('
-            SELECT p.products_id, p.products_model, ep.products_model as ep_products_model
-              FROM '.TABLE_MAGNA_EBAY_PROPERTIES.' ep, '.TABLE_PRODUCTS.' p
+            SELECT DISTINCT p.products_id, p.products_model, ep.products_model as ep_products_model
+              FROM '.TABLE_MAGNA_EBAY_PROPERTIES.' ep, '.TABLE_PRODUCTS.' p'.$sSelectionFrom.'
              WHERE ep.products_id=p.products_id
-               AND ep.products_model<>p.products_model AND ep.mpID='.$_MagnaSession['mpID']);
+               AND ep.products_model<>p.products_model AND ep.mpID='.$_MagnaSession['mpID'].$sSelectionWhere);
         foreach ($aArtNrChangedEntries as $prow) {
             if (MagnaDB::gi()->recordExists(TABLE_MAGNA_EBAY_PROPERTIES, array (
                 'products_id' => $prow['products_id'],

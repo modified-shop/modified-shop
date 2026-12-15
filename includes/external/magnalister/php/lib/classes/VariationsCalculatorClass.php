@@ -182,7 +182,8 @@ class VariationsCalculator {
                     }
 
 					$tModel = str_replace(array("\n", "\r", "\t" , ' '), array('', '', '', ''), $tModel);
-					if (empty($tModel)) {
+					// Nur bei leerem String ersetzen: empty() wertet auch "0" als leer
+					if ($tModel === '') {
 						$tModel = '_'.$oID.'.'.$vID;
 					}
 					$permutations[$offset]['variation_products_model'] .= $tModel;

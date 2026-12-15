@@ -24,6 +24,8 @@
   define('SSL_VERSION_MIN', '1.2');
   define('PHP_VERSION_MIN', '8.0.0');
   define('PHP_VERSION_MAX', '8.5.99');
+  define('DB_MYSQL_VERSION_MIN', '8.0.0');
+  define('DB_MARIADB_VERSION_MIN', '10.2.4');
   
   // permission
   define('CHMOD_WRITEABLE', 0775);

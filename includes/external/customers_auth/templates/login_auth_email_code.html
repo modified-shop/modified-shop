@@ -1,0 +1,20 @@
+<div class="customers_auth_login_auth customers_auth_login_email">
+  <h1>{$HEADING}</h1>
+  {if $error_message}<div class="errormessage">{$error_message}</div>{/if}
+  {if $success_message}<div class="infomessage">{$success_message}</div>{/if}
+
+  {$FORM_ACTION}
+  <div class="highlightbox contentbox cf">
+    <h4 class="subline">{$TITLE}</h4>
+    <p>{$TEXT}</p>
+    <p>
+      <label for="customers_auth_email_code"><span class="fieldtext field_text">{$LABEL_CODE}</span></label>
+      <span class="field_input">{$INPUT_CODE}</span>
+    </p>
+    <p><a href="{$LINK_NEW}">{$TEXT_NEW}</a></p>
+    <p><a href="{$LINK_LOGIN}">{$TEXT_LOGIN}</a></p>
+  </div>
+  <div class="button_right cf">{$BUTTON_SUBMIT}</div>
+  {$FORM_END}
+  <br class="clearfix" />
+</div>

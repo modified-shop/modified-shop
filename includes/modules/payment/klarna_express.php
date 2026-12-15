@@ -978,7 +978,7 @@ fetch(cfg.ajax_url, {
 
     // the guest account the callback creates cannot buy vouchers
     if (!isset($_SESSION['customer_id'])
-        || $_SESSION['customers_status']['customers_status_id'] == DEFAULT_CUSTOMERS_STATUS_ID_GUEST
+        || $_SESSION['account_type'] == '1'
         )
     {
       foreach ($products as $product) {
@@ -1555,6 +1555,7 @@ fetch(cfg.ajax_url, {
 
     $customers_password_time = time();
 
+    // a guest keeps the visitor group, the payer approved the amount with its prices before the account exists
     $sql_data_array = array(
       'customers_status' => ((DEFAULT_CUSTOMERS_STATUS_ID_GUEST != 0) ? (int)DEFAULT_CUSTOMERS_STATUS_ID_GUEST : 1),
       'customers_gender' => '',

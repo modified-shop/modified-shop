@@ -794,8 +794,8 @@ class product {
       
       // check for gift
       if (isset($array['products_model']) && preg_match('/^GIFT/', addslashes($array['products_model']))
-          && $_SESSION['customers_status']['customers_status_id'] == DEFAULT_CUSTOMERS_STATUS_ID_GUEST
-          && isset($_SESSION['customer_id']))
+          && isset($_SESSION['customer_id'])
+          && $_SESSION['account_type'] == '1')
       {
         $buy_now = '';
         $array['products_gift_forbidden'] = 'true';

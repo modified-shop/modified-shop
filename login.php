@@ -117,6 +117,7 @@ if (isset($_GET['action'])
 	// a wrong code ends the attempt before the address and the password, the answer must not show whether they were right
 	if ($captcha_error === true || xtc_db_num_rows($check_customer_query) < 1) {
 		$messageStack->add('login', (($captcha_error === true) ? TEXT_WRONG_CODE : TEXT_LOGIN_ERROR));
+		CustomersAuthLogin::failed(null);
 		foreach(auto_include(DIR_FS_CATALOG.'includes/extra/login/login_failed/','php') as $file) require ($file);
 		if (isset($_POST['login']) && $_POST['login'] == 'admin') {
 		  xtc_redirect(xtc_href_link('login_admin.php', '', 'SSL'));
@@ -128,6 +129,11 @@ if (isset($_GET['action'])
 		$login_messages = $messageStack->size('login');
 		foreach(auto_include(DIR_FS_CATALOG.'includes/extra/login/login_check_data/','php') as $file) require ($file);
 
+		// customer sign-in: a password that is switched off and a pause end like a wrong password
+		if (!$error && !CustomersAuthLogin::password_allowed($check_customer)) {
+			$error = true;
+		}
+
 		// Check that password is good
 		if (!$error && xtc_validate_password($password, $check_customer['customers_password'], $check_customer['customers_id']) !== true) {
 			$error = true;
@@ -137,6 +143,7 @@ if (isset($_GET['action'])
 			if ($messageStack->size('login') == $login_messages) {
 				$messageStack->add('login', TEXT_LOGIN_ERROR);
 			}
+			CustomersAuthLogin::failed($check_customer);
 			foreach(auto_include(DIR_FS_CATALOG.'includes/extra/login/login_failed/','php') as $file) require ($file);
       if (isset($_POST['login']) && $_POST['login'] == 'admin') {
         xtc_redirect(xtc_href_link('login_admin.php', '', 'SSL'));
@@ -151,6 +158,7 @@ if (isset($_GET['action'])
 		{
 			// the password is right, the login waits for the confirmation of the email address
 			// a later password change withdraws this permission; like a login, the permission gets a new session ID
+			CustomersAuthLogin::verify_pending($check_customer);
 			if (xtc_session_renew() === true) {
 				$_SESSION['email_verify_pending'] = (int)$check_customer['customers_id'];
 				$_SESSION['email_verify_pending_time'] = (int)$check_customer['customers_password_time'];
@@ -164,7 +172,11 @@ if (isset($_GET['action'])
 		} elseif ($captcha_error === false) {		
 			foreach(auto_include(DIR_FS_CATALOG.'includes/extra/login/login_before_session/','php') as $file) require ($file);
 
+			// customer sign-in: an account with a strong method goes on to the second factor
+			CustomersAuthLogin::before_session($check_customer);
+
 			require (DIR_WS_INCLUDES.'login_customer.php');
+			CustomersAuthLogin::not_signed_in();
 		}
 	}
 }
@@ -240,11 +252,15 @@ if ($_SESSION['customers_login_tries'] >= MODULE_CAPTCHA_LOGIN_NUM) {
   $smarty->assign('INPUT_CODE', $mod_captcha->get_input_code());
 }
 
+// customer sign-in: passkey and email login
+CustomersAuthLogin::form($smarty);
+
 foreach(auto_include(DIR_FS_CATALOG.'includes/extra/login/login_smarty_data/','php') as $file) require ($file);
 
 $smarty->assign('language', $_SESSION['language']);
 $smarty->caching = 0;
 $main_content = $smarty->fetch(CURRENT_TEMPLATE.'/module/login.html');
+$main_content = CustomersAuthLogin::add_options($main_content);
 $smarty->assign('main_content', $main_content);
 
 $smarty->assign('language', $_SESSION['language']);

@@ -707,9 +707,16 @@
   if ($error === true) {
     $smarty->clear_assign('LINK_SQL_MANUELL');
   }
+  // a warning of its own, as an error it would hide the result of the update steps
+  if (isset($db_server_version) && $db_server_version['valid'] === false) {
+    $messageStack->add('update', sprintf(WARNING_DATABASE_VERSION_OLD, $db_server_version['name'], $db_server_version['version'], $db_server_version['name'], $db_server_version['min']), 'warning');
+  }
   
   if ($messageStack->size('update') > 0) {
     $smarty->assign('error_message', $messageStack->output('update'));
+  }
+  if ($messageStack->size('update', 'warning') > 0) {
+    $smarty->assign('warning_message', $messageStack->output('update', 'warning'));
   }
   if ($messageStack->size('update', 'success') > 0) {
     $smarty->assign('success_message', $messageStack->output('update', 'success'));

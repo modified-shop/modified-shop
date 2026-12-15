@@ -965,7 +965,8 @@ class MLProduct {
 		
 		foreach ($variations as &$v) {
 			$v['MarketplaceId'] = 'MLV'.$parent['ProductId'].'_'.$v['VariationNameId'].'_'.$v['VariationValueId'];
-			if (empty($v['VariationModel'])) {
+			// Nur bei leerem Wert oder NULL ersetzen: empty() wertet auch "0" als leer
+			if ((string)$v['VariationModel'] === '') {
 				if (empty($parent['ProductsModel'])) {
 					$v['MarketplaceSku'] = $v['MarketplaceId'];
 				} else {
@@ -1421,7 +1422,12 @@ $images = array (
 		} else if (defined('TABLE_PRODUCTS_IMAGES') && MagnaDB::gi()->tableExists(TABLE_PRODUCTS_IMAGES)) {
 			# Tabelle nur bei xtCommerce- und Gambio- Shops vorhanden (nicht OsC)
 			
-			$cols = MagnaDB::gi()->getTableCols(TABLE_PRODUCTS_IMAGES);
+			# Spalten nur einmal pro Request abfragen (SHOW COLUMNS) - bei Massenvorbereitung
+			# wird diese Funktion fuer jeden Artikel aufgerufen.
+			static $cols = null;
+			if ($cols === null) {
+				$cols = MagnaDB::gi()->getTableCols(TABLE_PRODUCTS_IMAGES);
+			}
 			$orderBy = (in_array('image_nr', $cols)
 				? 'image_nr'
 				: (in_array('sort_order', $cols)

@@ -63,7 +63,16 @@ function loadJSONConfig($lang = '') {
 		
 			if (!preg_match('/^.*\.config\.json$/', $filename)) continue;
 		
-			$a = json_decode(file_get_contents($path.'/'.$filename), true);
+			/* The *.config.json files are shipped as plain JSON, but their source is a
+			   php script echoing that JSON. An installation seeded from the source tree
+			   therefore holds php here, and the updater never repairs it: files.list
+			   carries the md5 of the source file, so the file counts as up to date.
+			   readConfigFormFile() runs a php file and returns its output, and hands
+			   plain JSON through unchanged. */
+			$contents = function_exists('readConfigFormFile')
+				? readConfigFormFile($path.'/'.$filename)
+				: file_get_contents($path.'/'.$filename);
+			$a = json_decode($contents, true);
 			if (!is_array($a) || empty($a)) continue;
 		
 			$magnaConfig = array_merge_recursive($magnaConfig, $a);

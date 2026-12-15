@@ -39,8 +39,9 @@ class TemuPrepare extends MagnaCompatibleBase {
 	 *
 	 * @return null|bool null if this is not a prepare submit, true if at least one
 	 *                   product failed verification (stay on the prepare form so the
-	 *                   user can fix it), false if everything was prepared successfully
-	 *                   (close back to the product list).
+	 *                   user can fix it) or the service added a compliance field to the
+	 *                   category (stay so the user sees and fills the new field), false if
+	 *                   everything was prepared successfully (close back to the product list).
 	 */
 	protected function savePrepare() {
 		if (!isset($_POST['temu_apply_prepare'])) {
@@ -64,15 +65,24 @@ class TemuPrepare extends MagnaCompatibleBase {
 		$oSaver = new TemuProductSaver($_MagnaSession);
 		$aPreparePost = (isset($_POST['temu_prepare']) && is_array($_POST['temu_prepare'])) ? $_POST['temu_prepare'] : array();
 		$bHasErrors = false;
+		$bFieldsAdded = false;
+		$aPreparedPIDs = array();
+		// Compliance items Temu still asks for: shown once each, as notices, never as errors.
+		$aWarnings = array();
 		foreach ($aPIDs as $pID) {
 			$aOverrides = (isset($aPreparePost[$pID]) && is_array($aPreparePost[$pID])) ? $aPreparePost[$pID] : array();
 			$oSaver->preparePID($pID, $sPrimaryCategory, $aOverrides);
 			$aRes = TemuVerifier::verifyPID($mpID, $pID);
+			foreach ($aRes['warnings'] as $sWarning) {
+				if (!in_array($sWarning, $aWarnings, true)) {
+					$aWarnings[] = $sWarning;
+				}
+			}
+			if (!empty($aRes['fieldsAdded'])) {
+				$bFieldsAdded = true;
+			}
 			if ($aRes['ok']) {
-				MagnaDB::gi()->delete(TABLE_MAGNA_SELECTION, array(
-					'pID' => (int)$pID, 'mpID' => $mpID,
-					'selectionname' => 'prepare', 'session_id' => session_id(),
-				));
+				$aPreparedPIDs[] = (int)$pID;
 			} else {
 				$bHasErrors = true;
 				foreach ($aRes['errors'] as $sErr) {
@@ -80,7 +90,21 @@ class TemuPrepare extends MagnaCompatibleBase {
 				}
 			}
 		}
-		return $bHasErrors;
+		if ($bFieldsAdded) {
+			// The prepared products stay selected, so the form shows them again with the new field.
+			echo '<p class="noticeBox">'.ML_TEMU_NOTICE_COMPLIANCE_FIELDS_ADDED.'</p>';
+		} else {
+			foreach ($aPreparedPIDs as $pID) {
+				MagnaDB::gi()->delete(TABLE_MAGNA_SELECTION, array(
+					'pID' => $pID, 'mpID' => $mpID,
+					'selectionname' => 'prepare', 'session_id' => session_id(),
+				));
+			}
+		}
+		foreach ($aWarnings as $sWarning) {
+			echo '<p class="noticeBox">'.htmlspecialchars($sWarning).'</p>';
+		}
+		return $bHasErrors || $bFieldsAdded;
 	}
 
 	protected function saveMatching() {

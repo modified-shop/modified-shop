@@ -247,6 +247,9 @@ if (isset($_POST['action']) && $_POST['action'] == 'verify_correct' && $_SERVER[
   } elseif ($pending_valid === false) {
     unset($_SESSION['email_verify_pending'], $_SESSION['email_verify_pending_time']);
     $correct_error = TEXT_RELOGIN_NEEDED;
+  } elseif (!CustomersAuthLogin::may_correct_address($correct_customers_id)) {
+    // customer sign-in: the password alone changes no address of an account with a second factor
+    $correct_error = CUSTOMERS_AUTH_LOGIN_EMAIL_CORRECT_STRONG;
   } elseif (strlen($email_address) < ENTRY_EMAIL_ADDRESS_MIN_LENGTH) {
     $correct_error = ENTRY_EMAIL_ADDRESS_ERROR;
   } elseif (xtc_validate_email($email_address) == false) {
@@ -631,6 +634,10 @@ if (isset($_POST['action']) && ($_POST['action'] == 'process')) {
       if ($auto_login === true) {
         $_SESSION['customer_id'] = $new_customer_id;
         $_SESSION['customer_time'] = $customers_password_time;
+        // customer sign-in: without its mark the check of the next page ends the session
+        if (CustomersAuthSession::active()) {
+          CustomersAuthSession::mark_login($new_customer_id, 'basic', 'register');
+        }
       }
       
       $sql_data_array = array(

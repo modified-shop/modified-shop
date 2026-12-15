@@ -141,7 +141,7 @@ if (!empty($_SESSION['continue_link'])) {
 }
 
 if (defined('MODULE_CHECKOUT_EXPRESS_STATUS') && MODULE_CHECKOUT_EXPRESS_STATUS == 'true') {
-  if (isset($_SESSION['customer_id']) && $_SESSION['customers_status']['customers_status_id'] != DEFAULT_CUSTOMERS_STATUS_ID_GUEST) {
+  if (isset($_SESSION['customer_id']) && $_SESSION['account_type'] == '0') {
     $express_query = xtc_db_query("SELECT *
                                      FROM ".TABLE_CUSTOMERS_CHECKOUT." 
                                     WHERE customers_id = '".(int)$_SESSION['customer_id']."'");

@@ -41,10 +41,16 @@
         $link = xtc_href_link(FILENAME_LOGIN, 'action=relogin', 'SSL');
         if (defined('RUN_MODE_ADMIN')) {
           $link = xtc_catalog_href_link(FILENAME_LOGIN, 'action=relogin', 'SSL');
+        } elseif (!empty($GLOBALS['relogin_same_page']) && $_SERVER['REQUEST_METHOD'] == 'GET') {
+          // a page that opens a link from a mail opens again, in the new session
+          $link = (($GLOBALS['request_type'] == 'SSL') ? HTTPS_SERVER : HTTP_SERVER).$_SERVER['REQUEST_URI'];
         }
         xtc_redirect($link);
       }
       
+      // the admin may convert a guest account while it is logged in
+      $_SESSION['account_type'] = $customer_status['account_type'];
+
       if ($customer_status['customers_status'] == '0' && !defined('RUN_MODE_ADMIN')) {
         $_SESSION['customers_status'] = get_customers_status_by_id(DEFAULT_CUSTOMERS_STATUS_ID_ADMIN);
         
@@ -57,6 +63,19 @@
         // additional 
         $_SESSION['customers_status']['customers_status_id'] = $customer_status['customers_status'];
         $_SESSION['customers_status']['customers_status'] = $customer_status['customers_status'];
+
+        // a guest account may not use the payment and shipping modules the visitors may not use either, nor write reviews without their right
+        if ($customer_status['account_type'] == '1' && $customer_status['customers_status'] != DEFAULT_CUSTOMERS_STATUS_ID_GUEST) {
+          $visitor_status = get_customers_status_by_id(DEFAULT_CUSTOMERS_STATUS_ID_GUEST);
+          if (is_array($visitor_status)) {
+            foreach (array('customers_status_payment_unallowed', 'customers_status_shipping_unallowed') as $unallowed_key) {
+              $_SESSION['customers_status'][$unallowed_key] = implode(',', array_filter(array(trim((string)$_SESSION['customers_status'][$unallowed_key]), trim((string)$visitor_status[$unallowed_key])), 'strlen'));
+            }
+            foreach (array('customers_status_write_reviews', 'customers_status_reviews_status') as $reviews_key) {
+              $_SESSION['customers_status'][$reviews_key] = min((int)$_SESSION['customers_status'][$reviews_key], (int)$visitor_status[$reviews_key]);
+            }
+          }
+        }
       }
     } else {
       unset($_SESSION['customer_id']);

@@ -170,6 +170,13 @@
         $messageStack->add('install_step1', ERROR_DATABASE_ENGINE_NOT_VALID);
         $error_charset = true;
       }
+
+      // only an installation needs the minimum, rewriting the configuration of an existing shop does not
+      $db_server_version = get_database_server_version_installer();
+      if ($db_server_version['valid'] === false && ($error === false || isset($db_install))) {
+        $messageStack->add('install_step1', sprintf(ERROR_DATABASE_VERSION_NOT_VALID, $db_server_version['name'], $db_server_version['version'], $db_server_version['name'], $db_server_version['min']));
+        $error_charset = true;
+      }
       
       if (($error === false || isset($db_install) || isset($write_configure)) && $error_charset === false) {
         if ($error === false || isset($db_install)) {        

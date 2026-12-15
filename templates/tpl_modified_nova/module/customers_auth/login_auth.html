@@ -1,0 +1,61 @@
+<div class="customers_auth_login_auth">
+
+  <h1>{$HEADING}</h1>
+
+  {if $error_message}<div class="errormessage">{$error_message}</div>{/if}
+
+  <style>
+  .customers_auth_message { color:#dd1d1d; font-size:13px; line-height:19px; margin:10px 0 0 0; }
+  .customers_auth_message:empty { display:none; }
+  </style>
+
+  <div class="flex_column_row">
+
+    {if $HAS_TOTP}
+      <div class="flex_2column_item">
+        {$FORM_ACTION}
+          <div class="contentbox cf">
+            <div class="subline">{$TITLE}</div>
+            <p class="mb_20">{$TEXT}</p>
+
+            <div class="field_item_1">
+              <label for="customers_auth_totp_code"><span class="field_text">{$LABEL_CODE}</span>{$INPUT_CODE}</label>
+            </div>
+
+            <div class="button_row">
+              <div class="br_left">
+                <div class="br_btn_1">{$BUTTON_SUBMIT}</div>
+              </div>
+            </div>
+          </div>
+        {$FORM_END}
+      </div>
+    {/if}
+
+    {if $HAS_PASSKEY}
+      <div class="flex_2column_item customers_auth_login_passkey">
+        <div class="contentbox cf">
+          <div class="subline">{$PASSKEY_TITLE}</div>
+          <p class="mb_20">{$PASSKEY_TEXT}</p>
+          <div class="button_row">
+            <div class="br_left">
+              <div class="br_btn_1">{$PASSKEY_BUTTON|replace:'cssButtonColor2':'cssButtonColor4'}</div>
+            </div>
+          </div>
+          <p class="customers_auth_message" role="alert" aria-live="polite" data-ca-message="1"></p>
+          <p class="font_midi" hidden="hidden" style="display:none" data-ca-unsupported="1">{$PASSKEY_UNSUPPORTED}</p>
+          <script src="{$SCRIPT_PASSKEY}" defer="defer"></script>
+        </div>
+      </div>
+    {/if}
+
+  </div>
+
+  {$FORM_CANCEL}
+    <div class="button_row">
+      <div class="br_left">
+        <div class="br_btn_1">{$BUTTON_CANCEL}</div>
+      </div>
+    </div>
+  {$FORM_END}
+</div>

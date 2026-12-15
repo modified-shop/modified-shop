@@ -1,0 +1,22 @@
+Anmeldung per E-Mail
+
+Guten Tag {$NAME},
+
+{$INTRO}
+
+{if $LINK != ''}
+Mit diesem Link melden Sie sich an. Auf der Seite best&auml;tigen Sie die Anmeldung mit einem Klick:
+{$LINK}
+
+{/if}
+{if $CODE != ''}
+{if $LINK != ''}Alternativ geben Sie diesen Code im Browser ein, in dem Sie die E-Mail angefordert haben:{else}Geben Sie diesen Code im Browser ein, in dem Sie die E-Mail angefordert haben:{/if}
+
+{$CODE}
+
+{/if}
+Diese Angaben sind {$VALID_MINUTES} Minuten g&uuml;ltig. Eine neue Anforderung macht die bisherigen ung&uuml;ltig. Geben Sie Link und Code an niemanden weiter.
+
+Sie haben das nicht angefordert? Dann ignorieren Sie diese Mail.
+
+[SIGNATUR]

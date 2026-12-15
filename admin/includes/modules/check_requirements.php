@@ -31,6 +31,15 @@
     'status' => $php_flag
   );
   
+  $db_server_version = get_database_server_version();
+  $requirement_array[] = array(
+    'name' => strtoupper($db_server_version['name']),
+    'version' => $db_server_version['version'],
+    'version_min' => $db_server_version['min'],
+    'version_max' => '',
+    'status' => $db_server_version['valid']
+  );
+
   
   $status = false;
   $status_tls = null;

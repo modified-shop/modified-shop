@@ -21,25 +21,43 @@
 defined('_VALID_XTC') or die('Direct Access to this location is not allowed.');
 
 # return product details for each item in selection
-function eBayGetSelection() {
+# $blMultiView: Formular fuer mehrere Artikel - das braucht weder Beschreibungen noch Bilder.
+# Die werden dann nicht geladen (bei tausenden Artikeln sonst sehr langsam).
+function eBayGetSelection($blMultiView = false) {
     global $_MagnaSession;
-    eBayRemoveDoublePrepareEntries();
+    if ($blMultiView && (magnaContribVerify('EbayPrepareView_renderPrepareView', 1) !== false)) {
+        # Der Hook in renderPrepareView() bekommt $data - er koennte Beschreibungen, Bilder oder
+        # ItemSpecifics jedes Artikels lesen. Dann wie bisher alles laden.
+        $blMultiView = false;
+    }
+    eBayRemoveDoublePrepareEntries(true);
     # Daten aus magnalister_ebay_properties (bereits frueher vorbereitet)
     $keytypeIsArtNr = (getDBConfigValue('general.keytype', '0') == 'artNr');
     $shortDescColumnExists =  MagnaDB::gi()->columnExistsInTable('products_short_description', TABLE_PRODUCTS_DESCRIPTION);
+    $sPreparedDescriptionCols = $blMultiView
+        ? ' \'\' AS Description, \'\' AS MobileDescription, '
+        : ' Description, MobileDescription, ';
+    $sShopDescriptionCol = $blMultiView
+        ? ' \'\' AS description, '
+        : ' pd.products_description AS description, ';
+    # Die Mehrfach-Ansicht nutzt Attributes/ItemSpecifics nur vom letzten Artikel - die werden
+    # unten fuer diesen einen nachgeladen.
+    $sItemSpecificsColsFull  = ' Attributes, ItemSpecifics, ';
+    $sItemSpecificsColsLight = ' \'\' AS Attributes, \'\' AS ItemSpecifics, ';
+    $sItemSpecificsCols = $blMultiView ? $sItemSpecificsColsLight : $sItemSpecificsColsFull;
     $blBusinessPoliciesSet = geteBayBusinessPolicies();
 
     if ($keytypeIsArtNr) {
         $dbOldSelectionQuery = 'SELECT '
             .' p.products_id products_id, ep.products_model products_model, '
             .' Price, IF(0.0=Price, 0, 1) as priceFrozen, StrikePriceConf, '
-            .' ms.mpID mpID, Title, Subtitle, Description, MobileDescription, '
+            .' ms.mpID mpID, Title, Subtitle, '.$sPreparedDescriptionCols
             .' p.products_weight AS products_weight, '
-            .' pd.products_name products_name, pd.products_description description, '
+            .' pd.products_name products_name, '.$sShopDescriptionCol
             .($shortDescColumnExists?' pd.products_short_description ':'\'\'').' AS shortdescription, '
             .'PictureURL, GalleryURL, ConditionID, ConditionDescriptors, ConditionDescription, '
             .' PrimaryCategory, SecondaryCategory, StoreCategory, StoreCategory2, '
-            .' Attributes, ItemSpecifics, eBayPicturePackPurge, VariationDimensionForPictures, GalleryType, '
+            .$sItemSpecificsCols.' eBayPicturePackPurge, VariationDimensionForPictures, GalleryType, '
             .' ListingType, ListingDuration, PaymentMethods, ShippingDetails, SellerProfiles, DispatchTimeMax, ePID '
             .', mwst'
             .' FROM '.TABLE_MAGNA_EBAY_PROPERTIES .' ep, '.TABLE_MAGNA_SELECTION.' ms, '
@@ -56,13 +74,13 @@ function eBayGetSelection() {
         $dbOldSelectionQuery = 'SELECT '
             .' ep.products_id products_id, ep.products_model products_model, '
             .' Price, IF(0.0=Price, 0, 1) as priceFrozen, StrikePriceConf, '
-            .' ms.mpID mpID, Title, Subtitle, Description, MobileDescription, '
-            .' pd.products_name products_name, pd.products_description description, '
+            .' ms.mpID mpID, Title, Subtitle, '.$sPreparedDescriptionCols
+            .' pd.products_name products_name, '.$sShopDescriptionCol
             .($shortDescColumnExists?' pd.products_short_description ':'\'\'').' AS shortdescription, '
             .' PictureURL, GalleryURL, ConditionID, ConditionDescriptors, ConditionDescription, '
             .' p.products_weight AS products_weight, '
             .' PrimaryCategory, SecondaryCategory, StoreCategory, StoreCategory2, '
-            .' Attributes, ItemSpecifics, eBayPicturePackPurge, VariationDimensionForPictures, GalleryType, '
+            .$sItemSpecificsCols.' eBayPicturePackPurge, VariationDimensionForPictures, GalleryType, '
             .' ListingType, ListingDuration, PaymentMethods, ShippingDetails, SellerProfiles, DispatchTimeMax , ePID'
             .', mwst'
             .' FROM '.TABLE_MAGNA_EBAY_PROPERTIES .' ep, '.TABLE_MAGNA_SELECTION.' ms, '
@@ -118,7 +136,7 @@ function eBayGetSelection() {
         ))
         :'';
     $dbNewSelectionQuery .=
-        ' pd.products_description AS description, '
+        $sShopDescriptionCol
         .' p.products_image AS PictureURL, '
         .' p.products_weight AS products_weight, '
         .' \''.$sDefaultSellerProfiles.'\' AS SellerProfiles, '
@@ -132,6 +150,25 @@ function eBayGetSelection() {
         .' AND session_id=\''.session_id().'\'';
     $dbNewSelection = MagnaDB::gi()->fetchArray($dbNewSelectionQuery);
     $dbSelection = array_merge($dbOldSelection, $dbNewSelection);
+    if ($blMultiView && (1 == count($dbSelection))) {
+        # doch nur ein Artikel: die Einzelansicht braucht Beschreibung und Bilder
+        return eBayGetSelection(false);
+    }
+    if ($blMultiView && empty($dbNewSelection) && !empty($dbSelection)) {
+        # Letzter Artikel stammt aus den bereits vorbereiteten (bei neuen gibt es keine Attributes/ItemSpecifics):
+        # dieselbe Abfrage mit den echten Spalten, nur fuer diesen Artikel.
+        $iLastRow = count($dbSelection) - 1;
+        $aLastRows = MagnaDB::gi()->fetchArray(
+            str_replace($sItemSpecificsColsLight, $sItemSpecificsColsFull, $dbOldSelectionQuery)
+            .' AND '.($keytypeIsArtNr ? 'p.products_id' : 'ep.products_id').' = '.(int)$dbSelection[$iLastRow]['products_id']
+            .' AND ep.products_model = \''.MagnaDB::gi()->escape($dbSelection[$iLastRow]['products_model']).'\''
+        );
+        if (is_array($aLastRows) && !empty($aLastRows)) {
+            $aLastRow = end($aLastRows);
+            $dbSelection[$iLastRow]['Attributes']    = $aLastRow['Attributes'];
+            $dbSelection[$iLastRow]['ItemSpecifics'] = $aLastRow['ItemSpecifics'];
+        }
+    }
     if (!empty($matchingSelection)) {
 	foreach ($matchingSelection as $mrow) {
 		foreach ($dbSelection as &$dbrow) {
@@ -167,6 +204,7 @@ function eBayGetSelection() {
             $current_row['description'] = preg_replace('/\[TAB:([^\]]*)\]/', '<h1>${1}</h1>', $current_row['description']);
         }
 
+        if (!$blMultiView) {
         $product_images = array_unique(MLProduct::gi()->getAllImagesByProductsId($current_row['products_id']));
         if(empty($current_row['PictureURL'])){//if product images was reset
             $aPictureUrls = $product_images;
@@ -191,6 +229,7 @@ function eBayGetSelection() {
                 $current_row['PictureURL'] = $imagePath . $current_row['PictureURL'];
             }
         }
+        } # !$blMultiView
         if(empty($current_row['GalleryType'])){
             $current_row['GalleryType'] = getDBConfigValue('ebay.gallery.type', $_MagnaSession['mpID'], 'Gallery');
         }
@@ -199,6 +238,13 @@ function eBayGetSelection() {
         }
     }
 
+    if (1 == $rowCount) {
+        # Leer gespeichert (neu, oder per "Vorbereitung (teilweise) zuruecksetzen" geleert) heisst:
+        # beim Hochladen aus dem Shop nehmen. So startet die Checkbox im Formular.
+        # Merken, bevor die Felder unten fuer die Anzeige aus dem Template gefuellt werden.
+        $dbSelection[0]['UseShopTitle']       = empty($dbSelection[0]['Title']);
+        $dbSelection[0]['UseShopDescription'] = empty($dbSelection[0]['Description']);
+    }
     if ((1 == $rowCount) && empty($dbSelection[0]['Description'])) {
         $eBayTemplate = getDBConfigValue('ebay.template.content',$_MagnaSession['mpID']);
         # Template fuellen
@@ -213,7 +259,7 @@ function eBayGetSelection() {
             '#PID#' => $dbSelection[0]['products_id'],
             '#SKU#' => magnaPID2SKU($dbSelection[0]['products_id']),
             '#SHORTDESCRIPTION#' => fixHTMLUTF8Entities($dbSelection[0]['shortdescription']),
-            '#DESCRIPTION#' => fixHTMLUTF8Entities(stripLocalWindowsLinks($dbSelection[0]['description'])),
+            '#DESCRIPTION#' => fixHTMLUTF8Entities(eBayCleanShopDescription($dbSelection[0]['description'])),
             '#PICTURE1#' => is_array($dbSelection[0]['PictureURL'])? $imagePath.current($dbSelection[0]['PictureURL']) : $dbSelection[0]['PictureURL'],
             '#WEIGHT#' => ((float)$dbSelection[0]['products_weight']>0)?$dbSelection[0]['products_weight']:'',
         );
@@ -235,7 +281,7 @@ function eBayGetSelection() {
             '#PID#' => $dbSelection[0]['products_id'],
             '#SKU#' => magnaPID2SKU($dbSelection[0]['products_id']),
             '#SHORTDESCRIPTION#' => fixHTMLUTF8Entities($dbSelection[0]['shortdescription']),
-            '#DESCRIPTION#' => fixHTMLUTF8Entities(stripLocalWindowsLinks($dbSelection[0]['description'])),
+            '#DESCRIPTION#' => fixHTMLUTF8Entities(eBayCleanShopDescription($dbSelection[0]['description'])),
             '#WEIGHT#' => ((float)$dbSelection[0]['products_weight']>0)?$dbSelection[0]['products_weight']:'',
         );
         $dbSelection[0]['MobileDescription'] = strip_tags(eBaySubstituteTemplate(
@@ -320,6 +366,43 @@ function getStrikePriceConfigForPrepareTable() {
  return json_encode($aConfig);
 }
 
+# Speichern in Bloecken: zeigt den Fortschritt und schickt die Formulardaten fuer den
+# naechsten Block automatisch erneut ab. Die Daten gehen gepackt in FullSerializedForm
+# (wird in pre_prepare.php ausgepackt) - so greift max_input_vars nicht.
+# Den CSRF-Token setzt admin_view_bottom.php per JS in jedes POST-Formular.
+function eBayRenderPrepareChunkContinue($aRawPost, $iLastPID, $iDone, $iTotal, $aDebugLines = array()) {
+    global $_url;
+    # Im Matching-Tab gestartet (matching.php definiert thisIsMatching()): dort bleiben,
+    # wie renderPrepareView() es fuer sein Formular auch macht.
+    $aContinueUrl = $_url;
+    if (function_exists('thisIsMatching')) {
+        $aContinueUrl['view'] = 'match';
+    }
+    if (isset($_SESSION['CSRFName'])) {
+        unset($aRawPost[$_SESSION['CSRFName']]);
+    }
+    unset($aRawPost['FullSerializedForm']);
+    # als Array, damit der String sicher '%5B' enthaelt (sonst dekodiert parse_str_unlimited() nicht)
+    $aRawPost['mlPrepareChunk'] = array('lastPID' => $iLastPID);
+    if (!empty($aDebugLines)) {
+        $aRawPost['mlPrepareChunk']['debug'] = $aDebugLines;
+    }
+    $sSerialized = http_build_query($aRawPost, '', '&');
+
+    echo '<div class="noticeBox">'.sprintf(ML_EBAY_LABEL_PREPARE_SAVE_PROGRESS, $iDone, $iTotal).'</div>
+<form method="post" id="mlPrepareChunkForm" action="'.toURL($aContinueUrl).'">
+    <input type="hidden" name="FullSerializedForm" value="'.htmlspecialchars($sSerialized, ENT_QUOTES).'" />
+</form>
+<script type="text/javascript">/*<![CDATA[*/
+$(document).ready(function() {
+    // kurz warten, damit der CSRF-Token (ebenfalls per document.ready) schon im Formular steht
+    window.setTimeout(function() {
+        $(\'#mlPrepareChunkForm\').submit();
+    }, 300);
+});
+/*]]>*/</script>'."\n";
+}
+
 #echo print_m($_POST, __LINE__.' $_POST');
 #echo print_m($_GET, '$_GET');
 #echo print_m($_MagnaSession, '$_MagnaSession');
@@ -342,6 +425,19 @@ if (!empty($_POST['Action']) && empty($_POST['action'])) {
  */
 if (array_key_exists('savePrepareData', $_POST) || (!empty($_POST['action']) && ($_POST['action'] == 'SaveMatching'))) {
     @set_time_limit(300);
+    # Bei vielen Artikeln wird in Bloecken gespeichert (siehe unten).
+    # Weiter wird nach der letzten gespeicherten pID gemacht, nicht nach einem Zaehler: aendert sich
+    # die Auswahl zwischendurch (z.B. in einem zweiten Tab), wird so kein Artikel uebersprungen.
+    $iPrepareLastPID = null;
+    if (isset($_POST['mlPrepareChunk']['lastPID'])) {
+        $iPrepareLastPID = (int)$_POST['mlPrepareChunk']['lastPID'];
+    }
+    # Debug-Zeilen der bisherigen Bloecke (nur mit MAGNA_DEBUG), am Ende alle anzeigen
+    $aPrepareChunkDebug = (MAGNA_DEBUG && isset($_POST['mlPrepareChunk']['debug']) && is_array($_POST['mlPrepareChunk']['debug']))
+        ? array_values($_POST['mlPrepareChunk']['debug'])
+        : array();
+    unset($_POST['mlPrepareChunk']);
+    $aPrepareRawPost = $_POST;
     $itemDetails = $_POST;
     unset($itemDetails['savePrepareData']);
     if (isset($itemDetails['Variations'])) {
@@ -356,10 +452,12 @@ if (array_key_exists('savePrepareData', $_POST) || (!empty($_POST['action']) && 
 		 WHERE mpID=\''.$_MagnaSession['mpID'].'\' AND
 			   selectionname=\''.$prepareSetting['selectionName'].'\' AND
 			   session_id=\''.session_id().'\'
+		 ORDER BY pID
 	', true);
 // DEBUG
 #echo print_m($itemDetails, __LINE__.' $itemDetails');
 #echo print_m($pIDs, __LINE__.' $pIDs');
+    $blPrepareChunkPending = false;
     if (1 == count($pIDs)) {
         SaveEBaySingleProductProperties($pIDs[0], $itemDetails);
     } else if (!empty($pIDs)) {
@@ -367,7 +465,57 @@ if (array_key_exists('savePrepareData', $_POST) || (!empty($_POST['action']) && 
         if (0 != getDBConfigValue('ebay.maxPreparationsToSaveAtOnce', 0, 0)) {
             $pIDs = array_slice($pIDs, 0, getDBConfigValue('ebay.maxPreparationsToSaveAtOnce', 0, 0));
         }
-        SaveEBayMultipleProductProperties($pIDs, $itemDetails);
+        # Viele Artikel in Bloecken speichern: jeder Request speichert einen Block und schickt
+        # das Formular fuer den naechsten Block erneut ab. Erst nach dem letzten Block geht es
+        # wie bisher weiter (Verify, Auswahl loeschen, Meldung).
+        $iPrepareChunkSize = (int)getDBConfigValue('ebay.prepareSaveChunkSize', 0, 500);
+        $iPrepareTotal = count($pIDs);
+        if (    ($iPrepareChunkSize > 0)
+             && (($iPrepareTotal > $iPrepareChunkSize) || (null !== $iPrepareLastPID))
+             && (empty($_POST['action']) || ($_POST['action'] != 'SaveMatching'))
+        ) {
+            # noch offene Artikel: alle mit pID groesser als die zuletzt gespeicherte, aufsteigend
+            $aPrepareRemaining = array();
+            foreach ($pIDs as $pID) {
+                if ((null === $iPrepareLastPID) || ((int)$pID > $iPrepareLastPID)) {
+                    $aPrepareRemaining[] = (int)$pID;
+                }
+            }
+            sort($aPrepareRemaining, SORT_NUMERIC);
+            $aPrepareChunk = array_slice($aPrepareRemaining, 0, $iPrepareChunkSize);
+            $iPrepareDone = $iPrepareTotal - count($aPrepareRemaining) + count($aPrepareChunk);
+            $fChunkStart = microtime(true);
+            $iChunkQueries = MagnaDB::gi()->getQueryCount();
+            $fChunkDbTime = MagnaDB::gi()->getRealQueryTime();
+            SaveEBayMultipleProductProperties($aPrepareChunk, $itemDetails);
+            if (MAGNA_DEBUG) {
+                # Wo geht die Zeit hin: Speichern selbst, davon Datenbank, und der ganze Seitenaufruf
+                $aPrepareChunkDebug[] = sprintf(
+                    'Debug: %d items saved (%d of %d done) in %.1f s, %d queries, %.1f s of it in the database. Page load so far: %s s.',
+                    count($aPrepareChunk),
+                    $iPrepareDone,
+                    $iPrepareTotal,
+                    microtime(true) - $fChunkStart,
+                    MagnaDB::gi()->getQueryCount() - $iChunkQueries,
+                    MagnaDB::gi()->getRealQueryTime() - $fChunkDbTime,
+                    isset($_SERVER['REQUEST_TIME_FLOAT']) ? sprintf('%.1f', microtime(true) - $_SERVER['REQUEST_TIME_FLOAT']) : '?'
+                );
+            }
+            $blPrepareChunkPending = (count($aPrepareRemaining) > count($aPrepareChunk));
+            $iPrepareNextLastPID = empty($aPrepareChunk) ? (int)$iPrepareLastPID : (int)end($aPrepareChunk);
+        } else {
+            SaveEBayMultipleProductProperties($pIDs, $itemDetails);
+        }
+    }
+
+    if (!empty($aPrepareChunkDebug)) {
+        echo '<div class="noticeBox">'.implode('<br />', array_map('htmlspecialchars', $aPrepareChunkDebug)).'</div>'."\n";
+    }
+    if ($blPrepareChunkPending) {
+        eBayRenderPrepareChunkContinue($aPrepareRawPost, $iPrepareNextLastPID, $iPrepareDone, $iPrepareTotal, $aPrepareChunkDebug);
+        # Rest von prepare.php (Produktliste) erst nach dem letzten Block - der Seitenrahmen
+        # (admin_view_bottom.php) wird von ebay.php trotzdem ausgegeben.
+        return;
     }
 
     if (!empty($_POST['action']) && ($_POST['action'] == 'SaveMatching')) {
@@ -590,7 +738,7 @@ if (isset($prepareAction)
     $ycm = new eBayCategoryMatching($kind);
     if ($kind == 'view') {
         require_once(DIR_MAGNALISTER_MODULES.'ebay/prepare/prepareView.php');
-        echo renderPrepareView(eBayGetSelection());
+        echo renderPrepareView(eBayGetSelection(isset($prepareAction) && ('multiprepare' == $prepareAction)));
         echo $ycm->render();
     } else if (array_key_exists('action', $_POST)) {
         switch ($_POST['action']) {
