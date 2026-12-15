@@ -1005,6 +1005,45 @@
   }
 
 
+  // stream of a backup that create_backup() wrote, the same regular file the name points to in the backup directory
+  function installer_open_diff_backup($name) {
+    if (!is_string($name) || !preg_match('/^backup_[0-9]{4}(?:-[0-9]{2}){5}_[0-9a-f]{32}\.zip$/D', $name)) {
+      return false;
+    }
+    $directory = realpath(DIR_FS_CATALOG.DIR_ADMIN.'backups');
+    if ($directory === false) {
+      return false;
+    }
+    $path = $directory.DIRECTORY_SEPARATOR.$name;
+    clearstatcache(true);
+    if (realpath($path) !== $path || !is_file($path)) {
+      return false;
+    }
+    $stream = @fopen($path, 'rb');
+    if ($stream === false) {
+      return false;
+    }
+    // the entry may have been replaced since the check
+    clearstatcache(true);
+    $opened = fstat($stream);
+    $entry = @lstat($path);
+    if (!is_array($opened)
+        || !is_array($entry)
+        || realpath($path) !== $path
+        || ($entry['mode'] & 0170000) != 0100000
+        || $opened['ino'] == 0
+        || $opened['dev'] != $entry['dev']
+        || $opened['ino'] != $entry['ino']
+        )
+    {
+      fclose($stream);
+      return false;
+    }
+
+    return $stream;
+  }
+
+
   function create_backup($checksum_array) {
     global $PHP_SELF;
     
