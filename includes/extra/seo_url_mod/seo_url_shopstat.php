@@ -98,8 +98,8 @@ class seo_url_shopstat extends modified_seo_url {
     } elseif (isset($_SESSION['languages_id'])) {
       $this->language_id = $_SESSION['languages_id'];
     } else {
-      // scripts without a session, like the CAO interface, link in the default language
-      $this->language_id = parent::$language[DEFAULT_LANGUAGE];
+      // scripts without a session, like the CAO interface: the default language, if inactive the first active one like the language class
+      $this->language_id = (isset(parent::$language[DEFAULT_LANGUAGE]) ? parent::$language[DEFAULT_LANGUAGE] : reset(parent::$language));
     }
     
     $link = '';
