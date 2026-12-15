@@ -2540,7 +2540,7 @@ function OrderUpdate ()
           $smarty->assign('ORDER_NR',$oID);
           $smarty->assign('ORDER_LINK',xtc_href_link(FILENAME_ACCOUNT_HISTORY_INFO, 'order_id=' . $oID, 'SSL'));
           $smarty->assign('ORDER_DATE',xtc_date_long($check_status['date_purchased']));
-          $smarty->assign('NOTIFY_COMMENTS',nl2br(encode_htmlspecialchars($notify_comments, ENT_NOQUOTES)));
+          $smarty->assign('NOTIFY_COMMENTS',nl2br(encode_htmlspecialchars((string)$notify_comments, ENT_NOQUOTES)));
           $smarty->assign('ORDER_STATUS',$o_status);
 
           if (isset($tracking_id)) {
