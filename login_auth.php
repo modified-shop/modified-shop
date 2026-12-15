@@ -459,6 +459,347 @@ if (in_array($customers_auth_email_action, array('email', 'email_code', 'email_l
   exit;
 }
 
+// recovery by the support: the link asks for the click, the POST uses it up and opens the recovery session
+if ($customers_auth_email_action == 'support') {
+  $customers_auth_support_post = ($_SERVER['REQUEST_METHOD'] == 'POST');
+
+  // id and key of the link: from the mail link, taken from $_GET above, or as fields of the confirmation
+  $customers_auth_support_id = 0;
+  $customers_auth_support_token = '';
+  $customers_auth_link_source = ($customers_auth_support_post ? $_POST : $customers_auth_link_request);
+  if (isset($customers_auth_link_source['id'], $customers_auth_link_source['key'])
+      && is_string($customers_auth_link_source['id'])
+      && is_string($customers_auth_link_source['key'])
+      && preg_match('/^[0-9]{1,10}$/D', $customers_auth_link_source['id'])
+      && (int)$customers_auth_link_source['id'] > 0
+      && preg_match('/^[A-Za-z0-9_-]{1,128}$/D', $customers_auth_link_source['key'])
+      )
+  {
+    $customers_auth_support_id = (int)$customers_auth_link_source['id'];
+    $customers_auth_support_token = $customers_auth_link_source['key'];
+  }
+
+  // the confirmation takes this token instead of secure_form(), it is valid at once
+  if (!isset($_SESSION['customers_auth_support_form']) || !is_string($_SESSION['customers_auth_support_form'])) {
+    $_SESSION['customers_auth_support_form'] = bin2hex(random_bytes(16));
+  }
+
+  if ($customers_auth_support_post && $customers_auth_support_id > 0) {
+    if (!isset($_POST['ca_form'])
+        || !is_string($_POST['ca_form'])
+        || !hash_equals($_SESSION['customers_auth_support_form'], $_POST['ca_form'])
+        )
+    {
+      $messageStack->add('login_auth', ENTRY_TOKEN_ERROR);
+    } elseif (!CustomersAuthSession::renewable()) {
+      // the login could not get a new session id, the link stays and the page offers it again
+      $messageStack->add('login_auth', xtc_session_renew_error());
+    } else {
+      // the click uses the link up, a second call or a forged one finds nothing
+      $customers_auth_support_result = CustomersAuthSupport::consume_link($customers_auth_support_id, $customers_auth_support_token);
+      unset($_SESSION['customers_auth_support_form']);
+      $check_customer = (($customers_auth_support_result !== false && (int)$customers_auth_support_result > 0) ? CustomersAuthLogin::customer((int)$customers_auth_support_result) : false);
+
+      // a new link of the support in the meantime has a new password version
+      if (CustomersAuthLogin::unchanged($check_customer, CustomersAuthSupport::last_customer())) {
+        // the recovery session only leads to the wizard on the account page
+        CustomersAuthSession::clear_pending();
+        unset($_SESSION['customers_auth_recovery_proof']);
+        CustomersAuthRecovery::begin((int)$check_customer['customers_id'], 'support');
+        CustomersAuthSession::mark_login((int)$check_customer['customers_id'], 'basic', 'recovery');
+        CustomersAuthLogin::to_account_security();
+
+        // sets the session of the customer under a new session id and redirects
+        require (DIR_WS_INCLUDES.'login_customer.php');
+
+        // back here only without a new session id: no login took place
+        CustomersAuthSession::clear();
+        $messageStack->add('login_auth', xtc_session_renew_error());
+      }
+
+      // used up, expired or wrong: the page names the support
+      $customers_auth_support_id = 0;
+      $customers_auth_support_token = '';
+    }
+  }
+
+  // create smarty elements
+  $smarty = new Smarty();
+
+  if ($messageStack->size('login_auth') > 0) {
+    $smarty->assign('error_message', $messageStack->output('login_auth'));
+  }
+
+  // a call of the link only reads: the page asks for the click, the POST uses the link up
+  $customers_auth_support_valid = ($customers_auth_support_id > 0
+                                   && CustomersAuthSupport::link_valid($customers_auth_support_id, $customers_auth_support_token) === true
+                                   );
+
+  $smarty->assign('HEADING', CUSTOMERS_AUTH_LOGIN_SUPPORT_HEADING);
+  $smarty->assign('LINK_VALID', $customers_auth_support_valid ? '1' : '');
+  $smarty->assign('TITLE', CUSTOMERS_AUTH_LOGIN_SUPPORT_TITLE);
+  $smarty->assign('TEXT', CUSTOMERS_AUTH_LOGIN_SUPPORT_TEXT);
+  $smarty->assign('TEXT_INVALID', CUSTOMERS_AUTH_LOGIN_SUPPORT_ERROR_LINK);
+  $smarty->assign('LINK_LOGIN', CustomersAuthLogin::login_link());
+  $smarty->assign('TEXT_LOGIN', CUSTOMERS_AUTH_LOGIN_EMAIL_LINK_LOGIN);
+  $smarty->assign('FORM_END', '</form>');
+  if ($customers_auth_support_valid) {
+    $smarty->assign('TEXT_ACCOUNT', CUSTOMERS_AUTH_LOGIN_SUPPORT_ACCOUNT);
+    $smarty->assign('ACCOUNT_ADDRESS', CustomersAuthLogin::mask_address($customers_auth_support_id));
+    $smarty->assign('FORM_ACTION', xtc_draw_form('login_auth_support', xtc_href_link(FILENAME_LOGIN_AUTH, '', 'SSL')).xtc_draw_hidden_field('action', 'support').xtc_draw_hidden_field('id', (string)$customers_auth_support_id).xtc_draw_hidden_field('key', $customers_auth_support_token).xtc_draw_hidden_field('ca_form', $_SESSION['customers_auth_support_form']));
+    $smarty->assign('BUTTON_SUBMIT', CustomersAuthTemplate::button('button_continue.gif', 'button_customers_auth_support_start.gif', IMAGE_BUTTON_CONTINUE));
+  }
+
+  $smarty->assign('language', $_SESSION['language']);
+
+  $smarty->caching = 0;
+  $main_content = $smarty->fetch(CustomersAuthTemplate::page('login_auth_support'));
+
+  // like the page of the e-mail link: the address holds the key, no script of the header or of an extension reads it
+  CustomersAuthLogin::display_alone($smarty, $main_content);
+  exit;
+}
+
+// recovery without the second factor: after the password or the e-mail login a recovery code replaces it once,
+// after the proof by e-mail the code opens the recovery session
+if (in_array($customers_auth_email_action, array('recovery', 'recovery_mail_code', 'recovery_code'), true)) {
+  defined('MODULE_CAPTCHA_LOGIN_NUM') OR define('MODULE_CAPTCHA_LOGIN_NUM', 2);
+  defined('MODULE_CAPTCHA_CODE_LENGTH') OR define('MODULE_CAPTCHA_CODE_LENGTH', 6);
+
+  require_once (DIR_FS_INC.'xtc_validate_email.inc.php');
+  require_once (DIR_WS_CLASSES.'modified_captcha.php');
+  $mod_captcha = $_mod_captcha_class::getInstance();
+
+  if (!isset($_SESSION['customers_login_tries'])) {
+    $_SESSION['customers_login_tries'] = 0;
+  }
+
+  $customers_auth_recovery_post = ($_SERVER['REQUEST_METHOD'] == 'POST');
+  $customers_auth_recovery_customer = false;
+  $customers_auth_recovery_proof = '';
+  $customers_auth_recovery_pending = false;
+
+  if ($customers_auth_email_action == 'recovery_code') {
+    try {
+      $customers_auth_recovery_pending = CustomersAuthSession::pending();
+      if (is_array($customers_auth_recovery_pending)) {
+        $customers_auth_recovery_customer = CustomersAuthLogin::customer((int)$customers_auth_recovery_pending['customers_id']);
+
+        // a changed password voids the partial login
+        if (!is_array($customers_auth_recovery_customer)
+            || (int)$customers_auth_recovery_customer['customers_password_time'] !== (int)$customers_auth_recovery_pending['password_time']
+            )
+        {
+          CustomersAuthSession::clear_pending();
+          xtc_redirect(CustomersAuthLogin::login_link('action=relogin'));
+        }
+        if (CustomersAuthRecovery::left((int)$customers_auth_recovery_customer['customers_id']) < 1) {
+          $messageStack->add_session('login_auth', CUSTOMERS_AUTH_LOGIN_RECOVERY_ERROR_NO_CODES);
+          xtc_redirect(xtc_href_link(FILENAME_LOGIN_AUTH, '', 'SSL'));
+        }
+        $customers_auth_recovery_proof = (($customers_auth_recovery_pending['proof'] == 'email') ? 'email' : 'password');
+      } else {
+        // the proof by e-mail is valid for 10 minutes; a changed address or password since then voids it
+        $customers_auth_recovery_mark = ((isset($_SESSION['customers_auth_recovery_proof']) && is_array($_SESSION['customers_auth_recovery_proof'])) ? $_SESSION['customers_auth_recovery_proof'] : false);
+        if (is_array($customers_auth_recovery_mark)
+            && isset($customers_auth_recovery_mark['customers_id'], $customers_auth_recovery_mark['time'])
+            && time() - (int)$customers_auth_recovery_mark['time'] >= 0
+            && time() - (int)$customers_auth_recovery_mark['time'] <= 600
+            )
+        {
+          $customers_auth_recovery_customer = CustomersAuthLogin::customer((int)$customers_auth_recovery_mark['customers_id']);
+        }
+        if (!CustomersAuthLogin::unchanged($customers_auth_recovery_customer, $customers_auth_recovery_mark)) {
+          unset($_SESSION['customers_auth_recovery_proof']);
+          $messageStack->add_session('login_auth', CUSTOMERS_AUTH_LOGIN_RECOVERY_ERROR_EXPIRED);
+          xtc_redirect(xtc_href_link(FILENAME_LOGIN_AUTH, 'action=recovery', 'SSL'));
+        }
+        $customers_auth_recovery_proof = 'email';
+      }
+    } catch (RuntimeException $e) {
+      CustomersAuthSession::clear_pending();
+      $messageStack->add_session('login', TEXT_LOGIN_ERROR);
+      xtc_redirect(CustomersAuthLogin::login_link());
+    }
+  }
+
+  if ($customers_auth_recovery_post) {
+    if (check_secure_form($_POST) === false) {
+      $messageStack->add('login_auth', ENTRY_TOKEN_ERROR);
+    } elseif ($customers_auth_email_action == 'recovery') {
+      $customers_auth_captcha = $mod_captcha->validate((isset($_POST['vvcode']) && is_string($_POST['vvcode'])) ? $_POST['vvcode'] : '');
+      $customers_auth_captcha_error = ($_SESSION['customers_login_tries'] >= MODULE_CAPTCHA_LOGIN_NUM && $customers_auth_captcha !== true);
+
+      // every request counts for the captcha
+      $_SESSION['customers_login_tries'] ++;
+
+      $customers_auth_email_address = (isset($_POST['email_address']) && is_string($_POST['email_address'])) ? trim($_POST['email_address']) : '';
+      if ($customers_auth_captcha_error) {
+        $messageStack->add('login_auth', TEXT_WRONG_CODE);
+      } elseif ($customers_auth_email_address === '' || strlen($customers_auth_email_address) > 255 || !xtc_validate_email($customers_auth_email_address)) {
+        $messageStack->add('login_auth', CUSTOMERS_AUTH_LOGIN_EMAIL_ERROR_ADDRESS);
+      } else {
+        // the answer is the same for every address
+        unset($_SESSION['customers_auth_recovery_proof']);
+        CustomersAuthEmailLogin::request_recovery($customers_auth_email_address);
+        $messageStack->add_session('login_auth', CUSTOMERS_AUTH_LOGIN_EMAIL_SENT, 'success');
+        xtc_redirect(xtc_href_link(FILENAME_LOGIN_AUTH, 'action=recovery_mail_code', 'SSL'));
+      }
+    } elseif ($customers_auth_email_action == 'recovery_mail_code') {
+      $customers_auth_recovery_code = (isset($_POST['recovery_mail_code']) && is_string($_POST['recovery_mail_code'])) ? preg_replace('/[^0-9]/', '', $_POST['recovery_mail_code']) : '';
+
+      $customers_auth_recovery_result = false;
+      if (strlen($customers_auth_recovery_code) == 8) {
+        $customers_auth_recovery_result = CustomersAuthEmailLogin::consume_recovery($customers_auth_recovery_code);
+      }
+      $customers_auth_recovery_customer = CustomersAuthEmailLogin::last_customer();
+      if (is_array($customers_auth_recovery_result)
+          && isset($customers_auth_recovery_result['result'], $customers_auth_recovery_result['customers_id'])
+          && $customers_auth_recovery_result['result'] === 'ok'
+          && (int)$customers_auth_recovery_result['customers_id'] > 0
+          && is_array($customers_auth_recovery_customer)
+          && (int)$customers_auth_recovery_customer['customers_id'] === (int)$customers_auth_recovery_result['customers_id']
+          )
+      {
+        // the proof replaces an older partial login; it holds the row as read before the code was used up
+        CustomersAuthSession::clear_pending();
+        $_SESSION['customers_auth_recovery_proof'] = array(
+          'customers_id' => (int)$customers_auth_recovery_customer['customers_id'],
+          'customers_password_time' => (int)$customers_auth_recovery_customer['customers_password_time'],
+          'customers_email_address' => (string)$customers_auth_recovery_customer['customers_email_address'],
+          'time' => time(),
+        );
+        xtc_redirect(xtc_href_link(FILENAME_LOGIN_AUTH, 'action=recovery_code', 'SSL'));
+      }
+      $messageStack->add('login_auth', CUSTOMERS_AUTH_LOGIN_EMAIL_ERROR_CODE);
+    } elseif ($customers_auth_email_action == 'recovery_code') {
+      $customers_auth_recovery_input = (isset($_POST['recovery_code']) && is_string($_POST['recovery_code'])) ? substr(trim($_POST['recovery_code']), 0, 64) : '';
+
+      // the login could not get a new session id, the code is neither used nor counted as a failure
+      $customers_auth_recovery_result = 'session';
+      if (CustomersAuthSession::renewable()) {
+        $customers_auth_recovery_result = CustomersAuthRecovery::check((int)$customers_auth_recovery_customer['customers_id'], $customers_auth_recovery_input);
+      }
+
+      if ($customers_auth_recovery_result === 'ok') {
+        $check_customer = $customers_auth_recovery_customer;
+        CustomersAuthSession::clear_pending();
+        unset($_SESSION['customers_auth_recovery_proof']);
+
+        if (is_array($customers_auth_recovery_pending)) {
+          // partial login: the code replaces the second factor once, no recovery session and no wizard
+          CustomersAuthSession::mark_login((int)$check_customer['customers_id'], 'strong', (($customers_auth_recovery_proof == 'email') ? 'email_recovery' : 'password_recovery'));
+          // the device with the passkey may be lost: the account page lets the customer replace it right away
+          $_SESSION[CustomersAuthSession::KEY]['recovery_notice'] = 1;
+          CustomersAuthNotify::send((int)$check_customer['customers_id'], 'recovery_used');
+        } else {
+          // the recovery session only leads to the wizard on the account page
+          CustomersAuthRecovery::begin((int)$check_customer['customers_id'], $customers_auth_recovery_proof);
+          CustomersAuthSession::mark_login((int)$check_customer['customers_id'], 'basic', 'recovery');
+        }
+        CustomersAuthLogin::to_account_security();
+
+        // sets the session of the customer under a new session id and redirects
+        require (DIR_WS_INCLUDES.'login_customer.php');
+
+        // back here only without a new session id: no login took place
+        CustomersAuthSession::clear();
+        $messageStack->add('login_auth', xtc_session_renew_error());
+      } elseif ($customers_auth_recovery_result === 'session') {
+        $messageStack->add('login_auth', xtc_session_renew_error());
+      } elseif ($customers_auth_recovery_result === 'blocked') {
+        $messageStack->add('login_auth', CUSTOMERS_AUTH_LOGIN_ERROR_BLOCKED);
+      } else {
+        $messageStack->add('login_auth', CUSTOMERS_AUTH_LOGIN_RECOVERY_ERROR_CODE);
+      }
+    }
+  }
+
+  // create smarty elements
+  $smarty = new Smarty();
+
+  // build breadcrumb
+  $breadcrumb->add(CUSTOMERS_AUTH_LOGIN_RECOVERY_HEADING, xtc_href_link(FILENAME_LOGIN_AUTH, 'action=recovery', 'SSL'));
+
+  // the offline shop shows the page alone, without header and boxes
+  if (!CustomersAuthLogin::offline()) {
+    require (DIR_WS_INCLUDES.'header.php');
+
+    $display_mode = 'login';
+    require (DIR_FS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/source/boxes.php');
+  }
+
+  if ($messageStack->size('login_auth') > 0) {
+    $smarty->assign('error_message', $messageStack->output('login_auth'));
+  }
+  if ($messageStack->size('login_auth', 'success') > 0) {
+    $smarty->assign('success_message', $messageStack->output('login_auth', 'success'));
+  }
+
+  $smarty->assign('HEADING', CUSTOMERS_AUTH_LOGIN_RECOVERY_HEADING);
+  $smarty->assign('LINK_LOGIN', CustomersAuthLogin::login_link());
+  $smarty->assign('TEXT_LOGIN', CUSTOMERS_AUTH_LOGIN_EMAIL_LINK_LOGIN);
+  $smarty->assign('LINK_NEW', xtc_href_link(FILENAME_LOGIN_AUTH, 'action=recovery', 'SSL'));
+  $smarty->assign('TEXT_NEW', CUSTOMERS_AUTH_LOGIN_EMAIL_LINK_NEW);
+  $smarty->assign('FORM_END', '</form>');
+
+  if ($customers_auth_email_action == 'recovery_mail_code') {
+    $smarty->assign('TITLE', CUSTOMERS_AUTH_LOGIN_RECOVERY_MAIL_TITLE);
+    $smarty->assign('TEXT', CUSTOMERS_AUTH_LOGIN_RECOVERY_MAIL_TEXT);
+    $smarty->assign('LABEL_CODE', CUSTOMERS_AUTH_LOGIN_EMAIL_CODE_LABEL);
+    $smarty->assign('FORM_ACTION', xtc_draw_form('login_auth_recovery_mail_code', xtc_href_link(FILENAME_LOGIN_AUTH, '', 'SSL')).xtc_draw_hidden_field('action', 'recovery_mail_code').secure_form('customers_auth_recovery'));
+    $smarty->assign('INPUT_CODE', xtc_draw_input_field('recovery_mail_code', '', 'id="customers_auth_recovery_mail_code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" autofocus', 'text', false));
+    $smarty->assign('BUTTON_SUBMIT', CustomersAuthTemplate::button('button_continue.gif', '', IMAGE_BUTTON_CONTINUE));
+    $customers_auth_recovery_template = 'login_auth_recovery_mail_code';
+  } elseif ($customers_auth_email_action == 'recovery_code') {
+    $smarty->assign('TITLE', CUSTOMERS_AUTH_LOGIN_RECOVERY_CODE_TITLE);
+    $smarty->assign('TEXT', (is_array($customers_auth_recovery_pending) ? CUSTOMERS_AUTH_LOGIN_RECOVERY_CODE_TEXT_ONCE : CUSTOMERS_AUTH_LOGIN_RECOVERY_CODE_TEXT));
+    $smarty->assign('LABEL_CODE', CUSTOMERS_AUTH_LOGIN_RECOVERY_CODE_LABEL);
+    $smarty->assign('FORM_ACTION', xtc_draw_form('login_auth_recovery_code', xtc_href_link(FILENAME_LOGIN_AUTH, '', 'SSL')).xtc_draw_hidden_field('action', 'recovery_code').secure_form('customers_auth_recovery'));
+    $smarty->assign('INPUT_CODE', xtc_draw_input_field('recovery_code', '', 'id="customers_auth_recovery_code" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="32" placeholder="XXXXX-XXXXX" autofocus', 'text', false));
+    $smarty->assign('BUTTON_SUBMIT', CustomersAuthTemplate::button('button_continue.gif', '', IMAGE_BUTTON_CONTINUE));
+    if (is_array($customers_auth_recovery_pending)) {
+      $smarty->assign('LINK_BACK', xtc_href_link(FILENAME_LOGIN_AUTH, '', 'SSL'));
+      $smarty->assign('TEXT_BACK', CUSTOMERS_AUTH_LOGIN_LINK_BACK);
+    }
+    $customers_auth_recovery_template = 'login_auth_recovery_code';
+  } else {
+    $smarty->assign('TEXT', CUSTOMERS_AUTH_LOGIN_RECOVERY_TEXT);
+    $smarty->assign('LABEL_EMAIL', CUSTOMERS_AUTH_LOGIN_EMAIL_LABEL_ADDRESS);
+    $smarty->assign('FORM_ACTION', xtc_draw_form('login_auth_recovery', xtc_href_link(FILENAME_LOGIN_AUTH, '', 'SSL')).xtc_draw_hidden_field('action', 'recovery').secure_form('customers_auth_recovery'));
+    $smarty->assign('INPUT_EMAIL', xtc_draw_input_field('email_address', '', 'id="customers_auth_email_address" autocomplete="email" autofocus', 'email', false));
+    $smarty->assign('BUTTON_SUBMIT', CustomersAuthTemplate::button('button_send.gif', '', IMAGE_BUTTON_SEND));
+
+    // captcha like the login
+    if ($_SESSION['customers_login_tries'] >= MODULE_CAPTCHA_LOGIN_NUM) {
+      $smarty->assign('LABEL_CAPTCHA', TEXT_IMG_VVCODE);
+      $smarty->assign('VVIMG', $mod_captcha->get_image_code());
+      $smarty->assign('INPUT_CODE', $mod_captcha->get_input_code());
+    }
+    $customers_auth_recovery_template = 'login_auth_recovery';
+  }
+
+  $smarty->assign('language', $_SESSION['language']);
+
+  $smarty->caching = 0;
+  $main_content = $smarty->fetch(CustomersAuthTemplate::page($customers_auth_recovery_template));
+
+  // the offline page is complete, the footer of the shop has no place on it
+  if (CustomersAuthLogin::offline()) {
+    CustomersAuthLogin::display_alone($smarty, $main_content);
+    exit;
+  }
+
+  $smarty->assign('language', $_SESSION['language']);
+  $smarty->assign('main_content', $main_content);
+  $smarty->caching = 0;
+  if (!defined('RM'))
+    $smarty->load_filter('output', 'note');
+  $smarty->display(CURRENT_TEMPLATE.'/index.html');
+  include ('includes/application_bottom.php');
+  exit;
+}
+
 // the partial login comes from login.php after the right password or from the email login
 $customers_auth_pending = CustomersAuthSession::pending();
 if (!is_array($customers_auth_pending)) {
@@ -483,14 +824,27 @@ try {
   $customers_auth_has_passkey = (CustomersAuthPasskey::show_ui(CustomersAuthPolicy::is_admin($check_customer))
                                  && CustomersAuthPasskey::count_usable((int)$check_customer['customers_id']) > 0
                                  );
+  // a recovery code replaces the second factor once
+  $customers_auth_has_recovery = (CustomersAuthRecovery::left((int)$check_customer['customers_id']) > 0);
+
+  // passkeys of another domain of the shop make the level strong but do not work here: the page names the domains
+  $customers_auth_passkey_hosts = array();
+  if (!$customers_auth_has_totp
+      && !$customers_auth_has_passkey
+      && CustomersAuthPolicy::method_enabled('passkey', CustomersAuthPolicy::is_admin($check_customer))
+      )
+  {
+    $customers_auth_passkey_hosts = array_values(array_diff(CustomersAuthPasskey::hosts((int)$check_customer['customers_id']), array(CustomersAuthPasskey::rp_id())));
+  }
 } catch (RuntimeException $e) {
   CustomersAuthSession::clear_pending();
   $messageStack->add_session('login', TEXT_LOGIN_ERROR);
   xtc_redirect(CustomersAuthLogin::login_link());
 }
 
-// nothing left to confirm with at this address, e.g. only passkeys of another domain of the shop
-if (!$customers_auth_has_totp && !$customers_auth_has_passkey) {
+// nothing left to confirm with at this address, e.g. only passkeys of another domain of the shop, and no code
+// to replace it
+if (!$customers_auth_has_totp && !$customers_auth_has_passkey && !$customers_auth_has_recovery) {
   CustomersAuthSession::clear_pending();
   $messageStack->add_session('login', CUSTOMERS_AUTH_LOGIN_ERROR_NO_FACTOR);
   xtc_redirect(CustomersAuthLogin::login_link());
@@ -558,6 +912,10 @@ if (!CustomersAuthLogin::offline()) {
   require (DIR_FS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/source/boxes.php');
 }
 
+// without a factor at this address only the recovery code is left, the page says why
+if (!$customers_auth_has_totp && !$customers_auth_has_passkey) {
+  $messageStack->add('login_auth', ((count($customers_auth_passkey_hosts) > 0) ? sprintf(CUSTOMERS_AUTH_LOGIN_PASSKEY_OTHER_HOST, htmlspecialchars(implode(', ', $customers_auth_passkey_hosts), ENT_QUOTES, 'UTF-8')) : CUSTOMERS_AUTH_LOGIN_ERROR_NO_FACTOR));
+}
 if ($messageStack->size('login_auth') > 0) {
   $smarty->assign('error_message', $messageStack->output('login_auth'));
 }
@@ -569,6 +927,20 @@ $smarty->assign('LABEL_CODE', CUSTOMERS_AUTH_LOGIN_LABEL_CODE);
 $smarty->assign('HAS_TOTP', $customers_auth_has_totp ? '1' : '');
 $smarty->assign('HAS_PASSKEY', $customers_auth_has_passkey ? '1' : '');
 
+// lost the app or the passkey: the recovery code once, or the recovery of the account with the code and the e-mail
+$smarty->assign('TEXT_LINK_LOST', CUSTOMERS_AUTH_LOGIN_LINK_LOST);
+$smarty->assign('LINK_LOST', xtc_href_link(FILENAME_LOGIN_AUTH, 'action=lost', 'SSL'));
+$smarty->assign('SHOW_LOST', (isset($_GET['action']) && $_GET['action'] == 'lost') ? '1' : '');
+$smarty->assign('TEXT_LOST', ($customers_auth_has_recovery ? CUSTOMERS_AUTH_LOGIN_TEXT_LOST_CODES : CUSTOMERS_AUTH_LOGIN_TEXT_LOST));
+$smarty->assign('LINK_BACK', xtc_href_link(FILENAME_LOGIN_AUTH, '', 'SSL'));
+$smarty->assign('TEXT_BACK', CUSTOMERS_AUTH_LOGIN_LINK_BACK);
+if ($customers_auth_has_recovery) {
+  $smarty->assign('LINK_RECOVERY_CODE', xtc_href_link(FILENAME_LOGIN_AUTH, 'action=recovery_code', 'SSL'));
+  $smarty->assign('TEXT_RECOVERY_CODE', CUSTOMERS_AUTH_LOGIN_RECOVERY_LINK_CODE);
+  $smarty->assign('LINK_RECOVERY', xtc_href_link(FILENAME_LOGIN_AUTH, 'action=recovery', 'SSL'));
+  $smarty->assign('TEXT_RECOVERY', CUSTOMERS_AUTH_LOGIN_RECOVERY_OPTION);
+}
+
 $smarty->assign('FORM_ACTION', xtc_draw_form('login_auth', xtc_href_link(FILENAME_LOGIN_AUTH, '', 'SSL')).xtc_draw_hidden_field('action', 'totp').xtc_draw_hidden_field('ca_form', $_SESSION['customers_auth_factor_form']));
 $smarty->assign('INPUT_CODE', xtc_draw_input_field('totp_code', '', 'id="customers_auth_totp_code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" autofocus', 'text', false));
 $smarty->assign('BUTTON_SUBMIT', CustomersAuthTemplate::button('button_continue.gif', '', IMAGE_BUTTON_CONTINUE));
@@ -578,7 +950,8 @@ $smarty->assign('FORM_END', '</form>');
 
 if ($customers_auth_has_passkey) {
   $smarty->assign('PASSKEY_TITLE', CUSTOMERS_AUTH_LOGIN_PASSKEY_TITLE);
-  $smarty->assign('PASSKEY_TEXT', CUSTOMERS_AUTH_LOGIN_PASSKEY_TEXT);
+  // only a passkey: the page names the ways without it
+  $smarty->assign('PASSKEY_TEXT', ((!$customers_auth_has_totp && $customers_auth_has_recovery) ? CUSTOMERS_AUTH_LOGIN_PASSKEY_TEXT_ONLY : CUSTOMERS_AUTH_LOGIN_PASSKEY_TEXT));
   $smarty->assign('PASSKEY_UNSUPPORTED', CUSTOMERS_AUTH_LOGIN_PASSKEY_UNSUPPORTED);
   $smarty->assign('PASSKEY_BUTTON', CustomersAuthTemplate::link_button('#', 'button_login.gif', 'button_customers_auth_passkey_confirm.gif', CUSTOMERS_AUTH_BUTTON_PASSKEY, CustomersAuthLogin::passkey_attributes(CustomersAuthPasskey::endpoint_token('login'), true)));
   $smarty->assign('SCRIPT_PASSKEY', DIR_WS_BASE.DIR_WS_EXTERNAL.'customers_auth/javascript/customers_auth_passkey.js');

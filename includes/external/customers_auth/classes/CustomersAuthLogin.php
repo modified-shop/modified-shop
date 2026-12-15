@@ -381,6 +381,12 @@
     }
 
 
+    // after a recovery code or the support link login_customer.php leads to the security page of the account
+    public static function to_account_security() {
+      $_SESSION['tracking']['pageview_history'] = array(FILENAME_ACCOUNT_SECURITY, FILENAME_LOGIN_AUTH);
+    }
+
+
     // the content of a page of login_auth.php alone, in the layout of module/offline/login_shop.html, template file first
     public static function display_alone($smarty, $main_content) {
       $heading = (method_exists($smarty, 'getTemplateVars') ? $smarty->getTemplateVars('HEADING') : $smarty->get_template_vars('HEADING'));
