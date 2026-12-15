@@ -326,7 +326,7 @@ if (isset ($_POST['action']) && ($_POST['action'] == 'process')) {
                                      FROM ".TABLE_CUSTOMERS."
                                     WHERE customers_id = '".(int)$_SESSION['customer_id']."'");
   $own_email = xtc_db_fetch_array($own_email_query);
-  $email_kept = (is_array($own_email) && mb_strtolower(trim($email_address)) == mb_strtolower(trim($own_email['customers_email_address'])));
+  $email_kept = (is_array($own_email) && mb_strtolower($email_address) == mb_strtolower($own_email['customers_email_address']));
 
   if (xtc_validate_email($email_address) == false) {
     $error = true;
