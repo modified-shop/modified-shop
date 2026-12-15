@@ -392,8 +392,8 @@
           if ($access_token !== null) {
             $adapter = $this->adapter($access_token);
             if ($hook === true) {
-              // only the hook of this shop: another shop on the same account keeps its own; the condition as query like the CleverReach SDK
-              $hook_removed = $this->delete($adapter, '/hooks/eventhook/receiver?condition='.(int)MODULE_CLEVERREACH_GROUP, array(404));
+              // only the hook of this shop, in the documented form /{eventname}/{condition}: without the condition every shop on the account loses its hook
+              $hook_removed = $this->delete($adapter, '/hooks/eventhook/receiver/'.(int)MODULE_CLEVERREACH_GROUP, array(404));
               if ($hook_removed !== true) {
                 $done = false;
               }
@@ -529,6 +529,7 @@
                                        WHERE code = '".xtc_db_input(DEFAULT_LANGUAGE)."'");
       $language = (($language_query !== false) ? xtc_db_fetch_array($language_query) : false);
       if (!is_array($language)) {
+        $this->log('CleverReach reconnect mail not sent', array('reason' => 'default language missing'));
         return;
       }
 
