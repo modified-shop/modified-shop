@@ -150,9 +150,10 @@
     /**
      * access_token
      *
-     * throws when the token runs out and the relay cannot be reached, the caller keeps its data then
+     * throws when the token runs out and the relay cannot be reached or CleverReach refused the renewal,
+     * the caller keeps its data then
      *
-     * @return string|null  null when the shop is not connected or the renewal was refused
+     * @return string|null  null when the shop is not connected
      */
     function access_token() {
       $token = $this->token();
@@ -174,6 +175,11 @@
         }
       } elseif ($token['access_token'] != '' && $token['expires'] > time()) {
         return $token['access_token'];
+      }
+
+      // refused and run out: an unsubscription must not end in the shop only
+      if ($token['access_token'] != '') {
+        throw new Exception('CleverReach refused the renewal, the shop has to be connected again');
       }
 
       if ($this->legacy()) {
@@ -270,12 +276,17 @@
         }
 
         // only over the value read before: when a parallel request renewed first, its token stays
-        if ($this->replace($token['raw'], $new) !== true && $result['ok'] === true) {
+        $replaced = $this->replace($token['raw'], $new);
+        if ($replaced !== true && $result['ok'] === true) {
           // without the lock a parallel request may have stored the refusal of the refresh token this renewal used up
           $stored = $this->token();
           if ($stored['refresh_token'] == '' && $stored['access_token'] === $token['access_token']) {
             $this->replace($stored['raw'], $new);
           }
+        }
+        if ($replaced === true && $result['ok'] !== true) {
+          // the refusal clears the refresh token, so this runs once per refusal
+          $this->notify($new);
         }
 
         return $this->token();
@@ -482,6 +493,34 @@
       $this->error = ((is_array($data) && isset($data['error']['message']) && is_string($data['error']['message'])) ? $data['error']['message'] : 'HTTP '.$status);
       $this->log('CleverReach disconnect refused', array('path' => $path, 'status' => $status, 'error' => $this->error));
       return false;
+    }
+
+
+    /**
+     * notify
+     *
+     * the shop owner learns of the refusal while the access token still serves
+     *
+     * @param array $token  as stored with the refusal
+     */
+    private function notify($token) {
+      $language_query = xtc_db_query("SELECT directory
+                                        FROM ".TABLE_LANGUAGES."
+                                       WHERE code = '".xtc_db_input(DEFAULT_LANGUAGE)."'");
+      $language = (($language_query !== false) ? xtc_db_fetch_array($language_query) : false);
+      if (!is_array($language)) {
+        return;
+      }
+
+      // a file of its own: the admin may have loaded the module texts already
+      include_once(DIR_FS_CATALOG.'lang/'.$language['directory'].'/modules/system/cleverreach_mail.php');
+      require_once(DIR_FS_INC.'xtc_php_mail.inc.php');
+      require_once(DIR_FS_INC.'html_encoding.php');
+
+      $text = sprintf(MODULE_CLEVERREACH_MAIL_RECONNECT_TEXT, STORE_NAME, date(MODULE_CLEVERREACH_MAIL_DATE_FORMAT, $token['expires']));
+      xtc_php_mail(STORE_OWNER_EMAIL_ADDRESS, STORE_OWNER, STORE_OWNER_EMAIL_ADDRESS, STORE_OWNER, '', STORE_OWNER_EMAIL_ADDRESS, STORE_OWNER, '', '',
+                   MODULE_CLEVERREACH_MAIL_RECONNECT_SUBJECT, nl2br(encode_htmlspecialchars($text)), $text, 5, null, false,
+                   array('language' => $language['directory']));
     }
 
 
