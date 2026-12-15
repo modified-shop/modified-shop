@@ -2117,6 +2117,18 @@
   }
 
   /**
+   * xtc_cfg_pull_down_customers_status_list_no_admin()
+   *
+   * @param mixed $customers_status_id
+   * @param string $key
+   * @return string the groups without the administration, for settings that give customer accounts their group
+   */
+  function xtc_cfg_pull_down_customers_status_list_no_admin($customers_status_id, $key = '') {
+    $name = (($key) ? 'configuration['.$key.']' : 'configuration_value');
+    return xtc_draw_pull_down_menu($name, array_values(xtc_get_customers_statuses_no_admin()), $customers_status_id);
+  }
+
+  /**
    * xtc_get_user_info()
    *
    * @param mixed $customer_id
