@@ -40,6 +40,7 @@ define('ENTRY_OT_XMEMBER', 'Kundenrabatt auf Gesamtbestellwert?');
 define('ENTRY_YES','Ja');
 
 define('ERROR_REMOVE_DEFAULT_CUSTOMERS_STATUS', 'Fehler: Die Standard-Kundengruppe kann nicht gel&ouml;scht werden. Bitte legen Sie zuerst eine andere Standard-Kundengruppe fest und versuchen Sie es erneut.');
+define('ERROR_REMOVE_VAT_CUSTOMERS_STATUS', 'Fehler: Diese Kundengruppe ist als Kundenstatus f&uuml;r USt-IdNr. gepr&uuml;fte Kunden eingestellt. Bitte legen Sie unter Konfiguration &gt; USt-IdNr. zuerst eine andere Kundengruppe fest und versuchen Sie es erneut.');
 define('ERROR_STATUS_USED_IN_CUSTOMERS', 'Fehler: Diese Kundengruppe ist zur Zeit bei Kunden in Verwendung.');
 define('ERROR_STATUS_USED_IN_HISTORY', 'Fehler: Diese Kundengruppe wird zur Zeit in der Bestell&uuml;bersicht verwendet.');
 

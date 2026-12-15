@@ -191,7 +191,7 @@
 
         $status_query = xtc_db_query("SELECT COUNT(*) AS count FROM " . TABLE_CUSTOMERS . " WHERE customers_status = '" . $cID . "'");
         $status = xtc_db_fetch_array($status_query);
-        if ($cID == DEFAULT_CUSTOMERS_STATUS_ID || $cID == DEFAULT_CUSTOMERS_STATUS_ID_GUEST || $status['count'] > 0) {
+        if ($cID == DEFAULT_CUSTOMERS_STATUS_ID || $cID == DEFAULT_CUSTOMERS_STATUS_ID_GUEST || $cID == DEFAULT_CUSTOMERS_VAT_STATUS_ID || $cID == DEFAULT_CUSTOMERS_VAT_STATUS_ID_LOCAL || $status['count'] > 0) {
           // the delete view shows the reason
           xtc_redirect(xtc_href_link(FILENAME_CUSTOMERS_STATUS, 'page=' . $page . '&cID=' . $cID . '&action=delete'));
         }
@@ -219,6 +219,9 @@
         if ($cID == DEFAULT_CUSTOMERS_STATUS_ID || $cID == DEFAULT_CUSTOMERS_STATUS_ID_GUEST) {
           $remove_status = false;
           $messageStack->add(ERROR_REMOVE_DEFAULT_CUSTOMERS_STATUS, 'error');
+        } elseif ($cID == DEFAULT_CUSTOMERS_VAT_STATUS_ID || $cID == DEFAULT_CUSTOMERS_VAT_STATUS_ID_LOCAL) {
+          $remove_status = false;
+          $messageStack->add(ERROR_REMOVE_VAT_CUSTOMERS_STATUS, 'error');
         } elseif ($status['count'] > 0) {
           $remove_status = false;
           $messageStack->add(ERROR_STATUS_USED_IN_CUSTOMERS, 'error');
