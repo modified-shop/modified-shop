@@ -643,8 +643,9 @@
                     }
                     break;
                 }
-                // the voucher amount is stored in the default currency of its checkout
-                $order_booking_value = (($order_booking['class'] == 'ot_gv') ? preg_replace('/(\.\d\d)0+$/', '$1', number_format((float)$order_booking['value'], 4, '.', '')).' ('.TEXT_ORDER_BOOKING_DEFAULT_CURRENCY.')' : (int)$order_booking['value']);
+                // the voucher amount is stored in the default currency of its checkout; an amount of another class keeps
+                // its decimals, as one of a module derived from ot_gv
+                $order_booking_value = (($order_booking['class'] == 'ot_gv' || (float)$order_booking['value'] != (int)$order_booking['value']) ? preg_replace('/(\.\d\d)0+$/', '$1', number_format((float)$order_booking['value'], 4, '.', '')) : (int)$order_booking['value']).(($order_booking['class'] == 'ot_gv') ? ' ('.TEXT_ORDER_BOOKING_DEFAULT_CURRENCY.')' : '');
                 echo '                <tr>'.PHP_EOL;
                 echo '                  <td class="smallText'.$class.'" align="center">'.((xtc_not_null($order_booking['date_added'])) ? xtc_datetime_short($order_booking['date_added']) : '&nbsp;').'</td>'.PHP_EOL;
                 echo '                  <td class="smallText'.$class.'">'.((isset($order_booking_classes[$order_booking['class']])) ? $order_booking_classes[$order_booking['class']] : xtc_db_output($order_booking['class'])).'</td>'.PHP_EOL;
