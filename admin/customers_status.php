@@ -178,7 +178,8 @@
             xtc_db_query("UPDATE " . TABLE_CUSTOMERS_STATUS . " SET customers_status_image = '" . $customers_status_image->filename . "' WHERE customers_status_id = '" . xtc_db_input($customers_status_id) . "'");
           }
 
-          if (isset($_POST['default']) && $_POST['default'] == 'on') {
+          // the group for new customers is a customer group, never the administration
+          if (isset($_POST['default']) && $_POST['default'] == 'on' && (int)$customers_status_id > 0) {
             xtc_db_query("UPDATE " . TABLE_CONFIGURATION . " SET configuration_value = '" . xtc_db_input($customers_status_id) . "' WHERE configuration_key = 'DEFAULT_CUSTOMERS_STATUS_ID'");
           }
         }
@@ -426,7 +427,7 @@ if (xtc_not_null($action) && $action != 'delete') {
                   $contents[] = array('text' => '<br />' . TEXT_INFO_CUSTOMERS_STATUS_BASE . '<br />' . ENTRY_CUSTOMERS_STATUS_BASE_EDIT . '<br />' . xtc_draw_pull_down_menu('customers_base_status', array_merge(array(array('id' => '', 'text' => CUSTOMERS_STATUS_BASE)), $customers_statuses_array)));
                   $contents[] = array('text' => '<br />' . TEXT_INFO_CUSTOMERS_GROUP_ADOPT_PERMISSION . '<br />' . ENTRY_CUSTOMERS_GROUP_ADOPT_PERMISSION . '<br />' . xtc_draw_pull_down_menu('customers_group_adopt_permission', array_merge(array(array('id' => '', 'text' => CUSTOMERS_GROUP_ADOPT_PERMISSIONS)), $customers_statuses_array)));
                 }
-                if (DEFAULT_CUSTOMERS_STATUS_ID != $cInfo->customers_status_id) {
+                if (DEFAULT_CUSTOMERS_STATUS_ID != $cInfo->customers_status_id && $cInfo->customers_status_id != 0) {
                   $contents[] = array('text' => '<br />' . xtc_draw_checkbox_field('default') . ' ' . TEXT_SET_DEFAULT);
                 }
                 $contents[] = array('align' => 'center', 'text' => '<br /><input type="submit" class="button" onclick="this.blur();" value="' . BUTTON_UPDATE . '"> <a class="button" onclick="this.blur();" href="' . xtc_href_link(FILENAME_CUSTOMERS_STATUS, 'page=' . $page . '&cID=' . $cInfo->customers_status_id) . '">' . BUTTON_CANCEL . '</a>');
