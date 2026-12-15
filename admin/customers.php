@@ -851,6 +851,7 @@
         if (isset($_POST['multi_customers_confirm']) && is_array($_POST['multi_customers_confirm'])) {
           $locked = false;
           $delete_failed = array();
+          $newsletter_failed = array();
           // the subscription is a consent of its own, it ends only on request
           $newsletter = false;
           if (isset($_POST['delete_newsletter']) && $_POST['delete_newsletter'] == 'on') {
@@ -880,11 +881,20 @@
               // every failed step keeps the customers row, the name is still there
               $failed_query = xtc_db_query("SELECT customers_firstname, customers_lastname FROM ".TABLE_CUSTOMERS." WHERE customers_id = '".$customers_id."'");
               $failed = (($failed_query !== false) ? xtc_db_fetch_array($failed_query) : false);
-              $delete_failed[] = (is_array($failed) ? encode_htmlspecialchars($failed['customers_firstname'].' '.$failed['customers_lastname']).' ' : '').'(ID '.$customers_id.')';
+              $failed_name = (is_array($failed) ? encode_htmlspecialchars($failed['customers_firstname'].' '.$failed['customers_lastname']).' ' : '').'(ID '.$customers_id.')';
+              // a failed unsubscription stops before any other data of the account
+              if ($newsletter_removed !== true) {
+                $newsletter_failed[] = $failed_name;
+              } else {
+                $delete_failed[] = $failed_name;
+              }
             }
           }
           if ($locked === true) {
             $messageStack->add_session((defined('ERROR_CUSTOMERS_ADMIN_ACCOUNT') ? ERROR_CUSTOMERS_ADMIN_ACCOUNT : 'Accounts with admin status can only be changed by administrators with the right to manage admin rights.'), 'warning');
+          }
+          if (count($newsletter_failed) > 0) {
+            $messageStack->add_session(sprintf(ERROR_CUSTOMERS_DELETE_NEWSLETTER_FAILED, implode(', ', $newsletter_failed)), 'error');
           }
           if (count($delete_failed) > 0) {
             $messageStack->add_session(sprintf(ERROR_CUSTOMERS_DELETE_FAILED, implode(', ', $delete_failed)), 'error');

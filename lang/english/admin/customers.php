@@ -36,6 +36,7 @@ define('TEXT_DELETE_INTRO', 'Are you sure you want to delete this customer?');
 define('TEXT_DELETE_REVIEWS', 'Delete %s review(s)');
 define('TEXT_INFO_HEADING_DELETE_CUSTOMER', 'Delete Customer');
 define('ERROR_CUSTOMERS_DELETE_FAILED', 'These customers could not be deleted completely: %s. The accounts still exist, some data such as the link to their orders is already removed. Delete the accounts again.');
+define('ERROR_CUSTOMERS_DELETE_NEWSLETTER_FAILED', 'These customers were not deleted because the newsletter unsubscription failed: %s. The accounts remain with their orders and reviews, the error log names the cause. Try again later or delete the accounts without unsubscribing them from the newsletter.');
 define('TYPE_BELOW', 'Type below');
 define('PLEASE_SELECT', 'Select One');
 define('HEADING_TITLE_STATUS','Customers Group');

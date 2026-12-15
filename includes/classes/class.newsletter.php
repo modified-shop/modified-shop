@@ -93,16 +93,18 @@ class newsletter {
 
 
   // subscribed or unconfirmed addresses of an account, also one it used before a change of its address; false on a failed query
-  // rows linked by id before the account was created are not its own
+  // rows linked by id before the account was created are not its own; customers_date_added changes with a new primary address, the info date does not
   static function CustomerAddresses($customers_id) {
     $check_mail_query = xtc_db_query("SELECT nr.customers_email_address
                                         FROM ".TABLE_NEWSLETTER_RECIPIENTS." nr
                                         JOIN ".TABLE_CUSTOMERS." c
                                              ON c.customers_id = '".(int)$customers_id."'
+                                   LEFT JOIN ".TABLE_CUSTOMERS_INFO." ci
+                                             ON ci.customers_info_id = c.customers_id
                                        WHERE (nr.customers_email_address = c.customers_email_address
                                               OR (nr.customers_id = c.customers_id
-                                                  AND (c.customers_date_added IS NULL
-                                                       OR nr.date_added >= c.customers_date_added)))
+                                                  AND (ci.customers_info_date_account_created IS NULL
+                                                       OR nr.date_added >= ci.customers_info_date_account_created)))
                                          AND nr.mail_status != '2'");
     if ($check_mail_query === false) {
       return false;
@@ -129,8 +131,8 @@ class newsletter {
           return false;
         }
       } catch (Throwable $e) {
-        // error level, the default log level drops warnings
-        $LoggingManager->log('ERROR', 'Newsletter unsubscribe failed', array('exception' => $e));
+        // error level, the default log level drops warnings; no exception object, its trace holds call arguments such as the API credentials
+        $LoggingManager->log('ERROR', 'Newsletter unsubscribe failed', array('type' => get_class($e), 'message' => $e->getMessage(), 'file' => $e->getFile(), 'line' => $e->getLine()));
         return false;
       }
     }
