@@ -67,7 +67,8 @@ if (is_file(DIR_FS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/module/offline/login_
   $smarty->assign('language', $_SESSION['language']);
   $smarty->caching = 0;
 
-  $smarty->display(CURRENT_TEMPLATE.'/module/offline/login_shop.html');
+  // customer sign-in: an older or own offline page gets the ways it does not show
+  echo CustomersAuthLogin::add_options_page($smarty->fetch(CURRENT_TEMPLATE.'/module/offline/login_shop.html'));
   exit();
 }
 

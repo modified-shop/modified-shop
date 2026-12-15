@@ -7,6 +7,8 @@
     {$T_BUTTON}
   </p>
   <p class="customers_auth_message" role="alert" aria-live="polite" data-ca-message="1"></p>
+  {/if}
+  {if $SCRIPT_PASSKEY}
   <script src="{$SCRIPT_PASSKEY}" defer="defer"></script>
   {/if}
   {if $LINK_EMAIL}

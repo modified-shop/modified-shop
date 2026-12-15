@@ -17,9 +17,8 @@
     // the password attempt of this request: '' none, 'reserved' counted until it succeeds, 'paused' or 'off'
     private static $attempt = '';
 
-    // the slots form() filled and the options page with the passkey button, see add_options()
-    private static $slots = array();
-    private static $alone = '';
+    // the ways form() offers: passkey button, its marker and script, email link; see missing_options()
+    private static $ways = array();
 
 
     // before the password check; false makes the login fail with the general error, which covers a password that is
@@ -144,12 +143,11 @@
 
 
     // the passkey button with autofill in the email field and the link to the email login, for the form of login.php
-    // and the offline form of login_shop.php; returns the options page with the passkey button, or ''
+    // and the offline form of login_shop.php; returns the options page of the fallback with every way, or ''
     public static function form($smarty) {
       global $session_started;
 
-      self::$slots = array();
-      self::$alone = '';
+      self::$ways = array();
       if (!CustomersAuthSession::active() || $session_started == false) {
         return '';
       }
@@ -169,50 +167,95 @@
       $options->caching = 0;
 
       if ($token !== '') {
-        $options->assign('T_BUTTON', CustomersAuthTemplate::link_button('#', 'button_login.gif', 'button_customers_auth_passkey_login.gif', CUSTOMERS_AUTH_BUTTON_PASSKEY, self::passkey_attributes($token)));
-        $options->assign('SCRIPT_PASSKEY', DIR_WS_BASE.DIR_WS_EXTERNAL.'customers_auth/javascript/customers_auth_passkey.js');
+        self::$ways['button'] = CustomersAuthTemplate::link_button('#', 'button_login.gif', 'button_customers_auth_passkey_login.gif', CUSTOMERS_AUTH_BUTTON_PASSKEY, self::passkey_attributes($token));
+        self::$ways['marker'] = 'data-ca-token="'.htmlspecialchars($token, ENT_QUOTES, 'UTF-8').'"';
+        self::$ways['script'] = DIR_WS_BASE.DIR_WS_EXTERNAL.'customers_auth/javascript/customers_auth_passkey.js';
+        $options->assign('T_BUTTON', self::$ways['button']);
+        $options->assign('SCRIPT_PASSKEY', self::$ways['script']);
 
         // the browser offers the passkeys of the shop in the email field
         $smarty->assign('INPUT_MAIL', xtc_draw_input_field('email_address', '', 'autocomplete="username webauthn"'));
       }
 
       if ($email) {
-        $options->assign('LINK_EMAIL', xtc_href_link(FILENAME_LOGIN_AUTH, 'action=email', 'SSL'));
+        self::$ways['link'] = xtc_href_link(FILENAME_LOGIN_AUTH, 'action=email', 'SSL');
+        $options->assign('LINK_EMAIL', self::$ways['link']);
         $options->assign('T_EMAIL', CUSTOMERS_AUTH_LOGIN_EMAIL_OPTION);
       }
-
-      // the options page of the fallback carries the button, for a login page without the slots
-      self::$alone = $options->fetch(DIR_FS_EXTERNAL.'customers_auth/templates/login_options.html');
-      self::$slots = array('options' => $options->fetch($page));
 
       // a template with this page shows the passkey button in the column of the login button
       $buttons = CustomersAuthTemplate::page('login_buttons');
       if ($buttons != '' && $token !== '') {
         $options->assign('T_OR', CUSTOMERS_AUTH_LOGIN_OR);
-        self::$slots['buttons'] = $options->fetch($buttons);
-        // the button is there, the options page of the fallback would show it once more
+        $smarty->assign('MODULE_login_buttons', $options->fetch($buttons));
+        // the button is there, the options page would show it and load its script once more
         $options->assign('T_BUTTON', '');
-        self::$slots['options'] = $options->fetch($page);
-        $smarty->assign('MODULE_login_buttons', self::$slots['buttons']);
+        $options->assign('SCRIPT_PASSKEY', '');
       }
 
-      $smarty->assign('MODULE_login_options', self::$slots['options']);
-      return self::$alone;
+      $smarty->assign('MODULE_login_options', $options->fetch($page));
+      return self::missing_options('');
     }
 
 
-    // a login page whose template shows neither slot (an older module/login.html) gets the options above its content,
-    // so a way that is switched on stays in reach, also without the password
+    // a login page whose template lacks a way that is switched on (an older or own module/login.html) gets it above
+    // its content, so every way stays in reach, also without the password
     public static function add_options($main_content) {
-      if (self::$alone == '') {
-        return $main_content;
+      return self::missing_options($main_content).$main_content;
+    }
+
+
+    // the offline login page is a whole document: the missing ways follow its login form, else end the body
+    public static function add_options_page($page) {
+      $missing = self::missing_options($page);
+      if ($missing == '') {
+        return $page;
       }
-      foreach (self::$slots as $slot) {
-        if (trim($slot) != '' && strpos($main_content, $slot) !== false) {
-          return $main_content;
+      $missing = '<div style="clear:both;">'.$missing.'</div>';
+
+      $form = stripos($page, '<form id="login"');
+      $end = (($form !== false) ? stripos($page, '</form>', $form) : false);
+      if ($end !== false) {
+        $end += strlen('</form>');
+      } else {
+        $end = strripos($page, '</body>');
+        if ($end === false) {
+          return $page.$missing;
         }
       }
-      return self::$alone.$main_content;
+      return substr($page, 0, $end).$missing.substr($page, $end);
+    }
+
+
+    // the options page of the fallback with each way form() offers that $content does not show yet, or ''; the script
+    // comes once per page, also for a button the template shows without it
+    private static function missing_options($content) {
+      if (count(self::$ways) == 0) {
+        return '';
+      }
+
+      $options = new Smarty();
+      $options->caching = 0;
+      $missing = false;
+
+      if (isset(self::$ways['button'])) {
+        if (strpos($content, self::$ways['marker']) === false) {
+          $options->assign('T_BUTTON', self::$ways['button']);
+          $missing = true;
+        }
+        if (strpos($content, self::$ways['script']) === false) {
+          $options->assign('SCRIPT_PASSKEY', self::$ways['script']);
+          $missing = true;
+        }
+      }
+
+      if (isset(self::$ways['link']) && strpos($content, self::$ways['link']) === false) {
+        $options->assign('LINK_EMAIL', self::$ways['link']);
+        $options->assign('T_EMAIL', CUSTOMERS_AUTH_LOGIN_EMAIL_OPTION);
+        $missing = true;
+      }
+
+      return ($missing ? $options->fetch(DIR_FS_EXTERNAL.'customers_auth/templates/login_options.html') : '');
     }
 
 
