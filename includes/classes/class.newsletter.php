@@ -64,7 +64,12 @@ class newsletter {
                                                ".$where);
       if (xtc_db_num_rows($check_mail_query) > 0) {
         $check_mail = xtc_db_fetch_array($check_mail_query);
-        $this->sendRequestMail($check_mail['customers_email_address'], 'unsubscribe');
+        // the address stays subscribed while a newsletter service still has it
+        if ($this->sendRequestMail($check_mail['customers_email_address'], 'unsubscribe') === false) {
+          $this->message = TEXT_EMAIL_DEL_ERROR;
+          $this->message_class = 'error';
+          return;
+        }
 
         $sql_data_array = array (
           'mail_status' => '2',
@@ -254,6 +259,7 @@ class newsletter {
     global $xtPrice;
     
     $sendmail = false;
+    $hooks_done = true;
     $smarty = new Smarty();
     
     $function = 'xtc_href_link';
@@ -276,11 +282,21 @@ class newsletter {
         $smarty->assign('EMAIL', xtc_db_input($mail));
         $smarty->assign('LINK', $link);
         
-        foreach(auto_include(DIR_FS_CATALOG.'includes/extra/newsletter/opt_in/','php') as $file) require_once ($file);
+        try {
+          foreach(auto_include(DIR_FS_CATALOG.'includes/extra/newsletter/opt_in/','php') as $file) require_once ($file);
+        } catch (Throwable $e) {
+          trigger_error('Newsletter opt-in failed: '.$e->getMessage(), E_USER_WARNING);
+          $hooks_done = false;
+        }
         break;
       
       case 'unsubscribe':
-        foreach(auto_include(DIR_FS_CATALOG.'includes/extra/newsletter/unsubscribe/','php') as $file) require_once ($file);
+        try {
+          foreach(auto_include(DIR_FS_CATALOG.'includes/extra/newsletter/unsubscribe/','php') as $file) require_once ($file);
+        } catch (Throwable $e) {
+          trigger_error('Newsletter unsubscribe failed: '.$e->getMessage(), E_USER_WARNING);
+          $hooks_done = false;
+        }
         break;
         
       case 'subscribe':
@@ -364,7 +380,13 @@ class newsletter {
           }
         }
         
-        foreach(auto_include(DIR_FS_CATALOG.'includes/extra/newsletter/subscribe/','php') as $file) require_once ($file);
+        // the voucher is already booked, its mail goes out even when a newsletter service fails
+        try {
+          foreach(auto_include(DIR_FS_CATALOG.'includes/extra/newsletter/subscribe/','php') as $file) require_once ($file);
+        } catch (Throwable $e) {
+          trigger_error('Newsletter subscribe failed: '.$e->getMessage(), E_USER_WARNING);
+          $hooks_done = false;
+        }
         break;
     }
     
@@ -392,6 +414,8 @@ class newsletter {
                    2
                    );
     }
+
+    return $hooks_done;
   }
 
 
