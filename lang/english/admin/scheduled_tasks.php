@@ -78,3 +78,6 @@
 
   define('TEXT_HEADING_TASKS_CUSTOMERS_AUTH_CLEANUP', 'Clean up customer sign-in');
   define('TEXT_INFO_TASKS_CUSTOMERS_AUTH_CLEANUP', 'Deletes expired requests (links and codes by e-mail), expired lockout counters, the sign-in data of deleted customers and support log entries older than the configured retention.');
+
+  define('TEXT_HEADING_TASKS_CLEVERREACH_TOKEN', 'Renew CleverReach connection');
+  define('TEXT_INFO_TASKS_CLEVERREACH_TOKEN', 'Renews the access to CleverReach before it expires. Without this task the connection runs out when the shop sends no newsletter sign-up or sign-off to CleverReach for a long time. Only applies when the system module <i>cleverreach</i> is enabled and connected with "Connect with CleverReach".');

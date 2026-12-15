@@ -18,6 +18,69 @@
 
 require ('includes/application_top.php');
 
+if (defined('MODULE_CLEVERREACH_STATUS')) {
+  // include needed classes
+  require_once(DIR_FS_CATALOG.'includes/classes/cleverreach_connection.php');
+  include_once(DIR_FS_LANGUAGES.$_SESSION['language'].'/modules/system/cleverreach.php');
+
+  $cleverreach = new cleverreach_connection();
+
+  $action = ((isset($_GET['action']) && is_string($_GET['action'])) ? $_GET['action'] : '');
+  switch ($action) {
+    case 'connect':
+      $return_url = xtc_href_link(FILENAME_CLEVERREACH, 'action=connect_return', 'SSL', false);
+      if (strpos($return_url, 'https://') !== 0) {
+        $messageStack->add_session(MODULE_CLEVERREACH_TEXT_CONNECT_HTTPS, 'error');
+        xtc_redirect(xtc_href_link(FILENAME_CLEVERREACH));
+      }
+      $state = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+      $_SESSION['cleverreach_connect'] = array('state' => $state, 'time' => time());
+      xtc_redirect($cleverreach->connect_url($return_url, $state, $_SESSION['language_code']));
+      break;
+
+    case 'connect_return':
+      // the one-time state of this session stands in for the form token: CleverReach sends the merchant back by link
+      $connect = ((isset($_SESSION['cleverreach_connect']) && is_array($_SESSION['cleverreach_connect'])) ? $_SESSION['cleverreach_connect'] : array());
+      unset($_SESSION['cleverreach_connect']);
+
+      if (!isset($connect['state'], $connect['time'], $_GET['state'])
+          || !is_string($_GET['state'])
+          || !hash_equals($connect['state'], $_GET['state'])
+          || $connect['time'] < time() - cleverreach_connection::CONNECT_TTL
+          )
+      {
+        $messageStack->add_session(MODULE_CLEVERREACH_TEXT_CONNECT_EXPIRED, 'error');
+      } elseif (!isset($_GET['code']) || !is_string($_GET['code']) || $_GET['code'] == '') {
+        $messageStack->add_session(MODULE_CLEVERREACH_TEXT_CONNECT_DENIED, 'error');
+      } elseif ($cleverreach->exchange($_GET['code']) === true) {
+        $messageStack->add_session(MODULE_CLEVERREACH_TEXT_CONNECTED, 'success');
+      } else {
+        $messageStack->add_session(sprintf(MODULE_CLEVERREACH_TEXT_CONNECT_ERROR, encode_htmlspecialchars($cleverreach->error)), 'error');
+      }
+      xtc_redirect(xtc_href_link(FILENAME_CLEVERREACH));
+      break;
+
+    case 'renew':
+      if ($cleverreach->renew_now() === true) {
+        $token = $cleverreach->token();
+        $messageStack->add_session(sprintf(MODULE_CLEVERREACH_TEXT_RENEW_SUCCESS, xtc_datetime_short(date('Y-m-d H:i:s', $token['expires']))), 'success');
+      } else {
+        $messageStack->add_session(sprintf(MODULE_CLEVERREACH_TEXT_RENEW_ERROR, encode_htmlspecialchars($cleverreach->error)), 'error');
+      }
+      xtc_redirect(xtc_href_link(FILENAME_CLEVERREACH));
+      break;
+
+    case 'disconnect':
+      if ($cleverreach->disconnect() === true) {
+        $messageStack->add_session(MODULE_CLEVERREACH_TEXT_DISCONNECTED, 'success');
+      } else {
+        $messageStack->add_session(sprintf(MODULE_CLEVERREACH_TEXT_DISCONNECT_ERROR, encode_htmlspecialchars($cleverreach->error)), 'warning');
+      }
+      xtc_redirect(xtc_href_link(FILENAME_CLEVERREACH));
+      break;
+  }
+}
+
 require (DIR_WS_INCLUDES.'head.php'); 
 ?>
 </head>
@@ -42,6 +105,43 @@ require (DIR_WS_INCLUDES.'head.php');
         <div class="pageHeadingImage"><?php echo xtc_image(DIR_WS_ICONS.'heading/icon_modules.png'); ?></div>
         <div class="pageHeading pdg2">CleverReach</div>
         <div class="main">Modules</div>         
+        <?php
+        if (isset($cleverreach)) {
+          $cleverreach_status = $cleverreach->status();
+          $cleverreach_token = $cleverreach->token();
+          ?>
+          <table class="tableCenter">
+            <tr>
+              <td valign="middle" class="dataTableHeadingContent"><?php echo MODULE_CLEVERREACH_TEXT_CONNECTION; ?></td>
+            </tr>
+            <tr>
+              <td class="main" style="padding:10px;">
+                <?php
+                if ($cleverreach_status == 'oauth') {
+                  echo '<div class="success_message">'.sprintf(MODULE_CLEVERREACH_TEXT_STATUS_OAUTH, xtc_datetime_short(date('Y-m-d H:i:s', $cleverreach_token['connected'])), xtc_datetime_short(date('Y-m-d H:i:s', $cleverreach_token['expires']))).'</div><br />';
+                  echo xtc_draw_form('cleverreach_renew', FILENAME_CLEVERREACH, 'action=renew', 'post', 'style="display:inline;"').xtc_button(MODULE_CLEVERREACH_TEXT_RENEW).'</form> ';
+                  echo xtc_draw_form('cleverreach_disconnect', FILENAME_CLEVERREACH, 'action=disconnect', 'post', 'style="display:inline;"').xtc_button(MODULE_CLEVERREACH_TEXT_DISCONNECT).'</form>';
+                } else {
+                  $status_text = array(
+                    'reconnect' => MODULE_CLEVERREACH_TEXT_STATUS_RECONNECT,
+                    'legacy' => MODULE_CLEVERREACH_TEXT_STATUS_LEGACY,
+                    'none' => MODULE_CLEVERREACH_TEXT_STATUS_NONE,
+                  );
+                  echo '<div class="'.(($cleverreach_status == 'none') ? 'info_message' : 'error_message').'">'.$status_text[$cleverreach_status].'</div><br />';
+                  echo '<p>'.MODULE_CLEVERREACH_TEXT_CONNECT_INFO.'</p>';
+                  echo xtc_button_link(MODULE_CLEVERREACH_TEXT_CONNECT, xtc_href_link(FILENAME_CLEVERREACH, 'action=connect'));
+                  if ($cleverreach_status == 'reconnect') {
+                    echo ' '.xtc_draw_form('cleverreach_disconnect', FILENAME_CLEVERREACH, 'action=disconnect', 'post', 'style="display:inline;"').xtc_button(MODULE_CLEVERREACH_TEXT_DISCONNECT).'</form>';
+                  }
+                }
+                ?>
+              </td>
+            </tr>
+          </table>
+          <br />
+          <?php
+        }
+        ?>
         <table class="tableCenter">
           <tr>
             <td valign="middle" class="dataTableHeadingContent" style="width:250px;">

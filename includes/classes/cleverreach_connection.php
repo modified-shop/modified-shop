@@ -1,0 +1,456 @@
+<?php
+/* -----------------------------------------------------------------------------------------
+   $Id$
+
+   modified eCommerce Shopsoftware
+   http://www.modified-shop.org
+
+   Copyright (c) 2009 - 2026 [www.modified-shop.org]
+   -----------------------------------------------------------------------------------------
+   Released under the GNU General Public License
+   ---------------------------------------------------------------------------------------*/
+
+  use CleverReach\ApiManager;
+  use CleverReach\Http\Guzzle as HttpAdapter;
+
+  // include needed functions
+  require_once(DIR_FS_EXTERNAL.'GuzzleHttp/functions_include.php');
+  require_once(DIR_FS_EXTERNAL.'GuzzleHttp/Promise/functions_include.php');
+  require_once(DIR_FS_EXTERNAL.'GuzzleHttp/Psr7/functions_include.php');
+
+  require_once(DIR_FS_EXTERNAL.'CleverReach/autoload.php');
+
+
+  /**
+   * cleverreach_connection
+   *
+   * the account is connected over the CleverReach app of modified, so CleverReach counts it as a partner account.
+   * The relay on the modified API holds the app secret and exchanges code and refresh token, the shop keeps the tokens.
+   * Shops connected before keep working with client ID and secret until the merchant connects again.
+   */
+  class cleverreach_connection {
+
+    const RELAY_URL = 'https://api.modified-shop.org/partner/cleverreach/';
+    const TOKEN_KEY = 'MODULE_CLEVERREACH_TOKEN';
+
+    // renewed a day ahead, so an outage of the relay does not stop a token that is still valid
+    const RENEW_BEFORE = 86400;
+    const RENEW_BEFORE_TASK = 604800;
+
+    // a connection started in the admin waits this long for the merchant at CleverReach
+    const CONNECT_TTL = 900;
+
+    var $error = '';
+
+    private $adapter_config = array('connect_timeout' => 5, 'timeout' => 10);
+    private $relay_url = self::RELAY_URL;
+
+
+    function __construct() {
+      // a test setup points both to its own services in includes/local/configure.php
+      if (defined('CLEVERREACH_RELAY_URL')) {
+        $this->relay_url = rtrim(CLEVERREACH_RELAY_URL, '/').'/';
+      }
+      if (defined('CLEVERREACH_API_URL')) {
+        $this->adapter_config['base_uri'] = CLEVERREACH_API_URL;
+      }
+    }
+
+
+    /**
+     * status
+     *
+     * @return string  oauth, reconnect (the renewal was refused), legacy (client ID and secret) or none
+     */
+    function status() {
+      $token = $this->token();
+
+      if ($token['refresh_token'] != '') {
+        return 'oauth';
+      }
+      if ($token['access_token'] != '') {
+        return 'reconnect';
+      }
+      if ($this->legacy()) {
+        return 'legacy';
+      }
+      return 'none';
+    }
+
+
+    /**
+     * token
+     *
+     * read from the database each time: a parallel request may have renewed it
+     *
+     * @return array
+     */
+    function token() {
+      $token = array(
+        'raw' => null,
+        'access_token' => '',
+        'refresh_token' => '',
+        'expires' => 0,
+        'connected' => 0,
+      );
+
+      $token_query = xtc_db_query("SELECT configuration_value
+                                     FROM ".TABLE_CONFIGURATION."
+                                    WHERE configuration_key = '".self::TOKEN_KEY."'");
+      if (xtc_db_num_rows($token_query) > 0) {
+        $token_data = xtc_db_fetch_array($token_query);
+        $token['raw'] = $token_data['configuration_value'];
+
+        $data = json_decode($token_data['configuration_value'], true);
+        if (is_array($data)) {
+          foreach (array('access_token', 'refresh_token') as $key) {
+            $token[$key] = (isset($data[$key]) && is_string($data[$key])) ? $data[$key] : '';
+          }
+          foreach (array('expires', 'connected') as $key) {
+            $token[$key] = isset($data[$key]) ? (int)$data[$key] : 0;
+          }
+        }
+      }
+
+      return $token;
+    }
+
+
+    /**
+     * api
+     *
+     * @return ApiManager|null  null when the shop is not connected
+     */
+    function api() {
+      $access_token = $this->access_token();
+      if ($access_token === null) {
+        return null;
+      }
+
+      return new ApiManager($this->adapter($access_token));
+    }
+
+
+    /**
+     * adapter
+     *
+     * @param string|null $access_token
+     * @return HttpAdapter
+     */
+    function adapter($access_token = null) {
+      $config = array('adapter_config' => $this->adapter_config);
+      if ($access_token !== null) {
+        $config['access_token'] = $access_token;
+      }
+
+      return new HttpAdapter($config);
+    }
+
+
+    /**
+     * access_token
+     *
+     * throws when the token runs out and the relay cannot be reached, the caller keeps its data then
+     *
+     * @return string|null  null when the shop is not connected or the renewal was refused
+     */
+    function access_token() {
+      $token = $this->token();
+
+      if ($token['access_token'] != '' && $token['expires'] > time() + self::RENEW_BEFORE) {
+        return $token['access_token'];
+      }
+
+      if ($token['refresh_token'] != '') {
+        $renewed = $this->renew($token);
+        if ($renewed !== false) {
+          $token = $renewed;
+        }
+        if ($token['access_token'] != '' && $token['expires'] > time()) {
+          return $token['access_token'];
+        }
+        if ($renewed === false) {
+          throw new Exception('CleverReach token could not be renewed: '.$this->error);
+        }
+      } elseif ($token['access_token'] != '' && $token['expires'] > time()) {
+        return $token['access_token'];
+      }
+
+      if ($this->legacy()) {
+        $response = $this->adapter()->authorize(MODULE_CLEVERREACH_CLIENT_ID, MODULE_CLEVERREACH_SECRET);
+        if (isset($response['access_token'])) {
+          return $response['access_token'];
+        }
+        if (isset($response['error_description']) && is_string($response['error_description'])) {
+          $this->error = $response['error_description'];
+        }
+      }
+
+      return null;
+    }
+
+
+    /**
+     * renew_due
+     *
+     * for the scheduled task: without traffic the refresh token would run out
+     *
+     * @return boolean  false when the renewal failed
+     */
+    function renew_due() {
+      $token = $this->token();
+      if ($token['refresh_token'] == '' || $token['expires'] > time() + self::RENEW_BEFORE_TASK) {
+        return true;
+      }
+
+      $renewed = $this->renew($token);
+      return ($renewed !== false && $renewed['refresh_token'] != '');
+    }
+
+
+    /**
+     * renew_now
+     *
+     * the test in the admin: CleverReach allows the renewal right after the connection
+     *
+     * @return boolean
+     */
+    function renew_now() {
+      $token = $this->token();
+      if ($token['refresh_token'] == '') {
+        $this->error = 'not_connected';
+        return false;
+      }
+
+      $renewed = $this->renew($token);
+      return ($renewed !== false && $renewed['refresh_token'] != '');
+    }
+
+
+    /**
+     * renew
+     *
+     * @param array $token  as read by token()
+     * @return array|false  the token now stored, false when the relay or CleverReach could not be reached
+     */
+    private function renew($token) {
+      $result = $this->relay(array('grant_type' => 'refresh_token', 'refresh_token' => $token['refresh_token']));
+
+      $new = $token;
+      if ($result['ok'] === true) {
+        $new['access_token'] = $result['access_token'];
+        if ($result['refresh_token'] != '') {
+          $new['refresh_token'] = $result['refresh_token'];
+        }
+        $new['expires'] = time() + $result['expires_in'];
+      } elseif ($result['retry'] === false) {
+        // the merchant has to connect again, the access token serves until it runs out
+        $this->error = $result['error'];
+        trigger_error('CleverReach token renewal refused: '.$result['error'], E_USER_WARNING);
+        $new['refresh_token'] = '';
+      } else {
+        $this->error = $result['error'];
+        trigger_error('CleverReach token renewal failed: '.$result['error'], E_USER_WARNING);
+        return false;
+      }
+
+      // only over the value read before: when a parallel request renewed first, its token stays
+      $this->replace($token['raw'], $new);
+
+      return $this->token();
+    }
+
+
+    /**
+     * connect_url
+     *
+     * the relay shows the shop address and sends the merchant on to CleverReach
+     *
+     * @param string $return_url  admin page that takes the code
+     * @param string $state       one-time value of the admin session
+     * @param string $language    language code of the admin
+     * @return string
+     */
+    function connect_url($return_url, $state, $language) {
+      return $this->relay_url.'connect/?'.http_build_query(array(
+        'return_url' => $return_url,
+        'state' => $state,
+        'lang' => (($language == 'de') ? 'de' : 'en'),
+      ), '', '&');
+    }
+
+
+    /**
+     * exchange
+     *
+     * @param string $code  authorization code from CleverReach
+     * @return boolean
+     */
+    function exchange($code) {
+      $result = $this->relay(array('grant_type' => 'authorization_code', 'code' => $code));
+      if ($result['ok'] !== true) {
+        $this->error = $result['error'];
+        return false;
+      }
+
+      $token = array(
+        'access_token' => $result['access_token'],
+        'refresh_token' => $result['refresh_token'],
+        'expires' => time() + $result['expires_in'],
+        'connected' => time(),
+      );
+
+      $check_query = xtc_db_query("SELECT configuration_id
+                                     FROM ".TABLE_CONFIGURATION."
+                                    WHERE configuration_key = '".self::TOKEN_KEY."'");
+      if (xtc_db_num_rows($check_query) < 1) {
+        xtc_db_query("INSERT INTO ".TABLE_CONFIGURATION." (configuration_key, configuration_value, configuration_group_id, sort_order, date_added)
+                           VALUES ('".self::TOKEN_KEY."', '', 6, 1, NOW())");
+      }
+      xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
+                       SET configuration_value = '".xtc_db_input($this->encode($token))."',
+                           last_modified = NOW()
+                     WHERE configuration_key = '".self::TOKEN_KEY."'");
+
+      // client ID and secret are no longer used, the connection runs over the app from now on
+      xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
+                       SET configuration_value = '',
+                           last_modified = NOW()
+                     WHERE configuration_key IN ('MODULE_CLEVERREACH_CLIENT_ID', 'MODULE_CLEVERREACH_SECRET')");
+
+      return true;
+    }
+
+
+    /**
+     * disconnect
+     *
+     * removes the webhook of the shop and revokes the token at CleverReach, the shop forgets the token in any case
+     *
+     * @return boolean  false when CleverReach could not be told
+     */
+    function disconnect() {
+      $done = true;
+      $token = $this->token();
+
+      if ($token['refresh_token'] != '' || ($token['access_token'] != '' && $token['expires'] > time())) {
+        try {
+          $access_token = $this->access_token();
+          if ($access_token !== null) {
+            $adapter = $this->adapter($access_token);
+            if (defined('MODULE_CLEVERREACH_WEBHOOK_TOKEN') && MODULE_CLEVERREACH_WEBHOOK_TOKEN != '') {
+              $apiManager = new ApiManager($adapter);
+              $apiManager->deleteWebhook('receiver');
+            }
+            $adapter->action('delete', '/v3/oauth/token');
+          }
+        } catch (Throwable $e) {
+          $this->error = $e->getMessage();
+          trigger_error('CleverReach disconnect failed: '.$e->getMessage(), E_USER_WARNING);
+          $done = false;
+        }
+      }
+
+      xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
+                       SET configuration_value = '',
+                           last_modified = NOW()
+                     WHERE configuration_key IN ('".self::TOKEN_KEY."', 'MODULE_CLEVERREACH_WEBHOOK_TOKEN', 'MODULE_CLEVERREACH_WEBHOOK_SECRET')");
+
+      return $done;
+    }
+
+
+    /**
+     * legacy
+     *
+     * @return boolean  client ID and secret of a connection made before the app
+     */
+    private function legacy() {
+      return (defined('MODULE_CLEVERREACH_CLIENT_ID') && MODULE_CLEVERREACH_CLIENT_ID != ''
+              && defined('MODULE_CLEVERREACH_SECRET') && MODULE_CLEVERREACH_SECRET != ''
+              );
+    }
+
+
+    /**
+     * relay
+     *
+     * @param array $fields  grant of the token request
+     * @return array  ok, with the tokens, or error and retry: true when the relay or CleverReach could not be reached
+     */
+    private function relay($fields) {
+      $client = new \GuzzleHttp\Client(array(
+        'base_uri' => $this->relay_url,
+        'connect_timeout' => $this->adapter_config['connect_timeout'],
+        'timeout' => $this->adapter_config['timeout'],
+        'http_errors' => false,
+      ));
+
+      try {
+        $response = $client->request('POST', 'token/', array(
+          'form_params' => $fields,
+          'headers' => array('Accept' => 'application/json'),
+        ));
+        $data = json_decode((string)$response->getBody(), true);
+      } catch (\GuzzleHttp\Exception\GuzzleException $e) {
+        return array('ok' => false, 'retry' => true, 'error' => $e->getMessage());
+      }
+
+      if ($response->getStatusCode() != 200 || !is_array($data) || !isset($data['ok'])) {
+        return array('ok' => false, 'retry' => true, 'error' => 'relay status '.$response->getStatusCode());
+      }
+
+      if ($data['ok'] === true && isset($data['access_token']) && is_string($data['access_token']) && $data['access_token'] != '') {
+        return array(
+          'ok' => true,
+          'access_token' => $data['access_token'],
+          'refresh_token' => ((isset($data['refresh_token']) && is_string($data['refresh_token'])) ? $data['refresh_token'] : ''),
+          'expires_in' => ((isset($data['expires_in']) && (int)$data['expires_in'] > 0) ? (int)$data['expires_in'] : 2592000),
+        );
+      }
+
+      return array(
+        'ok' => false,
+        'retry' => (isset($data['retry']) && $data['retry'] === true),
+        'error' => ((isset($data['error']) && is_string($data['error'])) ? $data['error'] : 'token_failed'),
+      );
+    }
+
+
+    /**
+     * replace
+     *
+     * @param string|null $raw  stored value the change is based on
+     * @param array $token
+     * @return boolean  false when the stored value changed meanwhile
+     */
+    private function replace($raw, $token) {
+      if ($raw === null) {
+        return false;
+      }
+
+      xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
+                       SET configuration_value = '".xtc_db_input($this->encode($token))."',
+                           last_modified = NOW()
+                     WHERE configuration_key = '".self::TOKEN_KEY."'
+                       AND configuration_value = '".xtc_db_input($raw)."'", 'db_link', $query_info);
+
+      return ($query_info['success'] === true && $query_info['affected_rows'] > 0);
+    }
+
+
+    /**
+     * encode
+     *
+     * @param array $token
+     * @return string
+     */
+    private function encode($token) {
+      return json_encode(array(
+        'access_token' => $token['access_token'],
+        'refresh_token' => $token['refresh_token'],
+        'expires' => (int)$token['expires'],
+        'connected' => (int)$token['connected'],
+      ));
+    }
+  }

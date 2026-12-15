@@ -12,14 +12,6 @@
 
 defined( '_VALID_XTC' ) or die( 'Direct Access to this location is not allowed.' );
 
-use CleverReach\ApiManager;
-use CleverReach\Http\Guzzle as HttpAdapter;
-
-//include needed functions
-require_once(DIR_FS_EXTERNAL.'GuzzleHttp/functions_include.php');
-require_once(DIR_FS_EXTERNAL.'GuzzleHttp/Promise/functions_include.php');
-require_once(DIR_FS_EXTERNAL.'GuzzleHttp/Psr7/functions_include.php');
-
 // include needed functions
 class cleverreach {
 
@@ -40,23 +32,35 @@ class cleverreach {
 
     if (defined('MODULE_CLEVERREACH_WEBHOOK_TOKEN')) {
       $this->properties['button_update'] = '<a class="button btnbox" onclick="this.blur();" href="' . xtc_href_link(FILENAME_MODULE_EXPORT, 'set=' . 'system&module=' . $this->code . '&action=custom') . '">' . ((MODULE_CLEVERREACH_WEBHOOK_TOKEN == '') ? 'Webhook installieren' : 'Webhook deinstallieren') . '</a>';
+      $this->properties['button_update'] .= '<a class="button btnbox" onclick="this.blur();" href="' . xtc_href_link(FILENAME_CLEVERREACH) . '">' . MODULE_CLEVERREACH_TEXT_CONNECTION . '</a>';
+
+      // include needed classes
+      require_once(DIR_FS_CATALOG.'includes/classes/cleverreach_connection.php');
+
+      $cleverreach = new cleverreach_connection();
+      $status = $cleverreach->status();
+      if ($status != 'oauth') {
+        $status_text = array(
+          'reconnect' => MODULE_CLEVERREACH_TEXT_STATUS_RECONNECT,
+          'legacy' => MODULE_CLEVERREACH_TEXT_STATUS_LEGACY,
+          'none' => MODULE_CLEVERREACH_TEXT_STATUS_NONE,
+        );
+        $this->description .= '<div class="' . (($status == 'none') ? 'info_message' : 'error_message') . '">' . $status_text[$status] . '</div>';
+      }
     }
   }
 
   function custom() {
     global $messageStack;
     
-    require_once(DIR_FS_EXTERNAL.'CleverReach/autoload.php');
+    // include needed classes
+    require_once(DIR_FS_CATALOG.'includes/classes/cleverreach_connection.php');
 
     try {
-      $cleverreach_adapter_config = array('connect_timeout' => 5, 'timeout' => 10);
-      $httpAdapter = new HttpAdapter(array('adapter_config' => $cleverreach_adapter_config));
-      $response = $httpAdapter->authorize(MODULE_CLEVERREACH_CLIENT_ID, MODULE_CLEVERREACH_SECRET);
+      $cleverreach = new cleverreach_connection();
+      $apiManager = $cleverreach->api();
   
-      if (isset($response['access_token'])) {
-        $httpAdapter = new HttpAdapter(array('access_token' => $response['access_token'], 'adapter_config' => $cleverreach_adapter_config));
-        $apiManager = new ApiManager($httpAdapter);
-      
+      if ($apiManager !== null) {
         if (MODULE_CLEVERREACH_WEBHOOK_TOKEN == '') {
           $url = xtc_catalog_href_link('callback/cleverreach/webhook.php', '', 'SSL', false);    
           $data = $apiManager->registerWebhook($url, 'receiver', MODULE_CLEVERREACH_GROUP, MODULE_CLEVERREACH_WEBHOOK_VERIFY);
@@ -83,8 +87,8 @@ class cleverreach {
                            SET configuration_value = ''
                          WHERE configuration_key = 'MODULE_CLEVERREACH_WEBHOOK_SECRET'");        
         }  
-      } elseif (isset($response['error_description'])) {
-        $messageStack->add_session($response['error_description']);
+      } else {
+        $messageStack->add_session(MODULE_CLEVERREACH_TEXT_STATUS_NONE . (($cleverreach->error != '') ? ' (' . encode_htmlspecialchars($cleverreach->error) . ')' : ''));
       }
     } catch (Throwable $e) {
       trigger_error('CleverReach webhook setup failed: '.$e->getMessage(), E_USER_WARNING);
@@ -126,6 +130,13 @@ class cleverreach {
   }
 
   function remove() {
+    // include needed classes
+    require_once(DIR_FS_CATALOG.'includes/classes/cleverreach_connection.php');
+
+    // the app connection ends with the module, CleverReach would keep it otherwise
+    $cleverreach = new cleverreach_connection();
+    $cleverreach->disconnect();
+
         xtc_db_query("DELETE FROM " . TABLE_CONFIGURATION . " WHERE configuration_key LIKE 'MODULE_CLEVERREACH_%'");
   }
 

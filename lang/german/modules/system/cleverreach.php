@@ -15,11 +15,30 @@
   define('MODULE_CLEVERREACH_STATUS_TITLE', 'Modul aktivieren?');
   define('MODULE_CLEVERREACH_STATUS_DESC', 'CleverReach Newslettersystem aktivieren<br/><b>Wichtig:</b> Es ist daf&uuml;r eine <a href="http://www.cleverreach.de/frontend/" target="_blank"><strong><u>Registrierung bei CleverReach</u></strong></a> erforderlich.');
   define('MODULE_CLEVERREACH_CLIENT_ID_TITLE', 'CleverReach API Client ID');
-  define('MODULE_CLEVERREACH_CLIENT_ID_DESC', 'Tragen Sie hier die API Client ID ein.');
+  define('MODULE_CLEVERREACH_CLIENT_ID_DESC', 'Nur f&uuml;r die alte Anbindung. Verbinden Sie den Dienst stattdessen &uuml;ber &bdquo;Mit CleverReach verbinden&ldquo;.');
   define('MODULE_CLEVERREACH_SECRET_TITLE', 'CleverReach API Secret');
-  define('MODULE_CLEVERREACH_SECRET_DESC', 'Tragen Sie hier das API Secret ein.');
+  define('MODULE_CLEVERREACH_SECRET_DESC', 'Nur f&uuml;r die alte Anbindung. Verbinden Sie den Dienst stattdessen &uuml;ber &bdquo;Mit CleverReach verbinden&ldquo;.');
   define('MODULE_CLEVERREACH_GROUP_TITLE', 'CleverReach Gruppen ID');
   define('MODULE_CLEVERREACH_GROUP_DESC', 'Tragen Sie hier die Gruppen ID f&uuml;r den Newsletter ein.');
 
   define('MODULE_CLEVERREACH_TEXT_WEBHOOK_INSTALL', 'Webhook installieren');
   define('MODULE_CLEVERREACH_TEXT_WEBHOOK_UNINSTALL', 'Webhook deinstallieren');
+
+  define('MODULE_CLEVERREACH_TEXT_CONNECTION', 'Verbindung zu CleverReach');
+  define('MODULE_CLEVERREACH_TEXT_CONNECT', 'Mit CleverReach verbinden');
+  define('MODULE_CLEVERREACH_TEXT_RENEW', 'Erneuerung testen');
+  define('MODULE_CLEVERREACH_TEXT_DISCONNECT', 'Verbindung trennen');
+  define('MODULE_CLEVERREACH_TEXT_STATUS_OAUTH', 'Der Shop ist seit %s &uuml;ber die CleverReach-App von modified verbunden. Der Zugang gilt bis %s und wird automatisch erneuert.');
+  define('MODULE_CLEVERREACH_TEXT_STATUS_RECONNECT', 'Die Verbindung zu CleverReach ist abgelaufen. Bitte verbinden Sie den Dienst &uuml;ber &bdquo;Mit CleverReach verbinden&ldquo; neu.');
+  define('MODULE_CLEVERREACH_TEXT_STATUS_LEGACY', 'Der Shop nutzt noch die alte Anbindung mit API Client ID und Secret. Bitte verbinden Sie den Dienst &uuml;ber &bdquo;Mit CleverReach verbinden&ldquo; neu. Danach braucht der Shop Client ID und Secret nicht mehr.');
+  define('MODULE_CLEVERREACH_TEXT_STATUS_NONE', 'Der Shop ist nicht mit CleverReach verbunden.');
+  define('MODULE_CLEVERREACH_TEXT_CONNECT_INFO', 'Sie werden zu CleverReach weitergeleitet und geben dort den Zugriff f&uuml;r den Shop frei. Die Weiterleitung l&auml;uft &uuml;ber api.modified-shop.org.');
+  define('MODULE_CLEVERREACH_TEXT_CONNECT_HTTPS', 'Die Verbindung braucht eine Admin-Adresse mit https.');
+  define('MODULE_CLEVERREACH_TEXT_CONNECTED', 'Der Shop ist jetzt mit CleverReach verbunden.');
+  define('MODULE_CLEVERREACH_TEXT_CONNECT_EXPIRED', 'Die Verbindung wurde nicht hergestellt, die Anfrage ist abgelaufen oder ung&uuml;ltig. Bitte starten Sie &bdquo;Mit CleverReach verbinden&ldquo; erneut.');
+  define('MODULE_CLEVERREACH_TEXT_CONNECT_DENIED', 'Die Verbindung wurde nicht hergestellt, der Zugriff wurde bei CleverReach nicht freigegeben.');
+  define('MODULE_CLEVERREACH_TEXT_CONNECT_ERROR', 'Die Verbindung wurde nicht hergestellt (%s).');
+  define('MODULE_CLEVERREACH_TEXT_RENEW_SUCCESS', 'Der Zugang wurde erneuert und gilt jetzt bis %s.');
+  define('MODULE_CLEVERREACH_TEXT_RENEW_ERROR', 'Der Zugang konnte nicht erneuert werden (%s).');
+  define('MODULE_CLEVERREACH_TEXT_DISCONNECTED', 'Die Verbindung zu CleverReach wurde getrennt.');
+  define('MODULE_CLEVERREACH_TEXT_DISCONNECT_ERROR', 'Der Shop hat die Verbindung entfernt, CleverReach konnte aber nicht benachrichtigt werden (%s). Entfernen Sie den Zugriff bei Bedarf in Ihrem CleverReach-Konto.');

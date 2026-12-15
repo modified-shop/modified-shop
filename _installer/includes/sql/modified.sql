@@ -2527,6 +2527,7 @@ INSERT INTO scheduled_tasks VALUES (7, 0, 0, 1, 'd', 0, 1, 'customers_ip_mainten
 INSERT INTO scheduled_tasks VALUES (8, 0, 0, 1, 'd', 1, 0, 'guest_account_maintenance');
 INSERT INTO scheduled_tasks VALUES (9, 0, 0, 5, 'm', 0, 1, 'whos_online_maintenance');
 INSERT INTO scheduled_tasks VALUES (10, 0, 0, 1, 'h', 1, 1, 'customers_auth_cleanup');
+INSERT INTO scheduled_tasks VALUES (11, 0, 0, 1, 'd', 1, 1, 'cleverreach_token');
 
 # shipping status
 INSERT INTO shipping_status VALUES (1, 1, '3-4 Days', '', 1);

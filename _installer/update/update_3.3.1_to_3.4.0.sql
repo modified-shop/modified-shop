@@ -282,6 +282,14 @@ VALUES
 ON DUPLICATE KEY UPDATE
   `edit` = VALUES(`edit`);
 
+#GTB - 2026-12-15 - CleverReach: daily renewal of the app connection, active like in a new installation, a second run keeps the merchant's choice
+INSERT INTO `scheduled_tasks`
+  (`time_next`, `time_offset`, `time_regularity`, `time_unit`, `status`, `edit`, `tasks`)
+VALUES
+  (0, 0, 1, 'd', 1, 1, 'cleverreach_token')
+ON DUPLICATE KEY UPDATE
+  `edit` = VALUES(`edit`);
+
 #GTB - 2026-12-09 - record the version only after all statements above, a second run adds no row
 INSERT INTO `database_version` (`version`, `date_added`)
 SELECT 'MOD_3.4.0', NOW() FROM DUAL
