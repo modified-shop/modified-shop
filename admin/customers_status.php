@@ -187,7 +187,13 @@
         break;
 
       case 'deleteconfirm':
-        $cID = (int)$_GET['cID'];
+        $cID = (isset($_GET['cID']) ? (int)$_GET['cID'] : 0);
+
+        // an empty id would match group 0 in SQL
+        $group_query = xtc_db_query("SELECT customers_status_id FROM " . TABLE_CUSTOMERS_STATUS . " WHERE customers_status_id = '" . $cID . "' LIMIT 1");
+        if (!isset($_GET['cID']) || $_GET['cID'] == '' || xtc_db_num_rows($group_query) < 1) {
+          xtc_redirect(xtc_href_link(FILENAME_CUSTOMERS_STATUS, 'page=' . $page));
+        }
 
         $status_query = xtc_db_query("SELECT COUNT(*) AS count FROM " . TABLE_CUSTOMERS . " WHERE customers_status = '" . $cID . "'");
         $status = xtc_db_fetch_array($status_query);
@@ -210,7 +216,13 @@
         break;
 
       case 'delete':
-        $cID = xtc_db_prepare_input($_GET['cID']);
+        $cID = (isset($_GET['cID']) ? xtc_db_prepare_input($_GET['cID']) : '');
+
+        // like the list: a row in the admin language; an empty id would match group 0 in SQL
+        $group_query = xtc_db_query("SELECT customers_status_id FROM " . TABLE_CUSTOMERS_STATUS . " WHERE customers_status_id = '" . (int)$cID . "' AND language_id = '" . (int)$_SESSION['languages_id'] . "' LIMIT 1");
+        if ($cID == '' || xtc_db_num_rows($group_query) < 1) {
+          xtc_redirect(xtc_href_link(FILENAME_CUSTOMERS_STATUS, 'page=' . $page));
+        }
 
         $status_query = xtc_db_query("SELECT COUNT(*) AS count FROM " . TABLE_CUSTOMERS . " WHERE customers_status = '" . xtc_db_input($cID) . "'");
         $status = xtc_db_fetch_array($status_query);
@@ -443,8 +455,11 @@ if (xtc_not_null($action) && $action != 'delete') {
                 $contents[] = array('text' => TEXT_INFO_DELETE_INTRO);
                 $contents[] = array('text' => '<br /><b>' . $cInfo->customers_status_name . '</b>');
 
-                if ($remove_status)
+                if ($remove_status) {
                   $contents[] = array('align' => 'center', 'text' => '<br /><input type="submit" class="button" onclick="this.blur();" value="' . BUTTON_DELETE . '"> <a class="button" onclick="this.blur();" href="' . xtc_href_link(FILENAME_CUSTOMERS_STATUS, 'page=' . $page . '&cID=' . $cInfo->customers_status_id) . '">' . BUTTON_CANCEL . '</a>');
+                } else {
+                  $contents[] = array('align' => 'center', 'text' => '<br /><a class="button" onclick="this.blur();" href="' . xtc_href_link(FILENAME_CUSTOMERS_STATUS, 'page=' . $page . '&cID=' . $cInfo->customers_status_id) . '">' . BUTTON_CANCEL . '</a>');
+                }
                 break;
 
               default:
