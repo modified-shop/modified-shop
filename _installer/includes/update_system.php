@@ -44,12 +44,31 @@
                                SET q.customer_id = 0
                              WHERE q.customer_id > 0
                                AND c.customers_id IS NULL",
+    TABLE_COUPON_REDEEM_TRACK => "UPDATE ".TABLE_COUPON_REDEEM_TRACK." t
+                             LEFT JOIN ".TABLE_CUSTOMERS." c
+                                       ON c.customers_id = t.customer_id
+                                   SET t.customer_id = 0
+                                 WHERE t.customer_id > 0
+                                   AND c.customers_id IS NULL",
+    TABLE_COUPON_EMAIL_TRACK => "UPDATE ".TABLE_COUPON_EMAIL_TRACK." t
+                            LEFT JOIN ".TABLE_CUSTOMERS." c
+                                      ON c.customers_id = t.customer_id_sent
+                                  SET t.customer_id_sent = 0
+                                WHERE t.customer_id_sent > 0
+                                  AND c.customers_id IS NULL",
     TABLE_REVIEWS => "UPDATE ".TABLE_REVIEWS." r
                  LEFT JOIN ".TABLE_CUSTOMERS." c
                            ON c.customers_id = r.customers_id
                        SET r.customers_id = NULL
                      WHERE r.customers_id > 0
                        AND c.customers_id IS NULL",
+    // the subscription stays, like on the deletion of an account
+    TABLE_NEWSLETTER_RECIPIENTS => "UPDATE ".TABLE_NEWSLETTER_RECIPIENTS." nr
+                               LEFT JOIN ".TABLE_CUSTOMERS." c
+                                         ON c.customers_id = nr.customers_id
+                                     SET nr.customers_id = 0
+                                   WHERE nr.customers_id > 0
+                                     AND c.customers_id IS NULL",
     TABLE_CUSTOMERS_INFO => "DELETE i
                                FROM ".TABLE_CUSTOMERS_INFO." i
                           LEFT JOIN ".TABLE_CUSTOMERS." c
@@ -68,6 +87,17 @@
                             WHERE c.customers_id IS NULL
                               AND a.customers_id REGEXP '^[0-9]+$'",
   );
+  // the database update creates the support log only after this step, a missing table has no rows;
+  // a failed check keeps the statement, so a missing table is reported instead of passed over
+  $support_log_query = xtc_db_query("SHOW TABLES LIKE '".str_replace('_', '\_', TABLE_CUSTOMERS_AUTH_SUPPORT_LOG)."'");
+  if ($support_log_query === false || xtc_db_num_rows($support_log_query) > 0) {
+    $orphan_query_array[TABLE_CUSTOMERS_AUTH_SUPPORT_LOG] = "UPDATE ".TABLE_CUSTOMERS_AUTH_SUPPORT_LOG." l
+                                                        LEFT JOIN ".TABLE_CUSTOMERS." c
+                                                                  ON c.customers_id = l.customers_id
+                                                              SET l.customers_id = 0
+                                                            WHERE l.customers_id > 0
+                                                              AND c.customers_id IS NULL";
+  }
   $orphan_array = array(
     TABLE_ADDRESS_BOOK,
     TABLE_CUSTOMERS_BASKET,

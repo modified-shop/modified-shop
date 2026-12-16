@@ -337,13 +337,19 @@ class LoggingManager implements \Psr\Log\LoggerInterface
      */
     private function buildExceptionData(\Throwable $e)
     {
+        // Call arguments can hold credentials and personal data
+        $trace = $e->getTrace();
+        foreach ($trace as $i => $frame) {
+            unset($trace[$i]['args']);
+        }
+
         $exceptionData = json_encode(
             [
                 'message' => $e->getMessage(),
                 'code'    => $e->getCode(),
                 'file'    => $e->getFile(),
                 'line'    => $e->getLine(),
-                'trace'   => $e->getTrace()
+                'trace'   => $trace
             ],
             \JSON_UNESCAPED_SLASHES
         );

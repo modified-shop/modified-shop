@@ -238,23 +238,20 @@
             
             if (is_array($user_session)) {
               
-              $xtPrice = new xtcPrice($user_session['currency'], $user_session['customers_status']['customers_status_id']);
+              $xtPrice = new xtcPrice($user_session['currency'], (int)$user_session['customers_status']['customers_status_id']);
               
-              $products = array();
-              if (is_array($user_session['cart']->contents)) {  
-                $products = $user_session['cart']->get_products();
-              }
+              $products = xtc_read_session_cart_products($user_session['cart']['contents'], true);
               for ($i = 0, $n = sizeof($products); $i < $n; $i++) {
-                $contents[] = array('align' => 'right','text' => $products[$i]['quantity'] . ' x ' . $products[$i]['name']);
+                $contents[] = array('align' => 'right','text' => $products[$i]['quantity'] . ' x ' . encode_htmlspecialchars($products[$i]['name']));
               }
               if (sizeof($products) > 0) {
                 $contents[] = array('text' => xtc_draw_separator('pixel_black.gif', '100%', '1'));
-                $contents[] = array('align' => 'right', 'text'  => '<span style="nobr">'.TEXT_SHOPPING_CART_SUBTOTAL . ' ' . $xtPrice->xtcFormat($user_session['cart']->total, true). '</span>');
+                $contents[] = array('align' => 'right', 'text'  => '<span style="nobr">'.TEXT_SHOPPING_CART_SUBTOTAL . ' ' . $xtPrice->xtcFormat($user_session['cart']['total'], true). '</span>');
               } else {
                 $contents[] = array('text' => TEXT_EMPTY_CART);
               }
             }
-            if ($user_session == 'ENCRYPTED') {
+            if ($user_session === 'ENCRYPTED') {
               $contents[] = array('text' => TEXT_SESSION_IS_ENCRYPTED);
             }
             if (isset($session_dir_unreadable)) {

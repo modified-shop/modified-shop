@@ -1664,7 +1664,12 @@
     function AddOrderTracking($orders_id, $tracking_id) {
       $result = $this->send_order_tracking($orders_id, $tracking_id);
 
-      return (($result['state'] == 'sent') ? $result['response'] : array($result['message']));
+      if ($result['state'] == 'sent') {
+        return $result['response'];
+      }
+
+      // shown in the admin, a text of PayPal is encoded, a text of the shop is already HTML
+      return array(($result['provider']) ? encode_htmlspecialchars((string)$result['message'], ENT_QUOTES) : $result['message']);
     }
 
 
@@ -1682,8 +1687,8 @@
     }
 
 
-    private function tracking_result($state, $message, $response = null) {
-      return array('state' => $state, 'message' => $message, 'response' => $response);
+    private function tracking_result($state, $message, $response = null, $provider = false) {
+      return array('state' => $state, 'message' => $message, 'response' => $response, 'provider' => $provider);
     }
 
 
@@ -1725,7 +1730,7 @@
       }
 
       if (!in_array($capture->status, array('COMPLETED', 'PARTIALLY_REFUNDED'), true)) {
-        return $this->tracking_result('failed', TEXT_PAYPAL_TRACKING_NOT_SENT.' ('.$capture->status.')');
+        return $this->tracking_result('failed', TEXT_PAYPAL_TRACKING_NOT_SENT.' ('.encode_htmlspecialchars((string)$capture->status, ENT_QUOTES).')');
       }
 
       $carrier = $this->get_tracking_carrier($tracking['carrier_name']);
@@ -1764,7 +1769,8 @@
         $state = ((in_array((int)$ex->statusCode, array(400, 404, 409, 422), true)) ? 'failed' : 'retry');
 
         $details = json_decode($ex->getMessage());
-        return $this->tracking_result($state, ((isset($details->details[0]->description)) ? $details->details[0]->description : TEXT_PAYPAL_TRACKING_NOT_SENT));
+        $provider = isset($details->details[0]->description);
+        return $this->tracking_result($state, (($provider) ? $details->details[0]->description : TEXT_PAYPAL_TRACKING_NOT_SENT), null, $provider);
 
       } catch (PayPalHttp\IOException $ex) {
         $this->logIOException('AddOrderTracking', $ex);

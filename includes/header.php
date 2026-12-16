@@ -182,9 +182,10 @@ if (isset($_SESSION['customer_id'])) {
 	$smarty->assign('create_account',xtc_href_link(FILENAME_CREATE_ACCOUNT, '', 'SSL'));
 }
 $smarty->assign('index',xtc_href_link(FILENAME_DEFAULT));
-if ((isset($_SESSION['customer_id']) 
-     && $_SESSION['account_type'] == '0'
-     ) || GUEST_ACCOUNT_EDIT == 'true'
+if (isset($_SESSION['customer_id'])
+    && ($_SESSION['account_type'] == '0'
+        || GUEST_ACCOUNT_EDIT == 'true'
+        )
     ) 
 {
   $smarty->assign('account',xtc_href_link(FILENAME_ACCOUNT, '', 'SSL'));
