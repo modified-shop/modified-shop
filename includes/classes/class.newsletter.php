@@ -287,8 +287,8 @@ class newsletter {
           try {
             require_once ($file);
           } catch (Throwable $e) {
-            // error level, the default log level drops warnings; no exception object, its trace holds call arguments such as the API credentials
-            $LoggingManager->log('ERROR', 'Newsletter opt-in failed', array('type' => get_class($e), 'message' => $e->getMessage(), 'file' => $e->getFile(), 'line' => $e->getLine()));
+            // error level, the default log level drops warnings; no exception object or message, they can hold the API credentials and the address
+            $LoggingManager->log('ERROR', 'Newsletter opt-in failed', array('type' => get_class($e), 'code' => $e->getCode(), 'file' => $e->getFile(), 'line' => $e->getLine()));
             $hooks_done = false;
           }
         }
@@ -299,7 +299,7 @@ class newsletter {
           try {
             require_once ($file);
           } catch (Throwable $e) {
-            $LoggingManager->log('ERROR', 'Newsletter unsubscribe failed', array('type' => get_class($e), 'message' => $e->getMessage(), 'file' => $e->getFile(), 'line' => $e->getLine()));
+            $LoggingManager->log('ERROR', 'Newsletter unsubscribe failed', array('type' => get_class($e), 'code' => $e->getCode(), 'file' => $e->getFile(), 'line' => $e->getLine()));
             $hooks_done = false;
           }
         }
@@ -391,7 +391,7 @@ class newsletter {
           try {
             require_once ($file);
           } catch (Throwable $e) {
-            $LoggingManager->log('ERROR', 'Newsletter subscribe failed', array('type' => get_class($e), 'message' => $e->getMessage(), 'file' => $e->getFile(), 'line' => $e->getLine()));
+            $LoggingManager->log('ERROR', 'Newsletter subscribe failed', array('type' => get_class($e), 'code' => $e->getCode(), 'file' => $e->getFile(), 'line' => $e->getLine()));
             $hooks_done = false;
           }
         }

@@ -32,6 +32,13 @@
     
       $apiManager = new ApiManager($httpAdapter);
         
-      $apiManager->deleteSubscriber($mail, MODULE_CLEVERREACH_GROUP);
+      $result = $apiManager->deleteSubscriber($mail, MODULE_CLEVERREACH_GROUP);
+      // the adapter returns a rejected request as data; a receiver that is already gone counts as removed
+      if (isset($result['error']) && (!isset($result['error']['code']) || $result['error']['code'] != 404)) {
+        throw new Exception('CleverReach unsubscribe rejected', ((isset($result['error']['code'])) ? (int)$result['error']['code'] : 0));
+      }
+    } else {
+      // the address would stay subscribed at CleverReach, so the shop keeps it subscribed as well
+      throw new Exception('CleverReach authorization failed');
     }
   }
