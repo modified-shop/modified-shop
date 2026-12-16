@@ -121,19 +121,14 @@ class newsletter {
   }
 
 
-  // subscribed or unconfirmed addresses of an account, also one it used before a change of its address; false on a failed query
-  // rows linked by id before the account was created are not its own; customers_date_added changes with a new primary address, the info date does not
+  // subscribed or unconfirmed rows of the current address of an account, the one the deletion form names; false on a failed query
+  // an address the account used before stays subscribed: the customer confirms only the current one
   static function CustomerAddresses($customers_id) {
     $check_mail_query = xtc_db_query("SELECT nr.customers_email_address
                                         FROM ".TABLE_NEWSLETTER_RECIPIENTS." nr
                                         JOIN ".TABLE_CUSTOMERS." c
                                              ON c.customers_id = '".(int)$customers_id."'
-                                   LEFT JOIN ".TABLE_CUSTOMERS_INFO." ci
-                                             ON ci.customers_info_id = c.customers_id
-                                       WHERE (nr.customers_email_address = c.customers_email_address
-                                              OR (nr.customers_id = c.customers_id
-                                                  AND (ci.customers_info_date_account_created IS NULL
-                                                       OR nr.date_added >= ci.customers_info_date_account_created)))
+                                       WHERE nr.customers_email_address = c.customers_email_address
                                          AND nr.mail_status != '2'");
     if ($check_mail_query === false) {
       return false;
