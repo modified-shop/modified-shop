@@ -116,7 +116,7 @@
           xtc_redirect(xtc_href_link(FILENAME_ORDERS_STATUS, 'page=' . $page . '&oID=' . $oID . '&action=delete'));
         }
 
-        xtc_db_query("DELETE FROM " . TABLE_ORDERS_STATUS . " WHERE orders_status_id = '" . $oID . "'");
+        xtc_db_query("DELETE FROM " . TABLE_ORDERS_STATUS . " WHERE orders_status_id = '" . xtc_db_input($oID) . "'");
 
         xtc_redirect(xtc_href_link(FILENAME_ORDERS_STATUS, 'page=' . $page));
         break;
