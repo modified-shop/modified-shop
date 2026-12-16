@@ -46,3 +46,10 @@
   // plain text without entities, the admin encodes the error it is part of
   define('MODULE_CLEVERREACH_TEXT_DISCONNECT_WEBHOOK', 'the webhook of the shop is still registered at CleverReach, remove it in your CleverReach account');
   define('MODULE_CLEVERREACH_TEXT_API_ERROR', 'The request to CleverReach failed. Please try again later.');
+  // plain text without entities, the admin encodes the error it is part of
+  define('MODULE_CLEVERREACH_TEXT_REASON_UNREACHABLE', 'CleverReach or the connection service did not answer as expected');
+  define('MODULE_CLEVERREACH_TEXT_REASON_REFUSED', 'CleverReach refused the request');
+  define('MODULE_CLEVERREACH_TEXT_REASON_NO_REFRESH_TOKEN', 'CleverReach did not issue a refresh token');
+  define('MODULE_CLEVERREACH_TEXT_REASON_NOT_CONNECTED', 'the shop is not connected');
+  define('MODULE_CLEVERREACH_TEXT_DISCONNECT_CHANGED', 'The connection to CleverReach changed in the meantime (renewal or new connection). The shop did not disconnect the new connection. Disconnect it again if needed or remove the access in your CleverReach account.');
+  define('MODULE_CLEVERREACH_TEXT_WEBHOOK_REMOVE_ERROR', 'The webhook could not be removed at CleverReach, the settings in the shop stay in place. Please try again later.');

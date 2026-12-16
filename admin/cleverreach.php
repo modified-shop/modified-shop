@@ -55,7 +55,7 @@ if (defined('MODULE_CLEVERREACH_STATUS')) {
       } elseif ($cleverreach->exchange($_GET['code']) === true) {
         $messageStack->add_session(MODULE_CLEVERREACH_TEXT_CONNECTED, 'success');
       } else {
-        $messageStack->add_session(sprintf(MODULE_CLEVERREACH_TEXT_CONNECT_ERROR, encode_htmlspecialchars($cleverreach->error)), 'error');
+        $messageStack->add_session(sprintf(MODULE_CLEVERREACH_TEXT_CONNECT_ERROR, encode_htmlspecialchars($cleverreach->error_text())), 'error');
       }
       xtc_redirect(xtc_href_link(FILENAME_CLEVERREACH));
       break;
@@ -65,7 +65,7 @@ if (defined('MODULE_CLEVERREACH_STATUS')) {
         $token = $cleverreach->token();
         $messageStack->add_session(sprintf(MODULE_CLEVERREACH_TEXT_RENEW_SUCCESS, xtc_datetime_short(date('Y-m-d H:i:s', $token['expires']))), 'success');
       } else {
-        $messageStack->add_session(sprintf(MODULE_CLEVERREACH_TEXT_RENEW_ERROR, encode_htmlspecialchars($cleverreach->error)), 'error');
+        $messageStack->add_session(sprintf(MODULE_CLEVERREACH_TEXT_RENEW_ERROR, encode_htmlspecialchars($cleverreach->error_text())), 'error');
       }
       xtc_redirect(xtc_href_link(FILENAME_CLEVERREACH));
       break;
@@ -73,8 +73,10 @@ if (defined('MODULE_CLEVERREACH_STATUS')) {
     case 'disconnect':
       if ($cleverreach->disconnect() === true) {
         $messageStack->add_session(MODULE_CLEVERREACH_TEXT_DISCONNECTED, 'success');
+      } elseif ($cleverreach->changed === true) {
+        $messageStack->add_session(MODULE_CLEVERREACH_TEXT_DISCONNECT_CHANGED, 'warning');
       } else {
-        $messageStack->add_session(sprintf(MODULE_CLEVERREACH_TEXT_DISCONNECT_ERROR, encode_htmlspecialchars($cleverreach->error)), 'warning');
+        $messageStack->add_session(sprintf(MODULE_CLEVERREACH_TEXT_DISCONNECT_ERROR, encode_htmlspecialchars($cleverreach->error_text())), 'warning');
       }
       xtc_redirect(xtc_href_link(FILENAME_CLEVERREACH));
       break;

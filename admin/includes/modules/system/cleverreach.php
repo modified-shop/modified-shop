@@ -75,12 +75,11 @@ class cleverreach {
                              SET configuration_value = '".xtc_db_input($data['secret'])."'
                            WHERE configuration_key = 'MODULE_CLEVERREACH_WEBHOOK_SECRET'");        
           } else {
-            $messageStack->add_session($data['message']);
+            // the answer of CleverReach can carry the address and the API credentials, only its status is logged
+            $LoggingManager->log('ERROR', 'CleverReach webhook setup refused', array('status' => ((isset($data['error']['code'])) ? (int)$data['error']['code'] : 0)));
+            $messageStack->add_session(MODULE_CLEVERREACH_TEXT_API_ERROR);
           }
-        } else {
-          // only the hook of this shop, in the documented form /{eventname}/{condition}: without it every shop on the account loses its hook
-          $apiManager->deleteWebhook('receiver/'.(int)MODULE_CLEVERREACH_GROUP);
-
+        } elseif ($cleverreach->remove_webhook() === true) {
           xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
                            SET configuration_value = ''
                          WHERE configuration_key = 'MODULE_CLEVERREACH_WEBHOOK_TOKEN'");
@@ -88,9 +87,12 @@ class cleverreach {
           xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
                            SET configuration_value = ''
                          WHERE configuration_key = 'MODULE_CLEVERREACH_WEBHOOK_SECRET'");        
+        } else {
+          // the hook may still be registered, so the settings stay
+          $messageStack->add_session(MODULE_CLEVERREACH_TEXT_WEBHOOK_REMOVE_ERROR);
         }  
       } else {
-        $messageStack->add_session(MODULE_CLEVERREACH_TEXT_STATUS_NONE . (($cleverreach->error != '') ? ' (' . encode_htmlspecialchars($cleverreach->error) . ')' : ''));
+        $messageStack->add_session(MODULE_CLEVERREACH_TEXT_STATUS_NONE . (($cleverreach->error != '') ? ' (' . encode_htmlspecialchars($cleverreach->error_text()) . ')' : ''));
       }
     } catch (Throwable $e) {
       // no exception object or message, they can hold the API credentials and the answer of CleverReach
@@ -141,7 +143,11 @@ class cleverreach {
     // the app connection ends with the module, CleverReach would keep it otherwise
     $cleverreach = new cleverreach_connection();
     if ($cleverreach->disconnect() !== true) {
-      $messageStack->add_session(sprintf(MODULE_CLEVERREACH_TEXT_DISCONNECT_ERROR, encode_htmlspecialchars($cleverreach->error)), 'warning');
+      if ($cleverreach->changed === true) {
+        $messageStack->add_session(MODULE_CLEVERREACH_TEXT_DISCONNECT_CHANGED, 'warning');
+      } else {
+        $messageStack->add_session(sprintf(MODULE_CLEVERREACH_TEXT_DISCONNECT_ERROR, encode_htmlspecialchars($cleverreach->error_text())), 'warning');
+      }
     }
 
         xtc_db_query("DELETE FROM " . TABLE_CONFIGURATION . " WHERE configuration_key LIKE 'MODULE_CLEVERREACH_%'");

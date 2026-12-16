@@ -40,7 +40,14 @@
     // a connection started in the admin waits this long for the merchant at CleverReach
     const CONNECT_TTL = 900;
 
+    // a code of this class (unreachable, refused, no_refresh_token, not_connected), never text of the relay or CleverReach
     var $error = '';
+
+    // set by disconnect(): the stored connection changed meanwhile and was kept
+    var $changed = false;
+
+    // set by disconnect(): the webhook of the shop is still registered at CleverReach
+    var $hook_left = false;
 
     // false while the merchant disconnects: a refusal then needs no reconnect mail
     private $notify_refusal = true;
@@ -174,7 +181,7 @@
           return $token['access_token'];
         }
         if ($renewed === false) {
-          throw new Exception('CleverReach token could not be renewed: '.$this->error);
+          throw new Exception('CleverReach token could not be renewed');
         }
       } elseif ($token['access_token'] != '' && $token['expires'] > time()) {
         return $token['access_token'];
@@ -190,9 +197,7 @@
         if (isset($response['access_token'])) {
           return $response['access_token'];
         }
-        if (isset($response['error_description']) && is_string($response['error_description'])) {
-          $this->error = $response['error_description'];
-        }
+        $this->error = 'refused';
       }
 
       return null;
@@ -269,12 +274,12 @@
           $new['expires'] = time() + $result['expires_in'];
         } elseif ($result['retry'] === false) {
           // the merchant has to connect again, the access token serves until it runs out
-          $this->error = $result['error'];
-          $this->log('CleverReach token renewal refused', array('error' => $result['error']));
+          $this->error = $result['reason'];
+          $this->log('CleverReach token renewal refused', $this->result_context($result));
           $new['refresh_token'] = '';
         } else {
-          $this->error = $result['error'];
-          $this->log('CleverReach token renewal failed', array('error' => $result['error']));
+          $this->error = $result['reason'];
+          $this->log('CleverReach token renewal failed', $this->result_context($result));
           return false;
         }
 
@@ -334,7 +339,7 @@
     function exchange($code) {
       $result = $this->relay(array('grant_type' => 'authorization_code', 'code' => $code));
       if ($result['ok'] !== true) {
-        $this->error = $result['error'];
+        $this->error = $result['reason'];
         return false;
       }
       // without it the connection would end with the first access token
@@ -350,13 +355,10 @@
         'connected' => time(),
       );
 
-      $check_query = xtc_db_query("SELECT configuration_id
-                                     FROM ".TABLE_CONFIGURATION."
-                                    WHERE configuration_key = '".self::TOKEN_KEY."'");
-      if (xtc_db_num_rows($check_query) < 1) {
-        xtc_db_query("INSERT INTO ".TABLE_CONFIGURATION." (configuration_key, configuration_value, configuration_group_id, sort_order, date_added)
-                           VALUES ('".self::TOKEN_KEY."', '', 6, 1, NOW())");
-      }
+      // one statement: two connections made at once both find the row missing, the unique key would fail the second
+      xtc_db_query("INSERT INTO ".TABLE_CONFIGURATION." (configuration_key, configuration_value, configuration_group_id, sort_order, date_added)
+                         VALUES ('".self::TOKEN_KEY."', '', 6, 1, NOW())
+        ON DUPLICATE KEY UPDATE configuration_key = configuration_key");
       xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
                        SET configuration_value = '".xtc_db_input($this->encode($token))."',
                            last_modified = NOW()
@@ -375,13 +377,17 @@
     /**
      * disconnect
      *
-     * removes the webhook of the shop and revokes the token at CleverReach, the shop forgets the token in any case
+     * removes the webhook of the shop and revokes the token at CleverReach, the shop forgets the token in any case,
+     * unless the stored connection changed meanwhile (see $changed)
      *
-     * @return boolean  false when CleverReach could not be told
+     * @return boolean  false when CleverReach could not be told or the connection changed meanwhile
      */
     function disconnect() {
       $done = true;
+      $this->changed = false;
+      $this->hook_left = false;
       $token = $this->token();
+      $raw = $token['raw'];
       $hook = (defined('MODULE_CLEVERREACH_WEBHOOK_TOKEN') && MODULE_CLEVERREACH_WEBHOOK_TOKEN != '');
       $hook_removed = false;
 
@@ -390,21 +396,28 @@
         try {
           $access_token = $this->access_token();
           if ($access_token !== null) {
+            // the value stored now belongs to the token used below, a renewal of this call is part of it
+            $current = $this->token();
+            $raw = $current['raw'];
+            if ($current['access_token'] != '' && $current['access_token'] !== $access_token) {
+              $this->changed = true;
+            }
+
             $adapter = $this->adapter($access_token);
             if ($hook === true) {
               // only the hook of this shop, in the documented form /{eventname}/{condition}: without the condition every shop on the account loses its hook
-              $hook_removed = $this->delete($adapter, '/hooks/eventhook/receiver/'.(int)MODULE_CLEVERREACH_GROUP, array(404));
+              $hook_removed = $this->delete($adapter, '/hooks/eventhook/receiver/'.(int)MODULE_CLEVERREACH_GROUP, array(404), 'webhook delete');
               if ($hook_removed !== true) {
                 $done = false;
               }
             }
             // a token that is no longer valid needs no revoke
-            if ($this->delete($adapter, '/v3/oauth/token', array(401)) !== true) {
+            if ($this->delete($adapter, '/v3/oauth/token', array(401), 'token revoke') !== true) {
               $done = false;
             }
           }
         } catch (Throwable $e) {
-          $this->error = $e->getMessage();
+          $this->error = (($this->error != '') ? $this->error : 'unreachable');
           $this->log('CleverReach disconnect failed', $this->exception_context($e));
           $done = false;
         } finally {
@@ -412,18 +425,74 @@
         }
       }
 
-      // the shop forgets the webhook token below, the merchant has to remove the hook at CleverReach then
-      if ($hook === true && $hook_removed !== true) {
-        $this->error = (($this->error != '') ? $this->error.'; ' : '').MODULE_CLEVERREACH_TEXT_DISCONNECT_WEBHOOK;
+      // a renewal or a new connection made meanwhile stays: only the value read before is cleared
+      if ($this->changed !== true && $raw !== null && $this->clear_token($raw) !== true) {
+        $this->changed = true;
+      }
+      if ($this->changed === true) {
         $done = false;
       }
 
-      xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
-                       SET configuration_value = '',
-                           last_modified = NOW()
-                     WHERE configuration_key IN ('".self::TOKEN_KEY."', 'MODULE_CLEVERREACH_WEBHOOK_TOKEN', 'MODULE_CLEVERREACH_WEBHOOK_SECRET')");
+      // the shop forgets the webhook token below, the merchant has to remove the hook at CleverReach then
+      if ($hook === true && $hook_removed !== true && $this->changed !== true) {
+        $this->hook_left = true;
+        $done = false;
+      }
+
+      // a connection that stays keeps the settings of a hook that is still registered
+      if ($this->changed !== true || $hook_removed === true) {
+        xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
+                         SET configuration_value = '',
+                             last_modified = NOW()
+                       WHERE configuration_key IN ('MODULE_CLEVERREACH_WEBHOOK_TOKEN', 'MODULE_CLEVERREACH_WEBHOOK_SECRET')");
+      }
 
       return $done;
+    }
+
+
+    /**
+     * remove_webhook
+     *
+     * only the hook of this shop, in the documented form /{eventname}/{condition}
+     *
+     * @return boolean  false when CleverReach did not confirm the removal, a hook that is gone counts as removed
+     */
+    function remove_webhook() {
+      $access_token = $this->access_token();
+      if ($access_token === null) {
+        $this->error = 'not_connected';
+        return false;
+      }
+
+      return $this->delete($this->adapter($access_token), '/hooks/eventhook/receiver/'.(int)MODULE_CLEVERREACH_GROUP, array(404), 'webhook delete');
+    }
+
+
+    /**
+     * error_text
+     *
+     * for the admin: plain text from the language files, the error codes of this class never carry foreign text
+     *
+     * @return string
+     */
+    function error_text() {
+      $reasons = array(
+        'unreachable' => MODULE_CLEVERREACH_TEXT_REASON_UNREACHABLE,
+        'refused' => MODULE_CLEVERREACH_TEXT_REASON_REFUSED,
+        'no_refresh_token' => MODULE_CLEVERREACH_TEXT_REASON_NO_REFRESH_TOKEN,
+        'not_connected' => MODULE_CLEVERREACH_TEXT_REASON_NOT_CONNECTED,
+      );
+
+      $text = array();
+      if ($this->error != '') {
+        $text[] = (isset($reasons[$this->error]) ? $reasons[$this->error] : $reasons['unreachable']);
+      }
+      if ($this->hook_left === true) {
+        $text[] = MODULE_CLEVERREACH_TEXT_DISCONNECT_WEBHOOK;
+      }
+
+      return implode('; ', $text);
     }
 
 
@@ -443,7 +512,8 @@
      * relay
      *
      * @param array $fields  grant of the token request
-     * @return array  ok, with the tokens, or error and retry: true when the relay or CleverReach could not be reached
+     * @return array  ok, with the tokens, or reason (unreachable, refused), retry (true when the relay or CleverReach could not be reached),
+     *                status (HTTP status of the relay, 0 without an answer) and type (class of the exception, if any)
      */
     private function relay($fields) {
       $client = new \GuzzleHttp\Client(array(
@@ -460,11 +530,12 @@
         ));
         $data = json_decode((string)$response->getBody(), true);
       } catch (\GuzzleHttp\Exception\GuzzleException $e) {
-        return array('ok' => false, 'retry' => true, 'error' => $e->getMessage());
+        return array('ok' => false, 'retry' => true, 'reason' => 'unreachable', 'status' => 0, 'type' => get_class($e));
       }
 
-      if ($response->getStatusCode() != 200 || !is_array($data) || !isset($data['ok'])) {
-        return array('ok' => false, 'retry' => true, 'error' => 'relay status '.$response->getStatusCode());
+      $status = $response->getStatusCode();
+      if ($status != 200 || !is_array($data) || !isset($data['ok'])) {
+        return array('ok' => false, 'retry' => true, 'reason' => 'unreachable', 'status' => $status, 'type' => '');
       }
 
       if ($data['ok'] === true && isset($data['access_token']) && is_string($data['access_token']) && $data['access_token'] != '') {
@@ -477,11 +548,8 @@
       }
 
       // only a clear refusal ends the connection
-      return array(
-        'ok' => false,
-        'retry' => !($data['ok'] === false && isset($data['retry']) && $data['retry'] === false),
-        'error' => ((isset($data['error']) && is_string($data['error'])) ? $data['error'] : 'token_failed'),
-      );
+      $retry = !($data['ok'] === false && isset($data['retry']) && $data['retry'] === false);
+      return array('ok' => false, 'retry' => $retry, 'reason' => (($retry === true) ? 'unreachable' : 'refused'), 'status' => $status, 'type' => '');
     }
 
 
@@ -493,9 +561,10 @@
      * @param HttpAdapter $adapter
      * @param string $path
      * @param array $accepted  status codes that count as done
+     * @param string $operation  name for the log
      * @return boolean
      */
-    private function delete($adapter, $path, $accepted) {
+    private function delete($adapter, $path, $accepted, $operation) {
       $response = $adapter->request('DELETE', $path, array(
         'headers' => array(
           'Authorization' => 'Bearer '.$adapter->getAccessToken(),
@@ -509,9 +578,8 @@
         return true;
       }
 
-      $data = json_decode((string)$response->getBody(), true);
-      $this->error = ((is_array($data) && isset($data['error']['message']) && is_string($data['error']['message'])) ? $data['error']['message'] : 'HTTP '.$status);
-      $this->log('CleverReach disconnect refused', array('path' => $path, 'status' => $status, 'error' => $this->error));
+      $this->error = (($status >= 500) ? 'unreachable' : 'refused');
+      $this->log('CleverReach request refused', array('operation' => $operation, 'status' => $status));
       return false;
     }
 
@@ -612,15 +680,32 @@
 
 
     /**
+     * result_context
+     *
+     * @param array $result  failure as returned by relay()
+     * @return array
+     */
+    private function result_context($result) {
+      $context = array('status' => $result['status']);
+      if ($result['type'] != '') {
+        $context['type'] = $result['type'];
+      }
+
+      return $context;
+    }
+
+
+    /**
      * exception_context
      *
-     * no exception object: its trace holds call arguments such as the tokens
+     * no exception object and no message: the trace holds call arguments such as the tokens, the message can hold
+     * the address or parts of the answer of CleverReach
      *
      * @param Throwable $e
      * @return array
      */
     private function exception_context($e) {
-      return array('type' => get_class($e), 'message' => $e->getMessage(), 'file' => $e->getFile(), 'line' => $e->getLine());
+      return array('type' => get_class($e), 'code' => $e->getCode(), 'file' => $e->getFile(), 'line' => $e->getLine());
     }
 
 
@@ -643,6 +728,29 @@
                        AND configuration_value = '".xtc_db_input($raw)."'", 'db_link', $query_info);
 
       return ($query_info['success'] === true && $query_info['affected_rows'] > 0);
+    }
+
+
+    /**
+     * clear_token
+     *
+     * @param string $raw  stored value the change is based on
+     * @return boolean  false when the stored value changed meanwhile
+     */
+    private function clear_token($raw) {
+      xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
+                       SET configuration_value = '',
+                           last_modified = NOW()
+                     WHERE configuration_key = '".self::TOKEN_KEY."'
+                       AND configuration_value = '".xtc_db_input($raw)."'", 'db_link', $query_info);
+
+      if ($query_info['success'] === true && $query_info['affected_rows'] > 0) {
+        return true;
+      }
+
+      // nothing to clear when the value is empty or gone already
+      $stored = $this->token();
+      return ($stored['raw'] === null || $stored['raw'] === '');
     }
 
 
