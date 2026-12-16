@@ -151,7 +151,10 @@ class cleverreach {
       $messageStack->add_session(sprintf(MODULE_CLEVERREACH_TEXT_DISCONNECT_ERROR, encode_htmlspecialchars($cleverreach->error_text())), 'warning');
     }
 
-        xtc_db_query("DELETE FROM " . TABLE_CONFIGURATION . " WHERE configuration_key LIKE 'MODULE_CLEVERREACH_%'");
+    // a connection saved after the disconnect stays, and so does the module
+    if ($cleverreach->remove_settings() !== true) {
+      $messageStack->add_session(MODULE_CLEVERREACH_TEXT_REMOVE_CHANGED, 'warning');
+    }
   }
 
   function keys() {

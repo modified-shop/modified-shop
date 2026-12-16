@@ -355,20 +355,47 @@
         'connected' => time(),
       );
 
-      // one statement: two connections made at once both find the row missing, the unique key would fail the second
-      xtc_db_query("INSERT INTO ".TABLE_CONFIGURATION." (configuration_key, configuration_value, configuration_group_id, sort_order, date_added)
-                         VALUES ('".self::TOKEN_KEY."', '', 6, 1, NOW())
-        ON DUPLICATE KEY UPDATE configuration_key = configuration_key");
-      xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
-                       SET configuration_value = '".xtc_db_input($this->encode($token))."',
-                           last_modified = NOW()
-                     WHERE configuration_key = '".self::TOKEN_KEY."'");
+      // the module removal deletes the settings under the same lock: a connection saved after it would have no module
+      $locked = $this->lock();
+      $installed = false;
+      try {
+        $check_query = xtc_db_query("SELECT configuration_key
+                                       FROM ".TABLE_CONFIGURATION."
+                                      WHERE configuration_key = 'MODULE_CLEVERREACH_STATUS'");
+        $installed = ($check_query !== false && xtc_db_num_rows($check_query) > 0);
 
-      // client ID and secret are no longer used, the connection runs over the app from now on
-      xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
-                       SET configuration_value = '',
-                           last_modified = NOW()
-                     WHERE configuration_key IN ('MODULE_CLEVERREACH_CLIENT_ID', 'MODULE_CLEVERREACH_SECRET')");
+        if ($installed === true) {
+          // one statement: two connections made at once both find the row missing, the unique key would fail the second
+          xtc_db_query("INSERT INTO ".TABLE_CONFIGURATION." (configuration_key, configuration_value, configuration_group_id, sort_order, date_added)
+                             VALUES ('".self::TOKEN_KEY."', '', 6, 1, NOW())
+            ON DUPLICATE KEY UPDATE configuration_key = configuration_key");
+          xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
+                           SET configuration_value = '".xtc_db_input($this->encode($token))."',
+                               last_modified = NOW()
+                         WHERE configuration_key = '".self::TOKEN_KEY."'");
+
+          // client ID and secret are no longer used, the connection runs over the app from now on
+          xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
+                           SET configuration_value = '',
+                               last_modified = NOW()
+                         WHERE configuration_key IN ('MODULE_CLEVERREACH_CLIENT_ID', 'MODULE_CLEVERREACH_SECRET')");
+        }
+      } finally {
+        if ($locked === true) {
+          $this->lock(true);
+        }
+      }
+
+      if ($installed !== true) {
+        // CleverReach would keep an app connection the shop no longer knows
+        try {
+          $this->delete($this->adapter($token['access_token']), '/v3/oauth/token', array(401), 'token revoke');
+        } catch (Throwable $e) {
+          $this->log('CleverReach disconnect failed', $this->exception_context($e));
+        }
+        $this->error = 'removed';
+        return false;
+      }
 
       return true;
     }
@@ -490,6 +517,32 @@
 
 
     /**
+     * remove_settings
+     *
+     * the last step of the module removal after disconnect(), under the lock a new connection is saved with
+     *
+     * @return boolean  false when a connection was saved after the disconnect, the settings stay then
+     */
+    function remove_settings() {
+      $locked = $this->lock();
+      try {
+        $token = $this->token();
+        if ($token['raw'] !== null && $token['raw'] !== '') {
+          $this->changed = true;
+          return false;
+        }
+
+        xtc_db_query("DELETE FROM ".TABLE_CONFIGURATION." WHERE configuration_key LIKE 'MODULE_CLEVERREACH_%'");
+        return true;
+      } finally {
+        if ($locked === true) {
+          $this->lock(true);
+        }
+      }
+    }
+
+
+    /**
      * error_text
      *
      * for the admin: plain text from the language files, the error codes of this class never carry foreign text
@@ -502,6 +555,7 @@
         'refused' => MODULE_CLEVERREACH_TEXT_REASON_REFUSED,
         'no_refresh_token' => MODULE_CLEVERREACH_TEXT_REASON_NO_REFRESH_TOKEN,
         'not_connected' => MODULE_CLEVERREACH_TEXT_REASON_NOT_CONNECTED,
+        'removed' => MODULE_CLEVERREACH_TEXT_REASON_REMOVED,
       );
 
       $text = array();
