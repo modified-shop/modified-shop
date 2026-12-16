@@ -626,6 +626,7 @@ define('TAX_INFO_SMALL_BUSINESS_FOOTER', 'Aufgrund des Kleinunternehmerstatus ge
 
 define('NEED_CHANGE_PWD', 'Bitte &auml;ndern Sie Ihr Passwort.');
 define('TEXT_REQUEST_NOT_VALID', 'Der Link ist abgelaufen. Bitte fordern Sie ein neues Passwort an.');
+define('TEXT_PASSWORD_RESET_OPEN_LINK_AGAIN', 'Bitte &ouml;ffnen Sie den Link aus der E-Mail f&uuml;r das gew&uuml;nschte Konto noch einmal.');
 
 define('NAVBAR_TITLE_WISHLIST', 'Merkzettel');
 define('TEXT_TO_WISHLIST', 'Auf den Merkzettel');

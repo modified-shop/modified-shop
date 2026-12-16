@@ -221,12 +221,25 @@ if (isset ($_GET['action']) && $_GET['action'] == 'verified') {
     xtc_redirect(xtc_href_link(FILENAME_PASSWORD_DOUBLE_OPT, 'action=verified', 'SSL'));
   }
 
-  // a sent form names its link, the page shows the form of the link checked last
+  // a sent form names its link, the page after a link shows that link
   $password_reset_form = '';
+  $password_reset_unclear = false;
   if (isset($_POST['action']) && $_POST['action'] == 'process') {
     $password_reset_form = ((isset($_POST['password_reset']) && is_string($_POST['password_reset'])) ? $_POST['password_reset'] : '');
   } elseif (isset($_SESSION['password_double_opt']['form']) && is_string($_SESSION['password_double_opt']['form'])) {
     $password_reset_form = $_SESSION['password_double_opt']['form'];
+    $_SESSION['password_double_opt']['shown'] = $password_reset_form;
+    unset($_SESSION['password_double_opt']['form']);
+  } elseif (count($password_reset_flows) == 1
+            && isset($_SESSION['password_double_opt']['shown'])
+            && is_string($_SESSION['password_double_opt']['shown'])
+            && isset($password_reset_flows[$_SESSION['password_double_opt']['shown']])
+            )
+  {
+    $password_reset_form = $_SESSION['password_double_opt']['shown'];
+  } elseif (count($password_reset_flows) > 0) {
+    // a reload cannot tell which link the tab showed once another link opened, it never picks an account
+    $password_reset_unclear = true;
   }
   $password_reset_flow = ((($password_reset_form != '') && isset($password_reset_flows[$password_reset_form])) ? $password_reset_flows[$password_reset_form] : array());
 
@@ -243,7 +256,7 @@ if (isset ($_GET['action']) && $_GET['action'] == 'verified') {
   {
     unset($_SESSION['password_double_opt']['flows'][$password_reset_form]);
     $case = 'no_account';
-    $messageStack->add('password_double_opt_in', TEXT_NO_ACCOUNT);
+    $messageStack->add('password_double_opt_in', (($password_reset_unclear === true) ? TEXT_PASSWORD_RESET_OPEN_LINK_AGAIN : TEXT_NO_ACCOUNT));
   } elseif (time() > (strtotime($check_customer['password_request_time']) + VALID_REQUEST_TIME)) {
     unset($_SESSION['password_double_opt']['flows'][$password_reset_form]);
     $case = 'double_opt';
