@@ -175,6 +175,9 @@ if (isset ($_GET['action']) && $_GET['action'] == 'verified') {
   // the key leaves the address before a page shows, scripts of the page send it on (Google Analytics and others)
   if (isset($password_reset_link['key'])) {
     $password_reset_form = '';
+    // a new round of links starts without the pages of the finished one
+    $password_reset_seen = ((count($password_reset_flows) > 0 && isset($_SESSION['password_double_opt']['seen']) && is_array($_SESSION['password_double_opt']['seen'])) ? $_SESSION['password_double_opt']['seen'] : array());
+    $password_reset_pending = ((isset($_SESSION['password_double_opt']['pending']) && is_array($_SESSION['password_double_opt']['pending'])) ? $_SESSION['password_double_opt']['pending'] : array());
 
     $customers_id = ((isset($password_reset_link['customers_id']) && is_string($password_reset_link['customers_id'])) ? (int)$password_reset_link['customers_id'] : 0);
     $key = (is_string($password_reset_link['key']) ? xtc_db_prepare_input($password_reset_link['key']) : '');
@@ -211,9 +214,12 @@ if (isset ($_GET['action']) && $_GET['action'] == 'verified') {
     }
     // a failed link shows its notice, the forms of other links stay valid
     if (count($password_reset_flows) > 0) {
+      // the handoff waits for the page right after the link, a failed link hands off no form
+      $password_reset_pending[$password_reset_form] = time();
       $_SESSION['password_double_opt'] = array(
-        'form' => $password_reset_form,
         'flows' => array_slice($password_reset_flows, -5, null, true),
+        'pending' => $password_reset_pending,
+        'seen' => $password_reset_seen,
       );
     } else {
       unset($_SESSION['password_double_opt']);
@@ -221,25 +227,41 @@ if (isset ($_GET['action']) && $_GET['action'] == 'verified') {
     xtc_redirect(xtc_href_link(FILENAME_PASSWORD_DOUBLE_OPT, 'action=verified', 'SSL'));
   }
 
-  // a sent form names its link, the page after a link shows that link
+  // a sent form names its link, the page right after a link shows that link; the clean address cannot tell the tabs
+  // apart, so a reload shows a form only while the session showed one link alone and never picks another account
   $password_reset_form = '';
   $password_reset_unclear = false;
   if (isset($_POST['action']) && $_POST['action'] == 'process') {
     $password_reset_form = ((isset($_POST['password_reset']) && is_string($_POST['password_reset'])) ? $_POST['password_reset'] : '');
-  } elseif (isset($_SESSION['password_double_opt']['form']) && is_string($_SESSION['password_double_opt']['form'])) {
-    $password_reset_form = $_SESSION['password_double_opt']['form'];
-    $_SESSION['password_double_opt']['shown'] = $password_reset_form;
-    unset($_SESSION['password_double_opt']['form']);
-  } elseif (count($password_reset_flows) == 1
-            && isset($_SESSION['password_double_opt']['shown'])
-            && is_string($_SESSION['password_double_opt']['shown'])
-            && isset($password_reset_flows[$_SESSION['password_double_opt']['shown']])
-            )
-  {
-    $password_reset_form = $_SESSION['password_double_opt']['shown'];
-  } elseif (count($password_reset_flows) > 0) {
-    // a reload cannot tell which link the tab showed once another link opened, it never picks an account
-    $password_reset_unclear = true;
+  } elseif (isset($_SESSION['password_double_opt'])) {
+    $password_reset_pending = ((isset($_SESSION['password_double_opt']['pending']) && is_array($_SESSION['password_double_opt']['pending'])) ? $_SESSION['password_double_opt']['pending'] : array());
+    $password_reset_seen = ((isset($_SESSION['password_double_opt']['seen']) && is_array($_SESSION['password_double_opt']['seen'])) ? $_SESSION['password_double_opt']['seen'] : array());
+    unset($_SESSION['password_double_opt']['pending']);
+    // a handoff the redirect did not pick up at once belongs to no page
+    foreach ($password_reset_pending as $pending_form => $pending_time) {
+      if ((int)$pending_time < time() - 60) {
+        unset($password_reset_pending[$pending_form]);
+      }
+    }
+    if (count($password_reset_pending) == 1) {
+      $password_reset_form = (string)key($password_reset_pending);
+    } elseif (count($password_reset_pending) == 0
+              && count($password_reset_seen) == 1
+              && isset($password_reset_flows[(string)reset($password_reset_seen)])
+              )
+    {
+      $password_reset_form = (string)reset($password_reset_seen);
+    } elseif (count($password_reset_flows) > 0) {
+      // overlapping links or another link shown before: the page picks no account
+      $password_reset_unclear = true;
+    }
+    // every handed-off link counts as shown, also overlapping ones whose pages showed no form
+    foreach (array_keys($password_reset_pending) as $pending_form) {
+      if (!in_array((string)$pending_form, $password_reset_seen, true)) {
+        $password_reset_seen[] = (string)$pending_form;
+      }
+    }
+    $_SESSION['password_double_opt']['seen'] = array_slice($password_reset_seen, -5);
   }
   $password_reset_flow = ((($password_reset_form != '') && isset($password_reset_flows[$password_reset_form])) ? $password_reset_flows[$password_reset_form] : array());
 
