@@ -80,8 +80,10 @@
                             WHERE c.customers_id IS NULL
                               AND a.customers_id REGEXP '^[0-9]+$'",
   );
-  // the database update creates the support log only after this step, a missing table has no rows
-  if (xtc_db_num_rows(xtc_db_query("SHOW TABLES LIKE '".TABLE_CUSTOMERS_AUTH_SUPPORT_LOG."'")) == 1) {
+  // the database update creates the support log only after this step, a missing table has no rows;
+  // a failed check keeps the statement, so a missing table is reported instead of passed over
+  $support_log_query = xtc_db_query("SHOW TABLES LIKE '".str_replace('_', '\_', TABLE_CUSTOMERS_AUTH_SUPPORT_LOG)."'");
+  if ($support_log_query === false || xtc_db_num_rows($support_log_query) > 0) {
     $orphan_query_array[TABLE_CUSTOMERS_AUTH_SUPPORT_LOG] = "UPDATE ".TABLE_CUSTOMERS_AUTH_SUPPORT_LOG." l
                                                         LEFT JOIN ".TABLE_CUSTOMERS." c
                                                                   ON c.customers_id = l.customers_id
