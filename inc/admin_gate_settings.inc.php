@@ -53,7 +53,8 @@
   }
 
   /**
-   * @return bool the admin right "admingate" exists, install() adds it and remove() drops it
+   * @return bool the admin right "admingate" exists, install() adds it and remove() drops it;
+   *              true as well when the database cannot tell
    */
   function admin_gate_column() {
     // information_schema: during a restore the table may be gone for a moment
@@ -62,8 +63,9 @@
                                    WHERE TABLE_SCHEMA = DATABASE()
                                      AND TABLE_NAME = '".TABLE_ADMIN_ACCESS."'
                                      AND COLUMN_NAME = 'admingate'");
-    $column = xtc_db_fetch_array($column_query);
-    return (is_array($column) && (int)$column['total'] > 0);
+    $column = (($column_query !== false) ? xtc_db_fetch_array($column_query) : false);
+    // only a count read from the database proves the module gone, an error locks
+    return (!is_array($column) || !isset($column['total']) || (int)$column['total'] > 0);
   }
 
   /**
