@@ -44,45 +44,52 @@ class cleverreach {
   }
 
   function custom() {
-    global $messageStack;
+    global $messageStack, $LoggingManager;
     
     require_once(DIR_FS_EXTERNAL.'CleverReach/autoload.php');
 
-    $httpAdapter = new HttpAdapter();
-    $response = $httpAdapter->authorize(MODULE_CLEVERREACH_CLIENT_ID, MODULE_CLEVERREACH_SECRET);
+    try {
+      $cleverreach_adapter_config = array('connect_timeout' => 5, 'timeout' => 10);
+      $httpAdapter = new HttpAdapter(array('adapter_config' => $cleverreach_adapter_config));
+      $response = $httpAdapter->authorize(MODULE_CLEVERREACH_CLIENT_ID, MODULE_CLEVERREACH_SECRET);
   
-    if (isset($response['access_token'])) {
-      $httpAdapter = new HttpAdapter(array('access_token' => $response['access_token']));
-      $apiManager = new ApiManager($httpAdapter);
+      if (isset($response['access_token'])) {
+        $httpAdapter = new HttpAdapter(array('access_token' => $response['access_token'], 'adapter_config' => $cleverreach_adapter_config));
+        $apiManager = new ApiManager($httpAdapter);
       
-      if (MODULE_CLEVERREACH_WEBHOOK_TOKEN == '') {
-        $url = xtc_catalog_href_link('callback/cleverreach/webhook.php', '', 'SSL', false);    
-        $data = $apiManager->registerWebhook($url, 'receiver', MODULE_CLEVERREACH_GROUP, MODULE_CLEVERREACH_WEBHOOK_VERIFY);
+        if (MODULE_CLEVERREACH_WEBHOOK_TOKEN == '') {
+          $url = xtc_catalog_href_link('callback/cleverreach/webhook.php', '', 'SSL', false);    
+          $data = $apiManager->registerWebhook($url, 'receiver', MODULE_CLEVERREACH_GROUP, MODULE_CLEVERREACH_WEBHOOK_VERIFY);
      
-        if (isset($data['success'])) {
-          xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
-                           SET configuration_value = '".xtc_db_input($data['call_token'])."'
-                         WHERE configuration_key = 'MODULE_CLEVERREACH_WEBHOOK_TOKEN'");
+          if (isset($data['success'])) {
+            xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
+                             SET configuration_value = '".xtc_db_input($data['call_token'])."'
+                           WHERE configuration_key = 'MODULE_CLEVERREACH_WEBHOOK_TOKEN'");
           
-          xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
-                           SET configuration_value = '".xtc_db_input($data['secret'])."'
-                         WHERE configuration_key = 'MODULE_CLEVERREACH_WEBHOOK_SECRET'");        
+            xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
+                             SET configuration_value = '".xtc_db_input($data['secret'])."'
+                           WHERE configuration_key = 'MODULE_CLEVERREACH_WEBHOOK_SECRET'");        
+          } else {
+            $messageStack->add_session($data['message']);
+          }
         } else {
-          $messageStack->add_session($data['message']);
-        }
-      } else {
-        $apiManager->deleteWebhook('receiver');
+          $apiManager->deleteWebhook('receiver');
 
-        xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
-                         SET configuration_value = ''
-                       WHERE configuration_key = 'MODULE_CLEVERREACH_WEBHOOK_TOKEN'");
+          xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
+                           SET configuration_value = ''
+                         WHERE configuration_key = 'MODULE_CLEVERREACH_WEBHOOK_TOKEN'");
         
-        xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
-                         SET configuration_value = ''
-                       WHERE configuration_key = 'MODULE_CLEVERREACH_WEBHOOK_SECRET'");        
-      }  
-    } elseif (isset($response['error_description'])) {
-      $messageStack->add_session($response['error_description']);
+          xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
+                           SET configuration_value = ''
+                         WHERE configuration_key = 'MODULE_CLEVERREACH_WEBHOOK_SECRET'");        
+        }  
+      } elseif (isset($response['error_description'])) {
+        $messageStack->add_session($response['error_description']);
+      }
+    } catch (Throwable $e) {
+      // no exception object or message, they can hold the API credentials and the answer of CleverReach
+      $LoggingManager->log('ERROR', 'CleverReach webhook setup failed', array('type' => get_class($e), 'code' => $e->getCode(), 'file' => $e->getFile(), 'line' => $e->getLine()));
+      $messageStack->add_session(MODULE_CLEVERREACH_TEXT_API_ERROR);
     }
   }
   

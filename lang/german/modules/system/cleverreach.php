@@ -23,3 +23,4 @@
 
   define('MODULE_CLEVERREACH_TEXT_WEBHOOK_INSTALL', 'Webhook installieren');
   define('MODULE_CLEVERREACH_TEXT_WEBHOOK_UNINSTALL', 'Webhook deinstallieren');
+  define('MODULE_CLEVERREACH_TEXT_API_ERROR', 'Die Anfrage an CleverReach ist fehlgeschlagen. Bitte versuchen Sie es sp&auml;ter erneut.');
