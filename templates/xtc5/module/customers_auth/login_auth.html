@@ -4,7 +4,7 @@
 </style>{/literal}
 <h1>{$HEADING}</h1>
 {if $error_message}<div class="errormessage">{$error_message}</div>{/if}
-{if $SHOW_LOST && $HAS_TOTP}
+{if $SHOW_LOST}
 <div class="highlightbox">
   <h1>{$TITLE}</h1>
   <p>{$TEXT_LOST}</p>
@@ -35,6 +35,7 @@
   <p>{$PASSKEY_BUTTON}</p>
   <p class="customers_auth_message" style="color:#c00;" role="alert" aria-live="polite" data-ca-message="1"></p>
   <p hidden="hidden" style="display:none" data-ca-unsupported="1">{$PASSKEY_UNSUPPORTED}</p>
+  {if !$HAS_TOTP}<p><a href="{$LINK_LOST}">{$TEXT_LINK_LOST}</a></p>{/if}
   <script src="{$SCRIPT_PASSKEY}" defer="defer"></script>
 </div>
 <br />

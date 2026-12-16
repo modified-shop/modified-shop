@@ -43,7 +43,14 @@
         <p><strong>{$LEVEL_TEXT}</strong></p>
         {if $LEVEL_STRONG}<p>{$T.level_strong_info}</p>{/if}
         {if $LEVEL_DUTY}<p>{$T.level_duty}</p>{/if}
-        {if $PASSWORD_REMOVED}<p>{$T.password_removed_menu}</p>{/if}
+        {if $PASSWORD_REMOVED}
+          <p>{$T.password_removed_menu}</p>
+          <div class="button_row">
+            <div class="br_left">
+              <div class="br_btn_1">{$BUTTON_PASSWORD_SET}</div>
+            </div>
+          </div>
+        {/if}
         {if $SETUP_MODE}
           <div class="errormessage customers_auth_setup" role="alert">
             <p><strong>{$T.setup_notice_title}</strong></p>

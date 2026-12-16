@@ -86,6 +86,40 @@
     }
 
 
+    // switching an e-mail method off takes a way like a removal, switching it on needs a recent sign-in
+    public static function need_toggle_proof($method, $state) {
+      if ($state == 'off') {
+        self::need_confirmed('email_off_'.$method);
+      }
+      self::need_fresh(false, 'email_'.$state.'_'.$method);
+    }
+
+
+    // a value of a form as text; an array from a forged request counts as empty
+    public static function input($values, $name) {
+      return ((isset($values[$name]) && is_string($values[$name])) ? $values[$name] : '');
+    }
+
+
+    // a change ends the other sessions; an account row that is gone ends this one as well
+    public static function end_other_sessions($customers_id, $json = false) {
+      if (CustomersAuthSession::end_other_sessions($customers_id) !== false) {
+        return;
+      }
+      CustomersAuthLock::release();
+      if ($json === true) {
+        CustomersAuthLogin::json(array('success' => false), 403);
+      }
+      CustomersAuthSession::end(false);
+    }
+
+
+    // marks the codes a page showed, its confirmation must name the same codes
+    public static function codes_hash($codes) {
+      return hash('sha256', implode("\n", (is_array($codes) ? $codes : array())));
+    }
+
+
     // the message after a refused code of the app setup
     public static function totp_setup_error() {
       switch (CustomersAuthTotp::setup_error()) {
@@ -141,7 +175,7 @@
 
     // a name from a form of the page arrives in its charset, the passkey table keeps UTF-8
     public static function passkey_name($value) {
-      $name = trim(preg_replace('/[\x00-\x1F\x7F]+/', ' ', (string)$value));
+      $name = trim(preg_replace('/[\x00-\x1F\x7F]+/', ' ', (is_string($value) ? $value : '')));
       if ($name !== '' && strtolower($_SESSION['language_charset']) != 'utf-8') {
         $name = encode_utf8($name, $_SESSION['language_charset'], true);
       }
@@ -149,8 +183,9 @@
     }
 
 
+    // bytes like CustomersAuthPasskey::clean_name(), which cuts a longer name without a word
     public static function passkey_name_length($name) {
-      return mb_strlen($name, 'UTF-8');
+      return strlen($name);
     }
 
 

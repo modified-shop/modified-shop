@@ -402,17 +402,17 @@
 
 
     // password_double_opt.php: while the support recovers the account no reset link goes out and none sets a password;
-    // a failed read blocks as well
+    // a failed read blocks as well. '' lets the reset go on, else 'support' or 'error'
     public static function reset_blocked($customers_id) {
       if (!CustomersAuthSession::active()) {
-        return false;
+        return '';
       }
       try {
         $account = CustomersAuthAccount::get((int)$customers_id);
       } catch (RuntimeException $e) {
-        return true;
+        return 'error';
       }
-      return !empty($account['state']);
+      return (empty($account['state']) ? '' : 'support');
     }
 
 

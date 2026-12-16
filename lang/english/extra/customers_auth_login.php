@@ -18,8 +18,8 @@
   defined('CUSTOMERS_AUTH_LOGIN_LABEL_CODE') OR define('CUSTOMERS_AUTH_LOGIN_LABEL_CODE', 'Code');
   defined('CUSTOMERS_AUTH_LOGIN_ERROR_CODE') OR define('CUSTOMERS_AUTH_LOGIN_ERROR_CODE', 'The code is not correct.');
   defined('CUSTOMERS_AUTH_LOGIN_ERROR_BLOCKED') OR define('CUSTOMERS_AUTH_LOGIN_ERROR_BLOCKED', 'Too many attempts, please wait a few minutes. After further failed attempts the pause lasts longer.');
-  defined('CUSTOMERS_AUTH_LOGIN_LINK_LOST') OR define('CUSTOMERS_AUTH_LOGIN_LINK_LOST', 'Lost your code?');
-  defined('CUSTOMERS_AUTH_LOGIN_TEXT_LOST') OR define('CUSTOMERS_AUTH_LOGIN_TEXT_LOST', 'Your account has no recovery codes. If you cannot reach your authenticator app, please contact the shop owner.');
+  defined('CUSTOMERS_AUTH_LOGIN_LINK_LOST') OR define('CUSTOMERS_AUTH_LOGIN_LINK_LOST', 'Lost access?');
+  defined('CUSTOMERS_AUTH_LOGIN_TEXT_LOST') OR define('CUSTOMERS_AUTH_LOGIN_TEXT_LOST', 'Your account has no recovery codes. If you cannot reach your authenticator app or your passkey, please contact the shop owner.');
   defined('CUSTOMERS_AUTH_LOGIN_LINK_BACK') OR define('CUSTOMERS_AUTH_LOGIN_LINK_BACK', 'Back to code entry');
   defined('CUSTOMERS_AUTH_CONFIRM_REQUIRED_PASSWORD') OR define('CUSTOMERS_AUTH_CONFIRM_REQUIRED_PASSWORD', 'Please confirm your identity before you change the password. <a href="%s">Confirm identity</a>');
   defined('CUSTOMERS_AUTH_CONFIRM_REQUIRED_ACCOUNT_EDIT') OR define('CUSTOMERS_AUTH_CONFIRM_REQUIRED_ACCOUNT_EDIT', 'Please confirm your identity before you change the e-mail address. <a href="%s">Confirm identity</a>');

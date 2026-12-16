@@ -6,7 +6,7 @@
 <h1>{$HEADING}</h1>
 {if $error_message}<div class="errormessage">{$error_message}</div>{/if}
 
-{if $SHOW_LOST && $HAS_TOTP}
+{if $SHOW_LOST}
 <div class="twoColums">
   <div class="highlightbox cf">
     <h4>{$TITLE}</h4>
@@ -38,6 +38,7 @@
   <div class="highlightbox cf customers_auth_login_passkey">
     <h4>{$PASSKEY_TITLE}</h4>
     <p>{$PASSKEY_TEXT}</p>
+    {if !$HAS_TOTP}<div class="button_left" style="width:auto"><a class="black" href="{$LINK_LOST}">{$TEXT_LINK_LOST}</a></div>{/if}
     <div class="button_right" style="width:auto">{$PASSKEY_BUTTON}</div>
     <p class="customers_auth_message" role="alert" aria-live="polite" data-ca-message="1"></p>
     <p hidden="hidden" style="display:none" data-ca-unsupported="1">{$PASSKEY_UNSUPPORTED}</p>

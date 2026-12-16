@@ -497,12 +497,13 @@ if ($customers_auth_email_action == 'support') {
     } else {
       // the click uses the link up, a second call or a forged one finds nothing
       $customers_auth_support_result = CustomersAuthSupport::consume_link($customers_auth_support_id, $customers_auth_support_token);
-      unset($_SESSION['customers_auth_support_form']);
+      $customers_auth_support_error = CustomersAuthSupport::last_error();
       $check_customer = (($customers_auth_support_result !== false && (int)$customers_auth_support_result > 0) ? CustomersAuthLogin::customer((int)$customers_auth_support_result) : false);
 
       // a new link of the support in the meantime has a new password version
       if (CustomersAuthLogin::unchanged($check_customer, CustomersAuthSupport::last_customer())) {
         // the recovery session only leads to the wizard on the account page
+        unset($_SESSION['customers_auth_support_form']);
         CustomersAuthSession::clear_pending();
         unset($_SESSION['customers_auth_recovery_proof']);
         CustomersAuthRecovery::begin((int)$check_customer['customers_id'], 'support');
@@ -517,9 +518,17 @@ if ($customers_auth_email_action == 'support') {
         $messageStack->add('login_auth', xtc_session_renew_error());
       }
 
-      // used up, expired or wrong: the page names the support
-      $customers_auth_support_id = 0;
-      $customers_auth_support_token = '';
+      if ($customers_auth_support_error == 'blocked') {
+        // the pause of the IP leaves the link unused, the page offers it again
+        $messageStack->add('login_auth', CUSTOMERS_AUTH_LOGIN_ERROR_BLOCKED);
+      } elseif (in_array($customers_auth_support_error, array('store', 'exception'), true)) {
+        // a failed read or write is no wrong link
+        $messageStack->add('login_auth', CUSTOMERS_AUTH_ACCOUNT_ERROR_READ);
+      } else {
+        // used up, expired or wrong: the page names the support
+        $customers_auth_support_id = 0;
+        $customers_auth_support_token = '';
+      }
     }
   }
 
@@ -606,6 +615,10 @@ if (in_array($customers_auth_email_action, array('recovery', 'recovery_mail_code
       } else {
         // the proof by e-mail is valid for 10 minutes; a changed address or password since then voids it
         $customers_auth_recovery_mark = ((isset($_SESSION['customers_auth_recovery_proof']) && is_array($_SESSION['customers_auth_recovery_proof'])) ? $_SESSION['customers_auth_recovery_proof'] : false);
+        // neither a proof by e-mail nor a partial login: the partial login has expired, the sign-in starts again
+        if ($customers_auth_recovery_mark === false) {
+          xtc_redirect(CustomersAuthLogin::login_link('action=relogin'));
+        }
         if (is_array($customers_auth_recovery_mark)
             && isset($customers_auth_recovery_mark['customers_id'], $customers_auth_recovery_mark['time'])
             && time() - (int)$customers_auth_recovery_mark['time'] >= 0
@@ -694,7 +707,8 @@ if (in_array($customers_auth_email_action, array('recovery', 'recovery_mail_code
         if (is_array($customers_auth_recovery_pending)) {
           // partial login: the code replaces the second factor once, no recovery session and no wizard
           CustomersAuthSession::mark_login((int)$check_customer['customers_id'], 'strong', (($customers_auth_recovery_proof == 'email') ? 'email_recovery' : 'password_recovery'));
-          // the device with the passkey may be lost: the account page lets the customer replace it right away
+          // the device with the passkey may be lost: the code confirms its removal on the account page right away
+          CustomersAuthSession::set_fresh(true);
           $_SESSION[CustomersAuthSession::KEY]['recovery_notice'] = 1;
           CustomersAuthNotify::send((int)$check_customer['customers_id'], 'recovery_used');
         } else {

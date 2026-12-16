@@ -40,7 +40,7 @@ header('Cache-Control: no-store');
 
 $customers_id = (int)$_SESSION['customer_id'];
 $is_post = ($_SERVER['REQUEST_METHOD'] == 'POST');
-$json_action = (isset($_GET['action']) ? (string)$_GET['action'] : (isset($_POST['action']) ? (string)$_POST['action'] : ''));
+$json_action = CustomersAuthAccountPage::input((isset($_GET['action']) ? $_GET : $_POST), 'action');
 $json_request = in_array($json_action, array('passkey_options', 'passkey_verify'), true);
 
 try {
@@ -93,7 +93,7 @@ try {
 
   // JSON endpoints of the passkey script, they answer before any page output
   if ($json_request) {
-    $json_mode = (isset($_POST['mode']) ? (string)$_POST['mode'] : '');
+    $json_mode = CustomersAuthAccountPage::input($_POST, 'mode');
     // the recovery session only registers, it confirms nothing
     if ($recovery_mode && $json_mode != 'register') {
       CustomersAuthLogin::json(array('success' => false), 403);
@@ -129,7 +129,7 @@ try {
     }
 
     $json_error = (($json_mode == 'register') ? CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_ADD : CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_CONFIRM);
-    $json_credential = json_decode((string)(isset($_POST['credential']) ? $_POST['credential'] : ''), true);
+    $json_credential = json_decode(CustomersAuthAccountPage::input($_POST, 'credential'), true);
     if (!is_array($json_credential)) {
       CustomersAuthAccountPage::json_error($json_error);
     }
@@ -151,7 +151,7 @@ try {
     }
 
     // the script sends the name as UTF-8
-    $json_name = trim(preg_replace('/[\x00-\x1F\x7F]+/', ' ', (isset($_POST['name']) ? (string)$_POST['name'] : '')));
+    $json_name = trim(preg_replace('/[\x00-\x1F\x7F]+/', ' ', CustomersAuthAccountPage::input($_POST, 'name')));
     if ($json_name == '') {
       $json_name = CustomersAuthLogin::plain_text(CUSTOMERS_AUTH_ACCOUNT_PASSKEY_DEFAULT_NAME).' '.xtc_date_short(date('Y-m-d H:i:s'));
     }
@@ -169,10 +169,13 @@ try {
       CustomersAuthAccountPage::json_error($json_error);
     }
 
-    CustomersAuthSession::end_other_sessions($customers_id);
-    // the passkey makes the level strong: this session goes on as a strong one
+    CustomersAuthAccountPage::end_other_sessions($customers_id, true);
+    // the passkey makes the level strong: this session goes on as a strong one; the first method came without a
+    // proof, so it makes the session no fresher than it was
     CustomersAuthSession::set_level('strong');
-    CustomersAuthSession::set_fresh(true, false);
+    if (CustomersAuthSession::fresh()) {
+      CustomersAuthSession::set_fresh(true, false);
+    }
     CustomersAuthNotify::send($customers_id, 'passkey_added');
     $messageStack->add_session('account_security', CUSTOMERS_AUTH_ACCOUNT_PASSKEY_ADD_DONE, 'success');
 
@@ -199,12 +202,7 @@ try {
   // clear session
   clear_checkout_session();
 
-  $action = '';
-  if ($is_post && isset($_POST['action'])) {
-    $action = (string)$_POST['action'];
-  } elseif (!$is_post && isset($_GET['action'])) {
-    $action = (string)$_GET['action'];
-  }
+  $action = CustomersAuthAccountPage::input(($is_post ? $_POST : $_GET), 'action');
 
   $post_actions = array(
     'confirm' => 'confirm',
@@ -259,9 +257,9 @@ try {
   switch ($action) {
     case 'confirm':
       $view = 'confirm';
-      $confirm_return = CustomersAuthAccountPage::return_key(isset($_POST['return']) ? (string)$_POST['return'] : '');
-      $confirm_password = (isset($_POST['password']) ? xtc_db_prepare_input($_POST['password']) : '');
-      $confirm_code = (isset($_POST['totp_code']) ? xtc_db_prepare_input($_POST['totp_code']) : '');
+      $confirm_return = CustomersAuthAccountPage::return_key(CustomersAuthAccountPage::input($_POST, 'return'));
+      $confirm_password = xtc_db_prepare_input(CustomersAuthAccountPage::input($_POST, 'password'));
+      $confirm_code = xtc_db_prepare_input(CustomersAuthAccountPage::input($_POST, 'totp_code'));
 
       // only the ways of the policy are accepted, the password alone never meets the strong level
       $confirm_ways = CustomersAuthPolicy::confirm_ways($customer, $account);
@@ -331,7 +329,7 @@ try {
         CustomersAuthAccountPage::need_fresh(false, 'totp_setup');
       }
 
-      $setup_code = (isset($_POST['totp_code']) ? xtc_db_prepare_input($_POST['totp_code']) : '');
+      $setup_code = xtc_db_prepare_input(CustomersAuthAccountPage::input($_POST, 'totp_code'));
       if (CustomersAuthTotp::setup_secret($customers_id) === false) {
         $view = 'overview';
         $messageStack->add('account_security', CUSTOMERS_AUTH_ACCOUNT_SETUP_EXPIRED);
@@ -346,29 +344,35 @@ try {
         break;
       }
 
-      CustomersAuthLock::release();
       if ($recovery_mode) {
+        CustomersAuthLock::release();
         $messageStack->add_session('account_security', CUSTOMERS_AUTH_ACCOUNT_WIZARD_TOTP_DONE, 'success');
         xtc_redirect(CustomersAuthAccountPage::url());
       }
 
-      CustomersAuthSession::end_other_sessions($customers_id);
-      // the app makes the level strong: this session goes on as a strong one
+      CustomersAuthAccountPage::end_other_sessions($customers_id);
+      // the app makes the level strong: this session goes on as a strong one; the first method came without a
+      // proof, so it makes the session no fresher than it was
       CustomersAuthSession::set_level('strong');
-      CustomersAuthSession::set_fresh(true, false);
-      CustomersAuthNotify::send($customers_id, 'totp_added');
-      $messageStack->add_session('account_security', CUSTOMERS_AUTH_ACCOUNT_SETUP_DONE, 'success');
+      if (CustomersAuthSession::fresh()) {
+        CustomersAuthSession::set_fresh(true, false);
+      }
 
-      // a new second factor comes with codes for the case that the app is lost
+      // a new second factor comes with codes for the case that the app is lost, written under the lock
+      $setup_next = CustomersAuthAccountPage::url();
       if (CustomersAuthRecovery::left($customers_id) == 0) {
         $setup_codes = CustomersAuthRecovery::generate($customers_id);
         if (is_array($setup_codes)) {
           $_SESSION[CustomersAuthAccountPage::CODES_KEY] = $setup_codes;
-          xtc_redirect(CustomersAuthAccountPage::url('action=recovery_show'));
+          $setup_next = CustomersAuthAccountPage::url('action=recovery_show');
+        } else {
+          $messageStack->add_session('account_security', CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_CODES);
         }
-        $messageStack->add_session('account_security', CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_CODES);
       }
-      xtc_redirect(CustomersAuthAccountPage::url());
+      CustomersAuthLock::release();
+      CustomersAuthNotify::send($customers_id, 'totp_added');
+      $messageStack->add_session('account_security', CUSTOMERS_AUTH_ACCOUNT_SETUP_DONE, 'success');
+      xtc_redirect($setup_next);
       break;
 
     case 'totp_remove':
@@ -389,6 +393,10 @@ try {
         $messageStack->add('account_security', CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_SAVE);
         break;
       }
+      // the removal holds: a failed read below must not keep the other sessions, the proof or the notice
+      CustomersAuthAccountPage::end_other_sessions($customers_id);
+      CustomersAuthSession::use_confirmation();
+      CustomersAuthNotify::send($customers_id, 'totp_removed');
 
       // without a strong method the codes count for nothing; a code still waiting in the session goes as well
       if (!CustomersAuthPolicy::has_strong_method(CustomersAuthAccount::get($customers_id))) {
@@ -396,9 +404,6 @@ try {
         unset($_SESSION[CustomersAuthAccountPage::CODES_KEY]);
       }
       CustomersAuthLock::release();
-      CustomersAuthSession::end_other_sessions($customers_id);
-      CustomersAuthSession::use_confirmation();
-      CustomersAuthNotify::send($customers_id, 'totp_removed');
       $messageStack->add_session('account_security', CUSTOMERS_AUTH_ACCOUNT_REMOVE_DONE, 'success');
       xtc_redirect(CustomersAuthAccountPage::url());
       break;
@@ -421,7 +426,7 @@ try {
       }
       $_SESSION[CustomersAuthAccountPage::CODES_KEY] = $new_codes;
       CustomersAuthLock::release();
-      CustomersAuthSession::end_other_sessions($customers_id);
+      CustomersAuthAccountPage::end_other_sessions($customers_id);
       CustomersAuthNotify::send($customers_id, 'recovery_new');
       xtc_redirect(CustomersAuthAccountPage::url('action=recovery_show'));
       break;
@@ -430,6 +435,11 @@ try {
       $view = 'recovery_show';
       if (!isset($_SESSION[CustomersAuthAccountPage::CODES_KEY]) || !is_array($_SESSION[CustomersAuthAccountPage::CODES_KEY])) {
         $view = 'overview';
+        break;
+      }
+      // the confirmation holds for the codes the page showed; newer codes from another tab are shown first
+      if (!hash_equals(CustomersAuthAccountPage::codes_hash($_SESSION[CustomersAuthAccountPage::CODES_KEY]), CustomersAuthAccountPage::input($_POST, 'codes'))) {
+        $messageStack->add('account_security', CUSTOMERS_AUTH_ACCOUNT_RECOVERY_CODES_CHANGED);
         break;
       }
       if (!isset($_POST['codes_saved']) || $_POST['codes_saved'] != '1') {
@@ -486,8 +496,8 @@ try {
       }
 
       require_once (DIR_FS_EXTERNAL.'password_policy/password_policy.php');
-      $password_new = (isset($_POST['password_new']) ? xtc_db_prepare_input($_POST['password_new']) : '');
-      $password_confirmation = (isset($_POST['password_confirmation']) ? xtc_db_prepare_input($_POST['password_confirmation']) : '');
+      $password_new = xtc_db_prepare_input(CustomersAuthAccountPage::input($_POST, 'password_new'));
+      $password_confirmation = xtc_db_prepare_input(CustomersAuthAccountPage::input($_POST, 'password_confirmation'));
 
       // same check and same messages as account_password.php
       $policy = new password_policy();
@@ -539,7 +549,7 @@ try {
     case 'passkey_rename':
       $view = 'overview';
       $passkey_id = (int)(isset($_POST['passkey_id']) ? $_POST['passkey_id'] : 0);
-      $passkey_name = CustomersAuthAccountPage::passkey_name(isset($_POST['passkey_name']) ? $_POST['passkey_name'] : '');
+      $passkey_name = CustomersAuthAccountPage::passkey_name(CustomersAuthAccountPage::input($_POST, 'passkey_name'));
       $passkey_length = CustomersAuthAccountPage::passkey_name_length($passkey_name);
       if ($passkey_length < 1 || $passkey_length > 64) {
         $messageStack->add('account_security', CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_NAME);
@@ -579,6 +589,10 @@ try {
         $messageStack->add('account_security', CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_SAVE);
         break;
       }
+      // the removal holds: a failed read below must not keep the other sessions, the proof or the notice
+      CustomersAuthAccountPage::end_other_sessions($customers_id);
+      CustomersAuthSession::use_confirmation();
+      CustomersAuthNotify::send($customers_id, 'passkey_removed');
 
       // without a strong method the codes count for nothing; a code still waiting in the session goes as well
       if (!CustomersAuthPolicy::has_strong_method(CustomersAuthAccount::get($customers_id))) {
@@ -586,17 +600,14 @@ try {
         unset($_SESSION[CustomersAuthAccountPage::CODES_KEY]);
       }
       CustomersAuthLock::release();
-      CustomersAuthSession::end_other_sessions($customers_id);
-      CustomersAuthSession::use_confirmation();
-      CustomersAuthNotify::send($customers_id, 'passkey_removed');
       $messageStack->add_session('account_security', CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_DONE, 'success');
       xtc_redirect(CustomersAuthAccountPage::url());
       break;
 
     case 'email_toggle':
       $view = 'overview';
-      $toggle_method = (isset($_POST['method']) ? (string)$_POST['method'] : '');
-      $toggle_state = (isset($_POST['state']) ? (string)$_POST['state'] : '');
+      $toggle_method = CustomersAuthAccountPage::input($_POST, 'method');
+      $toggle_state = CustomersAuthAccountPage::input($_POST, 'state');
       if (!in_array($toggle_method, array('email_link', 'email_code'), true) || !in_array($toggle_state, array('on', 'off'), true)) {
         $messageStack->add('account_security', CUSTOMERS_AUTH_ACCOUNT_ERROR_EMAIL_ACTION);
         break;
@@ -605,13 +616,14 @@ try {
         $messageStack->add('account_security', CUSTOMERS_AUTH_ACCOUNT_ERROR_METHOD_OFF);
         break;
       }
-      if (!CustomersAuthSession::fresh()) {
+      // switching off takes a way like a removal and needs a proof of its own
+      $toggle_off = ($toggle_state == 'off');
+      if (!($toggle_off ? CustomersAuthSession::confirmed() : CustomersAuthSession::fresh())) {
         CustomersAuthLock::release();
-        CustomersAuthAccountPage::need_fresh(false, 'email_'.$toggle_state.'_'.$toggle_method);
+        CustomersAuthAccountPage::need_toggle_proof($toggle_method, $toggle_state);
       }
 
       // the state is already as asked, nothing to write
-      $toggle_off = ($toggle_state == 'off');
       if ((!empty($account[$toggle_method.'_off'])) === $toggle_off) {
         CustomersAuthLock::release();
         xtc_redirect(CustomersAuthAccountPage::url());
@@ -626,7 +638,10 @@ try {
       }
 
       CustomersAuthLock::release();
-      CustomersAuthSession::end_other_sessions($customers_id);
+      CustomersAuthAccountPage::end_other_sessions($customers_id);
+      if ($toggle_off) {
+        CustomersAuthSession::use_confirmation();
+      }
       $messageStack->add_session('account_security', ($toggle_off ? CUSTOMERS_AUTH_ACCOUNT_EMAIL_OFF_DONE : CUSTOMERS_AUTH_ACCOUNT_EMAIL_ON_DONE), 'success');
       xtc_redirect(CustomersAuthAccountPage::url());
       break;
@@ -654,8 +669,8 @@ try {
       }
 
       require_once (DIR_FS_EXTERNAL.'password_policy/password_policy.php');
-      $password_new = (isset($_POST['password_new']) ? xtc_db_prepare_input($_POST['password_new']) : '');
-      $password_confirmation = (isset($_POST['password_confirmation']) ? xtc_db_prepare_input($_POST['password_confirmation']) : '');
+      $password_new = xtc_db_prepare_input(CustomersAuthAccountPage::input($_POST, 'password_new'));
+      $password_confirmation = xtc_db_prepare_input(CustomersAuthAccountPage::input($_POST, 'password_confirmation'));
 
       // same check and same messages as account_password.php
       $policy = new password_policy();
@@ -689,6 +704,8 @@ try {
       xtc_db_query("UPDATE ".TABLE_CUSTOMERS_INFO."
                        SET customers_info_date_account_last_modified = now()
                      WHERE customers_info_id = '".$customers_id."'");
+      // the password is set, the owner learns of it even when the mark below stays
+      CustomersAuthNotify::send($customers_id, 'password_changed');
       // the mark stays on a failed write, so the page offers to set the password again
       if (CustomersAuthAccount::update($customers_id, array('password_removed' => 0)) !== true) {
         $messageStack->add('account_security', CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_SAVE);
@@ -696,7 +713,6 @@ try {
       }
 
       CustomersAuthLock::release();
-      CustomersAuthNotify::send($customers_id, 'password_changed');
       $messageStack->add_session('account_security', CUSTOMERS_AUTH_ACCOUNT_PASSWORD_SET_DONE, 'success');
       xtc_redirect(CustomersAuthAccountPage::url());
       break;
@@ -740,7 +756,8 @@ try {
       if ($view == 'totp_remove') {
         CustomersAuthAccountPage::need_confirmed('totp_remove');
       } else {
-        CustomersAuthAccountPage::need_fresh(false, $view);
+        // like the action: new codes need a strong proof
+        CustomersAuthAccountPage::need_fresh(true, $view);
       }
       break;
 
@@ -770,8 +787,8 @@ try {
 
     case 'email_toggle':
       // after a failed token check the values come with the POST
-      $toggle_method = (isset($_GET['method']) ? (string)$_GET['method'] : (isset($_POST['method']) ? (string)$_POST['method'] : ''));
-      $toggle_state = (isset($_GET['state']) ? (string)$_GET['state'] : (isset($_POST['state']) ? (string)$_POST['state'] : ''));
+      $toggle_method = CustomersAuthAccountPage::input((isset($_GET['method']) ? $_GET : $_POST), 'method');
+      $toggle_state = CustomersAuthAccountPage::input((isset($_GET['state']) ? $_GET : $_POST), 'state');
       if (!in_array($toggle_method, array('email_link', 'email_code'), true) || !in_array($toggle_state, array('on', 'off'), true)) {
         $messageStack->add('account_security', CUSTOMERS_AUTH_ACCOUNT_ERROR_EMAIL_ACTION);
         $view = 'overview';
@@ -787,7 +804,7 @@ try {
         $view = 'overview';
         break;
       }
-      CustomersAuthAccountPage::need_fresh(false, 'email_'.$toggle_state.'_'.$toggle_method);
+      CustomersAuthAccountPage::need_toggle_proof($toggle_method, $toggle_state);
       break;
 
     case 'password':
@@ -865,6 +882,8 @@ try {
 
     header('Content-Type: text/html; charset='.$_SESSION['language_charset']);
     header('X-Content-Type-Options: nosniff');
+    // without header.php the page needs its own frame protection
+    header('X-Frame-Options: SAMEORIGIN');
     echo $print_smarty->fetch(CustomersAuthTemplate::page('account_security_recovery_print'));
     exit;
   }
@@ -905,7 +924,7 @@ try {
     case 'confirm':
       $template = 'account_security_confirm';
       if (!isset($confirm_return)) {
-        $confirm_return = CustomersAuthAccountPage::return_key(isset($_POST['return']) ? (string)$_POST['return'] : (isset($_GET['return']) ? (string)$_GET['return'] : ''));
+        $confirm_return = CustomersAuthAccountPage::return_key(CustomersAuthAccountPage::input((isset($_POST['return']) ? $_POST : $_GET), 'return'));
       }
       $smarty->assign('FORM_ACTION', xtc_draw_form('customers_auth_confirm', $form_action).xtc_draw_hidden_field('action', 'confirm').xtc_draw_hidden_field('return', $confirm_return).secure_form('customers_auth_account'));
       $confirm_ways = CustomersAuthPolicy::confirm_ways($customer, $account);
@@ -1118,7 +1137,7 @@ try {
       $smarty->assign('CODES', $codes);
       $smarty->assign('BUTTON_DOWNLOAD', CustomersAuthTemplate::link_button(CustomersAuthAccountPage::url('action=recovery_download'), 'button_download.gif', '', CUSTOMERS_AUTH_ACCOUNT_RECOVERY_DOWNLOAD));
       $smarty->assign('BUTTON_PRINT', CustomersAuthTemplate::link_button(CustomersAuthAccountPage::url('action=recovery_print'), 'button_print.gif', '', CUSTOMERS_AUTH_ACCOUNT_RECOVERY_PRINT, ' target="_blank" rel="noopener"'));
-      $smarty->assign('FORM_ACTION', xtc_draw_form('customers_auth_recovery_show', $form_action).xtc_draw_hidden_field('action', 'recovery_confirm').secure_form('customers_auth_account'));
+      $smarty->assign('FORM_ACTION', xtc_draw_form('customers_auth_recovery_show', $form_action).xtc_draw_hidden_field('action', 'recovery_confirm').xtc_draw_hidden_field('codes', CustomersAuthAccountPage::codes_hash($_SESSION[CustomersAuthAccountPage::CODES_KEY])).secure_form('customers_auth_account'));
       $smarty->assign('INPUT_SAVED', xtc_draw_checkbox_field('codes_saved', '1', false, 'id="customers_auth_codes_saved"'));
       $smarty->assign('BUTTON_SUBMIT', CustomersAuthTemplate::button('button_continue.gif', 'button_confirm.gif', IMAGE_BUTTON_CONFIRM));
       $smarty->assign('FORM_END', '</form>');
@@ -1227,7 +1246,10 @@ try {
         $smarty->assign('PASSKEY_ADD', CustomersAuthTemplate::link_button(CustomersAuthAccountPage::url('action=passkey_add'), 'button_continue.gif', 'button_customers_auth_passkey_add.gif', CUSTOMERS_AUTH_BUTTON_SETUP));
       }
 
-      // sign-in by e-mail: status per method, switching needs a fresh confirmation
+      // sign-in by e-mail: status per method, switching needs a fresh confirmation; without a way to give one the
+      // row says what comes first instead of a form that ends on the confirmation page
+      $email_confirm_ways = CustomersAuthPolicy::confirm_ways($customer, $account);
+      $email_confirm_way = ($email_confirm_ways['password'] || $email_confirm_ways['password_totp'] || $email_confirm_ways['passkey']);
       $email_rows = array();
       foreach (array('email_link', 'email_code') as $email_method) {
         $email_off = !empty($account[$email_method.'_off']);
@@ -1250,6 +1272,8 @@ try {
           $email_row['status'] = ($email_off ? CUSTOMERS_AUTH_ACCOUNT_EMAIL_STATUS_OFF : CUSTOMERS_AUTH_ACCOUNT_EMAIL_STATUS_ON);
           if (!$email_off && !CustomersAuthAccountPage::email_off_allowed($customer, $account, $email_method)) {
             $email_row['hint'] = CUSTOMERS_AUTH_ACCOUNT_EMAIL_OFF_BLOCKED;
+          } elseif (!$email_confirm_way && !($email_off ? CustomersAuthSession::fresh() : CustomersAuthSession::confirmed())) {
+            $email_row['hint'] = CUSTOMERS_AUTH_ACCOUNT_EMAIL_TOGGLE_NO_WAY;
           } else {
             // switching on happens at once, switching off first shows its page with the consequences
             $email_row['form'] = ($email_off

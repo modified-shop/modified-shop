@@ -82,7 +82,7 @@ if (isset($_GET['action'])
 
       $send_mail = true;
       // customer sign-in: no reset link while the support recovers the account, the answer stays the same
-      if (CustomersAuthLogin::reset_blocked($check_customer['customers_id'])) {
+      if (CustomersAuthLogin::reset_blocked($check_customer['customers_id']) != '') {
         $send_mail = false;
       }
       foreach(auto_include(DIR_FS_CATALOG.'includes/extra/password_double_opt/password_double_opt_request/','php') as $file) require ($file);
@@ -217,9 +217,10 @@ if (isset ($_GET['action']) && $_GET['action'] == 'verified' && isset($_GET['key
       }
 
       // customer sign-in: an older reset link sets nothing while the support recovers the account
-      if (CustomersAuthLogin::reset_blocked($check_customer['customers_id'])) {
+      $customers_auth_reset_blocked = CustomersAuthLogin::reset_blocked($check_customer['customers_id']);
+      if ($customers_auth_reset_blocked != '') {
         $error = true;
-        $messageStack->add('password_double_opt_in', CUSTOMERS_AUTH_LOGIN_SUPPORT_RESET_BLOCKED);
+        $messageStack->add('password_double_opt_in', (($customers_auth_reset_blocked == 'support') ? CUSTOMERS_AUTH_LOGIN_SUPPORT_RESET_BLOCKED : CUSTOMERS_AUTH_ACCOUNT_ERROR_READ));
       }
 
       foreach(auto_include(DIR_FS_CATALOG.'includes/extra/password_double_opt/password_double_opt_check_data/','php') as $file) require ($file);

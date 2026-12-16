@@ -11,7 +11,7 @@
 
   <div class="flex_column_row">
 
-    {if $SHOW_LOST && $HAS_TOTP}
+    {if $SHOW_LOST}
       <div class="flex_2column_item">
         <div class="contentbox cf">
           <div class="subline">{$TITLE}</div>
@@ -55,6 +55,7 @@
             </div>
             <p class="customers_auth_message" role="alert" aria-live="polite" data-ca-message="1"></p>
             <p class="font_midi" hidden="hidden" style="display:none" data-ca-unsupported="1">{$PASSKEY_UNSUPPORTED}</p>
+            {if !$HAS_TOTP}<p class="font_midi"><a class="arrow" href="{$LINK_LOST}">{$TEXT_LINK_LOST}</a></p>{/if}
             <script src="{$SCRIPT_PASSKEY}" defer="defer"></script>
           </div>
         </div>

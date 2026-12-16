@@ -94,6 +94,7 @@
   defined('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_PRINT') OR define('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_PRINT', 'Drucken');
   defined('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_SAVED') OR define('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_SAVED', 'Ich habe die Codes gesichert.');
   defined('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_SAVED_ERROR') OR define('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_SAVED_ERROR', 'Bitte best&auml;tigen Sie, dass Sie die Codes gesichert haben.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_CODES_CHANGED') OR define('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_CODES_CHANGED', 'Inzwischen wurden neue Codes erstellt. Bitte sichern Sie die Codes, die jetzt angezeigt werden.');
   defined('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_SAVED_DONE') OR define('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_SAVED_DONE', 'Die Sicherung der Wiederherstellungscodes ist best&auml;tigt.');
   defined('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_FILE_TITLE') OR define('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_FILE_TITLE', 'Wiederherstellungscodes');
   defined('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_FILE_ACCOUNT') OR define('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_FILE_ACCOUNT', 'Konto: %s');
@@ -174,6 +175,7 @@
   defined('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_LOGIN_NOTICE') OR define('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_LOGIN_NOTICE', 'Sie haben sich mit einem Wiederherstellungscode angemeldet. Ist ein Ger&auml;t verloren gegangen? L&ouml;schen Sie den Passkey dieses Ger&auml;ts und richten Sie einen neuen Passkey oder eine Authenticator-App ein. &Uuml;brige Wiederherstellungscodes: %d.');
   defined('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_LOGIN_FEW') OR define('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_LOGIN_FEW', 'Es sind nur noch wenige Codes &uuml;brig. Erzeugen Sie neue Codes.');
   defined('CUSTOMERS_AUTH_ACCOUNT_EMAIL_OFF_BLOCKED') OR define('CUSTOMERS_AUTH_ACCOUNT_EMAIL_OFF_BLOCKED', 'Sie k&ouml;nnen dieses Verfahren nicht ausschalten, weil Ihnen sonst kein Weg zum Anmelden oder Best&auml;tigen bliebe.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_EMAIL_TOGGLE_NO_WAY') OR define('CUSTOMERS_AUTH_ACCOUNT_EMAIL_TOGGLE_NO_WAY', 'Zum Umschalten m&uuml;ssen Sie sich mit einem Passwort, einem Passkey oder der Authenticator-App best&auml;tigen. Richten Sie zuerst eines davon ein.');
   defined('CUSTOMERS_AUTH_ACCOUNT_EMAIL_ON_DONE') OR define('CUSTOMERS_AUTH_ACCOUNT_EMAIL_ON_DONE', 'Das Verfahren ist eingeschaltet. Alle anderen Sitzungen sind beendet.');
   defined('CUSTOMERS_AUTH_ACCOUNT_EMAIL_OFF_DONE') OR define('CUSTOMERS_AUTH_ACCOUNT_EMAIL_OFF_DONE', 'Das Verfahren ist ausgeschaltet. Alle anderen Sitzungen sind beendet.');
   defined('CUSTOMERS_AUTH_ACCOUNT_EMAIL_OFF_HEADING') OR define('CUSTOMERS_AUTH_ACCOUNT_EMAIL_OFF_HEADING', '%s ausschalten');
