@@ -140,6 +140,41 @@ table td {
   background: -moz-linear-gradient(top,  #242424,  #494949);
   filter:  progid:DXImageTransform.Microsoft.gradient(startColorstr='#242424', endColorstr='#494949');
 }
+#layout_login a.cancel {
+  float:left;
+  margin: 10px 0 0 0;
+  font-family: Tahoma, sans-serif;
+  outline: none;
+  text-align: center;
+  text-decoration: none;
+  font-size: 16px;
+  line-height: normal;
+  padding: 2px 20px;
+  -webkit-border-radius: 2px;
+  -moz-border-radius: 2px;
+  border-radius: 2px;
+  color: #444;
+  border: solid 1px #C6C6C6;
+  background: #fafafa;
+}
+#layout_login a.cancel:hover {
+  background: #fff;
+  color: #333;
+}
+#layout_login .login_auth {
+  float:left;
+}
+#layout_login .login_auth ~ .customers_auth_login_buttons {
+  clear:left;
+  float:left;
+}
+#layout_login .login_cancel a {
+  color:#333;
+  text-decoration:none;
+}
+#layout_login .login_cancel a:hover {
+  text-decoration:underline;
+}
 .errormessage {
   border:solid red 2px;
   padding:15px;
@@ -182,9 +217,10 @@ table td {
               {/if}
             </table>
             {*<div class="button_left"><a class="black" href="{$LINK_LOST_PASSWORD}">{#text_lost_password#}</a></div>*}
-            <input type="submit" class="login" name="Submit" value="{$smarty.const.IMAGE_BUTTON_LOGIN}" />
+            {if !$MODULE_login_options}<a class="cancel" href="{$LINK_CANCEL}">{$smarty.const.IMAGE_BUTTON_CANCEL}</a>{/if}
+            <input type="submit" class="login{if $MODULE_login_options} login_auth{/if}" name="Submit" value="{$smarty.const.IMAGE_BUTTON_LOGIN}" />
             {if $MODULE_login_buttons}{$MODULE_login_buttons}{/if}
-            {if $MODULE_login_options}<div style="clear:both;">{$MODULE_login_options}</div>{/if}
+            {if $MODULE_login_options}<div style="clear:both;">{$MODULE_login_options}<p class="login_cancel"><a href="{$LINK_CANCEL}">{$smarty.const.IMAGE_BUTTON_CANCEL}</a></p></div>{/if}
             {$FORM_END}
         </div>
     </div>
