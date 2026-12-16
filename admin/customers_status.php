@@ -187,10 +187,11 @@
         break;
 
       case 'deleteconfirm':
-        $cID = (int)$_GET['cID'];
+        $cID = (isset($_GET['cID']) ? (int)$_GET['cID'] : 0);
 
+        // an empty id would match group 0 in SQL
         $group_query = xtc_db_query("SELECT customers_status_id FROM " . TABLE_CUSTOMERS_STATUS . " WHERE customers_status_id = '" . $cID . "' LIMIT 1");
-        if (xtc_db_num_rows($group_query) < 1) {
+        if (!isset($_GET['cID']) || $_GET['cID'] == '' || xtc_db_num_rows($group_query) < 1) {
           xtc_redirect(xtc_href_link(FILENAME_CUSTOMERS_STATUS, 'page=' . $page));
         }
 
@@ -215,10 +216,10 @@
         break;
 
       case 'delete':
-        $cID = xtc_db_prepare_input($_GET['cID']);
+        $cID = (isset($_GET['cID']) ? xtc_db_prepare_input($_GET['cID']) : '');
 
-        // an empty id would match group 0 in SQL, but no group of the list
-        $group_query = xtc_db_query("SELECT customers_status_id FROM " . TABLE_CUSTOMERS_STATUS . " WHERE customers_status_id = '" . (int)$cID . "' LIMIT 1");
+        // like the list: a row in the admin language; an empty id would match group 0 in SQL
+        $group_query = xtc_db_query("SELECT customers_status_id FROM " . TABLE_CUSTOMERS_STATUS . " WHERE customers_status_id = '" . (int)$cID . "' AND language_id = '" . (int)$_SESSION['languages_id'] . "' LIMIT 1");
         if ($cID == '' || xtc_db_num_rows($group_query) < 1) {
           xtc_redirect(xtc_href_link(FILENAME_CUSTOMERS_STATUS, 'page=' . $page));
         }
