@@ -559,7 +559,8 @@
     <?php
       // what the checkout booked for the order and whether it came back; a record in doubt needs the shop to check its counter
       require_once(DIR_FS_CATALOG.'includes/classes/order_bookings.php');
-      if (order_bookings::available() === true) {
+      // a failed column check still asks for the records, without the columns the query fails and shows nothing
+      if (order_bookings::available() !== false) {
         $order_bookings_query = xtc_db_query("SELECT ob.orders_products_id,
                                                      ob.class,
                                                      ob.reference_id,

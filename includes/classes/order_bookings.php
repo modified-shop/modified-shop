@@ -60,6 +60,8 @@
           'table' => TABLE_PRODUCTS_ATTRIBUTES,
           'target' => array('products_id', 'options_id', 'options_values_id'),
           'book' => "t.attributes_stock = t.attributes_stock - {value}",
+          // an option without stock keeps it as before, its record then holds nothing
+          'book_where' => "t.attributes_stock IS NOT NULL",
         ),
         'products_status' => array(
           'table' => TABLE_PRODUCTS,
@@ -127,8 +129,11 @@
         $checked = true;
         $bookings_query = xtc_db_query("SHOW COLUMNS FROM ".TABLE_ORDERS_BOOKINGS." WHERE Field IN ('state', 'date_added', 'last_modified')");
         $orders_query = xtc_db_query("SHOW COLUMNS FROM ".TABLE_ORDERS." LIKE 'orders\\_bookings\\_version'");
-        if ($bookings_query !== false && $orders_query !== false) {
-          $available = (xtc_db_num_rows($bookings_query) == 3 && xtc_db_num_rows($orders_query) == 1);
+        $bookings_rows = (($bookings_query !== false) ? xtc_db_num_rows($bookings_query) : false);
+        $orders_rows = (($orders_query !== false) ? xtc_db_num_rows($orders_query) : false);
+        // a result without rows to count, as a query hook may give it, is a failed check as well
+        if (is_numeric($bookings_rows) && is_numeric($orders_rows)) {
+          $available = ($bookings_rows == 3 && $orders_rows == 1);
         }
       }
 
@@ -190,8 +195,11 @@
                                        AND reference_id = '".(int)$reference_id."'
                                        AND state = '".self::WORKING."'
                                      LIMIT 1");
-        $open = (($open_query !== false) ? xtc_db_fetch_array($open_query) : false);
-        $booking_id = ((is_array($open)) ? (int)$open['orders_bookings_id'] : $this->insert_record($class, $reference_id, 1, 0, null, self::WORKING));
+        // without an answer no record is written, a second one would claim the same row
+        if ($open_query !== false) {
+          $open = xtc_db_fetch_array($open_query);
+          $booking_id = ((is_array($open)) ? (int)$open['orders_bookings_id'] : $this->insert_record($class, $reference_id, 1, 0, null, self::WORKING));
+        }
         $this->booking_id = $booking_id;
       }
 
@@ -229,7 +237,7 @@
 
 
     // records a request wrote but did not book, booked now without the cover check of their class: the caller
-    // decides that the debit is due, as the payment has the reduced total already
+    // decides that the debit is due, as the payment has the reduced total already; false if they could not be read
     function resume($class, $reference_id) {
       $results = array();
       if ($this->orders_id < 1 || self::available() === false || !isset($this->classes[$class]['key']) || !isset($this->classes[$class]['book'])) {
@@ -245,7 +253,7 @@
                                      AND reference_id = '".(int)$reference_id."'
                                      AND state = '".self::WORKING."'");
       if ($open_query === false) {
-        return $results;
+        return false;
       }
       while ($open = xtc_db_fetch_array($open_query)) {
         $results[] = array(
@@ -291,25 +299,25 @@
         return;
       }
 
-      if (self::available() !== true) {
-        xtc_db_query("UPDATE ".TABLE_PRODUCTS."
-                         SET products_status = '0'
-                       WHERE products_id IN (".implode(', ', $products_ids).")
-                         AND products_quantity < 1");
-        return;
+      if (self::available() === true) {
+        $products_query = xtc_db_query("SELECT products_id
+                                          FROM ".TABLE_PRODUCTS."
+                                         WHERE products_id IN (".implode(', ', $products_ids).")
+                                           AND products_status = '1'
+                                           AND products_quantity < 1");
+        if ($products_query !== false) {
+          while ($products = xtc_db_fetch_array($products_query)) {
+            $this->book('products_status', $products['products_id'], 1);
+          }
+          return;
+        }
       }
 
-      $products_query = xtc_db_query("SELECT products_id
-                                        FROM ".TABLE_PRODUCTS."
-                                       WHERE products_id IN (".implode(', ', $products_ids).")
-                                         AND products_status = '1'
-                                         AND products_quantity < 1");
-      if ($products_query === false) {
-        return;
-      }
-      while ($products = xtc_db_fetch_array($products_query)) {
-        $this->book('products_status', $products['products_id'], 1);
-      }
+      // without the columns, or when the articles could not be read, they are switched off as before, without a record
+      xtc_db_query("UPDATE ".TABLE_PRODUCTS."
+                       SET products_status = '0'
+                     WHERE products_id IN (".implode(', ', $products_ids).")
+                       AND products_quantity < 1");
     }
 
 
@@ -448,6 +456,15 @@
                          AND ob.state = '".self::WORKING."'
                              ".((count($where) > 0) ? "AND ".implode(' AND ', $where) : ''), 'db_link', $book_info);
 
+      if ($cover !== true
+          && (!is_array($book_info) || $book_info['success'] !== true)
+          && $this->shared_engine($definition['table']) === 'innodb'
+          )
+      {
+        // InnoDB changes both rows or neither, so the record tells; one still open is taken up by the next return
+        return $this->state($booking_id);
+      }
+
       return $this->settle($booking_id, $book_info, self::WORKING, self::BOOKED);
     }
 
@@ -473,7 +490,7 @@
       if (!is_array($revert_info) || $revert_info['success'] !== true) {
         // the record goes first: in one engine a record still in 30 left its counter as it was and the next
         // revert tries again; with two engines a rolled back record may hide a counter given back
-        if ($this->same_engine($definition['table']) !== true) {
+        if ($this->shared_engine($definition['table']) === false) {
           $this->set_state($bookings['orders_bookings_id'], self::BOOKED, self::UNCLEAR);
         }
         return false;
@@ -484,8 +501,9 @@
     }
 
 
-    // read only after a failed statement
-    function same_engine($table) {
+    // read only after a failed statement: the engine of the records and the counter, false if they differ or could
+    // not be read
+    function shared_engine($table) {
       $engines_query = xtc_db_query("SHOW TABLE STATUS WHERE Name IN ('".TABLE_ORDERS_BOOKINGS."', '".xtc_db_input($table)."')");
       if ($engines_query === false) {
         return false;
@@ -495,7 +513,7 @@
         $engines[] = strtolower((string)$engines_row['Engine']);
       }
 
-      return (count($engines) == 2 && $engines[0] == $engines[1]);
+      return ((count($engines) == 2 && $engines[0] == $engines[1]) ? $engines[0] : false);
     }
 
 
@@ -515,6 +533,12 @@
       if ($this->set_state($booking_id, $from, self::CANCELLED) === true) {
         return self::CANCELLED;
       }
+
+      return $this->state($booking_id);
+    }
+
+
+    function state($booking_id) {
       $state_query = xtc_db_query("SELECT state
                                      FROM ".TABLE_ORDERS_BOOKINGS."
                                     WHERE orders_bookings_id = '".(int)$booking_id."'");
@@ -530,6 +554,8 @@
           return self::RESULT_BOOKED;
         case self::CANCELLED:
           return self::RESULT_NOT_COVERED;
+        case self::WORKING:
+          return self::RESULT_FAILED;
       }
       return self::RESULT_UNCLEAR;
     }
@@ -616,20 +642,24 @@
     }
 
 
-    // a class with rows of its own: a record still open counts as booked when its row exists, all rows of the order
-    // go back, then their records
+    // a class with rows of its own: a record still open or booked counts as booked when its row exists and holds
+    // nothing without it, as the coupon administration deletes the rows of a coupon; all rows of the order go back,
+    // then their records
     function revert_rows($class, $definition) {
       if (self::available() !== false) {
         xtc_db_query("UPDATE ".TABLE_ORDERS_BOOKINGS." ob
-                        JOIN ".$definition['table']." t
+                   LEFT JOIN ".$definition['table']." t
                              ON t.".$definition['row']." = ob.orders_id
                                 AND t.".$definition['key']." = ob.reference_id
-                         SET ob.state = '".self::BOOKED."',
+                         SET ob.state = IF(t.".$definition['key']." IS NULL, '".self::CANCELLED."', '".self::BOOKED."'),
                              ob.last_modified = now()
                        WHERE ob.orders_id = '".$this->orders_id."'
                          AND ob.class = '".xtc_db_input($class)."'
-                         AND ob.state = '".self::WORKING."'");
-        $this->close_records($class, self::WORKING, self::CANCELLED);
+                         AND ob.state IN ('".self::WORKING."', '".self::BOOKED."')", 'db_link', $match_info);
+        if (!is_array($match_info) || $match_info['success'] !== true) {
+          // without the match a record still open may hold a row the delete takes
+          $this->close_records($class, self::WORKING, self::UNCLEAR);
+        }
       }
 
       xtc_db_query("DELETE FROM ".$definition['table']."

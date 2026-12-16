@@ -182,10 +182,15 @@ class ot_gv {
     global $insert_id;
 
     // a debit recorded before the payment whose statement never ran is taken now, without the cover check as below:
-    // the provider has the reduced total already
+    // the provider has the reduced total already; a debit that failed stays open for the next return
     $order_bookings = $this->order_bookings($insert_id);
-    foreach ($order_bookings->resume($this->code, (int)$_SESSION['customer_id']) as $gv_resumed) {
-      if ($gv_resumed['result'] !== order_bookings::RESULT_BOOKED) {
+    $gv_open = $order_bookings->resume($this->code, (int)$_SESSION['customer_id']);
+    if ($gv_open === false) {
+      // the open records could not be read, the note names the deduction of the order as one of them may be open
+      $gv_open = array(array('value' => $this->order_deduction($insert_id), 'result' => order_bookings::RESULT_FAILED));
+    }
+    foreach ($gv_open as $gv_resumed) {
+      if ($gv_resumed['result'] !== order_bookings::RESULT_BOOKED && (float)$gv_resumed['value'] > 0) {
         $status_query = xtc_db_query("SELECT orders_status
                                         FROM ".TABLE_ORDERS."
                                        WHERE orders_id = '".(int)$insert_id."'");
@@ -307,6 +312,28 @@ class ot_gv {
     }
 
     return (((float)$rate > 0) ? (float)$amount / (float)$rate : (float)$amount);
+  }
+
+  // the deduction an order carries in the default currency, converted as apply_credit() does it; 0 without one
+  function order_deduction($orders_id) {
+    $gv_query = xtc_db_query("SELECT ot.value,
+                                     o.currency,
+                                     o.currency_value
+                                FROM ".TABLE_ORDERS_TOTAL." ot
+                                JOIN ".TABLE_ORDERS." o
+                                     ON o.orders_id = ot.orders_id
+                               WHERE ot.orders_id = '".(int)$orders_id."'
+                                 AND ot.class = '".$this->code."'");
+    $gv_order = (($gv_query !== false) ? xtc_db_fetch_array($gv_query) : false);
+    if (!is_array($gv_order)) {
+      return 0;
+    }
+    $gv_deduction = (float)$gv_order['value'] * (-1);
+    if ($gv_order['currency'] != DEFAULT_CURRENCY) {
+      $gv_deduction = $this->to_default_currency($gv_deduction, $gv_order['currency_value']);
+    }
+
+    return $gv_deduction;
   }
 
   // a module derived from this one books its balance under its own code, as before
