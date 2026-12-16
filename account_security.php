@@ -1077,9 +1077,10 @@ try {
     case 'recovery':
       $template = 'account_security_recovery';
       $wizard_step1 = CustomersAuthAccountPage::recovery_step1($recovery_state);
-      // a new method alone may leave the account without a way to sign in or to confirm: the methods stay on offer
-      // and the page says what helps, like the finish would
-      $wizard_ways = ($wizard_step1 && CustomersAuthRecovery::ways_ready($customers_id));
+      // the new methods count as the finish counts them: one the shop switched off meanwhile, or one that leaves the
+      // account without a way to sign in or to confirm, keeps the step open with the methods on offer
+      $wizard_error = ($wizard_step1 ? CustomersAuthRecovery::ready_error($customers_id) : '');
+      $wizard_ways = ($wizard_step1 && $wizard_error === '');
       $wizard_step2 = !empty($recovery_state['codes_confirmed']);
       $wizard_ready = ($wizard_step1 && $wizard_step2 && $wizard_ways);
       $wizard_minutes = max(1, (int)ceil((CustomersAuthRecovery::SESSION_LIFETIME - (time() - (int)$recovery_state['started'])) / 60));
@@ -1092,9 +1093,15 @@ try {
 
       $smarty->assign('WIZARD_TIME', sprintf(CUSTOMERS_AUTH_ACCOUNT_WIZARD_TIME, $wizard_minutes));
       $smarty->assign('STEP1_DONE', $wizard_step1);
-      $smarty->assign('STEP1_MORE', (($wizard_step1 && !$wizard_ways)
-                                     ? (CustomersAuthRecovery::password_allowed($customers_id) ? CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_WAYS_PASSWORD : CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_WAYS)
-                                     : ''));
+      $step1_more = '';
+      if ($wizard_step1 && !$wizard_ways) {
+        if ($wizard_error == 'ways') {
+          $step1_more = (CustomersAuthRecovery::password_allowed($customers_id) ? CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_WAYS_PASSWORD : CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_WAYS);
+        } else {
+          $step1_more = CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_METHOD_OFF;
+        }
+      }
+      $smarty->assign('STEP1_MORE', $step1_more);
       $smarty->assign('STEP2_DONE', $wizard_step2);
       $smarty->assign('STEP2_OPEN', ($wizard_step1 && !$wizard_step2));
       $smarty->assign('STEP3_READY', $wizard_ready);

@@ -504,31 +504,18 @@
         }
 
         // all checks come before the first write
-        // a method that the shop switched off meanwhile counts nothing and is not stored
         $account = CustomersAuthAccount::get($customers_id);
         // a release by the support ends every recovery that did not start with its link
         if (!empty($account['state']) && (string)$state['proof'] !== 'support') {
           return self::fail('session');
         }
         $admin = CustomersAuthPolicy::is_admin($customer);
-        $use_totp = ($state['totp'] && CustomersAuthPolicy::method_enabled('totp', $admin));
-        $use_passkeys = (CustomersAuthPolicy::method_enabled('passkey', $admin) ? $state['passkeys'] : array());
-        // a new passkey counts only where it signs in: the shop can use passkeys now, its domain is the current one and
-        // it carries the handle that the account takes in step 6
-        foreach ($use_passkeys as $row) {
-          if (!CustomersAuthPasskey::available($admin) || CustomersAuthPasskey::rp_id() === '' || !isset($row['rp_id']) || (string)$row['rp_id'] !== CustomersAuthPasskey::rp_id()
-              || $state['user_handle'] === '' || !isset($row['user_handle']) || !hash_equals($state['user_handle'], (string)$row['user_handle'])
-              )
-          {
-            return self::fail('passkey');
-          }
+        $staged = self::staged($customer, $account, $state);
+        if ($staged['error'] !== '') {
+          return self::fail($staged['error']);
         }
-        if (!$use_totp && count($use_passkeys) < 1) {
-          return self::fail('method');
-        }
-        if (!self::ways_after($customer, $account, $state, $use_totp, count($use_passkeys))) {
-          return self::fail('ways');
-        }
+        $use_totp = $staged['totp'];
+        $use_passkeys = $staged['passkeys'];
         // the old password stays only after the proof by password, otherwise a new one of this session replaces it
         $new_password = (((string)$state['proof'] !== 'password' && CustomersAuthPolicy::method_enabled('password', $admin)) ? (string)$state['password'] : '');
         if ($use_totp && !CustomersAuthTotp::pending_valid($customers_id, $state['totp_pending'])) {
@@ -666,20 +653,46 @@
     }
 
 
-    // the wizard: the new methods of the session give the account its ways afterwards, counted like finish() does
-    public static function ways_ready($customers_id) {
+    // the new methods of the session as finish() takes them, with 'error' as the reason it would stop: a method that
+    // the shop switched off meanwhile counts nothing and is not stored
+    private static function staged($customer, $account, $state) {
+      $admin = CustomersAuthPolicy::is_admin($customer);
+      $staged = array('error' => '',
+                      'totp' => ($state['totp'] && CustomersAuthPolicy::method_enabled('totp', $admin)),
+                      'passkeys' => (CustomersAuthPolicy::method_enabled('passkey', $admin) ? $state['passkeys'] : array()),
+                      );
+      // a new passkey counts only where it signs in: the shop can use passkeys now, its domain is the current one and
+      // it carries the handle that the account takes in step 6 of finish()
+      foreach ($staged['passkeys'] as $row) {
+        if (!CustomersAuthPasskey::available($admin) || CustomersAuthPasskey::rp_id() === '' || !isset($row['rp_id']) || (string)$row['rp_id'] !== CustomersAuthPasskey::rp_id()
+            || $state['user_handle'] === '' || !isset($row['user_handle']) || !hash_equals($state['user_handle'], (string)$row['user_handle'])
+            )
+        {
+          $staged['error'] = 'passkey';
+          return $staged;
+        }
+      }
+      if (!$staged['totp'] && count($staged['passkeys']) < 1) {
+        $staged['error'] = 'method';
+      } elseif (!self::ways_after($customer, $account, $state, $staged['totp'], count($staged['passkeys']))) {
+        $staged['error'] = 'ways';
+      }
+      return $staged;
+    }
+
+
+    // the wizard: '' when finish() would take the new methods of the session, otherwise the reason it would stop
+    public static function ready_error($customers_id) {
       $state = self::state();
       if ($state === false || (int)$state['customers_id'] !== (int)$customers_id) {
-        return false;
+        return 'state';
       }
       $customer = CustomersAuthPolicy::customer((int)$customers_id);
       if (!is_array($customer)) {
-        return false;
+        return 'customer';
       }
-      $admin = CustomersAuthPolicy::is_admin($customer);
-      return self::ways_after($customer, CustomersAuthAccount::get((int)$customers_id), $state,
-                             ($state['totp'] && CustomersAuthPolicy::method_enabled('totp', $admin)),
-                             (CustomersAuthPolicy::method_enabled('passkey', $admin) ? count($state['passkeys']) : 0));
+      $staged = self::staged($customer, CustomersAuthAccount::get((int)$customers_id), $state);
+      return $staged['error'];
     }
 
 
