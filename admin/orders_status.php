@@ -92,25 +92,47 @@
         break;
 
       case 'deleteconfirm':
-        $oID = (int)$_GET['oID'];
+        $oID = (isset($_GET['oID']) ? (int)$_GET['oID'] : 0);
 
-        $orders_status_query = xtc_db_query("SELECT configuration_value 
-                                               FROM " . TABLE_CONFIGURATION . " 
-                                              WHERE configuration_key = 'DEFAULT_ORDERS_STATUS_ID'");
-        $orders_status = xtc_db_fetch_array($orders_status_query);
-        if ($orders_status['configuration_value'] == $oID) {
-          xtc_db_query("UPDATE " . TABLE_CONFIGURATION . " 
-                           SET configuration_value = '' 
-                         WHERE configuration_key = 'DEFAULT_ORDERS_STATUS_ID'");
+        // an empty id would match status 0 in SQL
+        $orders_status_query = xtc_db_query("SELECT orders_status_id 
+                                               FROM " . TABLE_ORDERS_STATUS . " 
+                                              WHERE orders_status_id = '" . $oID . "' 
+                                              LIMIT 1");
+        if (!isset($_GET['oID']) || $_GET['oID'] == '' || xtc_db_num_rows($orders_status_query) < 1) {
+          xtc_redirect(xtc_href_link(FILENAME_ORDERS_STATUS, 'page=' . $page));
         }
 
-        xtc_db_query("DELETE FROM " . TABLE_ORDERS_STATUS . " WHERE orders_status_id = '" . xtc_db_input($oID) . "'");
+        $status_query = xtc_db_query("SELECT count(*) as count 
+                                        FROM " . TABLE_ORDERS . " 
+                                       WHERE orders_status = '" . $oID . "'");
+        $status = xtc_db_fetch_array($status_query);
+        $history_query = xtc_db_query("SELECT count(*) as count 
+                                         FROM " . TABLE_ORDERS_STATUS_HISTORY . " 
+                                        WHERE orders_status_id = '" . $oID . "'");
+        $history = xtc_db_fetch_array($history_query);
+        if ($oID == DEFAULT_ORDERS_STATUS_ID || $status['count'] > 0 || $history['count'] > 0) {
+          // the delete view shows the reason
+          xtc_redirect(xtc_href_link(FILENAME_ORDERS_STATUS, 'page=' . $page . '&oID=' . $oID . '&action=delete'));
+        }
+
+        xtc_db_query("DELETE FROM " . TABLE_ORDERS_STATUS . " WHERE orders_status_id = '" . $oID . "'");
 
         xtc_redirect(xtc_href_link(FILENAME_ORDERS_STATUS, 'page=' . $page));
         break;
 
       case 'delete':
-        $oID = (int)$_GET['oID'];
+        $oID = (isset($_GET['oID']) ? (int)$_GET['oID'] : 0);
+
+        // like the list: a row in the admin language; an empty id would match status 0 in SQL
+        $orders_status_query = xtc_db_query("SELECT orders_status_id 
+                                               FROM " . TABLE_ORDERS_STATUS . " 
+                                              WHERE orders_status_id = '" . $oID . "' 
+                                                AND language_id = '" . (int)$_SESSION['languages_id'] . "' 
+                                              LIMIT 1");
+        if (!isset($_GET['oID']) || $_GET['oID'] == '' || xtc_db_num_rows($orders_status_query) < 1) {
+          xtc_redirect(xtc_href_link(FILENAME_ORDERS_STATUS, 'page=' . $page));
+        }
 
         $status_query = xtc_db_query("SELECT count(*) as count 
                                         FROM " . TABLE_ORDERS . " 
