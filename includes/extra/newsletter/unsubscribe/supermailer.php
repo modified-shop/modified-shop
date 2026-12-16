@@ -11,7 +11,7 @@
     }
     $txt_mail .= '[NOSIGNATUR]';
   
-    xtc_php_mail($mail,
+    $supermailer_sent = xtc_php_mail($mail,
                  '',
                  MODULE_SUPERMAILER_EMAIL_ADDRESS,
                  '',
@@ -24,5 +24,9 @@
                  $txt_mail,
                  nl2br($txt_mail)
                  );
+    // the request never reached SuperMailer, so the shop keeps the address subscribed as well
+    if (!$supermailer_sent) {
+      throw new Exception('SuperMailer unsubscribe mail failed');
+    }
   }
 ?>
