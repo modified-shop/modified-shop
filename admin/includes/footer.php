@@ -34,7 +34,7 @@
     */
       ?>
       <a style="text-decoration:none;font-size:12px;" href="https://www.modified-shop.org" rel="nofollow noopener" target="_blank"><span style="color:#B0347E;">mod</span><span style="color:#6D6D6D;">ified eCommerce Shopsoftware</span></a><span style="color:#555555;font-size:12px;">&nbsp;&copy;&nbsp;2009-<?php echo date("Y"); ?></span><br />
-      <span style="color:#555555;font-size:9px;">provides no warranty and is redistributable under the <a style="color:#555555;text-decoration:none;font-size:9px;" href="http://www.gnu.org/licenses/gpl-2.0.html" rel="nofollow noopener" target="_blank">GNU General Public License (Version 2)</a>&nbsp;|&nbsp;<a style="color:#555555;text-decoration:none;font-size:9px;" href="<?php echo xtc_href_link(FILENAME_CREDITS); ?>"><?php echo BOX_CREDITS; ?></a></span>
+      <span style="color:#555555;font-size:9px;">provides no warranty and is redistributable under the <a style="color:#555555;text-decoration:none;font-size:9px;" href="http://www.gnu.org/licenses/gpl-2.0.html" rel="nofollow noopener" target="_blank">GNU General Public License (Version 2)</a><?php $footer_admin_access = get_admin_access($_SESSION['customer_id']); if (isset($footer_admin_access['credits']) && $footer_admin_access['credits'] == '1') { ?>&nbsp;|&nbsp;<a style="color:#555555;text-decoration:none;font-size:9px;" href="<?php echo xtc_href_link(FILENAME_CREDITS); ?>"><?php echo BOX_CREDITS; ?></a><?php } ?></span>
     </div>  
     <?php
       if (DISPLAY_PAGE_PARSE_TIME == 'all' || DISPLAY_PAGE_PARSE_TIME == 'admin') {
