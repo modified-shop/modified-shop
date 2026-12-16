@@ -175,7 +175,7 @@
   defined('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_LOGIN_NOTICE') OR define('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_LOGIN_NOTICE', 'You signed in with a recovery code. Was a device lost? Delete the passkey of that device and set up a new passkey or an authenticator app. Recovery codes left: %d.');
   defined('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_LOGIN_FEW') OR define('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_LOGIN_FEW', 'Only a few codes are left. Create new codes.');
   defined('CUSTOMERS_AUTH_ACCOUNT_EMAIL_OFF_BLOCKED') OR define('CUSTOMERS_AUTH_ACCOUNT_EMAIL_OFF_BLOCKED', 'You cannot switch this method off because you would have no way left to sign in or to confirm a change.');
-  defined('CUSTOMERS_AUTH_ACCOUNT_EMAIL_TOGGLE_NO_WAY') OR define('CUSTOMERS_AUTH_ACCOUNT_EMAIL_TOGGLE_NO_WAY', 'Switching needs a confirmation with a password, a passkey or the authenticator app. Please set up one of them first.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_EMAIL_TOGGLE_NO_WAY') OR define('CUSTOMERS_AUTH_ACCOUNT_EMAIL_TOGGLE_NO_WAY', 'Switching needs a confirmation with your password or a passkey. Please set a password or add a passkey first.');
   defined('CUSTOMERS_AUTH_ACCOUNT_EMAIL_ON_DONE') OR define('CUSTOMERS_AUTH_ACCOUNT_EMAIL_ON_DONE', 'The method is switched on. All other sessions have ended.');
   defined('CUSTOMERS_AUTH_ACCOUNT_EMAIL_OFF_DONE') OR define('CUSTOMERS_AUTH_ACCOUNT_EMAIL_OFF_DONE', 'The method is switched off. All other sessions have ended.');
   defined('CUSTOMERS_AUTH_ACCOUNT_EMAIL_OFF_HEADING') OR define('CUSTOMERS_AUTH_ACCOUNT_EMAIL_OFF_HEADING', '%s: switch off');

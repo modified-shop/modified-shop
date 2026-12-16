@@ -466,6 +466,7 @@ if ($customers_auth_email_action == 'support') {
   // id and key of the link: from the mail link, taken from $_GET above, or as fields of the confirmation
   $customers_auth_support_id = 0;
   $customers_auth_support_token = '';
+  $customers_auth_support_read_error = false;
   $customers_auth_link_source = ($customers_auth_support_post ? $_POST : $customers_auth_link_request);
   if (isset($customers_auth_link_source['id'], $customers_auth_link_source['key'])
       && is_string($customers_auth_link_source['id'])
@@ -523,13 +524,25 @@ if ($customers_auth_email_action == 'support') {
         $messageStack->add('login_auth', CUSTOMERS_AUTH_LOGIN_ERROR_BLOCKED);
       } elseif (in_array($customers_auth_support_error, array('store', 'exception'), true)) {
         // a failed read or write is no wrong link
-        $messageStack->add('login_auth', CUSTOMERS_AUTH_ACCOUNT_ERROR_READ);
+        $customers_auth_support_read_error = true;
       } else {
         // used up, expired or wrong: the page names the support
         $customers_auth_support_id = 0;
         $customers_auth_support_token = '';
       }
     }
+  }
+
+  // a call of the link only reads: the page asks for the click, the POST uses the link up
+  $customers_auth_support_valid = ($customers_auth_support_id > 0
+                                   && CustomersAuthSupport::link_valid($customers_auth_support_id, $customers_auth_support_token) === true
+                                   );
+  // a failed read is no wrong link: without the form the page names the read error once, in place of the link text
+  $customers_auth_support_text_invalid = CUSTOMERS_AUTH_LOGIN_SUPPORT_ERROR_LINK;
+  if ($customers_auth_support_id > 0 && !$customers_auth_support_valid && CustomersAuthSupport::last_error() == 'exception') {
+    $customers_auth_support_text_invalid = CUSTOMERS_AUTH_ACCOUNT_ERROR_READ;
+  } elseif ($customers_auth_support_read_error) {
+    $messageStack->add('login_auth', CUSTOMERS_AUTH_ACCOUNT_ERROR_READ);
   }
 
   // create smarty elements
@@ -539,16 +552,11 @@ if ($customers_auth_email_action == 'support') {
     $smarty->assign('error_message', $messageStack->output('login_auth'));
   }
 
-  // a call of the link only reads: the page asks for the click, the POST uses the link up
-  $customers_auth_support_valid = ($customers_auth_support_id > 0
-                                   && CustomersAuthSupport::link_valid($customers_auth_support_id, $customers_auth_support_token) === true
-                                   );
-
   $smarty->assign('HEADING', CUSTOMERS_AUTH_LOGIN_SUPPORT_HEADING);
   $smarty->assign('LINK_VALID', $customers_auth_support_valid ? '1' : '');
   $smarty->assign('TITLE', CUSTOMERS_AUTH_LOGIN_SUPPORT_TITLE);
   $smarty->assign('TEXT', CUSTOMERS_AUTH_LOGIN_SUPPORT_TEXT);
-  $smarty->assign('TEXT_INVALID', CUSTOMERS_AUTH_LOGIN_SUPPORT_ERROR_LINK);
+  $smarty->assign('TEXT_INVALID', $customers_auth_support_text_invalid);
   $smarty->assign('LINK_LOGIN', CustomersAuthLogin::login_link());
   $smarty->assign('TEXT_LOGIN', CUSTOMERS_AUTH_LOGIN_EMAIL_LINK_LOGIN);
   $smarty->assign('FORM_END', '</form>');

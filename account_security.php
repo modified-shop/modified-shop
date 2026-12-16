@@ -360,17 +360,21 @@ try {
 
       // a new second factor comes with codes for the case that the app is lost, written under the lock
       $setup_next = CustomersAuthAccountPage::url();
-      if (CustomersAuthRecovery::left($customers_id) == 0) {
-        $setup_codes = CustomersAuthRecovery::generate($customers_id);
-        if (is_array($setup_codes)) {
-          $_SESSION[CustomersAuthAccountPage::CODES_KEY] = $setup_codes;
-          $setup_next = CustomersAuthAccountPage::url('action=recovery_show');
-        } else {
-          $messageStack->add_session('account_security', CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_CODES);
+      try {
+        if (CustomersAuthRecovery::left($customers_id) == 0) {
+          $setup_codes = CustomersAuthRecovery::generate($customers_id);
+          if (is_array($setup_codes)) {
+            $_SESSION[CustomersAuthAccountPage::CODES_KEY] = $setup_codes;
+            $setup_next = CustomersAuthAccountPage::url('action=recovery_show');
+          } else {
+            $messageStack->add_session('account_security', CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_CODES);
+          }
         }
+      } finally {
+        // the app is set up even when the codes fail; the mail goes out after the lock
+        CustomersAuthLock::release();
+        CustomersAuthNotify::send($customers_id, 'totp_added');
       }
-      CustomersAuthLock::release();
-      CustomersAuthNotify::send($customers_id, 'totp_added');
       $messageStack->add_session('account_security', CUSTOMERS_AUTH_ACCOUNT_SETUP_DONE, 'success');
       xtc_redirect($setup_next);
       break;
@@ -396,14 +400,18 @@ try {
       // the removal holds: a failed read below must not keep the other sessions, the proof or the notice
       CustomersAuthAccountPage::end_other_sessions($customers_id);
       CustomersAuthSession::use_confirmation();
-      CustomersAuthNotify::send($customers_id, 'totp_removed');
 
       // without a strong method the codes count for nothing; a code still waiting in the session goes as well
-      if (!CustomersAuthPolicy::has_strong_method(CustomersAuthAccount::get($customers_id))) {
-        CustomersAuthRecovery::clear($customers_id);
-        unset($_SESSION[CustomersAuthAccountPage::CODES_KEY]);
+      try {
+        if (!CustomersAuthPolicy::has_strong_method(CustomersAuthAccount::get($customers_id))) {
+          CustomersAuthRecovery::clear($customers_id);
+          unset($_SESSION[CustomersAuthAccountPage::CODES_KEY]);
+        }
+      } finally {
+        // the mail goes out after the lock
+        CustomersAuthLock::release();
+        CustomersAuthNotify::send($customers_id, 'totp_removed');
       }
-      CustomersAuthLock::release();
       $messageStack->add_session('account_security', CUSTOMERS_AUTH_ACCOUNT_REMOVE_DONE, 'success');
       xtc_redirect(CustomersAuthAccountPage::url());
       break;
@@ -592,14 +600,18 @@ try {
       // the removal holds: a failed read below must not keep the other sessions, the proof or the notice
       CustomersAuthAccountPage::end_other_sessions($customers_id);
       CustomersAuthSession::use_confirmation();
-      CustomersAuthNotify::send($customers_id, 'passkey_removed');
 
       // without a strong method the codes count for nothing; a code still waiting in the session goes as well
-      if (!CustomersAuthPolicy::has_strong_method(CustomersAuthAccount::get($customers_id))) {
-        CustomersAuthRecovery::clear($customers_id);
-        unset($_SESSION[CustomersAuthAccountPage::CODES_KEY]);
+      try {
+        if (!CustomersAuthPolicy::has_strong_method(CustomersAuthAccount::get($customers_id))) {
+          CustomersAuthRecovery::clear($customers_id);
+          unset($_SESSION[CustomersAuthAccountPage::CODES_KEY]);
+        }
+      } finally {
+        // the mail goes out after the lock
+        CustomersAuthLock::release();
+        CustomersAuthNotify::send($customers_id, 'passkey_removed');
       }
-      CustomersAuthLock::release();
       $messageStack->add_session('account_security', CUSTOMERS_AUTH_ACCOUNT_PASSKEY_REMOVE_DONE, 'success');
       xtc_redirect(CustomersAuthAccountPage::url());
       break;
@@ -704,15 +716,16 @@ try {
       xtc_db_query("UPDATE ".TABLE_CUSTOMERS_INFO."
                        SET customers_info_date_account_last_modified = now()
                      WHERE customers_info_id = '".$customers_id."'");
-      // the password is set, the owner learns of it even when the mark below stays
+      $password_mark = CustomersAuthAccount::update($customers_id, array('password_removed' => 0));
+      // the password is set, the owner learns of it even when the mark stays; the mail goes out after the lock
+      CustomersAuthLock::release();
       CustomersAuthNotify::send($customers_id, 'password_changed');
       // the mark stays on a failed write, so the page offers to set the password again
-      if (CustomersAuthAccount::update($customers_id, array('password_removed' => 0)) !== true) {
+      if ($password_mark !== true) {
         $messageStack->add('account_security', CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_SAVE);
         break;
       }
 
-      CustomersAuthLock::release();
       $messageStack->add_session('account_security', CUSTOMERS_AUTH_ACCOUNT_PASSWORD_SET_DONE, 'success');
       xtc_redirect(CustomersAuthAccountPage::url());
       break;
