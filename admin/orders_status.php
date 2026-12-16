@@ -94,12 +94,12 @@
       case 'deleteconfirm':
         $oID = (isset($_GET['oID']) ? (int)$_GET['oID'] : 0);
 
-        // an empty id would match status 0 in SQL
+        // an array would be cast to 1, an empty id would match status 0 in SQL
         $orders_status_query = xtc_db_query("SELECT orders_status_id 
                                                FROM " . TABLE_ORDERS_STATUS . " 
                                               WHERE orders_status_id = '" . $oID . "' 
                                               LIMIT 1");
-        if (!isset($_GET['oID']) || $_GET['oID'] == '' || xtc_db_num_rows($orders_status_query) < 1) {
+        if (!isset($_GET['oID']) || !is_string($_GET['oID']) || $_GET['oID'] == '' || xtc_db_num_rows($orders_status_query) < 1) {
           xtc_redirect(xtc_href_link(FILENAME_ORDERS_STATUS, 'page=' . $page));
         }
 
@@ -124,13 +124,13 @@
       case 'delete':
         $oID = (isset($_GET['oID']) ? (int)$_GET['oID'] : 0);
 
-        // like the list: a row in the admin language; an empty id would match status 0 in SQL
+        // like the list: a row in the admin language; an array would be cast to 1, an empty id would match status 0 in SQL
         $orders_status_query = xtc_db_query("SELECT orders_status_id 
                                                FROM " . TABLE_ORDERS_STATUS . " 
                                               WHERE orders_status_id = '" . $oID . "' 
                                                 AND language_id = '" . (int)$_SESSION['languages_id'] . "' 
                                               LIMIT 1");
-        if (!isset($_GET['oID']) || $_GET['oID'] == '' || xtc_db_num_rows($orders_status_query) < 1) {
+        if (!isset($_GET['oID']) || !is_string($_GET['oID']) || $_GET['oID'] == '' || xtc_db_num_rows($orders_status_query) < 1) {
           xtc_redirect(xtc_href_link(FILENAME_ORDERS_STATUS, 'page=' . $page));
         }
 
