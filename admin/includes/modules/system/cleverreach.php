@@ -93,9 +93,9 @@ class cleverreach {
         $messageStack->add_session(MODULE_CLEVERREACH_TEXT_STATUS_NONE . (($cleverreach->error != '') ? ' (' . encode_htmlspecialchars($cleverreach->error) . ')' : ''));
       }
     } catch (Throwable $e) {
-      // no exception object, its trace holds call arguments such as the API credentials
-      $LoggingManager->log('ERROR', 'CleverReach webhook setup failed', array('type' => get_class($e), 'message' => $e->getMessage(), 'file' => $e->getFile(), 'line' => $e->getLine()));
-      $messageStack->add_session(encode_htmlspecialchars($e->getMessage()));
+      // no exception object or message, they can hold the API credentials and the answer of CleverReach
+      $LoggingManager->log('ERROR', 'CleverReach webhook setup failed', array('type' => get_class($e), 'code' => $e->getCode(), 'file' => $e->getFile(), 'line' => $e->getLine()));
+      $messageStack->add_session(MODULE_CLEVERREACH_TEXT_API_ERROR);
     }
   }
   

@@ -45,3 +45,4 @@
   define('MODULE_CLEVERREACH_TEXT_DISCONNECT_ERROR', 'Der Shop hat die Verbindung entfernt, CleverReach konnte aber nicht benachrichtigt werden (%s). Entfernen Sie den Zugriff bei Bedarf in Ihrem CleverReach-Konto.');
   // plain text without entities, the admin encodes the error it is part of
   define('MODULE_CLEVERREACH_TEXT_DISCONNECT_WEBHOOK', 'der Webhook des Shops ist bei CleverReach noch eingetragen, entfernen Sie ihn in Ihrem CleverReach-Konto');
+  define('MODULE_CLEVERREACH_TEXT_API_ERROR', 'Die Anfrage an CleverReach ist fehlgeschlagen. Bitte versuchen Sie es sp&auml;ter erneut.');

@@ -45,6 +45,14 @@
               case 'receiver.deleted':
                 if (isset($request['payload']['pool_id'])) {
                   $data = $apiManager->getSubscriber($request['payload']['pool_id'], MODULE_CLEVERREACH_GROUP);
+                  if (!isset($data['email'])) {
+                    // a receiver CleverReach no longer knows leaves nothing to apply
+                    if (isset($data['error']['code']) && $data['error']['code'] == 404) {
+                      break;
+                    }
+                    // the adapter returns a rejected request as data, the error status lets CleverReach send the event again
+                    throw new Exception('CleverReach receiver lookup failed', ((isset($data['error']['code'])) ? (int)$data['error']['code'] : 0));
+                  }
                   $mail = $data['email'];
                 } else {
                   $mail = $apiManager->decode($request['payload']['email'], MODULE_CLEVERREACH_WEBHOOK_SECRET);
@@ -75,13 +83,12 @@
                 break;
             }
           } else {
-            // not connected: the event stays unprocessed
-            http_response_code(503);
+            throw new Exception('CleverReach authorization failed');
           }
         } catch (Throwable $e) {
           // the event was not processed, so it gets no success status
-          // no exception object, its trace holds call arguments such as the API credentials
-          $LoggingManager->log('ERROR', 'CleverReach webhook failed', array('type' => get_class($e), 'message' => $e->getMessage(), 'file' => $e->getFile(), 'line' => $e->getLine()));
+          // no exception object or message, they can hold the API credentials and the address
+          $LoggingManager->log('ERROR', 'CleverReach webhook failed', array('type' => get_class($e), 'code' => $e->getCode(), 'file' => $e->getFile(), 'line' => $e->getLine()));
           http_response_code(500);
         }
       }
