@@ -101,7 +101,10 @@ require (DIR_FS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/source/boxes.php');
 
 // if we get here then either the url gv_no was not set or it was invalid
 // so output a message.
-$smarty->assign('coupon_amount', $xtPrice->xtcFormat($coupon['coupon_amount'], true, 0, true));
+// the amount exists only for a found voucher, the templates show it only on success
+if ($error === false && isset($coupon['coupon_amount'])) {
+  $smarty->assign('coupon_amount', $xtPrice->xtcFormat($coupon['coupon_amount'], true, 0, true));
+}
 $smarty->assign('error', $error);
 $smarty->assign('LINK_DEFAULT', '<a href="'.xtc_href_link(FILENAME_DEFAULT).'">'.xtc_image_button('button_continue.gif', IMAGE_BUTTON_CONTINUE).'</a>');
 $smarty->assign('language', $_SESSION['language']);
