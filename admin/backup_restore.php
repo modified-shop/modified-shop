@@ -89,7 +89,7 @@
     }
   } elseif (isset($_SESSION['SECName']) && isset($_SESSION['SECToken'])) {
     if (isset($_POST[$_SESSION['SECName']])) {
-      if ($_POST[$_SESSION['SECName']] != $_SESSION['SECToken']) {
+      if (!is_string($_POST[$_SESSION['SECName']]) || !hash_equals((string)$_SESSION['SECToken'], $_POST[$_SESSION['SECName']])) {
         trigger_error("SECToken manipulation.\n".implode(', ', array_keys($_POST)), E_USER_WARNING);
         unset($_POST);
         unset($_GET['action']);
