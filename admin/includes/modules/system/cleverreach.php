@@ -144,10 +144,11 @@ class cleverreach {
     $cleverreach = new cleverreach_connection();
     if ($cleverreach->disconnect() !== true) {
       if ($cleverreach->changed === true) {
-        $messageStack->add_session(MODULE_CLEVERREACH_TEXT_DISCONNECT_CHANGED, 'warning');
-      } else {
-        $messageStack->add_session(sprintf(MODULE_CLEVERREACH_TEXT_DISCONNECT_ERROR, encode_htmlspecialchars($cleverreach->error_text())), 'warning');
+        // a renewal or a new connection made meanwhile stays, and so does the module that holds it
+        $messageStack->add_session(MODULE_CLEVERREACH_TEXT_REMOVE_CHANGED, 'warning');
+        return;
       }
+      $messageStack->add_session(sprintf(MODULE_CLEVERREACH_TEXT_DISCONNECT_ERROR, encode_htmlspecialchars($cleverreach->error_text())), 'warning');
     }
 
         xtc_db_query("DELETE FROM " . TABLE_CONFIGURATION . " WHERE configuration_key LIKE 'MODULE_CLEVERREACH_%'");

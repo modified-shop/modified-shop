@@ -14,19 +14,10 @@
     // include needed classes
     require_once(DIR_FS_CATALOG.'includes/classes/cleverreach_connection.php');
 
-    // a failure ends up in the newsletter class
+    // a failure ends up in the newsletter class; without a connection there is no CleverReach account to keep in step, like a switched off module
     $cleverreach = new cleverreach_connection();
-    $apiManager = $cleverreach->api();
-
-    if ($apiManager !== null) {
-      $result = $apiManager->deleteSubscriber($mail, MODULE_CLEVERREACH_GROUP);
-      // the adapter returns a rejected request as data; a receiver that is already gone counts as removed
-      if (isset($result['error']) && (!isset($result['error']['code']) || $result['error']['code'] != 404)) {
-        throw new Exception('CleverReach unsubscribe rejected', ((isset($result['error']['code'])) ? (int)$result['error']['code'] : 0));
-      }
-    } elseif ($cleverreach->status() != 'none') {
-      // the address would stay subscribed at CleverReach, so the shop keeps it subscribed as well;
-      // without a connection there is no CleverReach account to keep in step, like a switched off module
-      throw new Exception('CleverReach authorization failed');
+    if ($cleverreach->status() != 'none' && $cleverreach->remove_receiver($mail) !== true) {
+      // the address would stay subscribed at CleverReach, so the shop keeps it subscribed as well
+      throw new Exception('CleverReach unsubscribe rejected');
     }
   }

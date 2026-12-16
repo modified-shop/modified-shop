@@ -470,6 +470,26 @@
 
 
     /**
+     * remove_receiver
+     *
+     * by the HTTP status: the adapter hands back a refusal with an empty body like a success
+     *
+     * @param string $email
+     * @return boolean  false when CleverReach did not confirm the removal, a receiver that is gone counts as removed
+     */
+    function remove_receiver($email) {
+      $access_token = $this->access_token();
+      if ($access_token === null) {
+        $this->error = 'not_connected';
+        return false;
+      }
+
+      // the path of deleteSubscriber() in the API manager
+      return $this->delete($this->adapter($access_token), '/v3/groups.json/'.(int)MODULE_CLEVERREACH_GROUP.'/receivers/'.$email, array(404), 'receiver delete');
+    }
+
+
+    /**
      * error_text
      *
      * for the admin: plain text from the language files, the error codes of this class never carry foreign text
