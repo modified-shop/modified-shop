@@ -20,8 +20,9 @@
   var debug = false;
   var ajax_url = "backup_restore.php?ajax=1&action=restoredb&<?php echo xtc_session_name() . '=' . xtc_session_id(); ?>";
   var ajax_type = 'POST';
-  // the first step carries the token, the answers of the later steps return it
-  var dataStr = <?php echo json_encode(isset($_SESSION['SECName'], $_SESSION['SECToken']) ? rawurlencode($_SESSION['SECName']) . '=' . rawurlencode($_SESSION['SECToken']) : ''); ?>;
+  // every step carries the token of this restore, it stays the same until the restore ends
+  var restore_token = <?php echo json_encode(isset($_SESSION['restore']['admin_token']) ? $_SESSION['restore']['admin_token'] : ''); ?>;
+  var dataStr = '';
   
   var maxReloads = 100000000;
   
@@ -36,7 +37,7 @@
       type: ajax_type,
       timeout: 300000, //Set a timeout (in milliseconds) for the request. 
       dataType: 'json',
-      data : dataStr,
+      data : dataStr + '&restore_token=' + encodeURIComponent(restore_token),
       error: function(xhr, status, error) {
         alert(xhr.responseText);
       },
