@@ -13,7 +13,11 @@
   use CleverReach\ApiManager;
   use CleverReach\Http\Guzzle as HttpAdapter;
  
-  if (defined('MODULE_CLEVERREACH_STATUS') && MODULE_CLEVERREACH_STATUS == 'true') {
+  // without credentials there is no CleverReach account to keep in step, like a switched off module
+  if (defined('MODULE_CLEVERREACH_STATUS') && MODULE_CLEVERREACH_STATUS == 'true'
+      && MODULE_CLEVERREACH_CLIENT_ID != '' && MODULE_CLEVERREACH_SECRET != ''
+      )
+  {
     //include needed functions
     require_once(DIR_FS_EXTERNAL.'GuzzleHttp/functions_include.php');
     require_once(DIR_FS_EXTERNAL.'GuzzleHttp/Promise/functions_include.php');
