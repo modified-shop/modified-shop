@@ -381,35 +381,15 @@ class paypalpui extends PayPalPaymentV2 {
                           ? $PayPalOrder->purchase_units[0]->payments->captures[0]->id : '',
       'send_order' => $send ? 1 : 0,
     );
-    if (!$this->save_paypal_mapping($data, $inserted)
+    if (!$this->save_paypal_mapping($data)
         || ($completed && $this->FinishOrderPui($insert_id, $PayPalOrder) === false)
         )
     {
       $this->stop_paypal_checkout($insert_id, $OrderID);
     }
 
-    // The mapping may have been saved before the checkout wrote its history.
-    $mapping = $inserted ? null : $this->get_paypal_mapping($OrderID);
-    if ($inserted || (isset($mapping['orders_status']) && (int)$mapping['orders_status'] === (int)$this->order_status_pending)) {
-      $status_id = $completed ? $this->order_status_success : $this->order_status_pending;
-      $history_id = $this->update_order($comment, $status_id, $insert_id, 0, true, $this->order_status_pending);
-      if ($history_id > 0) {
-        return $send;
-      }
-      if ($history_id === false) {
-        $this->stop_paypal_checkout($insert_id, $OrderID);
-      }
-      $mapping = $this->get_paypal_mapping($OrderID);
-    }
-
-    // Only a matching payment already completed by the webhook can finish without a status write.
-    $status_id = isset($mapping['orders_status']) ? (int)$mapping['orders_status'] : 0;
-    if ($status_id < 1 || $status_id === (int)$this->order_status_rejected
-        || ($status_id !== (int)$this->order_status_success && $status_id !== (int)$this->get_config('PAYMENT.CAPTURE.COMPLETED'))
-        || (int)$mapping['orders_id'] !== (int)$insert_id || $mapping['payment_class'] !== 'paypalpui'
-        || empty($mapping['transaction_id']) || !$this->paypal_order_available($insert_id)) {
-      $this->stop_paypal_checkout($insert_id, $OrderID);
-    }
+    $status_id = $completed ? $this->order_status_success : $this->order_status_pending;
+    $this->update_order($comment, $status_id, $insert_id);
 
     return $send;
   }
