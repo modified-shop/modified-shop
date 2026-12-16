@@ -41,7 +41,7 @@
     {if !$HAS_TOTP}<div class="button_left" style="width:auto"><a class="black" href="{$LINK_LOST}">{$TEXT_LINK_LOST}</a></div>{/if}
     <div class="button_right" style="width:auto">{$PASSKEY_BUTTON}</div>
     <p class="customers_auth_message" style="clear:both" role="alert" aria-live="polite" data-ca-message="1"></p>
-    <p hidden="hidden" style="display:none" data-ca-unsupported="1">{$PASSKEY_UNSUPPORTED}</p>
+    <p hidden="hidden" style="clear:both;display:none" data-ca-unsupported="1">{$PASSKEY_UNSUPPORTED}</p>
     <script src="{$SCRIPT_PASSKEY}" defer="defer"></script>
   </div>
 </div>

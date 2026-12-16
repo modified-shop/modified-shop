@@ -176,19 +176,24 @@ try {
     if (CustomersAuthSession::fresh()) {
       CustomersAuthSession::set_fresh(true, false);
     }
-    CustomersAuthNotify::send($customers_id, 'passkey_added');
     $messageStack->add_session('account_security', CUSTOMERS_AUTH_ACCOUNT_PASSKEY_ADD_DONE, 'success');
 
     // the first strong method comes with codes for the case that it is lost
     $json_next = CustomersAuthAccountPage::url();
-    if (CustomersAuthRecovery::left($customers_id) == 0) {
-      $json_codes = CustomersAuthRecovery::generate($customers_id);
-      if (is_array($json_codes)) {
-        $_SESSION[CustomersAuthAccountPage::CODES_KEY] = $json_codes;
-        $json_next = CustomersAuthAccountPage::url('action=recovery_show');
-      } else {
-        $messageStack->add_session('account_security', CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_CODES);
+    try {
+      if (CustomersAuthRecovery::left($customers_id) == 0) {
+        $json_codes = CustomersAuthRecovery::generate($customers_id);
+        if (is_array($json_codes)) {
+          $_SESSION[CustomersAuthAccountPage::CODES_KEY] = $json_codes;
+          $json_next = CustomersAuthAccountPage::url('action=recovery_show');
+        } else {
+          $messageStack->add_session('account_security', CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_CODES);
+        }
       }
+    } finally {
+      // the passkey is stored even when the codes fail; the mail goes out after the lock
+      CustomersAuthLock::release();
+      CustomersAuthNotify::send($customers_id, 'passkey_added');
     }
     CustomersAuthLogin::json(array('success' => true, 'next' => str_replace('&amp;', '&', $json_next)));
   }
