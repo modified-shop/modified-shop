@@ -69,9 +69,9 @@
   /**
    * Settings of the admin password prompt.
    *
-   * installed:  the settings file exists, or PHP cannot enter its folder while the admin right exists
+   * installed:  the settings file exists, or PHP cannot list its folder while the admin right exists
    * valid:      the file could be read; an installed but invalid file locks the admin
-   * data_read:  PHP can enter the folder of the settings file, else is_file() cannot see it
+   * data_read:  false when the settings file may exist but PHP cannot reach it
    * release:    key of the releases, new each time the prompt is switched on
    * users:      every file in admin_gate_users_dir(), see admin_gate_user()
    * users_read: the users folder is missing or could be read
@@ -89,7 +89,7 @@
     $settings = array(
       'installed' => false,
       'valid' => false,
-      'data_read' => !(is_dir(dirname(admin_gate_file())) && !is_executable(dirname(admin_gate_file()))),
+      'data_read' => true,
       'status' => false,
       'release' => '',
       'changed' => '',
@@ -99,10 +99,7 @@
       'dates' => array(),
     );
 
-    if ($settings['data_read'] === false) {
-      // only an installed module locks, a shop without it keeps its admin
-      $settings['installed'] = admin_gate_column();
-    } elseif (is_file(admin_gate_file())) {
+    if (is_file(admin_gate_file())) {
       $settings['installed'] = true;
       $content = (is_readable(admin_gate_file()) ? file_get_contents(admin_gate_file()) : false);
       if (is_string($content) && strpos($content, admin_gate_header()) === 0) {
@@ -129,6 +126,14 @@
             }
           }
         }
+      }
+    } elseif (is_dir(dirname(admin_gate_file()))) {
+      // is_file() is false as well when PHP may not enter the folder: a listed file exists; a folder
+      // PHP cannot list leaves the admin right as the marker, a shop without the module keeps its admin
+      $names = (is_readable(dirname(admin_gate_file())) ? scandir(dirname(admin_gate_file())) : false);
+      if (!is_array($names) || in_array(basename(admin_gate_file()), $names, true)) {
+        $settings['data_read'] = false;
+        $settings['installed'] = (is_array($names) || admin_gate_column());
       }
     }
     foreach ($settings['users'] as $name => $user) {

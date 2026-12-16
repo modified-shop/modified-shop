@@ -67,22 +67,29 @@
     $accounts = array();
     $content = stream_get_contents($handle);
     $data = ((is_string($content) && strpos($content, admin_gate_header()) === 0) ? json_decode(substr($content, strlen(admin_gate_header())), true) : null);
-    // a damaged file may have held locks, only the file this call created is empty; clear drops them anyway
-    if (!is_array($data) && !($created && $content === '') && $action != 'clear') {
+    // only the file this call created is empty
+    $valid = (is_array($data) || ($created && $content === ''));
+    if (is_array($data)) {
+      foreach ($data as $id => $entry) {
+        // every entry in full: one the counter cannot read may hold a lock
+        if (preg_match('/^[0-9]+\z/', (string)$id) !== 1 || !is_array($entry) || !isset($entry['failures'], $entry['last'], $entry['until'])
+            || !is_int($entry['failures']) || !is_int($entry['last']) || !is_int($entry['until'])
+            )
+        {
+          $valid = false;
+          break;
+        }
+        // forgotten a day after the last failure and the end of its lock, so a day lock does not reset the counter
+        if (max($entry['last'], $entry['until']) > $now - $keep) {
+          $accounts[(string)$id] = array('failures' => $entry['failures'], 'last' => $entry['last'], 'until' => $entry['until']);
+        }
+      }
+    }
+    // a damaged file may have held locks and stays as it is; clear drops them anyway
+    if ($valid === false && $action != 'clear') {
       flock($handle, LOCK_UN);
       fclose($handle);
       return -1;
-    }
-    if (is_array($data)) {
-      foreach ($data as $id => $entry) {
-        if (is_array($entry) && isset($entry['failures'], $entry['last'], $entry['until'])) {
-          $entry = array('failures' => (int)$entry['failures'], 'last' => (int)$entry['last'], 'until' => (int)$entry['until']);
-          // forgotten a day after the last failure and the end of its lock, so a day lock does not reset the counter
-          if (max($entry['last'], $entry['until']) > $now - $keep) {
-            $accounts[(string)$id] = $entry;
-          }
-        }
-      }
     }
 
     $key = (string)(int)$customer_id;

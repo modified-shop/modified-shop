@@ -31,17 +31,18 @@
     return;
   }
 
-  // read from the database: the session gets the status of a fresh login only later in this request
-  $admin_gate_query = xtc_db_query("SELECT customers_status,
-                                            customers_password_time
+  // read from the database: the session gets the status of a fresh login only later in this request;
+  // every column, customers_password_time exists from 2.0.6.0 on
+  $admin_gate_query = xtc_db_query("SELECT *
                                       FROM ".TABLE_CUSTOMERS."
                                      WHERE customers_id = '".(int)$_SESSION['customer_id']."'");
-  $admin_gate_customer = xtc_db_fetch_array($admin_gate_query);
+  // a failed query locks below, it must not pass the admin
+  $admin_gate_customer = (($admin_gate_query !== false) ? xtc_db_fetch_array($admin_gate_query) : array('customers_status' => '0'));
   if (!is_array($admin_gate_customer)
       || (string)$admin_gate_customer['customers_status'] !== '0'
       // a login revoked by a new password, write_customers_status.php ends it later in this request;
       // it must not count failed attempts against the account
-      || (isset($_SESSION['customer_time']) ? $_SESSION['customer_time'] : null) != $admin_gate_customer['customers_password_time']
+      || (array_key_exists('customers_password_time', $admin_gate_customer) && (isset($_SESSION['customer_time']) ? $_SESSION['customer_time'] : null) != $admin_gate_customer['customers_password_time'])
       )
   {
     // not an admin, the shop handles the request as before
@@ -54,7 +55,7 @@
   unset($_SESSION['SECName'], $_SESSION['SECToken']);
 
   // settings the prompt cannot work with lock the admin until they are fixed via FTP
-  $admin_gate_ready = ($admin_gate['valid'] === true && $admin_gate['usable'] === true);
+  $admin_gate_ready = ($admin_gate_query !== false && $admin_gate['valid'] === true && $admin_gate['usable'] === true);
 
   require_once(DIR_FS_INC.'admin_gate_attempts.inc.php');
   $admin_gate_error = false;
@@ -256,7 +257,9 @@
           <div class="buttons"><a class="cancel" href="<?php echo htmlspecialchars(HTTP_SERVER . DIR_WS_CATALOG, ENT_QUOTES, 'UTF-8'); ?>"><?php echo MODULE_ADMIN_GATE_TEXT_PROMPT_CANCEL; ?></a><button type="submit" class="login"><?php echo MODULE_ADMIN_GATE_TEXT_PROMPT_SUBMIT; ?></button></div>
         </form>
       <?php } else { ?>
-        <?php if ($admin_gate_wait < 0) { ?>
+        <?php if ($admin_gate_query === false) { ?>
+          <div class="errormessage"><p class="err"><?php echo MODULE_ADMIN_GATE_TEXT_ERROR_DATABASE; ?></p></div>
+        <?php } elseif ($admin_gate_wait < 0) { ?>
           <div class="errormessage"><p class="err"><?php echo sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_ATTEMPTS, htmlspecialchars(str_replace(DIR_FS_CATALOG, '', admin_gate_attempts_file()), ENT_QUOTES, 'UTF-8')); ?></p></div>
         <?php } elseif ($admin_gate['data_read'] === false || ($admin_gate['valid'] === true && $admin_gate['users_read'] === false)) { ?>
           <div class="errormessage"><p class="err"><?php echo sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_ACCESS, htmlspecialchars(str_replace(DIR_FS_CATALOG, '', (($admin_gate['data_read'] === false) ? dirname(admin_gate_file()).'/' : admin_gate_users_dir())), ENT_QUOTES, 'UTF-8')); ?></p></div>
