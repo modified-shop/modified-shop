@@ -261,7 +261,13 @@
       if (isset($_POST['action']) && $_POST['action'] == 'restorenow') {
         $action = 'restorenow';
       }
+      if (!isset($_GET['sql']) || !is_string($_GET['sql']) || !ctype_digit($_GET['sql'])
+          || !isset($sql_file_array[(int)$_GET['sql']])) {
+        die('Direct Access to this location is not allowed.');
+      }
       $_GET['file'] = $sql_file_array[(int)$_GET['sql']];
+      // the installer picks the file itself, the restore form of the administration does not apply here
+      unset($_POST['restore_file'], $_POST['restore_dir'], $_POST['restore_tables'], $_POST['restore_type']);
       $_GET['convert'] = $_SESSION['language_charset'];
       $_GET['encoding'] = 'ISO-8859-1';
 

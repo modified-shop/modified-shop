@@ -29,9 +29,18 @@
   // language
   require_once(DIR_FS_INSTALLER.'lang/'.$_SESSION['language'].'.php');
   
+  $payment_methods_array = array(
+    'paypal',
+    'paypalexpress',
+    'paypalpui',
+    'paypalsepa',
+    'paypalacdc',
+    'paypalcard',
+  );
+  
   if (isset($_GET['action']) && $_GET['action'] == 'install') {
-    $payment_method = $_GET['code'];
-    if (is_file(DIR_WS_MODULES.'payment/'.$payment_method.'.php')) {
+    $payment_method = (isset($_GET['code']) ? $_GET['code'] : '');
+    if (in_array($payment_method, $payment_methods_array, true) && is_file(DIR_WS_MODULES.'payment/'.$payment_method.'.php')) {
       if (is_file(DIR_WS_LANGUAGES.$_SESSION['language'].'/modules/payment/'.$payment_method.'.php')) {
         include_once(DIR_WS_LANGUAGES.$_SESSION['language'].'/modules/payment/'.$payment_method.'.php');
       }
@@ -60,15 +69,6 @@
          ->registerResource('file', new EvaledFileResource())
          ->setConfigDir(__DIR__.'/lang')
          ->SetCaching(0);
-  
-  $payment_methods_array = array(
-    'paypal',
-    'paypalexpress',
-    'paypalpui',
-    'paypalsepa',
-    'paypalacdc',
-    'paypalcard',
-  );
   
   $directory_array = array(
     'installed' => array(),

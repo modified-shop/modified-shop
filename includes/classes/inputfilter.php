@@ -65,6 +65,7 @@ class Inputfilter {
                                   'memo_text',
                                   'symbol_left',
                                   'symbol_right',
+                                  'ot_title',
                                   'products_ean',
                                   );
 
@@ -83,6 +84,7 @@ class Inputfilter {
                                        'memo_text',
                                        'symbol_left',
                                        'symbol_right',
+                                       'ot_title',
                                        'products_model',
                                        'products_manufacturers_model',
                                        'products_ean',

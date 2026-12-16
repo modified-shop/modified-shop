@@ -40,6 +40,7 @@ define('ENTRY_OT_XMEMBER', 'Customer Discount on order total?');
 define('ENTRY_YES','Yes');
 
 define('ERROR_REMOVE_DEFAULT_CUSTOMERS_STATUS', 'Error: You can not delete the default customer group. Please set another group to default customer group and try again.');
+define('ERROR_REMOVE_VAT_CUSTOMERS_STATUS', 'Error: This customer group is set as the customer group for customers with an approved VAT Reg No. Please set another group under "Adv. Configuration" -> "VAT Reg No" first and try again.');
 define('ERROR_STATUS_USED_IN_CUSTOMERS', 'Error: This customer group is actually in use.');
 define('ERROR_STATUS_USED_IN_HISTORY', 'Error: This customer group is actually in use for order history.');
 

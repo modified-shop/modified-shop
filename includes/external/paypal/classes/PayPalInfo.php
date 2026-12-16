@@ -345,10 +345,10 @@ class PayPalInfo extends PayPalPayment {
         if (is_array($shipping->getErrors()) && count($shipping->getErrors()) > 0) {
           $message = array();
           foreach ($shipping->getErrors() as $error) {
-            $message[] = $error->getMessage();
+            $message[] = encode_htmlspecialchars((string)$error->getMessage(), ENT_QUOTES);
             if (is_array($error->getDetails()) && count($error->getDetails()) > 0) {
               foreach ($error->getDetails() as $detail) {
-                $message[] = $detail->getDescription();
+                $message[] = encode_htmlspecialchars((string)$detail->getDescription(), ENT_QUOTES);
               }
             }
           }
@@ -370,7 +370,7 @@ class PayPalInfo extends PayPalPayment {
 
         // these answers do not change when the same request is sent again
         if (in_array((int)$ex->getCode(), array(400, 404, 409, 422), true)) {
-          return array($ex->getMessage());
+          return array(encode_htmlspecialchars((string)$ex->getMessage(), ENT_QUOTES));
         }
       } catch (Exception $ex) {
         $this->LoggingManager->log('DEBUG', 'addTracking', array('exception' => $ex));

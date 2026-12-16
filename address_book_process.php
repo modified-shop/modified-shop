@@ -277,8 +277,7 @@ if (isset ($_POST['action']) && (($_POST['action'] == 'process') || ($_POST['act
         $sql_data_array = array(
           'customers_firstname' => $firstname, 
           'customers_lastname' => $lastname,
-          'customers_last_modified' => 'now()',
-          'customers_date_added' => 'now()'
+          'customers_last_modified' => 'now()'
         );
 
         if (ACCOUNT_GENDER == 'true') {

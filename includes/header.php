@@ -154,6 +154,14 @@ foreach(auto_include(DIR_FS_CATALOG.'includes/extra/header/header_head/','php') 
 if ($shop_is_offline) {
   $smarty->assign('language', $_SESSION['language']);
   $smarty->assign('shop_offline_msg', xtc_get_shop_conf('SHOP_OFFLINE_MSG'));	
+  $smarty->assign('tpl_path', DIR_WS_BASE.'templates/'.CURRENT_TEMPLATE.'/');
+  $smarty->assign('store_name', encode_htmlspecialchars(TITLE));
+  $smarty->assign('offline_login_link', xtc_href_link('login_admin.php', '', 'SSL'));
+  require_once(DIR_FS_INC.'parse_multi_language_value.inc.php');
+  $offline_contact_email = parse_multi_language_value(CONTACT_US_EMAIL_ADDRESS, $_SESSION['language_code']);
+  $smarty->assign('offline_contact_email', encode_htmlspecialchars($offline_contact_email));
+  // a # or ? in the address would end the recipient of the mailto link
+  $smarty->assign('offline_contact_mailto', str_replace('%40', '@', rawurlencode($offline_contact_email)));
   // same check as the offline exception for popup_content.php in 25_shopoffline.php
   foreach (array('imprint_link' => 4, 'privacy_link' => 2) as $offline_link => $offline_coID) {
     $offline_content_title = get_shop_offline_content_title($offline_coID);
@@ -174,9 +182,10 @@ if (isset($_SESSION['customer_id'])) {
 	$smarty->assign('create_account',xtc_href_link(FILENAME_CREATE_ACCOUNT, '', 'SSL'));
 }
 $smarty->assign('index',xtc_href_link(FILENAME_DEFAULT));
-if ((isset($_SESSION['customer_id']) 
-     && $_SESSION['account_type'] == '0'
-     ) || GUEST_ACCOUNT_EDIT == 'true'
+if (isset($_SESSION['customer_id'])
+    && ($_SESSION['account_type'] == '0'
+        || GUEST_ACCOUNT_EDIT == 'true'
+        )
     ) 
 {
   $smarty->assign('account',xtc_href_link(FILENAME_ACCOUNT, '', 'SSL'));

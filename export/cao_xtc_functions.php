@@ -2433,7 +2433,8 @@ function OrderUpdate ()
       }
     }
     if ($oID <= 0 || $status === false || $status < 0 || $out_of_range
-        || strpos($_POST['order_id'], "\0") !== false || strpos($_POST['status'], "\0") !== false)
+        || strpos($_POST['order_id'], "\0") !== false || strpos($_POST['status'], "\0") !== false
+        || (isset($_POST['comments']) && !is_string($_POST['comments'])))
     {
       print_xml_status (99, $_POST['action'], 'PARAMETER ERROR', '', '', '');
       return;
@@ -2525,11 +2526,31 @@ function OrderUpdate ()
           $smarty->assign('language', $order_lang['directory']);
           $smarty->assign('tpl_path', HTTP_SERVER.DIR_WS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/');
           $smarty->assign('logo_path', HTTP_SERVER.DIR_WS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/img/');
+          // salutation as in the status mail of the admin, older orders without gender take it from the account
+          $gender = $check_status['customers_gender'];
+          if ($gender == '' && (int)$check_status['customers_id'] > 0) {
+            $gender_query = xtc_db_query("select customers_gender from " . TABLE_CUSTOMERS . " where customers_id = '" . (int)$check_status['customers_id'] . "'");
+            if ($gender_array = xtc_db_fetch_array($gender_query)) {
+              $gender = $gender_array['customers_gender'];
+            }
+          }
+          $smarty->assign('GENDER', $gender);
+          $smarty->assign('FIRSTNAME', encode_htmlspecialchars($check_status['customers_firstname'] != '' ? $check_status['customers_firstname'] : $check_status['customers_name'], ENT_NOQUOTES));
+          $smarty->assign('LASTNAME', encode_htmlspecialchars($check_status['customers_lastname'] != '' ? $check_status['customers_lastname'] : $check_status['customers_name'], ENT_NOQUOTES));
           $smarty->assign('NAME',encode_htmlspecialchars($check_status['customers_name'], ENT_NOQUOTES));
           $smarty->assign('ORDER_NR',$oID);
-          $smarty->assign('ORDER_LINK',xtc_href_link(FILENAME_ACCOUNT_HISTORY_INFO, 'order_id=' . $oID, 'SSL'));
+          // the order link only for orders of customer accounts, the same condition as the status mail of the admin
+          if ($check_status['account_type'] != '1'
+              && (in_array($check_status['orders_source'], array('shop', 'admin'))
+                  || $check_status['customers_status'] != DEFAULT_CUSTOMERS_STATUS_ID_GUEST
+                  )
+              && (int)$check_status['customers_id'] > 0
+              )
+          {
+            $smarty->assign('ORDER_LINK',xtc_href_link(FILENAME_ACCOUNT_HISTORY_INFO, 'order_id=' . $oID, 'SSL'));
+          }
           $smarty->assign('ORDER_DATE',xtc_date_long($check_status['date_purchased']));
-          $smarty->assign('NOTIFY_COMMENTS',$notify_comments);
+          $smarty->assign('NOTIFY_COMMENTS',nl2br(encode_htmlspecialchars((string)$notify_comments, ENT_NOQUOTES)));
           $smarty->assign('ORDER_STATUS',$o_status);
 
           if (isset($tracking_id)) {

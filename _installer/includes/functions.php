@@ -138,6 +138,16 @@
     global $unlinked_files, $error;
     
     $dir = rtrim($dir, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR;
+    // a link is removed itself, its target stays untouched
+    if (is_link(DIR_FS_DOCUMENT_ROOT.rtrim($dir, DIRECTORY_SEPARATOR))) {
+      if (unlink(DIR_FS_DOCUMENT_ROOT.rtrim($dir, DIRECTORY_SEPARATOR)) === true) {
+        $unlinked_files['success']['dir'][] = $dir;
+      } else {
+        $unlinked_files['error']['dir'][] = $dir;
+        $error = true;
+      }
+      return;
+    }
     $files = new DirectoryIterator(DIR_FS_DOCUMENT_ROOT.$dir);
     
     foreach ($files as $file) {
@@ -995,6 +1005,45 @@
   }
 
 
+  // stream of a backup that create_backup() wrote, the same regular file the name points to in the backup directory
+  function installer_open_diff_backup($name) {
+    if (!is_string($name) || !preg_match('/^backup_[0-9]{4}(?:-[0-9]{2}){5}_[0-9a-f]{32}\.zip$/D', $name)) {
+      return false;
+    }
+    $directory = realpath(DIR_FS_CATALOG.DIR_ADMIN.'backups');
+    if ($directory === false) {
+      return false;
+    }
+    $path = $directory.DIRECTORY_SEPARATOR.$name;
+    clearstatcache(true);
+    if (realpath($path) !== $path || !is_file($path)) {
+      return false;
+    }
+    $stream = @fopen($path, 'rb');
+    if ($stream === false) {
+      return false;
+    }
+    // the entry may have been replaced since the check
+    clearstatcache(true);
+    $opened = fstat($stream);
+    $entry = @lstat($path);
+    if (!is_array($opened)
+        || !is_array($entry)
+        || realpath($path) !== $path
+        || ($entry['mode'] & 0170000) != 0100000
+        || $opened['ino'] == 0
+        || $opened['dev'] != $entry['dev']
+        || $opened['ino'] != $entry['ino']
+        )
+    {
+      fclose($stream);
+      return false;
+    }
+
+    return $stream;
+  }
+
+
   function create_backup($checksum_array) {
     global $PHP_SELF;
     
@@ -1120,9 +1169,8 @@
     // the package comes from modified-shop.org and is stored under its plain file name
     if (!is_array($response)
         || !isset($response['download'], $response['filename'])
-        || !is_string($response['download'])
+        || !installer_package_url($response['download'])
         || !is_string($response['filename'])
-        || !preg_match('/^https:\/\/(?:[A-Za-z0-9-]+\.)*modified-shop\.org(?:[\/?#][\x21-\x7E]*)?$/D', $response['download'])
         || !preg_match('/^[A-Za-z0-9_][A-Za-z0-9._-]*\.zip$/D', $response['filename'])
         )
     {
@@ -1130,65 +1178,122 @@
       return false;
     }
 
-    if (is_dir(DIR_FS_INSTALLER.'tmp')) {
-      rrmdir(DIR_WS_INSTALLER.'tmp');
-    }
-    
-    if (mkdir(DIR_FS_INSTALLER.'tmp', 0755)) {
-      // save install
-      set_time_limit(0);
-      $fp = fopen (DIR_FS_INSTALLER.'tmp/'.$response['filename'], 'w+');
-      $ch = curl_init($response['download']);
-      curl_setopt($ch, CURLOPT_TIMEOUT, 600);
-      curl_setopt($ch, CURLOPT_FILE, $fp); 
-      curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-      curl_exec($ch); 
-      fclose($fp);
-      
-      if (mkdir(DIR_FS_INSTALLER.'tmp/update', 0755, true)) {
-        // extract install
-        $zip = new ZipArchive();
-        if ($zip->open(DIR_FS_INSTALLER.'tmp/'.$response['filename']) === true) {    
-          $zip->extractTo(DIR_FS_INSTALLER.'tmp/update');
-          $zip->close();
-        } else {
-          $messageStack->add('update', ERROR_INVALID_UPDATE_DOWNLOAD);
-          return false;
-        }
-    
-        // process
-        $shoproot = DIR_FS_INSTALLER.'tmp/update/'.substr($response['filename'], 0, -4).'/shoproot';
-        if (is_dir($shoproot)) {
-          foreach ((new RecursiveIteratorIterator(new RecursiveDirectoryIterator($shoproot, RecursiveDirectoryIterator::SKIP_DOTS))) as $file) {
-            $install_path = str_replace($shoproot, DIR_FS_CATALOG, $file->getPath());
-            $install_path = rtrim($install_path, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR;
-            $install_path = str_replace(DIRECTORY_SEPARATOR.DIRECTORY_SEPARATOR, DIRECTORY_SEPARATOR, $install_path);
-            $install_path = str_replace(DIR_FS_CATALOG.'admin/', DIR_FS_CATALOG.DIR_ADMIN, $install_path);
-            
-            if (strpos($install_path.$file->getFilename(), DIR_FS_CATALOG.'includes/configure.php') !== false
-                || strpos($install_path.$file->getFilename(), DIR_FS_CATALOG.'includes/local/configure.php') !== false
-                || strpos($install_path.$file->getFilename(), DIR_FS_INSTALLER) !== false
-                ) 
-            {
-              continue;
-            }
-            
-            if (!is_dir($install_path)) {
-              mkdir($install_path, 0755, true);
-            }
-            rename($file->getPathname(), $install_path.$file->getFilename());
-          }
-        }
-      } else {
-        $messageStack->add('update', ERROR_CREATE_TMP_DIR);
-        return false;
-      }
-    } else {
-      $messageStack->add('update', ERROR_CREATE_TMP_DIR);
+    // an existing stage may belong to a running update, so it is neither reused nor deleted
+    if (!@mkdir(DIR_FS_INSTALLER.'tmp', 0700)) {
+      $messageStack->add('update', sprintf(ERROR_CREATE_UPDATE_STAGE, htmlspecialchars(DIR_WS_INSTALLER.'tmp', ENT_QUOTES, 'UTF-8')));
       return false;
     }
-    
+
+    try {
+      // save install
+      set_time_limit(0);
+      $downloaded = false;
+      $fp = @fopen(DIR_FS_INSTALLER.'tmp/'.$response['filename'], 'wb');
+      if ($fp !== false) {
+        $downloaded = installer_package_fetch($response['download'], $fp);
+        fclose($fp);
+      }
+
+      // extract install
+      $zip = new ZipArchive();
+      if ($downloaded === false
+          || $zip->open(DIR_FS_INSTALLER.'tmp/'.$response['filename']) !== true
+          )
+      {
+        $messageStack->add('update', ERROR_INVALID_UPDATE_DOWNLOAD);
+        return false;
+      }
+      $extracted = $zip->extractTo(DIR_FS_INSTALLER.'tmp/update');
+      $zip->close();
+
+      // process
+      $shoproot = DIR_FS_INSTALLER.'tmp/update/'.substr($response['filename'], 0, -4).'/shoproot';
+      if ($extracted !== true || !is_file($shoproot.'/index.php')) {
+        $messageStack->add('update', ERROR_INVALID_UPDATE_DOWNLOAD);
+        return false;
+      }
+
+      foreach ((new RecursiveIteratorIterator(new RecursiveDirectoryIterator($shoproot, RecursiveDirectoryIterator::SKIP_DOTS))) as $file) {
+        $install_path = str_replace($shoproot, DIR_FS_CATALOG, $file->getPath());
+        $install_path = rtrim($install_path, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR;
+        $install_path = str_replace(DIRECTORY_SEPARATOR.DIRECTORY_SEPARATOR, DIRECTORY_SEPARATOR, $install_path);
+        $install_path = str_replace(DIR_FS_CATALOG.'admin/', DIR_FS_CATALOG.DIR_ADMIN, $install_path);
+
+        if (strpos($install_path.$file->getFilename(), DIR_FS_CATALOG.'includes/configure.php') !== false
+            || strpos($install_path.$file->getFilename(), DIR_FS_CATALOG.'includes/local/configure.php') !== false
+            || strpos($install_path.$file->getFilename(), DIR_FS_INSTALLER) !== false
+            || $install_path.$file->getFilename() === DIR_FS_CATALOG.'_installer.php'
+            )
+        {
+          continue;
+        }
+
+        // the first failure stops the update before old files are deleted and the database is changed
+        if (!is_dir($install_path) && !mkdir($install_path, 0755, true)) {
+          $messageStack->add('update', sprintf(ERROR_UPDATE_COPY_DIR, htmlspecialchars(substr($install_path, strlen(DIR_FS_CATALOG)), ENT_QUOTES, 'UTF-8')));
+          return false;
+        }
+        // across file systems rename() copies, and the copy would write into the target of a link
+        if (is_link($install_path.$file->getFilename())) {
+          $messageStack->add('update', sprintf(ERROR_UPDATE_COPY_LINK, htmlspecialchars(substr($install_path.$file->getFilename(), strlen(DIR_FS_CATALOG)), ENT_QUOTES, 'UTF-8')));
+          return false;
+        }
+        if (!rename($file->getPathname(), $install_path.$file->getFilename())) {
+          $messageStack->add('update', sprintf(ERROR_UPDATE_COPY_FILE, htmlspecialchars(substr($install_path.$file->getFilename(), strlen(DIR_FS_CATALOG)), ENT_QUOTES, 'UTF-8')));
+          return false;
+        }
+      }
+    } finally {
+      if (is_dir(DIR_FS_INSTALLER.'tmp') || is_link(DIR_FS_INSTALLER.'tmp')) {
+        rrmdir(DIR_WS_INSTALLER.'tmp');
+      }
+    }
+
     return true;
+  }
+
+
+  // the package comes from modified-shop.org, also after a redirect
+  function installer_package_url($url) {
+    return (is_string($url)
+            && preg_match('/^https:\/\/(?:[A-Za-z0-9-]+\.)*modified-shop\.org(?:[\/?#][\x21-\x7E]*)?$/D', $url)
+            && strpos($url, '\\') === false
+            );
+  }
+
+
+  // writes the package into the stream and follows a redirect only to a package url
+  function installer_package_fetch($url, $stream, $timeout = 600) {
+    for ($redirects = 0; $redirects <= 5 && installer_package_url($url); $redirects++) {
+      $ch = curl_init($url);
+      if ($ch === false) {
+        return false;
+      }
+      curl_setopt($ch, CURLOPT_FILE, $stream);
+      curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
+      curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
+      curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
+      curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
+      curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+      curl_setopt($ch, CURLOPT_USERAGENT, 'modified.eCommerce.Shopsoftware');
+      $result = curl_exec($ch);
+      $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+
+      if ($result !== false && $status >= 200 && $status < 300) {
+        return true;
+      }
+      if ($result === false || $status < 300 || $status >= 400) {
+        return false;
+      }
+
+      // the body of the redirect is no part of the package
+      $url = curl_getinfo($ch, CURLINFO_REDIRECT_URL);
+      if (!ftruncate($stream, 0) || !rewind($stream)) {
+        return false;
+      }
+    }
+
+    return false;
   }
 
 

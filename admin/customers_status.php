@@ -178,7 +178,8 @@
             xtc_db_query("UPDATE " . TABLE_CUSTOMERS_STATUS . " SET customers_status_image = '" . $customers_status_image->filename . "' WHERE customers_status_id = '" . xtc_db_input($customers_status_id) . "'");
           }
 
-          if (isset($_POST['default']) && $_POST['default'] == 'on') {
+          // the group for new customers is a customer group, never the administration
+          if (isset($_POST['default']) && $_POST['default'] == 'on' && (int)$customers_status_id > 0) {
             xtc_db_query("UPDATE " . TABLE_CONFIGURATION . " SET configuration_value = '" . xtc_db_input($customers_status_id) . "' WHERE configuration_key = 'DEFAULT_CUSTOMERS_STATUS_ID'");
           }
         }
@@ -186,11 +187,17 @@
         break;
 
       case 'deleteconfirm':
-        $cID = (int)$_GET['cID'];
+        $cID = (isset($_GET['cID']) ? (int)$_GET['cID'] : 0);
+
+        // an empty id would match group 0 in SQL
+        $group_query = xtc_db_query("SELECT customers_status_id FROM " . TABLE_CUSTOMERS_STATUS . " WHERE customers_status_id = '" . $cID . "' LIMIT 1");
+        if (!isset($_GET['cID']) || $_GET['cID'] == '' || xtc_db_num_rows($group_query) < 1) {
+          xtc_redirect(xtc_href_link(FILENAME_CUSTOMERS_STATUS, 'page=' . $page));
+        }
 
         $status_query = xtc_db_query("SELECT COUNT(*) AS count FROM " . TABLE_CUSTOMERS . " WHERE customers_status = '" . $cID . "'");
         $status = xtc_db_fetch_array($status_query);
-        if ($cID == DEFAULT_CUSTOMERS_STATUS_ID || $cID == DEFAULT_CUSTOMERS_STATUS_ID_GUEST || $status['count'] > 0) {
+        if ($cID == DEFAULT_CUSTOMERS_STATUS_ID || $cID == DEFAULT_CUSTOMERS_STATUS_ID_GUEST || $cID == DEFAULT_CUSTOMERS_VAT_STATUS_ID || $cID == DEFAULT_CUSTOMERS_VAT_STATUS_ID_LOCAL || $status['count'] > 0) {
           // the delete view shows the reason
           xtc_redirect(xtc_href_link(FILENAME_CUSTOMERS_STATUS, 'page=' . $page . '&cID=' . $cID . '&action=delete'));
         }
@@ -209,7 +216,13 @@
         break;
 
       case 'delete':
-        $cID = xtc_db_prepare_input($_GET['cID']);
+        $cID = (isset($_GET['cID']) ? xtc_db_prepare_input($_GET['cID']) : '');
+
+        // like the list: a row in the admin language; an empty id would match group 0 in SQL
+        $group_query = xtc_db_query("SELECT customers_status_id FROM " . TABLE_CUSTOMERS_STATUS . " WHERE customers_status_id = '" . (int)$cID . "' AND language_id = '" . (int)$_SESSION['languages_id'] . "' LIMIT 1");
+        if ($cID == '' || xtc_db_num_rows($group_query) < 1) {
+          xtc_redirect(xtc_href_link(FILENAME_CUSTOMERS_STATUS, 'page=' . $page));
+        }
 
         $status_query = xtc_db_query("SELECT COUNT(*) AS count FROM " . TABLE_CUSTOMERS . " WHERE customers_status = '" . xtc_db_input($cID) . "'");
         $status = xtc_db_fetch_array($status_query);
@@ -218,6 +231,9 @@
         if ($cID == DEFAULT_CUSTOMERS_STATUS_ID || $cID == DEFAULT_CUSTOMERS_STATUS_ID_GUEST) {
           $remove_status = false;
           $messageStack->add(ERROR_REMOVE_DEFAULT_CUSTOMERS_STATUS, 'error');
+        } elseif ($cID == DEFAULT_CUSTOMERS_VAT_STATUS_ID || $cID == DEFAULT_CUSTOMERS_VAT_STATUS_ID_LOCAL) {
+          $remove_status = false;
+          $messageStack->add(ERROR_REMOVE_VAT_CUSTOMERS_STATUS, 'error');
         } elseif ($status['count'] > 0) {
           $remove_status = false;
           $messageStack->add(ERROR_STATUS_USED_IN_CUSTOMERS, 'error');
@@ -426,7 +442,7 @@ if (xtc_not_null($action) && $action != 'delete') {
                   $contents[] = array('text' => '<br />' . TEXT_INFO_CUSTOMERS_STATUS_BASE . '<br />' . ENTRY_CUSTOMERS_STATUS_BASE_EDIT . '<br />' . xtc_draw_pull_down_menu('customers_base_status', array_merge(array(array('id' => '', 'text' => CUSTOMERS_STATUS_BASE)), $customers_statuses_array)));
                   $contents[] = array('text' => '<br />' . TEXT_INFO_CUSTOMERS_GROUP_ADOPT_PERMISSION . '<br />' . ENTRY_CUSTOMERS_GROUP_ADOPT_PERMISSION . '<br />' . xtc_draw_pull_down_menu('customers_group_adopt_permission', array_merge(array(array('id' => '', 'text' => CUSTOMERS_GROUP_ADOPT_PERMISSIONS)), $customers_statuses_array)));
                 }
-                if (DEFAULT_CUSTOMERS_STATUS_ID != $cInfo->customers_status_id) {
+                if (DEFAULT_CUSTOMERS_STATUS_ID != $cInfo->customers_status_id && $cInfo->customers_status_id != 0) {
                   $contents[] = array('text' => '<br />' . xtc_draw_checkbox_field('default') . ' ' . TEXT_SET_DEFAULT);
                 }
                 $contents[] = array('align' => 'center', 'text' => '<br /><input type="submit" class="button" onclick="this.blur();" value="' . BUTTON_UPDATE . '"> <a class="button" onclick="this.blur();" href="' . xtc_href_link(FILENAME_CUSTOMERS_STATUS, 'page=' . $page . '&cID=' . $cInfo->customers_status_id) . '">' . BUTTON_CANCEL . '</a>');
@@ -439,8 +455,11 @@ if (xtc_not_null($action) && $action != 'delete') {
                 $contents[] = array('text' => TEXT_INFO_DELETE_INTRO);
                 $contents[] = array('text' => '<br /><b>' . $cInfo->customers_status_name . '</b>');
 
-                if ($remove_status)
+                if ($remove_status) {
                   $contents[] = array('align' => 'center', 'text' => '<br /><input type="submit" class="button" onclick="this.blur();" value="' . BUTTON_DELETE . '"> <a class="button" onclick="this.blur();" href="' . xtc_href_link(FILENAME_CUSTOMERS_STATUS, 'page=' . $page . '&cID=' . $cInfo->customers_status_id) . '">' . BUTTON_CANCEL . '</a>');
+                } else {
+                  $contents[] = array('align' => 'center', 'text' => '<br /><a class="button" onclick="this.blur();" href="' . xtc_href_link(FILENAME_CUSTOMERS_STATUS, 'page=' . $page . '&cID=' . $cInfo->customers_status_id) . '">' . BUTTON_CANCEL . '</a>');
+                }
                 break;
 
               default:
