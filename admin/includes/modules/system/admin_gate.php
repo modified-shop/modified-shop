@@ -81,15 +81,16 @@
         return;
       }
 
+      $before = admin_gate_settings();
       $error = $this->save_status($this->raw_post());
       if ($error !== '') {
         $messageStack->add_session($error, 'error');
         xtc_redirect(xtc_href_link(FILENAME_MODULE_EXPORT, 'set=system&module='.$this->code.'&action=edit'));
       }
 
-      // save_status() keeps this session released, the prompt shows only after the next login
+      // switched on: save_status() keeps this session released and ends every other release
       $settings = admin_gate_settings();
-      $messageStack->add_session(MODULE_ADMIN_GATE_TEXT_SAVED.(($settings['active'] === true) ? ' '.MODULE_ADMIN_GATE_TEXT_SAVED_RELEASED : ''), 'success');
+      $messageStack->add_session(MODULE_ADMIN_GATE_TEXT_SAVED.(($settings['active'] === true && $before['status'] === false) ? ' '.MODULE_ADMIN_GATE_TEXT_SAVED_RELEASED : ''), 'success');
     }
 
     function display() {
@@ -248,7 +249,9 @@
         return MODULE_ADMIN_GATE_TEXT_ERROR_NO_USER;
       }
 
-      if (!$this->write_settings($status, $settings['accounts'], $settings['dates'])) {
+      // switched on with a new key: no release from an earlier time switched on holds
+      $release = (($status === true && $settings['status'] === false) ? bin2hex(function_exists('random_bytes') ? random_bytes(16) : openssl_random_pseudo_bytes(16)) : $settings['release']);
+      if (!$this->write_settings($status, $settings['accounts'], $settings['dates'], null, $release)) {
         return sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_WRITE, $this->file_name());
       }
 
@@ -381,7 +384,7 @@
         }
       }
       // the accounts before the password: a new user never opens every account, not even for a moment
-      if (!$this->write_settings($settings['status'], $accounts, $dates, array_keys($users))) {
+      if (!$this->write_settings($settings['status'], $accounts, $dates, array_keys($users), $settings['release'])) {
         // the user stays as it was
         if ($aside !== '') {
           @rename($aside, $file);
@@ -394,11 +397,13 @@
       if ($hash !== '') {
         if (!admin_gate_user_write($name, $hash)) {
           // the accounts as before, a file uploaded later under this name must not inherit them
-          $this->write_settings($settings['status'], $settings['accounts'], $settings['dates'], array_keys($settings['users']));
+          $this->write_settings($settings['status'], $settings['accounts'], $settings['dates'], array_keys($settings['users']), $settings['release']);
           return sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_WRITE, $this->file_name(admin_gate_users_dir().$name.'.php'));
         }
-        // the locks counted guesses against the passwords before
-        admin_gate_attempts(0, 'clear');
+        // the locks counted guesses against the password before; a new user leaves the locks of other accounts
+        if ($mode === 'update') {
+          admin_gate_attempts(0, 'clear');
+        }
       }
 
       $this->release(($mode === 'delete') ? '' : $name);
@@ -433,7 +438,7 @@
       }
       foreach (array_merge(array($name), array_keys($settings['users'])) as $user_name) {
         if ($user_name !== '' && isset($settings['users'][$user_name]) && admin_gate_allows($settings['users'][$user_name], $this->customer_id())) {
-          $_SESSION['admin_gate'] = admin_gate_release($user_name, $settings['users'][$user_name]['hash']);
+          $_SESSION['admin_gate'] = admin_gate_release($user_name, $settings['users'][$user_name]['hash'], $settings['release']);
           return;
         }
       }
@@ -510,7 +515,7 @@
       }
       // like the prompt: no password is checked without the counter
       if ($wait < 0) {
-        return sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_ACCESS, $this->file_name(admin_gate_attempts_file()));
+        return sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_ATTEMPTS, $this->file_name(admin_gate_attempts_file()));
       }
       return sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_BLOCKED, max(1, ceil($wait / 60)));
     }
@@ -647,9 +652,10 @@
      * @param array $accounts customer ids by user name
      * @param array $dates created and changed by user name
      * @param array $names users the accounts and dates are kept for, null for the files in admin_gate_users_dir()
+     * @param string $release key of the releases, see admin_gate_release()
      * @return bool
      */
-    function write_settings($status, $accounts, $dates, $names = null) {
+    function write_settings($status, $accounts, $dates, $names = null, $release = '') {
       $dir = dirname(admin_gate_file());
       if (!is_dir($dir) || !is_writable($dir)) {
         return false;
@@ -674,7 +680,7 @@
         }
       }
 
-      $data = json_encode(array('status' => ($status === true), 'changed' => date('Y-m-d H:i:s'), 'accounts' => (object)$keep, 'dates' => (object)$keep_dates));
+      $data = json_encode(array('status' => ($status === true), 'release' => (string)$release, 'changed' => date('Y-m-d H:i:s'), 'accounts' => (object)$keep, 'dates' => (object)$keep_dates));
       if (!is_string($data)) {
         return false;
       }

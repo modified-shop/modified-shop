@@ -28,7 +28,7 @@
    * reset: after a correct password
    * clear: forgets every account, after a new password
    *
-   * -1: the counter cannot be read or written, no password may be checked
+   * -1: the counter cannot be read or written or is damaged, no password may be checked
    *
    * @param int $customer_id
    * @param string $action
@@ -66,7 +66,13 @@
     $now = time();
     $accounts = array();
     $content = stream_get_contents($handle);
-    $data = ((is_string($content) && strpos($content, admin_gate_header()) === 0) ? json_decode(substr($content, strlen(admin_gate_header())), true) : array());
+    $data = ((is_string($content) && strpos($content, admin_gate_header()) === 0) ? json_decode(substr($content, strlen(admin_gate_header())), true) : null);
+    // a damaged file may have held locks, only the file this call created is empty; clear drops them anyway
+    if (!is_array($data) && !($created && $content === '') && $action != 'clear') {
+      flock($handle, LOCK_UN);
+      fclose($handle);
+      return -1;
+    }
     if (is_array($data)) {
       foreach ($data as $id => $entry) {
         if (is_array($entry) && isset($entry['failures'], $entry['last'], $entry['until'])) {
@@ -100,7 +106,9 @@
 
     if ($action != 'check') {
       $content = admin_gate_header().json_encode((object)$accounts);
-      if (!ftruncate($handle, 0) || !rewind($handle) || fwrite($handle, $content) !== strlen($content) || !fflush($handle)) {
+      // written over the old content, cut only afterwards: a write that fails at once keeps the last
+      // state, a partial one leaves a damaged file the next call refuses
+      if (!rewind($handle) || fwrite($handle, $content) !== strlen($content) || !fflush($handle) || !ftruncate($handle, strlen($content))) {
         $wait = -1;
       }
     } elseif ($wait == 0 && !is_writable($file)) {

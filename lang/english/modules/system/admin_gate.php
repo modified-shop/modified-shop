@@ -78,6 +78,7 @@
   define('MODULE_ADMIN_GATE_TEXT_ERROR_DELETE', 'The file %s cannot be deleted. Check the permissions of the directory.');
   define('MODULE_ADMIN_GATE_TEXT_ERROR_DIR', 'PHP cannot write to the directory %s. Set its permissions via FTP, 755 or 777 depending on the server.');
   define('MODULE_ADMIN_GATE_TEXT_ERROR_ACCESS', 'PHP cannot read or write %s. Set its permissions via FTP.');
+  define('MODULE_ADMIN_GATE_TEXT_ERROR_ATTEMPTS', 'PHP cannot read or write the file %s, or it is damaged. Set its permissions via FTP or delete the file.');
   define('MODULE_ADMIN_GATE_TEXT_ERROR_PHP', 'The module needs PHP 5.6 or newer.');
 
   define('MODULE_ADMIN_GATE_TEXT_PROMPT_TITLE', 'Admin');

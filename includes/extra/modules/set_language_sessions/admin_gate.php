@@ -32,11 +32,18 @@
   }
 
   // read from the database: the session gets the status of a fresh login only later in this request
-  $admin_gate_query = xtc_db_query("SELECT customers_status
+  $admin_gate_query = xtc_db_query("SELECT customers_status,
+                                            customers_password_time
                                       FROM ".TABLE_CUSTOMERS."
                                      WHERE customers_id = '".(int)$_SESSION['customer_id']."'");
   $admin_gate_customer = xtc_db_fetch_array($admin_gate_query);
-  if (!is_array($admin_gate_customer) || (string)$admin_gate_customer['customers_status'] !== '0') {
+  if (!is_array($admin_gate_customer)
+      || (string)$admin_gate_customer['customers_status'] !== '0'
+      // a login revoked by a new password, write_customers_status.php ends it later in this request;
+      // it must not count failed attempts against the account
+      || (isset($_SESSION['customer_time']) ? $_SESSION['customer_time'] : null) != $admin_gate_customer['customers_password_time']
+      )
+  {
     // not an admin, the shop handles the request as before
     unset($admin_gate, $admin_gate_query, $admin_gate_customer);
     return;
@@ -80,7 +87,7 @@
               $admin_gate_user['hash'] = $admin_gate_hash;
             }
           }
-          $_SESSION['admin_gate'] = admin_gate_release($admin_gate_name, $admin_gate_user['hash']);
+          $_SESSION['admin_gate'] = admin_gate_release($admin_gate_name, $admin_gate_user['hash'], $admin_gate['release']);
           session_write_close();
           // a single leading slash keeps the redirect on this host
           header('Location: /'.ltrim((string)$_SERVER['REQUEST_URI'], '/'), true, 303);
@@ -249,8 +256,10 @@
           <div class="buttons"><a class="cancel" href="<?php echo htmlspecialchars(HTTP_SERVER . DIR_WS_CATALOG, ENT_QUOTES, 'UTF-8'); ?>"><?php echo MODULE_ADMIN_GATE_TEXT_PROMPT_CANCEL; ?></a><button type="submit" class="login"><?php echo MODULE_ADMIN_GATE_TEXT_PROMPT_SUBMIT; ?></button></div>
         </form>
       <?php } else { ?>
-        <?php if ($admin_gate_wait < 0 || ($admin_gate['valid'] === true && $admin_gate['users_read'] === false)) { ?>
-          <div class="errormessage"><p class="err"><?php echo sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_ACCESS, htmlspecialchars(str_replace(DIR_FS_CATALOG, '', (($admin_gate_wait < 0) ? admin_gate_attempts_file() : admin_gate_users_dir())), ENT_QUOTES, 'UTF-8')); ?></p></div>
+        <?php if ($admin_gate_wait < 0) { ?>
+          <div class="errormessage"><p class="err"><?php echo sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_ATTEMPTS, htmlspecialchars(str_replace(DIR_FS_CATALOG, '', admin_gate_attempts_file()), ENT_QUOTES, 'UTF-8')); ?></p></div>
+        <?php } elseif ($admin_gate['data_read'] === false || ($admin_gate['valid'] === true && $admin_gate['users_read'] === false)) { ?>
+          <div class="errormessage"><p class="err"><?php echo sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_ACCESS, htmlspecialchars(str_replace(DIR_FS_CATALOG, '', (($admin_gate['data_read'] === false) ? dirname(admin_gate_file()).'/' : admin_gate_users_dir())), ENT_QUOTES, 'UTF-8')); ?></p></div>
         <?php } elseif ($admin_gate['valid'] === true) { ?>
           <div class="errormessage"><p class="err"><?php echo sprintf(MODULE_ADMIN_GATE_TEXT_PROMPT_NO_USER, htmlspecialchars(str_replace(DIR_FS_CATALOG, '', admin_gate_users_dir()), ENT_QUOTES, 'UTF-8')); ?></p></div>
         <?php } else { ?>

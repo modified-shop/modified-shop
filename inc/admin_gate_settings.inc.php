@@ -53,10 +53,26 @@
   }
 
   /**
+   * @return bool the admin right "admingate" exists, install() adds it and remove() drops it
+   */
+  function admin_gate_column() {
+    // information_schema: during a restore the table may be gone for a moment
+    $column_query = xtc_db_query("SELECT COUNT(*) AS total
+                                    FROM information_schema.COLUMNS
+                                   WHERE TABLE_SCHEMA = DATABASE()
+                                     AND TABLE_NAME = '".TABLE_ADMIN_ACCESS."'
+                                     AND COLUMN_NAME = 'admingate'");
+    $column = xtc_db_fetch_array($column_query);
+    return (is_array($column) && (int)$column['total'] > 0);
+  }
+
+  /**
    * Settings of the admin password prompt.
    *
-   * installed:  the settings file exists
+   * installed:  the settings file exists, or PHP cannot enter its folder while the admin right exists
    * valid:      the file could be read; an installed but invalid file locks the admin
+   * data_read:  PHP can enter the folder of the settings file, else is_file() cannot see it
+   * release:    key of the releases, new each time the prompt is switched on
    * users:      every file in admin_gate_users_dir(), see admin_gate_user()
    * users_read: the users folder is missing or could be read
    * accounts:   customer ids by user name; a user without an entry opens every admin account
@@ -73,7 +89,9 @@
     $settings = array(
       'installed' => false,
       'valid' => false,
+      'data_read' => !(is_dir(dirname(admin_gate_file())) && !is_executable(dirname(admin_gate_file()))),
       'status' => false,
+      'release' => '',
       'changed' => '',
       'users' => (is_array($users) ? $users : array()),
       'users_read' => is_array($users),
@@ -81,7 +99,10 @@
       'dates' => array(),
     );
 
-    if (is_file(admin_gate_file())) {
+    if ($settings['data_read'] === false) {
+      // only an installed module locks, a shop without it keeps its admin
+      $settings['installed'] = admin_gate_column();
+    } elseif (is_file(admin_gate_file())) {
       $settings['installed'] = true;
       $content = (is_readable(admin_gate_file()) ? file_get_contents(admin_gate_file()) : false);
       if (is_string($content) && strpos($content, admin_gate_header()) === 0) {
@@ -89,6 +110,7 @@
         if (is_array($data) && isset($data['status']) && is_bool($data['status']) && (!array_key_exists('accounts', $data) || is_array($data['accounts']))) {
           $settings['valid'] = true;
           $settings['status'] = $data['status'];
+          $settings['release'] = ((isset($data['release']) && is_string($data['release']) && preg_match('/^[a-f0-9]{32}\z/', $data['release']) === 1) ? $data['release'] : '');
           $settings['changed'] = ((isset($data['changed']) && is_string($data['changed'])) ? $data['changed'] : '');
           if (isset($data['accounts'])) {
             foreach ($data['accounts'] as $name => $ids) {
@@ -239,8 +261,9 @@
     }
 
     $info = password_get_info($hash);
-    // password_get_info() knows only $2y$, password_verify() checks $2a$ and $2b$ as well
-    if ($info['algoName'] !== 'unknown' || preg_match('/^\$2[aby]\$[0-9]{2}\$[.\/A-Za-z0-9]{53}\z/', $hash) === 1) {
+    // password_get_info() knows only $2y$, password_verify() checks $2a$ and $2b$ as well;
+    // bcrypt takes the cost 04 to 31 only, a user with another one could never pass
+    if (substr($hash, 0, 2) === '$2' ? preg_match('/^\$2[aby]\$(0[4-9]|[12][0-9]|3[01])\$[.\/A-Za-z0-9]{53}\z/', $hash) === 1 : $info['algoName'] !== 'unknown') {
       $user['valid'] = true;
       $user['hash'] = $hash;
     }
@@ -290,14 +313,16 @@
   /**
    * Value of $_SESSION['admin_gate'] for the logged in admin released by this user.
    * Signed with the hash for this session id: copied into another session it releases nothing.
+   * The key of the settings is new each time the prompt is switched on, that ends every release before.
    *
    * @param string $name
    * @param string $hash
+   * @param string $key release of admin_gate_settings()
    * @return string
    */
-  function admin_gate_release($name, $hash) {
+  function admin_gate_release($name, $hash, $key) {
     $customer_id = (isset($_SESSION['customer_id']) ? (int)$_SESSION['customer_id'] : 0);
-    return $customer_id.':'.$name.':'.hash_hmac('sha256', session_id().':'.$customer_id.':'.$name, $hash);
+    return $customer_id.':'.$name.':'.hash_hmac('sha256', session_id().':'.$customer_id.':'.$name.':'.$key, $hash);
   }
 
   /**
@@ -320,5 +345,5 @@
       return false;
     }
 
-    return hash_equals(admin_gate_release($parts[1], $settings['users'][$parts[1]]['hash']), $_SESSION['admin_gate']);
+    return hash_equals(admin_gate_release($parts[1], $settings['users'][$parts[1]]['hash'], $settings['release']), $_SESSION['admin_gate']);
   }

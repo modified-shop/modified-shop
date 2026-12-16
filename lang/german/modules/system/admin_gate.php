@@ -78,6 +78,7 @@
   define('MODULE_ADMIN_GATE_TEXT_ERROR_DELETE', 'Die Datei %s l&auml;sst sich nicht l&ouml;schen. Pr&uuml;fen Sie die Rechte des Verzeichnisses.');
   define('MODULE_ADMIN_GATE_TEXT_ERROR_DIR', 'Das Verzeichnis %s ist f&uuml;r PHP nicht beschreibbar. Setzen Sie per FTP die Rechte, je nach Server 755 oder 777.');
   define('MODULE_ADMIN_GATE_TEXT_ERROR_ACCESS', 'PHP kann %s nicht lesen oder schreiben. Setzen Sie per FTP die Rechte.');
+  define('MODULE_ADMIN_GATE_TEXT_ERROR_ATTEMPTS', 'PHP kann die Datei %s nicht lesen oder schreiben, oder sie ist besch&auml;digt. Setzen Sie per FTP die Rechte oder l&ouml;schen Sie die Datei.');
   define('MODULE_ADMIN_GATE_TEXT_ERROR_PHP', 'Das Modul braucht PHP 5.6 oder neuer.');
 
   define('MODULE_ADMIN_GATE_TEXT_PROMPT_TITLE', 'Admin');
