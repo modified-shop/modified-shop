@@ -268,7 +268,7 @@ function security_update_migration_data($version) {
   `date_added` datetime NOT NULL,
   PRIMARY KEY (`event_hash`),
   KEY `idx_date_added` (`date_added`)
-) ENGINE=InnoDB','columns'=>array('event_hash'=>'char(40) NOT NULL','booked'=>'int(1) NOT NULL DEFAULT 0','date_added'=>'datetime NOT NULL'),'indexes'=>array('PRIMARY'=>array(true,array('event_hash')),'idx_date_added'=>array(false,array('date_added'))))),'modules'=>array('micropayment'=>array(),'klarna'=>array(),'payone'=>array('task'=>true),'paypal'=>array('payment_unique'=>true,'webhook'=>true,'normalize_ids'=>true),'shipcloud'=>array('external'=>true),'zettle'=>array('events'=>true,'product_key'=>true)));
+) ENGINE=InnoDB','columns'=>array('event_hash'=>'char(40) NOT NULL','booked'=>'int(1) NOT NULL DEFAULT 0','date_added'=>'datetime NOT NULL'),'indexes'=>array('PRIMARY'=>array(true,array('event_hash')),'idx_date_added'=>array(false,array('date_added'))))),'modules'=>array('micropayment'=>array(),'klarna'=>array(),'payone'=>array('task'=>true),'paypal'=>array('payment_unique'=>true,'webhook'=>true),'shipcloud'=>array('external'=>true),'zettle'=>array('events'=>true,'product_key'=>true)));
   }
   throw new Exception('Die Shopversion ist unbekannt.');
 }
@@ -410,32 +410,6 @@ function security_update_mconfig(&$p, $key, $valueSql, $group, $sort, $functions
   security_update_mstep($p, 'Einstellung ergänzen: ' . $key, 'INSERT INTO ' . security_update_mt('configuration') . ' (' . implode(',', $cols) . ') VALUES (' . implode(',', $values) . ')');
   return false;
 }
-// Only normalize the original PayPal ID columns. Keep the charset, collation and comment of each column.
-function security_update_mpaypal_ids(&$p, $table, $schema) {
-  // A custom unique index may allow many NULLs but only one empty value.
-  foreach ($schema['keys'] as $index) {
-    if ($index[0] && preg_grep('/^(payer_id|transaction_id)(?:\(|$)/i', $index[1])) return;
-  }
-  $set = $where = $modify = array();
-  foreach (array('payer_id', 'transaction_id') as $field) {
-    if (!isset($schema['cols'][$field])) return;
-    $col = $schema['cols'][$field];
-    if ($col['DATA_TYPE'] !== 'varchar' || $col['CHARACTER_MAXIMUM_LENGTH'] != 64 || $col['EXTRA'] !== '') return;
-    if ($col['IS_NULLABLE'] !== 'YES') continue;
-    if (!in_array(security_update_mdefault($col['COLUMN_DEFAULT']), array(null, ''), true)) return;
-
-    $id = security_update_ident($field);
-    $set[] = $id . " = COALESCE(" . $id . ", '')";
-    $where[] = $id . ' IS NULL';
-    $modify[] = 'MODIFY COLUMN ' . $id . ' VARCHAR(64) CHARACTER SET ' . security_update_ident($col['CHARACTER_SET_NAME']) .
-                ' COLLATE ' . security_update_ident($col['COLLATION_NAME']) . " NOT NULL DEFAULT ''" .
-                ($col['COLUMN_COMMENT'] !== '' ? ' COMMENT ' . security_update_mq($col['COLUMN_COMMENT']) : '');
-  }
-  if (!$modify) return;
-  $quoted = security_update_mt($table);
-  security_update_mstep($p, 'Fehlende PayPal-IDs vereinheitlichen', 'UPDATE ' . $quoted . ' SET ' . implode(', ', $set) . ' WHERE ' . implode(' OR ', $where));
-  security_update_mstep($p, 'Leerwerte für neue PayPal-IDs festlegen', 'ALTER TABLE ' . $quoted . ' ' . implode(', ', $modify));
-}
 function security_update_mpaypal(&$p, $data, $flags, $installing) {
   $table = 'paypal_payment';
   $schema = security_update_mbase($p, $table, array('orders_id','payment_id'), true, $installing);
@@ -458,7 +432,6 @@ function security_update_mpaypal(&$p, $data, $flags, $installing) {
         security_update_mstep($p, 'PayPal-Zahlungszuordnungen eindeutig machen', 'ALTER TABLE ' . $quoted . ' ' . $drop . 'ADD UNIQUE KEY idx_payment_id (payment_id)');
       }
     }
-    if (!empty($flags['normalize_ids'])) security_update_mpaypal_ids($p, $table, $schema);
     if (!empty($flags['send_order'])) security_update_mcol($p, $table, $schema, 'send_order', 'INT NOT NULL DEFAULT 0', true);
   }
   security_update_mcreate($p, $data, 'paypal_webhook_event', array('create_time','last_entry','write_after','orders_status','notified','summary'), array('idx_orders_id'));
