@@ -24,8 +24,9 @@
       if (isset($result['error']) && (!isset($result['error']['code']) || $result['error']['code'] != 404)) {
         throw new Exception('CleverReach unsubscribe rejected', ((isset($result['error']['code'])) ? (int)$result['error']['code'] : 0));
       }
-    } else {
-      // the address would stay subscribed at CleverReach, so the shop keeps it subscribed as well
+    } elseif ($cleverreach->status() != 'none') {
+      // the address would stay subscribed at CleverReach, so the shop keeps it subscribed as well;
+      // without a connection there is no CleverReach account to keep in step, like a switched off module
       throw new Exception('CleverReach authorization failed');
     }
   }
