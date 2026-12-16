@@ -348,7 +348,6 @@ input[type=text]:focus, input[type=password]:focus, input[type=email]:focus {
 }
 #layout_adminlogin .login, #layout_adminlogin .cancel {
   font-family: sans-serif, Tahoma;
-  outline: none;
   cursor: pointer;
   text-align: center;
   text-decoration: none;
@@ -361,6 +360,7 @@ input[type=text]:focus, input[type=password]:focus, input[type=email]:focus {
   text-transform:uppercase;
 }
 #layout_adminlogin .login {
+  outline: none;
   color: #fff;
   background: #333;
 }

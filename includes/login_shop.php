@@ -74,6 +74,9 @@ if (is_file(DIR_FS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/module/offline/login_
 }
 
 //Fallback for missing template file
+
+// customer sign-in: this page has no slots, the options page brings the passkey button along
+$customers_auth_options = CustomersAuthLogin::form(new Smarty());
 ?>
 <!DOCTYPE html>
 <html>
@@ -221,7 +224,6 @@ table td {
   float:left;
   margin: 10px 0 0 0;
   font-family: Tahoma, sans-serif;
-  outline: none;
   text-align: center;
   text-decoration: none;
   font-size: 16px;
@@ -237,6 +239,9 @@ table td {
 #layout_login a.cancel:hover {
   background: #fff;
   color: #333;
+}
+#layout_login .login_auth {
+  float:left;
 }
 .errormessage {
   border:solid #fbe5e2 1px;
@@ -280,12 +285,17 @@ table td {
         }
         ?>         
       </table>  
+      <?php if ($customers_auth_options == '') { ?>
       <a class="cancel" href="<?php echo xtc_href_link(FILENAME_DEFAULT); ?>"><?php echo IMAGE_BUTTON_CANCEL; ?></a>
-      <input type="submit" class="login" name="Submit" value="Anmelden" />
+      <?php } ?>
+      <input type="submit" class="login<?php echo (($customers_auth_options != '') ? ' login_auth' : ''); ?>" name="Submit" value="Anmelden" />
     </form>
     <?php
-    // customer sign-in: this page has no slots, the options page brings the passkey button along
-    echo CustomersAuthLogin::form(new Smarty());
+    // with sign-in options the cancel becomes a link below them, like in the templates
+    if ($customers_auth_options != '') {
+      echo $customers_auth_options;
+      echo '<p class="login_cancel"><a href="'.xtc_href_link(FILENAME_DEFAULT).'">'.IMAGE_BUTTON_CANCEL.'</a></p>';
+    }
     ?>
   </div>
 </body>
