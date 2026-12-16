@@ -395,6 +395,33 @@
     }
 
 
+    // true while the shop is offline for the account, by the rules of get_shop_offline_status(): its recovery session
+    // could reach no page; a failed read gives false, the next step reads the account again
+    public static function offline_for($customers_id) {
+      if (!function_exists('get_shop_configuration')) {
+        require_once(DIR_FS_INC.'xtc_get_shop_conf.inc.php');
+      }
+      $configuration = get_shop_configuration();
+      if (!isset($configuration['SHOP_OFFLINE']) || $configuration['SHOP_OFFLINE'] != 'checked') {
+        return false;
+      }
+      try {
+        $customer = CustomersAuthPolicy::customer((int)$customers_id);
+      } catch (RuntimeException $e) {
+        return false;
+      }
+      if (!is_array($customer) || (string)$customer['customers_status'] === '0') {
+        return false;
+      }
+      $groups = (isset($configuration['SHOP_OFFLINE_ALLOWED_CUSTOMERS_GROUPS']) ? trim((string)$configuration['SHOP_OFFLINE_ALLOWED_CUSTOMERS_GROUPS']) : '');
+      if ($groups != '' && strpos($groups, 'c_'.$customer['customers_status'].'_group') !== false) {
+        return false;
+      }
+      $emails = (isset($configuration['SHOP_OFFLINE_ALLOWED_CUSTOMERS_EMAILS']) ? preg_replace("'[\r\n\s]+'", '', (string)$configuration['SHOP_OFFLINE_ALLOWED_CUSTOMERS_EMAILS']) : '');
+      return !($emails != '' && in_array((string)$customer['customers_email_address'], explode(',', $emails), true));
+    }
+
+
     // the recovery with the proof by e-mail needs the mails of the shop and the key of the module for the code
     public static function recovery_by_mail() {
       return (defined('SEND_EMAILS') && SEND_EMAILS == 'true' && CustomersAuthEmailLogin::code_ready());

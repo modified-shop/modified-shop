@@ -642,7 +642,8 @@ if (ACCOUNT_FAX == 'true') {
 
 $smarty->assign('INPUT_EMAIL', xtc_draw_input_fieldNote(array('name' => 'email_address', 'text' => (xtc_not_null(ENTRY_EMAIL_ADDRESS_TEXT) ? '<span class="inputRequirement">'.ENTRY_EMAIL_ADDRESS_TEXT.'</span>' : '')), '', 'autocomplete="email"'));
 $smarty->assign('INPUT_CONFIRM_EMAIL', xtc_draw_input_fieldNote(array('name' => 'confirm_email_address', 'text' => (xtc_not_null(ENTRY_EMAIL_ADDRESS_TEXT) ? '<span class="inputRequirement">'.ENTRY_EMAIL_ADDRESS_TEXT.'</span>' : '')), '', 'autocomplete="email"'));
-if ($_SESSION['account_type'] == '0' && $email_change_password === true) {
+// a fresh confirmation of the customer sign-in replaces the current password
+if ($_SESSION['account_type'] == '0' && $email_change_password === true && !CustomersAuthAccountPage::email_change_fresh()) {
   $smarty->assign('INPUT_PASSWORD_CURRENT', xtc_draw_password_fieldNote(array('name' => 'password_current', 'text' => ''), '', 'autocomplete="current-password"'));
 }
 

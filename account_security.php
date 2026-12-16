@@ -22,7 +22,14 @@ require_once (DIR_FS_INC.'xtc_date_short.inc.php');
 // same lifetime of the confirmation link as in create_account.php
 define('EMAIL_VERIFY_VALID_TIME', 24*60*60);
 
+$json_action = CustomersAuthAccountPage::input((isset($_GET['action']) ? $_GET : $_POST), 'action');
+$json_request = in_array($json_action, array('passkey_options', 'passkey_verify'), true);
+
 if (!isset($_SESSION['customer_id'])) {
+  // the passkey script cannot follow the redirect, it shows the message
+  if ($json_request) {
+    CustomersAuthAccountPage::json_error(CUSTOMERS_AUTH_ACCOUNT_ERROR_SIGNED_OUT);
+  }
   xtc_redirect(xtc_href_link(FILENAME_LOGIN, '', 'SSL'));
 }
 
@@ -40,8 +47,6 @@ header('Cache-Control: no-store');
 
 $customers_id = (int)$_SESSION['customer_id'];
 $is_post = ($_SERVER['REQUEST_METHOD'] == 'POST');
-$json_action = CustomersAuthAccountPage::input((isset($_GET['action']) ? $_GET : $_POST), 'action');
-$json_request = in_array($json_action, array('passkey_options', 'passkey_verify'), true);
 
 try {
   // every change runs under the lock of the account and reads the state there; a change by another
@@ -144,8 +149,7 @@ try {
       }
       // a passkey is a strong proof
       CustomersAuthSession::set_fresh(true);
-      $json_return = CustomersAuthAccountPage::return_key(isset($_SESSION[CustomersAuthAccountPage::CONFIRM_RETURN_KEY]) ? (string)$_SESSION[CustomersAuthAccountPage::CONFIRM_RETURN_KEY] : '');
-      unset($_SESSION[CustomersAuthAccountPage::CONFIRM_RETURN_KEY]);
+      $json_return = CustomersAuthAccountPage::return_key(CustomersAuthAccountPage::input($_POST, 'return'));
       // the script opens the address itself, so it needs the plain & of a link without HTML escaping
       CustomersAuthLogin::json(array('success' => true, 'next' => str_replace('&amp;', '&', CustomersAuthAccountPage::return_url($json_return, $customers_id, ($totp_enabled && !$has_totp)))));
     }
@@ -169,22 +173,19 @@ try {
       CustomersAuthAccountPage::json_error($json_error);
     }
 
-    CustomersAuthAccountPage::end_other_sessions($customers_id, true);
+    CustomersAuthAccountPage::end_other_sessions($customers_id, true, 'passkey_added');
     // the passkey makes the level strong: this session goes on as a strong one; the first method came without a
     // proof, so it makes the session no fresher than it was
     CustomersAuthSession::set_level('strong');
-    if (CustomersAuthSession::fresh()) {
-      CustomersAuthSession::set_fresh(true, false);
-    }
+    CustomersAuthSession::keep_fresh_strong();
     $messageStack->add_session('account_security', CUSTOMERS_AUTH_ACCOUNT_PASSKEY_ADD_DONE, 'success');
 
-    // the first strong method comes with codes for the case that it is lost
+    // the first strong method comes with new codes for the case that it is lost; older codes count for nothing
     $json_next = CustomersAuthAccountPage::url();
     try {
-      if (CustomersAuthRecovery::left($customers_id) == 0) {
+      if (!$has_strong || CustomersAuthRecovery::left($customers_id) == 0) {
         $json_codes = CustomersAuthRecovery::generate($customers_id);
-        if (is_array($json_codes)) {
-          $_SESSION[CustomersAuthAccountPage::CODES_KEY] = $json_codes;
+        if (is_array($json_codes) && CustomersAuthAccountPage::codes_store($customers_id, $json_codes)) {
           $json_next = CustomersAuthAccountPage::url('action=recovery_show');
         } else {
           $messageStack->add_session('account_security', CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_CODES);
@@ -247,7 +248,11 @@ try {
     if (!isset($post_actions[$action])) {
       $action = '';
     } elseif (check_secure_form($_POST) === false) {
-      $messageStack->add('account_security', ENTRY_TOKEN_ERROR);
+      // newer codes from another tab took the token: the page shows them with the reason
+      $token_codes = (($action == 'recovery_confirm') ? CustomersAuthAccountPage::codes($customers_id) : false);
+      $messageStack->add('account_security', (($token_codes !== false && !hash_equals(CustomersAuthAccountPage::codes_hash($token_codes), CustomersAuthAccountPage::input($_POST, 'codes')))
+                                              ? CUSTOMERS_AUTH_ACCOUNT_RECOVERY_CODES_CHANGED
+                                              : ENTRY_TOKEN_ERROR));
       $view = $post_actions[$action];
       $action = '';
     }
@@ -355,21 +360,19 @@ try {
         xtc_redirect(CustomersAuthAccountPage::url());
       }
 
-      CustomersAuthAccountPage::end_other_sessions($customers_id);
+      CustomersAuthAccountPage::end_other_sessions($customers_id, false, 'totp_added');
       // the app makes the level strong: this session goes on as a strong one; the first method came without a
       // proof, so it makes the session no fresher than it was
       CustomersAuthSession::set_level('strong');
-      if (CustomersAuthSession::fresh()) {
-        CustomersAuthSession::set_fresh(true, false);
-      }
+      CustomersAuthSession::keep_fresh_strong();
 
-      // a new second factor comes with codes for the case that the app is lost, written under the lock
+      // the first strong method comes with new codes for the case that the app is lost, written under the lock;
+      // older codes count for nothing
       $setup_next = CustomersAuthAccountPage::url();
       try {
-        if (CustomersAuthRecovery::left($customers_id) == 0) {
+        if (!$has_strong || CustomersAuthRecovery::left($customers_id) == 0) {
           $setup_codes = CustomersAuthRecovery::generate($customers_id);
-          if (is_array($setup_codes)) {
-            $_SESSION[CustomersAuthAccountPage::CODES_KEY] = $setup_codes;
+          if (is_array($setup_codes) && CustomersAuthAccountPage::codes_store($customers_id, $setup_codes)) {
             $setup_next = CustomersAuthAccountPage::url('action=recovery_show');
           } else {
             $messageStack->add_session('account_security', CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_CODES);
@@ -403,7 +406,7 @@ try {
         break;
       }
       // the removal holds: a failed read below must not keep the other sessions, the proof or the notice
-      CustomersAuthAccountPage::end_other_sessions($customers_id);
+      CustomersAuthAccountPage::end_other_sessions($customers_id, false, 'totp_removed');
       CustomersAuthSession::use_confirmation();
 
       // without a strong method the codes count for nothing; a code still waiting in the session goes as well
@@ -437,21 +440,25 @@ try {
         $messageStack->add('account_security', CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_CODES);
         break;
       }
-      $_SESSION[CustomersAuthAccountPage::CODES_KEY] = $new_codes;
+      // the codes are written: the other sessions end under the lock, the mail goes out after it
+      CustomersAuthAccountPage::end_other_sessions($customers_id, false, 'recovery_new');
       CustomersAuthLock::release();
-      CustomersAuthAccountPage::end_other_sessions($customers_id);
+      if (!CustomersAuthAccountPage::codes_store($customers_id, $new_codes)) {
+        $messageStack->add_session('account_security', CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_CODES);
+      }
       CustomersAuthNotify::send($customers_id, 'recovery_new');
       xtc_redirect(CustomersAuthAccountPage::url('action=recovery_show'));
       break;
 
     case 'recovery_confirm':
       $view = 'recovery_show';
-      if (!isset($_SESSION[CustomersAuthAccountPage::CODES_KEY]) || !is_array($_SESSION[CustomersAuthAccountPage::CODES_KEY])) {
+      $confirm_codes = CustomersAuthAccountPage::codes($customers_id);
+      if ($confirm_codes === false) {
         $view = 'overview';
         break;
       }
       // the confirmation holds for the codes the page showed; newer codes from another tab are shown first
-      if (!hash_equals(CustomersAuthAccountPage::codes_hash($_SESSION[CustomersAuthAccountPage::CODES_KEY]), CustomersAuthAccountPage::input($_POST, 'codes'))) {
+      if (!hash_equals(CustomersAuthAccountPage::codes_hash($confirm_codes), CustomersAuthAccountPage::input($_POST, 'codes'))) {
         $messageStack->add('account_security', CUSTOMERS_AUTH_ACCOUNT_RECOVERY_CODES_CHANGED);
         break;
       }
@@ -491,11 +498,10 @@ try {
       }
 
       $recovery_codes = CustomersAuthRecovery::new_codes($customers_id);
-      if (!is_array($recovery_codes) || count($recovery_codes) < 1) {
+      if (!is_array($recovery_codes) || count($recovery_codes) < 1 || !CustomersAuthAccountPage::codes_store($customers_id, $recovery_codes)) {
         $messageStack->add('account_security', CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_CODES);
         break;
       }
-      $_SESSION[CustomersAuthAccountPage::CODES_KEY] = $recovery_codes;
       CustomersAuthLock::release();
       xtc_redirect(CustomersAuthAccountPage::url('action=recovery_show'));
       break;
@@ -520,7 +526,7 @@ try {
         }
         break;
       }
-      if ($password_new != $password_confirmation) {
+      if ($password_new !== $password_confirmation) {
         $messageStack->add('account_security', ENTRY_PASSWORD_ERROR_NOT_MATCHING);
         break;
       }
@@ -561,7 +567,7 @@ try {
 
     case 'passkey_rename':
       $view = 'overview';
-      $passkey_id = (int)(isset($_POST['passkey_id']) ? $_POST['passkey_id'] : 0);
+      $passkey_id = CustomersAuthAccountPage::id_input($_POST, 'passkey_id');
       $passkey_name = CustomersAuthAccountPage::passkey_name(CustomersAuthAccountPage::input($_POST, 'passkey_name'));
       $passkey_length = CustomersAuthAccountPage::passkey_name_length($passkey_name);
       if ($passkey_length < 1 || $passkey_length > 64) {
@@ -585,7 +591,7 @@ try {
 
     case 'passkey_remove':
       $view = 'overview';
-      $passkey_id = (int)(isset($_POST['passkey_id']) ? $_POST['passkey_id'] : 0);
+      $passkey_id = CustomersAuthAccountPage::id_input($_POST, 'passkey_id');
       if (CustomersAuthAccountPage::passkey_find($customers_id, $passkey_id) === false) {
         $messageStack->add('account_security', CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_NOT_FOUND);
         break;
@@ -603,7 +609,7 @@ try {
         break;
       }
       // the removal holds: a failed read below must not keep the other sessions, the proof or the notice
-      CustomersAuthAccountPage::end_other_sessions($customers_id);
+      CustomersAuthAccountPage::end_other_sessions($customers_id, false, 'passkey_removed');
       CustomersAuthSession::use_confirmation();
 
       // without a strong method the codes count for nothing; a code still waiting in the session goes as well
@@ -654,8 +660,8 @@ try {
         break;
       }
 
-      CustomersAuthLock::release();
       CustomersAuthAccountPage::end_other_sessions($customers_id);
+      CustomersAuthLock::release();
       if ($toggle_off) {
         CustomersAuthSession::use_confirmation();
       }
@@ -697,7 +703,7 @@ try {
         }
         break;
       }
-      if ($password_new != $password_confirmation) {
+      if ($password_new !== $password_confirmation) {
         $messageStack->add('account_security', ENTRY_PASSWORD_ERROR_NOT_MATCHING);
         break;
       }
@@ -793,7 +799,7 @@ try {
 
     case 'passkey_remove':
       // after a failed token check the id comes with the POST
-      $remove_passkey_id = (int)(isset($_GET['passkey_id']) ? $_GET['passkey_id'] : (isset($_POST['passkey_id']) ? $_POST['passkey_id'] : 0));
+      $remove_passkey_id = CustomersAuthAccountPage::id_input((isset($_GET['passkey_id']) ? $_GET : $_POST), 'passkey_id');
       $remove_passkey = CustomersAuthAccountPage::passkey_find($customers_id, $remove_passkey_id);
       if ($remove_passkey === false) {
         $messageStack->add('account_security', CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_NOT_FOUND);
@@ -839,7 +845,8 @@ try {
     case 'recovery_show':
     case 'recovery_download':
     case 'recovery_print':
-      if (!isset($_SESSION[CustomersAuthAccountPage::CODES_KEY]) || !is_array($_SESSION[CustomersAuthAccountPage::CODES_KEY]) || count($_SESSION[CustomersAuthAccountPage::CODES_KEY]) < 1) {
+      $view_codes = CustomersAuthAccountPage::codes($customers_id);
+      if ($view_codes === false) {
         $view = 'overview';
       }
       break;
@@ -869,7 +876,7 @@ try {
       CustomersAuthLogin::plain_text(CUSTOMERS_AUTH_ACCOUNT_RECOVERY_FILE_HINT),
       '',
     );
-    foreach ($_SESSION[CustomersAuthAccountPage::CODES_KEY] as $recovery_code) {
+    foreach ($view_codes as $recovery_code) {
       $file_lines[] = $recovery_code;
     }
 
@@ -883,7 +890,7 @@ try {
   // the codes on a page of their own that prints itself, from the session only
   if ($view == 'recovery_print') {
     $print_codes = array();
-    foreach ($_SESSION[CustomersAuthAccountPage::CODES_KEY] as $recovery_code) {
+    foreach ($view_codes as $recovery_code) {
       $print_codes[] = htmlspecialchars($recovery_code, ENT_QUOTES, 'UTF-8');
     }
     $print_smarty = new Smarty();
@@ -956,10 +963,8 @@ try {
       $smarty->assign('BUTTON_BACK', $button_back);
       $smarty->assign('FORM_END', '</form>');
 
-      // the target of a confirmation with a passkey is kept in the session, the script sends no return value
-      $_SESSION[CustomersAuthAccountPage::CONFIRM_RETURN_KEY] = $confirm_return;
       if ($confirm_ways['passkey']) {
-        $smarty->assign('PASSKEY_BUTTON', CustomersAuthAccountPage::passkey_button('confirm', CUSTOMERS_AUTH_BUTTON_PASSKEY, CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_CONFIRM));
+        $smarty->assign('PASSKEY_BUTTON', CustomersAuthAccountPage::passkey_button('confirm', CUSTOMERS_AUTH_BUTTON_PASSKEY, CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_CONFIRM, '', $confirm_return));
         $smarty->assign('SCRIPT_PASSKEY', $script_passkey);
       }
       // nothing to offer, the page says why instead of showing an empty form
@@ -1072,8 +1077,11 @@ try {
     case 'recovery':
       $template = 'account_security_recovery';
       $wizard_step1 = CustomersAuthAccountPage::recovery_step1($recovery_state);
+      // a new method alone may leave the account without a way to sign in or to confirm: the methods stay on offer
+      // and the page says what helps, like the finish would
+      $wizard_ways = ($wizard_step1 && CustomersAuthRecovery::ways_ready($customers_id));
       $wizard_step2 = !empty($recovery_state['codes_confirmed']);
-      $wizard_ready = ($wizard_step1 && $wizard_step2);
+      $wizard_ready = ($wizard_step1 && $wizard_step2 && $wizard_ways);
       $wizard_minutes = max(1, (int)ceil((CustomersAuthRecovery::SESSION_LIFETIME - (time() - (int)$recovery_state['started'])) / 60));
 
       // after the support the old ways are blocked already and the password is gone
@@ -1084,6 +1092,9 @@ try {
 
       $smarty->assign('WIZARD_TIME', sprintf(CUSTOMERS_AUTH_ACCOUNT_WIZARD_TIME, $wizard_minutes));
       $smarty->assign('STEP1_DONE', $wizard_step1);
+      $smarty->assign('STEP1_MORE', (($wizard_step1 && !$wizard_ways)
+                                     ? (CustomersAuthRecovery::password_allowed($customers_id) ? CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_WAYS_PASSWORD : CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_WAYS)
+                                     : ''));
       $smarty->assign('STEP2_DONE', $wizard_step2);
       $smarty->assign('STEP2_OPEN', ($wizard_step1 && !$wizard_step2));
       $smarty->assign('STEP3_READY', $wizard_ready);
@@ -1112,7 +1123,7 @@ try {
 
       // step 2: codes of this session
       if ($wizard_step1 && !$wizard_step2) {
-        if (isset($_SESSION[CustomersAuthAccountPage::CODES_KEY]) && is_array($_SESSION[CustomersAuthAccountPage::CODES_KEY]) && count($_SESSION[CustomersAuthAccountPage::CODES_KEY]) > 0) {
+        if (CustomersAuthAccountPage::codes($customers_id) !== false) {
           $smarty->assign('LINK_CODES', CustomersAuthTemplate::link_button(CustomersAuthAccountPage::url('action=recovery_show'), 'button_continue.gif', 'button_customers_auth_codes_show.gif', IMAGE_BUTTON_CONTINUE));
         } else {
           $smarty->assign('FORM_CODES', xtc_draw_form('customers_auth_recovery_generate', $form_action).xtc_draw_hidden_field('action', 'recovery_generate').secure_form('customers_auth_account'));
@@ -1149,13 +1160,13 @@ try {
         $texts['recovery_show_intro'] = CUSTOMERS_AUTH_ACCOUNT_WIZARD_CODES_INTRO;
       }
       $codes = array();
-      foreach ($_SESSION[CustomersAuthAccountPage::CODES_KEY] as $recovery_code) {
+      foreach ($view_codes as $recovery_code) {
         $codes[] = htmlspecialchars($recovery_code, ENT_QUOTES, 'UTF-8');
       }
       $smarty->assign('CODES', $codes);
       $smarty->assign('BUTTON_DOWNLOAD', CustomersAuthTemplate::link_button(CustomersAuthAccountPage::url('action=recovery_download'), 'button_download.gif', '', CUSTOMERS_AUTH_ACCOUNT_RECOVERY_DOWNLOAD));
       $smarty->assign('BUTTON_PRINT', CustomersAuthTemplate::link_button(CustomersAuthAccountPage::url('action=recovery_print'), 'button_print.gif', '', CUSTOMERS_AUTH_ACCOUNT_RECOVERY_PRINT, ' target="_blank" rel="noopener"'));
-      $smarty->assign('FORM_ACTION', xtc_draw_form('customers_auth_recovery_show', $form_action).xtc_draw_hidden_field('action', 'recovery_confirm').xtc_draw_hidden_field('codes', CustomersAuthAccountPage::codes_hash($_SESSION[CustomersAuthAccountPage::CODES_KEY])).secure_form('customers_auth_account'));
+      $smarty->assign('FORM_ACTION', xtc_draw_form('customers_auth_recovery_show', $form_action).xtc_draw_hidden_field('action', 'recovery_confirm').xtc_draw_hidden_field('codes', CustomersAuthAccountPage::codes_hash($view_codes)).secure_form('customers_auth_account'));
       $smarty->assign('INPUT_SAVED', xtc_draw_checkbox_field('codes_saved', '1', false, 'id="customers_auth_codes_saved"'));
       $smarty->assign('BUTTON_SUBMIT', CustomersAuthTemplate::button('button_continue.gif', 'button_confirm.gif', IMAGE_BUTTON_CONFIRM));
       $smarty->assign('FORM_END', '</form>');
@@ -1200,7 +1211,7 @@ try {
           array('text' => CUSTOMERS_AUTH_ACCOUNT_SETUP_NOTICE_STEP2, 'done' => $setup_codes_done),
           array('text' => CUSTOMERS_AUTH_ACCOUNT_SETUP_NOTICE_STEP3, 'done' => false),
         ));
-        if (isset($_SESSION[CustomersAuthAccountPage::CODES_KEY]) && is_array($_SESSION[CustomersAuthAccountPage::CODES_KEY])) {
+        if (CustomersAuthAccountPage::codes($customers_id) !== false) {
           $smarty->assign('SETUP_CODES_LINK', '<a href="'.CustomersAuthAccountPage::url('action=recovery_show').'">'.CUSTOMERS_AUTH_ACCOUNT_RECOVERY_PENDING_LINK.'</a>');
         }
       }
@@ -1230,14 +1241,14 @@ try {
       if ($passkey_list_shown) {
         // a passkey without the handle of the account (a recovery that did not finish) or with a key the shop cannot
         // check signs in nowhere, the list says so
-        $passkey_usable = CustomersAuthPasskey::usable_ids($customers_id);
+        $passkey_usable = array_merge(CustomersAuthPasskey::usable_ids($customers_id), CustomersAuthPasskey::usable_ids($customers_id, true));
         foreach (array_merge(CustomersAuthPasskey::listing($customers_id), CustomersAuthPasskey::listing_other($customers_id)) as $passkey) {
           $passkey_id = (int)$passkey['passkey_id'];
-          if (isset($passkey['rp_id'])) {
+          if (!in_array($passkey_id, $passkey_usable, true)) {
+            $passkey_used = CUSTOMERS_AUTH_ACCOUNT_PASSKEY_UNUSABLE;
+          } elseif (isset($passkey['rp_id'])) {
             // a passkey of another domain names its address instead of the last use
             $passkey_used = sprintf(CUSTOMERS_AUTH_ACCOUNT_PASSKEY_OTHER_HOST, encode_htmlspecialchars($passkey['rp_id'], ENT_QUOTES));
-          } elseif (!in_array($passkey_id, $passkey_usable, true)) {
-            $passkey_used = CUSTOMERS_AUTH_ACCOUNT_PASSKEY_UNUSABLE;
           } elseif ((int)$passkey['last_used'] > 0) {
             $passkey_used = sprintf(CUSTOMERS_AUTH_ACCOUNT_PASSKEY_LAST_USED, xtc_date_short(date('Y-m-d H:i:s', (int)$passkey['last_used'])));
           } else {
@@ -1281,6 +1292,7 @@ try {
         );
         // a method the shop cannot send counts as unavailable: no sign-in mail in the language, or no key for the code
         if (!CustomersAuthPolicy::method_enabled($email_method, $customers_admin)
+            || !defined('SEND_EMAILS') || SEND_EMAILS != 'true'
             || !CustomersAuthEmailLogin::mail_ready()
             || ($email_method == 'email_code' && !CustomersAuthEmailLogin::code_ready())
             )
@@ -1328,7 +1340,7 @@ try {
         $smarty->assign('RECOVERY_CREATED_TEXT', sprintf(CUSTOMERS_AUTH_ACCOUNT_RECOVERY_CREATED, xtc_date_short(date('Y-m-d H:i:s', (int)$account['recovery_time']))));
         $smarty->assign('RECOVERY_CONFIRMED', ((int)$account['recovery_confirmed'] == 1));
       }
-      if (isset($_SESSION[CustomersAuthAccountPage::CODES_KEY]) && is_array($_SESSION[CustomersAuthAccountPage::CODES_KEY])) {
+      if (CustomersAuthAccountPage::codes($customers_id) !== false) {
         $smarty->assign('LINK_RECOVERY_PENDING', CustomersAuthAccountPage::url('action=recovery_show'));
         $smarty->assign('BUTTON_RECOVERY_PENDING', CustomersAuthTemplate::link_button(CustomersAuthAccountPage::url('action=recovery_show'), 'button_continue.gif', 'button_customers_auth_codes_pending.gif', CUSTOMERS_AUTH_ACCOUNT_RECOVERY_PENDING_LINK));
       }
@@ -1363,6 +1375,12 @@ require (DIR_WS_INCLUDES.'header.php');
 // include boxes
 $display_mode = 'account';
 require (DIR_FS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/source/boxes.php');
+// the recovery session shows nothing of the account: no orders, cart, wishlist, name, group or admin link
+if ($recovery_mode) {
+  foreach (array('box_ADMIN', 'box_LOGIN', 'box_INFOBOX', 'box_GREETING', 'box_HISTORY', 'box_CART', 'box_WISHLIST') as $recovery_box) {
+    $smarty->assign($recovery_box, null);
+  }
+}
 
 $smarty->assign('language', $_SESSION['language']);
 $smarty->caching = 0;

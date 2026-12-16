@@ -495,6 +495,13 @@ if ($customers_auth_email_action == 'support') {
     } elseif (!CustomersAuthSession::renewable()) {
       // the login could not get a new session id, the link stays and the page offers it again
       $messageStack->add('login_auth', xtc_session_renew_error());
+    } elseif (CustomersAuthLogin::offline_for($customers_auth_support_id)
+              && CustomersAuthSupport::link_valid($customers_auth_support_id, $customers_auth_support_token) === true
+              )
+    {
+      // the wizard cannot open while the shop is offline for the account, a valid link stays for later;
+      // a wrong one goes on to consume_link() and counts there like any other
+      $messageStack->add('login_auth', CUSTOMERS_AUTH_LOGIN_RECOVERY_OFFLINE);
     } else {
       // the click uses the link up, a second call or a forged one finds nothing
       $customers_auth_support_result = CustomersAuthSupport::consume_link($customers_auth_support_id, $customers_auth_support_token);
@@ -627,6 +634,11 @@ if (in_array($customers_auth_email_action, array('recovery', 'recovery_mail_code
         if ($customers_auth_recovery_mark === false) {
           xtc_redirect(CustomersAuthLogin::login_link('action=relogin'));
         }
+        // the shop may have switched off the mails or lost the key since the proof
+        if (!CustomersAuthLogin::recovery_by_mail()) {
+          unset($_SESSION['customers_auth_recovery_proof']);
+          xtc_redirect(CustomersAuthLogin::login_link());
+        }
         if (is_array($customers_auth_recovery_mark)
             && isset($customers_auth_recovery_mark['customers_id'], $customers_auth_recovery_mark['time'])
             && time() - (int)$customers_auth_recovery_mark['time'] >= 0
@@ -703,7 +715,10 @@ if (in_array($customers_auth_email_action, array('recovery', 'recovery_mail_code
 
       // the login could not get a new session id, the code is neither used nor counted as a failure
       $customers_auth_recovery_result = 'session';
-      if (CustomersAuthSession::renewable()) {
+      if (!is_array($customers_auth_recovery_pending) && CustomersAuthLogin::offline_for((int)$customers_auth_recovery_customer['customers_id'])) {
+        // the wizard cannot open while the shop is offline for the account, the code stays for later
+        $customers_auth_recovery_result = 'offline';
+      } elseif (CustomersAuthSession::renewable()) {
         $customers_auth_recovery_result = CustomersAuthRecovery::check((int)$customers_auth_recovery_customer['customers_id'], $customers_auth_recovery_input);
       }
 
@@ -734,6 +749,8 @@ if (in_array($customers_auth_email_action, array('recovery', 'recovery_mail_code
         $messageStack->add('login_auth', xtc_session_renew_error());
       } elseif ($customers_auth_recovery_result === 'session') {
         $messageStack->add('login_auth', xtc_session_renew_error());
+      } elseif ($customers_auth_recovery_result === 'offline') {
+        $messageStack->add('login_auth', CUSTOMERS_AUTH_LOGIN_RECOVERY_OFFLINE);
       } elseif ($customers_auth_recovery_result === 'blocked') {
         $messageStack->add('login_auth', CUSTOMERS_AUTH_LOGIN_ERROR_BLOCKED);
       } else {
@@ -873,7 +890,7 @@ try {
 // to replace it
 if (!$customers_auth_has_totp && !$customers_auth_has_passkey && !$customers_auth_has_recovery) {
   CustomersAuthSession::clear_pending();
-  $messageStack->add_session('login', CUSTOMERS_AUTH_LOGIN_ERROR_NO_FACTOR);
+  $messageStack->add_session('login', ((count($customers_auth_passkey_hosts) > 0) ? sprintf(CUSTOMERS_AUTH_LOGIN_PASSKEY_OTHER_HOST, htmlspecialchars(implode(', ', $customers_auth_passkey_hosts), ENT_QUOTES, 'UTF-8')) : CUSTOMERS_AUTH_LOGIN_ERROR_NO_FACTOR));
   xtc_redirect(CustomersAuthLogin::login_link());
 }
 

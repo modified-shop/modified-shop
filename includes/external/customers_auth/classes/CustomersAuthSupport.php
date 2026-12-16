@@ -209,6 +209,11 @@
                                     WHERE customers_id = '".$customers_id."'
                                       AND request_type = '".self::TYPE_LINK."'");
         $row = xtc_db_fetch_array($row_query);
+        // a failed read is no wrong link: no row gives null, a failure false
+        if ($row === false) {
+          self::$error = 'exception';
+          return false;
+        }
         return (is_array($row)
                 && $row['token_hash'] !== ''
                 && hash_equals((string)$row['token_hash'], $token_hash)

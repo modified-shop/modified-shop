@@ -15,7 +15,6 @@
   class CustomersAuthAccountPage {
 
     const CODES_KEY = 'customers_auth_codes';
-    const CONFIRM_RETURN_KEY = 'customers_auth_confirm_return';
 
 
     public static function url($parameters = '') {
@@ -101,12 +100,47 @@
     }
 
 
+    // a positive id of a form, else 0
+    public static function id_input($values, $name) {
+      $value = self::input($values, $name);
+      return ((ctype_digit($value) && strlen($value) <= 10) ? (int)$value : 0);
+    }
+
+
+    // new codes wait in the session until the customer saved them, encrypted, so a session in the database holds no
+    // clear text; false when they cannot be kept, the page then shows none
+    public static function codes_store($customers_id, $codes) {
+      $stored = (is_array($codes) ? CustomersAuthCrypto::encrypt(json_encode(array_values($codes)), 'codes|'.(int)$customers_id) : false);
+      if (!is_string($stored)) {
+        unset($_SESSION[self::CODES_KEY]);
+        return false;
+      }
+      $_SESSION[self::CODES_KEY] = $stored;
+      return true;
+    }
+
+
+    // the codes waiting in the session or false
+    public static function codes($customers_id) {
+      if (!isset($_SESSION[self::CODES_KEY]) || !is_string($_SESSION[self::CODES_KEY])) {
+        return false;
+      }
+      $plain = CustomersAuthCrypto::decrypt($_SESSION[self::CODES_KEY], 'codes|'.(int)$customers_id);
+      $codes = (is_string($plain) ? json_decode($plain, true) : null);
+      return ((is_array($codes) && count($codes) > 0) ? $codes : false);
+    }
+
+
     // a change ends the other sessions; an account row that is gone ends this one as well
-    public static function end_other_sessions($customers_id, $json = false) {
+    // $notice: the change is written, its notice goes out also when this session ends
+    public static function end_other_sessions($customers_id, $json = false, $notice = '') {
       if (CustomersAuthSession::end_other_sessions($customers_id) !== false) {
         return;
       }
       CustomersAuthLock::release();
+      if ($notice != '') {
+        CustomersAuthNotify::send($customers_id, $notice);
+      }
       if ($json === true) {
         CustomersAuthLogin::json(array('success' => false), 403);
       }
@@ -224,14 +258,18 @@
     }
 
 
-    // the script reads the data attributes, the message element stays next to the button
-    public static function passkey_button($mode, $label, $error, $name_field = '') {
+    // the script reads the data attributes, the message element stays next to the button; $return goes with the
+    // confirmation, so each page keeps its own target
+    public static function passkey_button($mode, $label, $error, $name_field = '', $return = '') {
       $button = ' role="button" data-ca-passkey="'.$mode.'"'
               . ' data-ca-endpoint="'.htmlspecialchars(self::url(), ENT_QUOTES, 'UTF-8').'"'
               . ' data-ca-token="'.htmlspecialchars(CustomersAuthPasskey::endpoint_token($mode), ENT_QUOTES, 'UTF-8').'"'
               . ' data-ca-error="'.htmlspecialchars(CustomersAuthLogin::plain_text($error), ENT_QUOTES, 'UTF-8').'"';
       if ($name_field != '') {
         $button .= ' data-ca-name="'.$name_field.'"';
+      }
+      if ($return != '') {
+        $button .= ' data-ca-return="'.htmlspecialchars($return, ENT_QUOTES, 'UTF-8').'"';
       }
       $button .= ' hidden="hidden" style="display:none"';
       $link = (($mode == 'register')
@@ -390,9 +428,10 @@
     }
 
 
-    // account_password.php: the owner learns of the new password
+    // account_password.php: the owner learns of the new password; the mail goes out after the lock
     public static function password_changed() {
       if (self::regular()) {
+        CustomersAuthLock::release();
         CustomersAuthNotify::send((int)$_SESSION['customer_id'], 'password_changed');
       }
     }

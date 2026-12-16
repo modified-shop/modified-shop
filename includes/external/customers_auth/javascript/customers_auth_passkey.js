@@ -11,7 +11,7 @@
 
 // Passkey login, registration and confirmation (WebAuthn). Vanilla JS, no jQuery.
 // Elements: data-ca-passkey="login|register|confirm|repair", data-ca-endpoint, data-ca-token,
-// data-ca-name (id of the name field, register), data-ca-error (fallback text),
+// data-ca-name (id of the name field, register), data-ca-return (target after a confirmation), data-ca-error (fallback text),
 // data-ca-message (text for errors), data-ca-unsupported (shown without WebAuthn),
 // data-ca-with-passkey (shown together with the buttons, e.g. an "or" between two ways).
 // repair (login_admin.php): no session on that page, so without data-ca-token the token is asked for first;
@@ -289,6 +289,9 @@
       var fields = {ca_token: token, mode: mode, credential: JSON.stringify(serialize(credential))};
       if (mode === 'register') {
         fields.name = name;
+      }
+      if (button.getAttribute('data-ca-return')) {
+        fields['return'] = button.getAttribute('data-ca-return');
       }
       return post(endpoint, 'passkey_verify', fields);
     }).then(function (data) {

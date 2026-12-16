@@ -73,6 +73,7 @@
   defined('CUSTOMERS_AUTH_LOGIN_SUPPORT_TEXT') OR define('CUSTOMERS_AUTH_LOGIN_SUPPORT_TEXT', 'Der Support hat Ihre Identit&auml;t gepr&uuml;ft und die bisherigen Zug&auml;nge Ihres Kontos gesperrt. Mit einem Klick auf &bdquo;Weiter&ldquo; beginnen Sie die Wiederherstellung in diesem Browser. Danach richten Sie ein neues Verfahren ein.');
   defined('CUSTOMERS_AUTH_LOGIN_SUPPORT_ACCOUNT') OR define('CUSTOMERS_AUTH_LOGIN_SUPPORT_ACCOUNT', 'Wiederherstellung f&uuml;r das Konto:');
   defined('CUSTOMERS_AUTH_LOGIN_SUPPORT_ERROR_LINK') OR define('CUSTOMERS_AUTH_LOGIN_SUPPORT_ERROR_LINK', 'Der Link ist ung&uuml;ltig oder abgelaufen. Bitte wenden Sie sich erneut an den Support.');
+  defined('CUSTOMERS_AUTH_LOGIN_RECOVERY_OFFLINE') OR define('CUSTOMERS_AUTH_LOGIN_RECOVERY_OFFLINE', 'Der Shop ist gerade wegen Wartungsarbeiten geschlossen. Ihr Link oder Code wurde nicht verwendet. Bitte versuchen Sie es nach der Wartung erneut.');
   defined('CUSTOMERS_AUTH_LOGIN_SUPPORT_RESET_BLOCKED') OR define('CUSTOMERS_AUTH_LOGIN_SUPPORT_RESET_BLOCKED', 'F&uuml;r dieses Konto l&auml;uft eine Wiederherstellung durch den Support. Das Passwort l&auml;sst sich derzeit nicht zur&uuml;cksetzen. Bitte wenden Sie sich an den Support.');
 
   // repair access login_admin.php

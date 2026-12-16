@@ -134,6 +134,15 @@
     }
 
 
+    // a new method makes the session strong without a proof of its own: the time of the last proof stays
+    public static function keep_fresh_strong() {
+      if (self::fresh()) {
+        $_SESSION[self::KEY]['fresh_strong'] = 1;
+        $_SESSION[self::KEY]['confirmed'] = 0;
+      }
+    }
+
+
     public static function fresh() {
       if (self::recovery()) {
         return false;
@@ -173,12 +182,19 @@
     }
 
 
-    // all other sessions end at their next request, the current one takes the new value; false without the account
+    // all other sessions end at their next request, a pending address change and a reset link end with them, they may
+    // come from one of those sessions; the current one takes the new value; false without the account
     public static function end_other_sessions($customers_id) {
       if (!function_exists('xtc_password_time_update')) {
         require_once(DIR_FS_INC.'xtc_password_time_update.inc.php');
       }
-      $version = xtc_password_time_update($customers_id);
+      $version = xtc_password_time_update($customers_id, array(
+        'customers_email_address_new' => '',
+        'customers_email_request_key' => '',
+        'customers_email_request_time' => 'null',
+        'password_request_key' => '',
+        'password_request_time' => 'null',
+      ));
       if ($version !== false && isset($_SESSION['customer_id']) && (int)$_SESSION['customer_id'] === (int)$customers_id) {
         $_SESSION['customer_time'] = $version;
       }
@@ -224,11 +240,18 @@
     public static function check($admin_area) {
       global $PHP_SELF;
 
-      if (!self::active() || !isset($_SESSION['customer_id'])) {
+      if (!isset($_SESSION['customer_id'])) {
         return;
       }
       // the logoff must stay possible
       if ($admin_area !== true && isset($PHP_SELF) && basename($PHP_SELF) == FILENAME_LOGOFF) {
+        return;
+      }
+      if (!self::active()) {
+        // the recovery session has no sign-in behind it, without the module it would be a regular one
+        if (self::recovery()) {
+          self::end($admin_area);
+        }
         return;
       }
 
@@ -301,6 +324,10 @@
       $decision = self::decide($required, $level, $has_strong, $account['recovery_confirmed'], $mode);
       if ($decision['end'] === true) {
         return 'end';
+      }
+      // a setup needs a strong method the account page can set up; without one the duty waits
+      if ($decision['mode'] == 'setup' && $level != 'strong' && !CustomersAuthPolicy::can_enroll(CustomersAuthPolicy::is_admin($customer))) {
+        $decision['mode'] = 'normal';
       }
       if ($decision['mode'] != $mode) {
         $_SESSION[self::KEY]['mode'] = $decision['mode'];

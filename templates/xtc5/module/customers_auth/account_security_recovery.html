@@ -5,14 +5,15 @@
 <p>{$T.wizard_intro}</p>
 <p>{$WIZARD_TIME}</p>
 
-<h2>{$T.wizard_step1_title} ({if $STEP1_DONE}{$T.wizard_status_done}{else}{$T.wizard_status_open}{/if})</h2>
+<h2>{$T.wizard_step1_title} ({if $STEP1_DONE && !$STEP1_MORE}{$T.wizard_status_done}{else}{$T.wizard_status_open}{/if})</h2>
 <div class="highlightbox">
   {if $STEP1_DONE}
     {foreach from=$STEP1_DONE_TEXTS item=step1_text}
       <p>{$step1_text}</p>
     {/foreach}
-  {else}
-    <p>{$T.wizard_step1_info}</p>
+  {/if}
+  {if !$STEP1_DONE || $STEP1_MORE}
+    <p>{if $STEP1_MORE}{$STEP1_MORE}{else}{$T.wizard_step1_info}{/if}</p>
     {if $TOTP_ENABLED}
       {if $HAS_TOTP}<p>{$T.wizard_step1_totp_replace}</p>{/if}
       {$FORM_TOTP_SETUP}

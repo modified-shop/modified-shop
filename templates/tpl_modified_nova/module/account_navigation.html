@@ -32,7 +32,7 @@
 
     {if 'MODULE_CUSTOMERS_AUTH_STATUS'|defined && $smarty.const.MODULE_CUSTOMERS_AUTH_STATUS == 'true'}
       <div class="navigation_item{if strpos($smarty.server.PHP_SELF, $smarty.const.FILENAME_ACCOUNT_SECURITY) !== false} selected{/if}">
-        <a href="{$smarty.const.FILENAME_ACCOUNT_SECURITY|xtc_href_link}" title="{#title_nav_account_security#}">
+        <a href="{$smarty.const.FILENAME_ACCOUNT_SECURITY|xtc_href_link:'':'SSL'}" title="{#title_nav_account_security#}">
           <span class="icon"><i class="fa-solid fa-lock"></i></span><span class="title">{#title_nav_account_security#}</span>
         </a>
       </div>

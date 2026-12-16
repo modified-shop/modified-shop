@@ -159,6 +159,7 @@
   defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_SAVE') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_SAVE', 'Die Aktion konnte nicht ausgef&uuml;hrt werden.');
   defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_BUSY') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_BUSY', 'Ihr Konto wird gerade ge&auml;ndert. Bitte versuchen Sie es gleich noch einmal.');
   defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_READ') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_READ', 'Die Sicherheitseinstellungen Ihres Kontos konnten gerade nicht geladen werden. Bitte versuchen Sie es in einigen Minuten erneut.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_SIGNED_OUT') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_SIGNED_OUT', 'Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.');
 
   // sign-in by e-mail and confirmation with a code by e-mail
   defined('CUSTOMERS_AUTH_ACCOUNT_EMAIL_TITLE') OR define('CUSTOMERS_AUTH_ACCOUNT_EMAIL_TITLE', 'Anmeldung per E-Mail');

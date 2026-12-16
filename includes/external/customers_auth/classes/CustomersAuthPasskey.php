@@ -678,7 +678,8 @@
 
     // the passkeys of the account for the current rp_id with the handle of the account whose key the shop can check
     // now (Ed25519 needs sodium); the others keep the level strong like passkeys of other domains, but sign in nowhere
-    public static function usable_ids($customers_id) {
+    // $other: the same for the passkeys of the other domains, which sign in there
+    public static function usable_ids($customers_id, $other = false) {
       $ids = array();
       if (self::rp_id() === '' || !self::openssl_ready()) {
         return $ids;
@@ -692,7 +693,7 @@
                                         public_key
                                    FROM ".TABLE_CUSTOMERS_AUTH_PASSKEYS."
                                   WHERE customers_id = '".(int)$customers_id."'
-                                    AND rp_id = '".xtc_db_input(self::rp_id())."'
+                                    AND rp_id ".(($other === true) ? '!=' : '=')." '".xtc_db_input(self::rp_id())."'
                                     AND user_handle = '".xtc_db_input(bin2hex($handle))."'");
       while ($row = xtc_db_fetch_array($key_query)) {
         if (self::public_key_valid($row['public_key'])) {

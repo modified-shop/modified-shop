@@ -244,6 +244,10 @@ if (isset($_SESSION['country'])) {
 // write customers status in session
 require(DIR_FS_CATALOG.DIR_WS_INCLUDES.'write_customers_status.php');
 
+// the admin shares the session of the shop, a recovery or setup session of the customer sign-in has no access here
+require_once(DIR_FS_EXTERNAL.'customers_auth/autoload.php');
+CustomersAuthSession::check(true);
+
 // call from filemanager
 if (defined('_IS_FILEMANAGER')) return;
 

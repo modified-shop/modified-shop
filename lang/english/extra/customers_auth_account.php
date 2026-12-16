@@ -159,6 +159,7 @@
   defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_SAVE') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_SAVE', 'The action could not be carried out.');
   defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_BUSY') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_BUSY', 'Your account is being changed right now. Please try again in a moment.');
   defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_READ') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_READ', 'The security settings of your account could not be loaded just now. Please try again in a few minutes.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_SIGNED_OUT') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_SIGNED_OUT', 'Your session has ended. Please sign in again.');
 
   // sign-in by e-mail and confirmation with a code by e-mail
   defined('CUSTOMERS_AUTH_ACCOUNT_EMAIL_TITLE') OR define('CUSTOMERS_AUTH_ACCOUNT_EMAIL_TITLE', 'Sign-in by e-mail');

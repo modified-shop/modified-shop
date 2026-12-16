@@ -28,7 +28,7 @@
     const SESSION_LIFETIME = 1800;
     // new passkeys one session may collect
     const PASSKEY_MAX = 5;
-    // clear text of the new codes until the customer confirmed them
+    // the new codes, encrypted, until the customer confirmed them
     const CODES_KEY = 'customers_auth_codes';
 
     private static $error = '';
@@ -471,6 +471,16 @@
     // a support recovery opens the account last
     // every statement is consistent on its own; a failure in between never locks the customer out and finish() can run again
     public static function finish($customers_id) {
+      if (self::finish_steps($customers_id) !== true) {
+        return false;
+      }
+      // 11. one notice for the whole recovery, after the lock
+      CustomersAuthNotify::send((int)$customers_id, 'recovery_done');
+      return true;
+    }
+
+
+    private static function finish_steps($customers_id) {
       self::$error = '';
       $locked = false;
       try {
@@ -516,14 +526,11 @@
         if (!$use_totp && count($use_passkeys) < 1) {
           return self::fail('method');
         }
-        // afterwards the account signs in and confirms with what is left: the old password only after the proof by
-        // password, otherwise a new one of this session
-        $password_method = CustomersAuthPolicy::method_enabled('password', $admin);
-        $new_password = (((string)$state['proof'] !== 'password' && $password_method) ? (string)$state['password'] : '');
-        $keep_password = (((string)$state['proof'] === 'password' && empty($account['password_removed']) && $password_method) || $new_password !== '');
-        if (!CustomersAuthPolicy::keeps_ways($customer, $account, array('password' => $keep_password, 'passkeys' => count($use_passkeys), 'passkeys_other' => 0, 'totp' => $use_totp))) {
+        if (!self::ways_after($customer, $account, $state, $use_totp, count($use_passkeys))) {
           return self::fail('ways');
         }
+        // the old password stays only after the proof by password, otherwise a new one of this session replaces it
+        $new_password = (((string)$state['proof'] !== 'password' && CustomersAuthPolicy::method_enabled('password', $admin)) ? (string)$state['password'] : '');
         if ($use_totp && !CustomersAuthTotp::pending_valid($customers_id, $state['totp_pending'])) {
           return self::fail('totp');
         }
@@ -638,9 +645,6 @@
         $_SESSION['customer_time'] = $session_time;
 
         unset($_SESSION[self::SESSION_KEY], $_SESSION[self::CODES_KEY], $_SESSION[CustomersAuthTotp::SETUP_KEY]);
-
-        // 11. one notice for the whole recovery
-        CustomersAuthNotify::send($customers_id, 'recovery_done');
         return true;
       } catch (Throwable $e) {
         return self::fail('exception');
@@ -649,6 +653,33 @@
           CustomersAuthLock::release();
         }
       }
+    }
+
+
+    // the rule of finish(): afterwards the account signs in and confirms with what is left, the old password only after
+    // the proof by password, otherwise a new one of this session
+    private static function ways_after($customer, $account, $state, $totp, $passkeys) {
+      $password_method = CustomersAuthPolicy::method_enabled('password', CustomersAuthPolicy::is_admin($customer));
+      $keep_password = (((string)$state['proof'] === 'password' && empty($account['password_removed']) && $password_method)
+                        || ((string)$state['proof'] !== 'password' && $password_method && (string)$state['password'] !== ''));
+      return CustomersAuthPolicy::keeps_ways($customer, $account, array('password' => $keep_password, 'passkeys' => $passkeys, 'passkeys_other' => 0, 'totp' => $totp));
+    }
+
+
+    // the wizard: the new methods of the session give the account its ways afterwards, counted like finish() does
+    public static function ways_ready($customers_id) {
+      $state = self::state();
+      if ($state === false || (int)$state['customers_id'] !== (int)$customers_id) {
+        return false;
+      }
+      $customer = CustomersAuthPolicy::customer((int)$customers_id);
+      if (!is_array($customer)) {
+        return false;
+      }
+      $admin = CustomersAuthPolicy::is_admin($customer);
+      return self::ways_after($customer, CustomersAuthAccount::get((int)$customers_id), $state,
+                             ($state['totp'] && CustomersAuthPolicy::method_enabled('totp', $admin)),
+                             (CustomersAuthPolicy::method_enabled('passkey', $admin) ? count($state['passkeys']) : 0));
     }
 
 
