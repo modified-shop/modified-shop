@@ -83,8 +83,10 @@ class newsletter {
 
   // the history and the newsletter services get the unsubscription as well; false when a service or the update fails
   function RemoveAddress($mail, $where = '') {
+    global $LoggingManager;
+
     // the address stays subscribed while a newsletter service still has it, a retry finds it
-    if ($this->sendRequestMail($mail, 'unsubscribe') === false) {
+    if ($this->sendRequestMail($mail, 'unsubscribe', false) === false) {
       return false;
     }
 
@@ -96,7 +98,26 @@ class newsletter {
       'date_confirmed' => '0000-00-00 00:00:00',
       'ip_date_confirmed' => '',
     );
-    return (xtc_db_perform(TABLE_NEWSLETTER_RECIPIENTS, $sql_data_array, 'update', "customers_email_address = '".xtc_db_input($mail)."'".$where) !== false);
+    if (xtc_db_perform(TABLE_NEWSLETTER_RECIPIENTS, $sql_data_array, 'update', "customers_email_address = '".xtc_db_input($mail)."'".$where) === false) {
+      return false;
+    }
+
+    // the history follows the unsubscription, a failed entry does not undo it
+    if ($this->addHistory($mail, 'unsubscribe') === false) {
+      $LoggingManager->log('ERROR', 'Newsletter history entry failed');
+    }
+    return true;
+  }
+
+
+  function addHistory($mail, $action) {
+    $sql_data_array = array(
+      'customers_email_address' => $mail,
+      'customers_action' => $action,
+      'ip_address' => ((defined('RUN_MODE_ADMIN')) ? 'Admin' : ip_clearing($_SESSION['tracking']['ip'])),
+      'date_added' => 'now()'
+    );
+    return (xtc_db_perform(TABLE_NEWSLETTER_RECIPIENTS_HISTORY, $sql_data_array) !== false);
   }
 
 
@@ -142,8 +163,8 @@ class newsletter {
           return false;
         }
       } catch (Throwable $e) {
-        // error level, the default log level drops warnings; no exception object, its trace holds call arguments such as the API credentials
-        $LoggingManager->log('ERROR', 'Newsletter unsubscribe failed', array('type' => get_class($e), 'message' => $e->getMessage(), 'file' => $e->getFile(), 'line' => $e->getLine()));
+        // error level, the default log level drops warnings; no exception object or message, they can hold the API credentials and the address
+        $LoggingManager->log('ERROR', 'Newsletter unsubscribe failed', array('customers_id' => (int)$customers_id, 'type' => get_class($e), 'code' => $e->getCode(), 'file' => $e->getFile(), 'line' => $e->getLine()));
         return false;
       }
     }
@@ -315,7 +336,8 @@ class newsletter {
   }
 
 
-  function sendRequestMail($mail, $action = 'opt_in') {
+  // $history false: the caller writes the entry once the action succeeded
+  function sendRequestMail($mail, $action = 'opt_in', $history = true) {
     global $xtPrice, $LoggingManager;
     
     $sendmail = false;
@@ -327,13 +349,9 @@ class newsletter {
       $function = 'xtc_href_link_from_admin';
     }
 
-    $sql_data_array = array(
-      'customers_email_address' => $mail,
-      'customers_action' => $action,
-      'ip_address' => ((defined('RUN_MODE_ADMIN')) ? 'Admin' : ip_clearing($_SESSION['tracking']['ip'])),
-      'date_added' => 'now()'
-    );
-    xtc_db_perform(TABLE_NEWSLETTER_RECIPIENTS_HISTORY, $sql_data_array);
+    if ($history === true) {
+      $this->addHistory($mail, $action);
+    }
     
     switch ($action) {
       case 'opt_in':
