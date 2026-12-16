@@ -2433,7 +2433,8 @@ function OrderUpdate ()
       }
     }
     if ($oID <= 0 || $status === false || $status < 0 || $out_of_range
-        || strpos($_POST['order_id'], "\0") !== false || strpos($_POST['status'], "\0") !== false)
+        || strpos($_POST['order_id'], "\0") !== false || strpos($_POST['status'], "\0") !== false
+        || (isset($_POST['comments']) && !is_string($_POST['comments'])))
     {
       print_xml_status (99, $_POST['action'], 'PARAMETER ERROR', '', '', '');
       return;
