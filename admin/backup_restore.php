@@ -75,11 +75,22 @@
   }
   $session_started = xtc_session_start();  
   
-  // verfiy SECURE Token
-  if (is_array($_POST) && count($_POST) > 0) {
+  // verfiy SECURE Token, the restore steps are only accepted as POST with it
+  if (!isset($_SERVER['REQUEST_METHOD']) || $_SERVER['REQUEST_METHOD'] !== 'POST') {
+    die('Direct Access to this location is not allowed.');
+  } elseif (isset($_GET['action']) && $_GET['action'] === 'restoredb') {
+    // a step carries the token of its restore, another restore form may renew SECToken meanwhile
+    if (!isset($_POST['restore_token'], $_SESSION['restore']['admin_token'])
+        || !is_string($_POST['restore_token'])
+        || !hash_equals($_SESSION['restore']['admin_token'], $_POST['restore_token'])
+        )
+    {
+      die('Direct Access to this location is not allowed.');
+    }
+  } elseif (isset($_SESSION['SECName']) && isset($_SESSION['SECToken'])) {
     if (isset($_POST[$_SESSION['SECName']])) {
-      if ($_POST[$_SESSION['SECName']] != $_SESSION['SECToken']) {
-        trigger_error("SECToken manipulation.\n".print_r($_POST, true), E_USER_WARNING);
+      if (!is_string($_POST[$_SESSION['SECName']]) || !hash_equals((string)$_SESSION['SECToken'], $_POST[$_SESSION['SECName']])) {
+        trigger_error("SECToken manipulation.\n".implode(', ', array_keys($_POST)), E_USER_WARNING);
         unset($_POST);
         unset($_GET['action']);
         unset($_GET['saction']);
@@ -87,13 +98,13 @@
 
       }
     } else {
-      trigger_error("SECToken not defined.\n".print_r($_POST, true), E_USER_WARNING);
+      trigger_error("SECToken not defined.\n".implode(', ', array_keys($_POST)), E_USER_WARNING);
       unset($_POST);
       unset($_GET['action']);
       unset($_GET['saction']);
       die('Direct Access to this location is not allowed.');
     }
-  } elseif (!isset($_SESSION['SECName']) || !isset($_SESSION['SECToken'])) {
+  } else {
     die('Direct Access to this location is not allowed.');
   }
   
@@ -183,6 +194,7 @@
   
   if ($action == 'restorenow' && isset($_SESSION['restore']) && is_array($_SESSION['restore'])) {
     $_SESSION['restore']['admin_customer_id'] = $restore_customer_id;
+    $_SESSION['restore']['admin_token'] = bin2hex(random_bytes(16));
   }
 
   require (DIR_WS_INCLUDES.'head.php');
