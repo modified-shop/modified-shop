@@ -16,10 +16,9 @@
     return;
   }
 
-  // the module page shows whether the prompt really runs
-  define('ADMIN_GATE_HOOK', true);
-
   require_once(DIR_FS_INC.'admin_gate_settings.inc.php');
+  // the module page shows whether the prompt really runs
+  admin_gate_hook(true);
   $admin_gate = admin_gate_settings();
 
   if ($admin_gate['installed'] === false
@@ -69,14 +68,14 @@
           $admin_gate_user = ((admin_gate_user_name($admin_gate_name) && isset($admin_gate['users'][$admin_gate_name]) && admin_gate_allows($admin_gate['users'][$admin_gate_name], $_SESSION['customer_id'])) ? $admin_gate['users'][$admin_gate_name] : false);
           if ($admin_gate_user === false) {
             // an unknown name or a user of other accounts takes as long as a wrong password and gets the same answer
-            password_hash($admin_gate_password, PASSWORD_BCRYPT, array('cost' => ADMIN_GATE_COST));
+            password_hash($admin_gate_password, PASSWORD_BCRYPT, array('cost' => admin_gate_cost()));
           }
         }
         if ($admin_gate_wait == 0 && $admin_gate_user !== false && password_verify($admin_gate_password, $admin_gate_user['hash'])) {
           admin_gate_attempts($_SESSION['customer_id'], 'reset');
-          // a weak hash from htpasswd or a file without the header is written anew, while the password is known
+          // a weak bcrypt hash from htpasswd is written anew while the password is known, a file without the header gets it and keeps its hash
           if (admin_gate_needs_rehash($admin_gate_user['hash']) || $admin_gate_user['header'] === false) {
-            $admin_gate_hash = password_hash($admin_gate_password, PASSWORD_BCRYPT, array('cost' => ADMIN_GATE_COST));
+            $admin_gate_hash = (admin_gate_needs_rehash($admin_gate_user['hash']) ? password_hash($admin_gate_password, PASSWORD_BCRYPT, array('cost' => admin_gate_cost())) : $admin_gate_user['hash']);
             if (is_string($admin_gate_hash) && admin_gate_user_write($admin_gate_name, $admin_gate_hash)) {
               $admin_gate_user['hash'] = $admin_gate_hash;
             }
@@ -95,6 +94,11 @@
       }
       $admin_gate_error = true;
     }
+  }
+
+  // a counter the server cannot keep lets no password through, like settings the prompt cannot work with
+  if ($admin_gate_wait < 0) {
+    $admin_gate_ready = false;
   }
 
   if ($admin_gate_wait > 0) {
@@ -245,10 +249,12 @@
           <div class="buttons"><a class="cancel" href="<?php echo htmlspecialchars(HTTP_SERVER . DIR_WS_CATALOG, ENT_QUOTES, 'UTF-8'); ?>"><?php echo MODULE_ADMIN_GATE_TEXT_PROMPT_CANCEL; ?></a><button type="submit" class="login"><?php echo MODULE_ADMIN_GATE_TEXT_PROMPT_SUBMIT; ?></button></div>
         </form>
       <?php } else { ?>
-        <?php if ($admin_gate['valid'] === true) { ?>
-          <div class="errormessage"><p class="err"><?php echo sprintf(MODULE_ADMIN_GATE_TEXT_PROMPT_NO_USER, htmlspecialchars(str_replace(DIR_FS_CATALOG, '', ADMIN_GATE_USERS), ENT_QUOTES, 'UTF-8')); ?></p></div>
+        <?php if ($admin_gate_wait < 0 || ($admin_gate['valid'] === true && $admin_gate['users_read'] === false)) { ?>
+          <div class="errormessage"><p class="err"><?php echo sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_ACCESS, htmlspecialchars(str_replace(DIR_FS_CATALOG, '', (($admin_gate_wait < 0) ? admin_gate_attempts_file() : admin_gate_users_dir())), ENT_QUOTES, 'UTF-8')); ?></p></div>
+        <?php } elseif ($admin_gate['valid'] === true) { ?>
+          <div class="errormessage"><p class="err"><?php echo sprintf(MODULE_ADMIN_GATE_TEXT_PROMPT_NO_USER, htmlspecialchars(str_replace(DIR_FS_CATALOG, '', admin_gate_users_dir()), ENT_QUOTES, 'UTF-8')); ?></p></div>
         <?php } else { ?>
-          <div class="errormessage"><p class="err"><?php echo sprintf(MODULE_ADMIN_GATE_TEXT_PROMPT_LOCKED, htmlspecialchars(str_replace(DIR_FS_CATALOG, '', ADMIN_GATE_FILE), ENT_QUOTES, 'UTF-8')); ?></p></div>
+          <div class="errormessage"><p class="err"><?php echo sprintf(MODULE_ADMIN_GATE_TEXT_PROMPT_LOCKED, htmlspecialchars(str_replace(DIR_FS_CATALOG, '', admin_gate_file()), ENT_QUOTES, 'UTF-8')); ?></p></div>
         <?php } ?>
         <div class="buttons"><a class="cancel" href="<?php echo htmlspecialchars(HTTP_SERVER . DIR_WS_CATALOG, ENT_QUOTES, 'UTF-8'); ?>"><?php echo MODULE_ADMIN_GATE_TEXT_PROMPT_CANCEL; ?></a></div>
       <?php } ?>

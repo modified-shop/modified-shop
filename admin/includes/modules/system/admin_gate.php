@@ -19,7 +19,7 @@
   /**
    * Status of the admin password prompt in includes/extra/modules/set_language_sessions/admin_gate.php,
    * the users are managed on admin/admingate.php.
-   * Everything lives in ADMIN_GATE_FILE and ADMIN_GATE_USERS, the module has no configuration keys.
+   * Everything lives in admin_gate_file() and admin_gate_users_dir(), the module has no configuration keys.
    * Changes need the admin right RIGHT and the login password of the admin.
    */
   class admin_gate {
@@ -47,7 +47,7 @@
       $this->version = '1.0.0';
       $this->code = 'admin_gate';
       $this->title = MODULE_ADMIN_GATE_TEXT_TITLE;
-      $this->description = sprintf(MODULE_ADMIN_GATE_TEXT_DESCRIPTION, $this->file_name(), $this->file_name(ADMIN_GATE_USERS));
+      $this->description = sprintf(MODULE_ADMIN_GATE_TEXT_DESCRIPTION, $this->file_name(), $this->file_name(admin_gate_users_dir()));
       $this->sort_order = '';
       $this->properties = array();
 
@@ -124,7 +124,7 @@
 
     function check() {
       if (!isset($this->_check)) {
-        $this->_check = (is_file(ADMIN_GATE_FILE) ? 1 : 0);
+        $this->_check = (is_file(admin_gate_file()) ? 1 : 0);
       }
       return $this->_check;
     }
@@ -133,14 +133,15 @@
       global $messageStack;
 
       // module_export.php calls this for an installed module too, that would switch the prompt off without the right
-      if (is_file(ADMIN_GATE_FILE)) {
+      if (is_file(admin_gate_file())) {
         return;
       }
 
       $error = $this->requirements();
       // the accounts of earlier users went with the settings, a new installation starts without them
       if ($error === '') {
-        $error = $this->delete_users(admin_gate_users());
+        $users = admin_gate_users();
+        $error = (is_array($users) ? $this->delete_users($users) : sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_ACCESS, $this->file_name(admin_gate_users_dir())));
       }
       if ($error === '' && !$this->write_settings(false, array(), array())) {
         $error = sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_WRITE, $this->file_name());
@@ -160,14 +161,15 @@
 
       // removing switches the prompt off, so it needs the right and the password like the switch
       $settings = admin_gate_settings();
-      $error = $this->verify($this->raw_post(), $settings);
+      // the users of a folder that cannot be read would stay
+      $error = (($settings['users_read'] === false) ? sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_ACCESS, $this->file_name(admin_gate_users_dir())) : $this->verify($this->raw_post(), $settings));
       if ($error !== '') {
         $messageStack->add_session($error, 'error');
         return;
       }
 
       // checked before anything is deleted, a half removal would leave the prompt without users
-      if (is_file(ADMIN_GATE_FILE) && !is_writable(dirname(ADMIN_GATE_FILE))) {
+      if (is_file(admin_gate_file()) && !is_writable(dirname(admin_gate_file()))) {
         $messageStack->add_session(sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_DELETE, $this->file_name()), 'error');
         return;
       }
@@ -177,20 +179,20 @@
         $messageStack->add_session($error, 'error');
         return;
       }
-      $rest = (is_dir(ADMIN_GATE_USERS) ? scandir(ADMIN_GATE_USERS) : false);
-      if (is_array($rest) && count($rest) == 2 && is_writable(dirname(rtrim(ADMIN_GATE_USERS, '/')))) {
-        @rmdir(ADMIN_GATE_USERS);
+      $rest = (is_dir(admin_gate_users_dir()) ? scandir(admin_gate_users_dir()) : false);
+      if (is_array($rest) && count($rest) == 2 && is_writable(dirname(rtrim(admin_gate_users_dir(), '/')))) {
+        @rmdir(admin_gate_users_dir());
       }
 
-      if (is_file(ADMIN_GATE_FILE) && (!is_writable(dirname(ADMIN_GATE_FILE)) || !@unlink(ADMIN_GATE_FILE))) {
+      if (is_file(admin_gate_file()) && (!is_writable(dirname(admin_gate_file())) || !@unlink(admin_gate_file()))) {
         $messageStack->add_session(sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_DELETE, $this->file_name()), 'error');
       }
-      if (is_file(ADMIN_GATE_ATTEMPTS_FILE) && is_writable(dirname(ADMIN_GATE_ATTEMPTS_FILE))) {
-        @unlink(ADMIN_GATE_ATTEMPTS_FILE);
+      if (is_file(admin_gate_attempts_file()) && is_writable(dirname(admin_gate_attempts_file()))) {
+        @unlink(admin_gate_attempts_file());
       }
 
       // a new installation grants the right to the main admin only
-      if (!is_file(ADMIN_GATE_FILE) && $this->right_column()) {
+      if (!is_file(admin_gate_file()) && $this->right_column()) {
         xtc_db_query("ALTER TABLE ".TABLE_ADMIN_ACCESS." DROP `".self::RIGHT."`");
       }
     }
@@ -205,9 +207,9 @@
      */
     function delete_users($users) {
       foreach ($users as $name => $user) {
-        $file = ADMIN_GATE_USERS.$name.'.php';
+        $file = admin_gate_users_dir().$name.'.php';
         // checked first, the error handler of the shop logs a failed unlink() despite the @
-        if (!is_writable(ADMIN_GATE_USERS) || !@unlink($file)) {
+        if (!is_writable(admin_gate_users_dir()) || !@unlink($file)) {
           return sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_DELETE, $this->file_name($file));
         }
       }
@@ -224,6 +226,10 @@
       $settings = admin_gate_settings();
       if ($settings['installed'] === false) {
         return sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_WRITE, $this->file_name());
+      }
+      // without the users the settings would lose their accounts
+      if ($settings['users_read'] === false) {
+        return sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_ACCESS, $this->file_name(admin_gate_users_dir()));
       }
 
       $error = $this->verify($post, $settings);
@@ -269,6 +275,10 @@
       if ($settings['installed'] === false) {
         return sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_WRITE, $this->file_name());
       }
+      // without the users the settings would lose their accounts
+      if ($settings['users_read'] === false) {
+        return sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_ACCESS, $this->file_name(admin_gate_users_dir()));
+      }
 
       $error = $this->verify($post, $settings);
       if ($error !== '') {
@@ -301,8 +311,8 @@
       if ($mode === 'delete') {
         unset($users[$name], $accounts[$name], $dates[$name]);
       } else {
-        $new = admin_gate_password(isset($post['admin_gate_new']) ? $post['admin_gate_new'] : '');
-        $repeat = admin_gate_password(isset($post['admin_gate_repeat']) ? $post['admin_gate_repeat'] : '');
+        $new = admin_gate_password((isset($post['admin_gate_new']) ? $post['admin_gate_new'] : ''), $this->charset());
+        $repeat = admin_gate_password((isset($post['admin_gate_repeat']) ? $post['admin_gate_repeat'] : ''), $this->charset());
         // a changed user keeps the password when both fields stay empty
         if ($mode === 'insert' || $new !== '' || $repeat !== '') {
           // characters, not bytes
@@ -316,9 +326,9 @@
           if ($new !== $repeat) {
             return MODULE_ADMIN_GATE_TEXT_ERROR_REPEAT;
           }
-          $hash = password_hash($new, PASSWORD_BCRYPT, array('cost' => ADMIN_GATE_COST));
+          $hash = password_hash($new, PASSWORD_BCRYPT, array('cost' => admin_gate_cost()));
           if (!is_string($hash)) {
-            return sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_WRITE, $this->file_name(ADMIN_GATE_USERS.$name.'.php'));
+            return sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_WRITE, $this->file_name(admin_gate_users_dir().$name.'.php'));
           }
         }
 
@@ -359,23 +369,33 @@
         return MODULE_ADMIN_GATE_TEXT_ERROR_NO_USER;
       }
 
-      // deleted first: a user left over from a failed delete keeps the accounts it had
+      // moved aside first: a user left over from a failed delete keeps the accounts it had;
+      // hidden for the users scan, with .php a request to it still ends at the header
+      $aside = '';
       if ($mode === 'delete') {
-        $file = ADMIN_GATE_USERS.$name.'.php';
-        // checked first, the error handler of the shop logs a failed unlink() despite the @
-        if (!is_writable(ADMIN_GATE_USERS) || !@unlink($file)) {
+        $file = admin_gate_users_dir().$name.'.php';
+        $aside = admin_gate_users_dir().'.'.sha1((string)$name).'.'.bin2hex(function_exists('random_bytes') ? random_bytes(8) : openssl_random_pseudo_bytes(8)).'.php';
+        // checked first, the error handler of the shop logs a failed rename() despite the @
+        if (!is_writable(admin_gate_users_dir()) || !@rename($file, $aside)) {
           return sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_DELETE, $this->file_name($file));
         }
       }
       // the accounts before the password: a new user never opens every account, not even for a moment
       if (!$this->write_settings($settings['status'], $accounts, $dates, array_keys($users))) {
+        // the user stays as it was
+        if ($aside !== '') {
+          @rename($aside, $file);
+        }
         return sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_WRITE, $this->file_name());
+      }
+      if ($aside !== '') {
+        @unlink($aside);
       }
       if ($hash !== '') {
         if (!admin_gate_user_write($name, $hash)) {
           // the accounts as before, a file uploaded later under this name must not inherit them
           $this->write_settings($settings['status'], $settings['accounts'], $settings['dates'], array_keys($settings['users']));
-          return sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_WRITE, $this->file_name(ADMIN_GATE_USERS.$name.'.php'));
+          return sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_WRITE, $this->file_name(admin_gate_users_dir().$name.'.php'));
         }
         // the locks counted guesses against the passwords before
         admin_gate_attempts(0, 'clear');
@@ -478,7 +498,7 @@
       // counted before the check like in the prompt, both share the limit of the account
       $wait = admin_gate_attempts($customer_id, 'count');
       if ($wait == 0) {
-        if ($this->login_password(isset($post['admin_gate_confirm']) ? $post['admin_gate_confirm'] : '')) {
+        if ($this->login_password(isset($post['admin_gate_confirm_password']) ? $post['admin_gate_confirm_password'] : '')) {
           admin_gate_attempts($customer_id, 'reset');
           return '';
         }
@@ -488,7 +508,18 @@
           return MODULE_ADMIN_GATE_TEXT_ERROR_CONFIRM;
         }
       }
+      // like the prompt: no password is checked without the counter
+      if ($wait < 0) {
+        return sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_ACCESS, $this->file_name(admin_gate_attempts_file()));
+      }
       return sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_BLOCKED, max(1, ceil($wait / 60)));
+    }
+
+    /**
+     * @return string charset of the admin pages, their forms post in it
+     */
+    function charset() {
+      return ((isset($_SESSION['language_charset']) && is_string($_SESSION['language_charset']) && $_SESSION['language_charset'] !== '') ? $_SESSION['language_charset'] : 'utf-8');
     }
 
     /**
@@ -560,7 +591,7 @@
 
       // as typed, and as the login of the shop reads it; the form may post ISO-8859-15
       $plains = array();
-      foreach (array($value, admin_gate_password($value)) as $plain) {
+      foreach (array($value, admin_gate_password($value, $this->charset())) as $plain) {
         $plains[] = $plain;
         $plains[] = $this->login_input($plain);
         // shop 2.0.0.0 to 2.0.5.1 removed tags with strip_tags()
@@ -615,18 +646,23 @@
      * @param bool $status
      * @param array $accounts customer ids by user name
      * @param array $dates created and changed by user name
-     * @param array $names users the accounts and dates are kept for, null for the files in ADMIN_GATE_USERS
+     * @param array $names users the accounts and dates are kept for, null for the files in admin_gate_users_dir()
      * @return bool
      */
     function write_settings($status, $accounts, $dates, $names = null) {
-      $dir = dirname(ADMIN_GATE_FILE);
+      $dir = dirname(admin_gate_file());
       if (!is_dir($dir) || !is_writable($dir)) {
         return false;
       }
 
       // an entry of a user deleted via FTP must not bind a new user of the same name
       if ($names === null) {
-        $names = array_keys(admin_gate_users());
+        $users = admin_gate_users();
+        // a folder that cannot be read would drop every account
+        if (!is_array($users)) {
+          return false;
+        }
+        $names = array_keys($users);
       }
       $keep = $keep_dates = array();
       foreach ($names as $name) {
@@ -648,7 +684,7 @@
       if ($tmp === false) {
         return false;
       }
-      if (@file_put_contents($tmp, ADMIN_GATE_HEADER.$data) === false || !@rename($tmp, ADMIN_GATE_FILE)) {
+      if (@file_put_contents($tmp, admin_gate_header().$data) === false || !@rename($tmp, admin_gate_file())) {
         @unlink($tmp);
         return false;
       }
@@ -663,8 +699,8 @@
       if (!function_exists('password_hash') || !function_exists('hash_equals')) {
         return MODULE_ADMIN_GATE_TEXT_ERROR_PHP;
       }
-      foreach (array(dirname(ADMIN_GATE_FILE), rtrim(ADMIN_GATE_USERS, '/')) as $dir) {
-        if ((!is_dir($dir) && $dir === dirname(ADMIN_GATE_FILE)) || (is_dir($dir) && !is_writable($dir))) {
+      foreach (array(dirname(admin_gate_file()), rtrim(admin_gate_users_dir(), '/')) as $dir) {
+        if ((!is_dir($dir) && $dir === dirname(admin_gate_file())) || (is_dir($dir) && !is_writable($dir))) {
           return sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_DIR, $this->file_name($dir).'/');
         }
       }
@@ -678,7 +714,7 @@
     function state($settings) {
       $lines = array();
 
-      if (!defined('ADMIN_GATE_HOOK')) {
+      if (!admin_gate_hook()) {
         $lines[] = MODULE_ADMIN_GATE_TEXT_STATE_NO_HOOK;
       }
       $requirements = $this->requirements();
@@ -701,7 +737,9 @@
           $usable += ($user['valid'] ? 1 : 0);
           $own += (admin_gate_allows($user, $this->customer_id()) ? 1 : 0);
         }
-        if ($own == 0) {
+        if ($settings['users_read'] === false) {
+          $lines[] = sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_ACCESS, $this->file_name(admin_gate_users_dir()));
+        } elseif ($own == 0) {
           $lines[] = (($usable > 0) ? sprintf(MODULE_ADMIN_GATE_TEXT_STATE_USERS, $usable, $own) : MODULE_ADMIN_GATE_TEXT_STATE_NO_USERS);
         }
         if ($settings['active'] === true && !$this->restore_checked()) {
@@ -745,7 +783,8 @@
      */
     function confirm_fields() {
       return '<b>'.MODULE_ADMIN_GATE_CONFIRM_TITLE.'</b><br />'.MODULE_ADMIN_GATE_CONFIRM_DESC.'<br />'.
-             '<input type="password" name="admin_gate_confirm" class="inputModule" autocomplete="current-password" required><br /><br />';
+             // the name tells the admin log to mask it
+             '<input type="password" name="admin_gate_confirm_password" class="inputModule" autocomplete="current-password" required><br /><br />';
     }
 
     /**
@@ -780,11 +819,11 @@
     }
 
     /**
-     * @param string $path
+     * @param string|null $path null for the settings file
      * @return string the path relative to the shop
      */
-    function file_name($path = ADMIN_GATE_FILE) {
-      return str_replace(DIR_FS_CATALOG, '', $path);
+    function file_name($path = null) {
+      return str_replace(DIR_FS_CATALOG, '', (($path === null) ? admin_gate_file() : $path));
     }
 
   }

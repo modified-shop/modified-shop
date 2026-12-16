@@ -10,45 +10,82 @@
    Released under the GNU General Public License
    ---------------------------------------------------------------------------------------*/
 
-  // outside the database: SQL must not be able to switch the prompt off or add a user
-  define('ADMIN_GATE_FILE', DIR_FS_CATALOG.'includes/data/admin_gate.php');
-  // one file per user, so users can be added and removed via FTP
-  define('ADMIN_GATE_USERS', DIR_FS_CATALOG.'includes/data/admin_gate_users/');
-  // the files are read as data, a request to them ends at once
-  define('ADMIN_GATE_HEADER', "<?php exit; ?>\n");
-  // bcrypt cost of new hashes, the default of PHP before 8.4 is 10
-  define('ADMIN_GATE_COST', 12);
+  // functions, not constants: the admin defines every key of the configuration table as a constant before
+
+  /**
+   * @return string outside the database: SQL must not be able to switch the prompt off or add a user
+   */
+  function admin_gate_file() {
+    return DIR_FS_CATALOG.'includes/data/admin_gate.php';
+  }
+
+  /**
+   * @return string one file per user, so users can be added and removed via FTP
+   */
+  function admin_gate_users_dir() {
+    return DIR_FS_CATALOG.'includes/data/admin_gate_users/';
+  }
+
+  /**
+   * @return string the files are read as data, a request to them ends at once
+   */
+  function admin_gate_header() {
+    return "<?php exit; ?>\n";
+  }
+
+  /**
+   * @return int bcrypt cost of new hashes, the default of PHP before 8.4 is 10
+   */
+  function admin_gate_cost() {
+    return 12;
+  }
+
+  /**
+   * @param bool $ran set by the prompt
+   * @return bool the prompt ran in this request, the module page shows whether it really runs
+   */
+  function admin_gate_hook($ran = false) {
+    static $hook = false;
+    if ($ran === true) {
+      $hook = true;
+    }
+    return $hook;
+  }
 
   /**
    * Settings of the admin password prompt.
    *
-   * installed: the settings file exists
-   * valid:     the file could be read; an installed but invalid file locks the admin
-   * users:     every file in ADMIN_GATE_USERS, see admin_gate_user()
-   * accounts:  customer ids by user name; a user without an entry opens every admin account
-   * dates:     created and changed by user name, set by the users page, only shown there
-   * active:    switched on and at least one user file; an empty folder switches the prompt off
-   * usable:    at least one user can pass the prompt
-   * token:     form token of the prompt and the module, independent of the CSRF setting of the shop
+   * installed:  the settings file exists
+   * valid:      the file could be read; an installed but invalid file locks the admin
+   * users:      every file in admin_gate_users_dir(), see admin_gate_user()
+   * users_read: the users folder is missing or could be read
+   * accounts:   customer ids by user name; a user without an entry opens every admin account
+   * dates:      created and changed by user name, set by the users page, only shown there
+   * active:     switched on and at least one user file or a users folder that cannot be read;
+   *             only an empty or missing folder switches the prompt off
+   * usable:     at least one user can pass the prompt
+   * token:      form token of the prompt and the module, independent of the CSRF setting of the shop
    *
    * @return array
    */
   function admin_gate_settings() {
+    $users = admin_gate_users();
     $settings = array(
       'installed' => false,
       'valid' => false,
       'status' => false,
       'changed' => '',
-      'users' => admin_gate_users(),
+      'users' => (is_array($users) ? $users : array()),
+      'users_read' => is_array($users),
       'accounts' => array(),
       'dates' => array(),
     );
 
-    if (is_file(ADMIN_GATE_FILE)) {
+    if (is_file(admin_gate_file())) {
       $settings['installed'] = true;
-      $content = (is_readable(ADMIN_GATE_FILE) ? file_get_contents(ADMIN_GATE_FILE) : false);
-      if (is_string($content) && strpos($content, ADMIN_GATE_HEADER) === 0) {
-        $data = json_decode(substr($content, strlen(ADMIN_GATE_HEADER)), true);
+      $content = (is_readable(admin_gate_file()) ? file_get_contents(admin_gate_file()) : false);
+      if (is_string($content) && strpos($content, admin_gate_header()) === 0) {
+        $data = json_decode(substr($content, strlen(admin_gate_header())), true);
         if (is_array($data) && isset($data['status']) && is_bool($data['status']) && (!array_key_exists('accounts', $data) || is_array($data['accounts']))) {
           $settings['valid'] = true;
           $settings['status'] = $data['status'];
@@ -90,7 +127,7 @@
         $settings['usable'] = true;
       }
     }
-    $settings['active'] = ($settings['valid'] === true && $settings['status'] === true && count($settings['users']) > 0);
+    $settings['active'] = ($settings['valid'] === true && $settings['status'] === true && (count($settings['users']) > 0 || $settings['users_read'] === false));
 
     if (!isset($_SESSION['admin_gate_token']) || !is_string($_SESSION['admin_gate_token'])) {
       $_SESSION['admin_gate_token'] = bin2hex(function_exists('random_bytes') ? random_bytes(16) : openssl_random_pseudo_bytes(16));
@@ -132,10 +169,10 @@
 
   /**
    * @param string $hash
-   * @return bool not a bcrypt hash of at least ADMIN_GATE_COST, a higher cost from htpasswd -C stays
+   * @return bool a bcrypt hash below admin_gate_cost(); Argon2 and a higher cost from htpasswd -C stay
    */
   function admin_gate_needs_rehash($hash) {
-    return (preg_match('/^\$2y\$([0-9]{2})\$/', $hash, $match) !== 1 || (int)$match[1] < ADMIN_GATE_COST);
+    return (preg_match('/^\$2[aby]\$([0-9]{2})\$/', $hash, $match) === 1 && (int)$match[1] < admin_gate_cost());
   }
 
   /**
@@ -147,15 +184,23 @@
   }
 
   /**
-   * @return array every user file by name, sorted
+   * @return array|false every user file by name, sorted; false for a folder that cannot be read
    */
   function admin_gate_users() {
     $users = array();
-    $files = (is_dir(ADMIN_GATE_USERS) ? glob(ADMIN_GATE_USERS.'*.php') : false);
-    if (is_array($files)) {
+    $dir = admin_gate_users_dir();
+    if (is_dir($dir)) {
+      // glob() returns an empty list for a folder it cannot read, that would switch the prompt off
+      $files = (is_readable($dir) ? @scandir($dir) : false);
+      if (!is_array($files)) {
+        return false;
+      }
       foreach ($files as $file) {
-        $name = basename($file, '.php');
-        $users[$name] = admin_gate_user($name);
+        // a hidden file is no user, like for glob()
+        if (substr($file, 0, 1) !== '.' && substr($file, -4) === '.php') {
+          $name = substr($file, 0, -4);
+          $users[$name] = admin_gate_user($name);
+        }
       }
     }
     ksort($users);
@@ -176,7 +221,7 @@
    */
   function admin_gate_user($name) {
     $user = array('name' => $name, 'valid' => false, 'hash' => '', 'header' => false, 'mtime' => 0, 'created' => '', 'changed' => '', 'accounts' => null);
-    $file = ADMIN_GATE_USERS.$name.'.php';
+    $file = admin_gate_users_dir().$name.'.php';
     if (!admin_gate_user_name($name) || !is_file($file) || !is_readable($file)) {
       return $user;
     }
@@ -187,8 +232,8 @@
     }
     $user['mtime'] = (int)filemtime($file);
     // an editor on Windows may end the header line with \r\n
-    $user['header'] = (strpos($content, trim(ADMIN_GATE_HEADER)) === 0);
-    $hash = trim($user['header'] ? substr($content, strlen(trim(ADMIN_GATE_HEADER))) : $content);
+    $user['header'] = (strpos($content, trim(admin_gate_header())) === 0);
+    $hash = trim($user['header'] ? substr($content, strlen(trim(admin_gate_header()))) : $content);
     if (strpos($hash, ':') !== false) {
       $hash = substr($hash, strpos($hash, ':') + 1);
     }
@@ -215,7 +260,7 @@
       return false;
     }
 
-    $dir = rtrim(ADMIN_GATE_USERS, '/');
+    $dir = rtrim(admin_gate_users_dir(), '/');
     if (!is_dir($dir)) {
       // the rights of includes/data/, so the FTP account can manage the users like there
       $mode = (@fileperms(dirname($dir)) & 0777);
@@ -234,7 +279,7 @@
     if ($tmp === false) {
       return false;
     }
-    if (@file_put_contents($tmp, ADMIN_GATE_HEADER.$hash."\n") === false || !@rename($tmp, ADMIN_GATE_USERS.$name.'.php')) {
+    if (@file_put_contents($tmp, admin_gate_header().$hash."\n") === false || !@rename($tmp, admin_gate_users_dir().$name.'.php')) {
       @unlink($tmp);
       return false;
     }
@@ -244,13 +289,15 @@
 
   /**
    * Value of $_SESSION['admin_gate'] for the logged in admin released by this user.
+   * Signed with the hash for this session id: copied into another session it releases nothing.
    *
    * @param string $name
    * @param string $hash
    * @return string
    */
   function admin_gate_release($name, $hash) {
-    return (isset($_SESSION['customer_id']) ? (int)$_SESSION['customer_id'] : 0).':'.$name.':'.hash('sha256', $hash);
+    $customer_id = (isset($_SESSION['customer_id']) ? (int)$_SESSION['customer_id'] : 0);
+    return $customer_id.':'.$name.':'.hash_hmac('sha256', session_id().':'.$customer_id.':'.$name, $hash);
   }
 
   /**

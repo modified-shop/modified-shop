@@ -12,11 +12,12 @@
 
   require_once(DIR_FS_INC.'admin_gate_settings.inc.php');
 
-  // next to the settings and outside the database like them
-  define('ADMIN_GATE_ATTEMPTS_FILE', DIR_FS_CATALOG.'includes/data/admin_gate_attempts.php');
-  define('ADMIN_GATE_ATTEMPTS_LIMIT', 5);
-  define('ADMIN_GATE_ATTEMPTS_LOCK', 900);
-  define('ADMIN_GATE_ATTEMPTS_KEEP', 86400);
+  /**
+   * @return string next to the settings and outside the database like them
+   */
+  function admin_gate_attempts_file() {
+    return DIR_FS_CATALOG.'includes/data/admin_gate_attempts.php';
+  }
 
   /**
    * Failed password checks per admin account, for the prompt and the module form.
@@ -27,39 +28,51 @@
    * reset: after a correct password
    * clear: forgets every account, after a new password
    *
+   * -1: the counter cannot be read or written, no password may be checked
+   *
    * @param int $customer_id
    * @param string $action
    * @return int
    */
   function admin_gate_attempts($customer_id, $action) {
-    $created = !is_file(ADMIN_GATE_ATTEMPTS_FILE);
+    // five failures lock, every further one twice as long, at most a day
+    $limit = 5;
+    $lock = 900;
+    $keep = 86400;
+
+    $file = admin_gate_attempts_file();
+    $created = !is_file($file);
     if ($created && $action != 'count') {
-      return 0;
+      // the first failure creates the file
+      return (($action == 'check' && !is_writable(dirname($file))) ? -1 : 0);
     }
 
-    // a counter that cannot be kept leaves the delay of every failed attempt
-    $handle = (($created && !is_writable(dirname(ADMIN_GATE_ATTEMPTS_FILE))) ? false : @fopen(ADMIN_GATE_ATTEMPTS_FILE, 'c+'));
+    // the check only reads: a counter that became read-only keeps its locks;
+    // checked first, the error handler of the shop logs a failed fopen() despite the @
+    $mode = (($action == 'check') ? 'r' : 'c+');
+    $usable = ($created ? is_writable(dirname($file)) : (($mode == 'r') ? is_readable($file) : is_writable($file)));
+    $handle = ($usable ? @fopen($file, $mode) : false);
     if ($handle === false) {
-      return 0;
+      return -1;
     }
     if (!flock($handle, (($action == 'check') ? LOCK_SH : LOCK_EX))) {
       fclose($handle);
-      return 0;
+      return -1;
     }
     if ($created) {
-      @chmod(ADMIN_GATE_ATTEMPTS_FILE, 0600);
+      @chmod($file, 0600);
     }
 
     $now = time();
     $accounts = array();
     $content = stream_get_contents($handle);
-    $data = ((is_string($content) && strpos($content, ADMIN_GATE_HEADER) === 0) ? json_decode(substr($content, strlen(ADMIN_GATE_HEADER)), true) : array());
+    $data = ((is_string($content) && strpos($content, admin_gate_header()) === 0) ? json_decode(substr($content, strlen(admin_gate_header())), true) : array());
     if (is_array($data)) {
       foreach ($data as $id => $entry) {
         if (is_array($entry) && isset($entry['failures'], $entry['last'], $entry['until'])) {
           $entry = array('failures' => (int)$entry['failures'], 'last' => (int)$entry['last'], 'until' => (int)$entry['until']);
           // forgotten a day after the last failure and the end of its lock, so a day lock does not reset the counter
-          if (max($entry['last'], $entry['until']) > $now - ADMIN_GATE_ATTEMPTS_KEEP) {
+          if (max($entry['last'], $entry['until']) > $now - $keep) {
             $accounts[(string)$id] = $entry;
           }
         }
@@ -73,9 +86,8 @@
       $entry = (isset($accounts[$key]) ? $accounts[$key] : array('failures' => 0, 'last' => 0, 'until' => 0));
       $entry['failures']++;
       $entry['last'] = $now;
-      if ($entry['failures'] >= ADMIN_GATE_ATTEMPTS_LIMIT) {
-        // every further failure locks again, twice as long, at most a day
-        $entry['until'] = $now + min(ADMIN_GATE_ATTEMPTS_LOCK << min($entry['failures'] - ADMIN_GATE_ATTEMPTS_LIMIT, 7), ADMIN_GATE_ATTEMPTS_KEEP);
+      if ($entry['failures'] >= $limit) {
+        $entry['until'] = $now + min($lock << min($entry['failures'] - $limit, 7), $keep);
       }
       $accounts[$key] = $entry;
     } elseif ($action == 'reset') {
@@ -87,10 +99,13 @@
     }
 
     if ($action != 'check') {
-      ftruncate($handle, 0);
-      rewind($handle);
-      fwrite($handle, ADMIN_GATE_HEADER.json_encode((object)$accounts));
-      fflush($handle);
+      $content = admin_gate_header().json_encode((object)$accounts);
+      if (!ftruncate($handle, 0) || !rewind($handle) || fwrite($handle, $content) !== strlen($content) || !fflush($handle)) {
+        $wait = -1;
+      }
+    } elseif ($wait == 0 && !is_writable($file)) {
+      // no lock to show, but the next attempt could not be counted
+      $wait = -1;
     }
     flock($handle, LOCK_UN);
     fclose($handle);

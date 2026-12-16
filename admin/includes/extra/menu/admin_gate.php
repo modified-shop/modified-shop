@@ -14,7 +14,7 @@
 
   require_once(DIR_FS_INC.'admin_gate_settings.inc.php');
   // the users page belongs to an installed module
-  if (!is_file(ADMIN_GATE_FILE)) {
+  if (!is_file(admin_gate_file())) {
     return;
   }
 
