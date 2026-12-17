@@ -245,8 +245,8 @@
       }
       // the logoff must stay possible
       if ($admin_area !== true && isset($PHP_SELF) && basename($PHP_SELF) == FILENAME_LOGOFF) {
-        // cart_actions.php would run an action of the address before the logoff, a restricted session has no cart
-        if (isset($_GET['action']) && isset($_SESSION[self::KEY]['mode']) && in_array($_SESSION[self::KEY]['mode'], array('recovery', 'setup'), true)) {
+        // cart_actions.php would run an action of the address before the logoff; state() also knows a duty not stored yet
+        if (isset($_GET['action']) && (self::recovery() || self::state() != 'ok')) {
           xtc_redirect(xtc_href_link(FILENAME_LOGOFF, '', 'SSL'));
         }
         return;
