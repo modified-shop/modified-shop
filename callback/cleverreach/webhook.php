@@ -31,7 +31,7 @@
       
       // include needed classes
       require_once (DIR_WS_CLASSES.'class.newsletter.php');
-      require_once(DIR_FS_CATALOG.'includes/classes/cleverreach_connection.php');
+      require_once(DIR_FS_EXTERNAL.'CleverReach/classes/cleverreach_connection.php');
 
       $request_json = get_external_content('php://input', 3, false);
       $request = json_decode($request_json, true);
