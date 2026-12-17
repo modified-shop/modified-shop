@@ -26,6 +26,7 @@ require_once(DIR_FS_INC.'xtc_date_short.inc.php');
 
 // BOF - the storefront callback includes the admin notification module.
 defined('DIR_FS_ADMIN') or define('DIR_FS_ADMIN', DIR_FS_CATALOG.DIR_ADMIN);
+defined('FILENAME_CATALOG_ACCOUNT_HISTORY_INFO') or define('FILENAME_CATALOG_ACCOUNT_HISTORY_INFO', FILENAME_ACCOUNT_HISTORY_INFO);
 if (!function_exists('xtc_catalog_href_link')) {
   function xtc_catalog_href_link($page, $parameters = '', $connection = 'NONSSL') {
     return xtc_href_link($page, $parameters, $connection, false, true, true, true);
