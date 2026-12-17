@@ -626,6 +626,7 @@ define('TAX_INFO_SMALL_BUSINESS_FOOTER', 'Due to the small business status accor
 
 define('NEED_CHANGE_PWD', 'Please change your Password.');
 define('TEXT_REQUEST_NOT_VALID', 'This Link is not valid. Please make a new Password request.');
+define('TEXT_PASSWORD_RESET_OPEN_LINK_AGAIN', 'Please open the link in the email for the account you want once more.');
 
 define('NAVBAR_TITLE_WISHLIST', 'Wishlist');
 define('TEXT_TO_WISHLIST', 'Add to wishlist');
