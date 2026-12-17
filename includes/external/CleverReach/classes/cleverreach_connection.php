@@ -30,7 +30,7 @@
    */
   class cleverreach_connection {
 
-    const RELAY_URL = 'https://api.modified-shop.org/partner/cleverreach/';
+    const RELAY_URL = 'https://api.modified-shop.org/cleverreach/';
     const TOKEN_KEY = 'MODULE_CLEVERREACH_TOKEN';
 
     // renewed a day ahead, so an outage of the relay does not stop a token that is still valid
