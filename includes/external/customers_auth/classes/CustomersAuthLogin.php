@@ -47,8 +47,8 @@
     }
 
 
-    // after a failed login: $customer is null for an unknown address; $password_right is true when only the captcha failed
-    public static function failed($customer, $password_right) {
+    // after a failed login: $customer is null for an unknown address and for a wrong security code
+    public static function failed($customer) {
       $attempt = self::$attempt;
       self::$attempt = '';
       // a password that is switched off counts nothing
@@ -58,13 +58,8 @@
 
       CustomersAuthLimit::fail('login', 'ip', xtc_get_ip_address(), CustomersAuthLimit::IP_MAX, CustomersAuthLimit::IP_WINDOW, CustomersAuthLimit::IP_PAUSE);
 
-      if ($attempt == 'reserved') {
-        // the reserved attempt stays a failure, a right password with a wrong captcha is no guess
-        if ($password_right === true) {
-          CustomersAuthLimit::reset('password', 'account', (int)$customer['customers_id']);
-        }
-      } elseif (is_array($customer) && $attempt != 'paused' && $password_right !== true) {
-        // an error a hook of login_check_data raised before the reservation
+      // a reserved attempt already counts; an error a hook of login_check_data raised before the reservation counts here
+      if (is_array($customer) && $attempt != 'reserved' && $attempt != 'paused') {
         CustomersAuthLimit::fail('password', 'account', (int)$customer['customers_id'], CustomersAuthLimit::PASSWORD_MAX, CustomersAuthLimit::PASSWORD_WINDOW, CustomersAuthLimit::PASSWORD_PAUSE);
       }
     }
