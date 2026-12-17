@@ -1,0 +1,50 @@
+<div class="customers_auth_account account_security_recovery_show">
+
+  <h1>{$T.recovery_show_title}</h1>
+
+  <div class="flex_account_row">
+
+    {if !$ACCOUNT_RESTRICTED}
+      <div class="flex_account_col_1">
+        {include file="module/account_navigation.html"}
+      </div>
+    {/if}
+
+    <div class="flex_account_col_2"{if $ACCOUNT_RESTRICTED} style="padding-left:0"{/if}>
+      {if $error_message}<div class="errormessage my_0">{$error_message}</div>{/if}
+      {if $success_message}<div class="infomessage my_0">{$success_message}</div>{/if}
+
+      <div class="contentbox">
+        <div class="subline">{$T.subline_recovery_show}</div>
+        <p class="mt_0">{$T.recovery_show_intro}</p>
+        <div class="contentbox grey">
+          <pre class="my_0">{foreach from=$CODES item=code}{$code}
+{/foreach}</pre>
+        </div>
+        <div class="button_row">
+          <div class="br_left">
+            <div class="br_btn_1">{$BUTTON_DOWNLOAD}</div>
+            <div class="br_btn_1">{$BUTTON_PRINT}</div>
+          </div>
+        </div>
+      </div>
+
+      {$FORM_ACTION}
+        <div class="contentbox">
+          <div class="cus_check">
+            {$INPUT_SAVED}
+            <label for="customers_auth_codes_saved">{$T.recovery_saved}</label>
+          </div>
+        </div>
+
+        <div class="button_row">
+          <div class="br_right">
+            <div class="br_btn_1">{$BUTTON_SUBMIT}</div>
+          </div>
+        </div>
+      {$FORM_END}
+
+
+    </div>
+  </div>
+</div>

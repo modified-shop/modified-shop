@@ -1,0 +1,57 @@
+<div class="customers_auth_account account_security_totp_setup">
+  {literal}<style>
+    /* on phones the action comes first, back below it */
+    .button_row.customers_auth_back_row { flex-direction:column-reverse; }
+    @media only screen and (min-width: 520px) { .button_row.customers_auth_back_row { flex-direction:row; } }
+  </style>{/literal}
+
+  <h1>{$T.setup_title}</h1>
+
+  <div class="flex_account_row">
+
+    {if !$ACCOUNT_RESTRICTED}
+      <div class="flex_account_col_1">
+        {include file="module/account_navigation.html"}
+      </div>
+    {/if}
+
+    <div class="flex_account_col_2"{if $ACCOUNT_RESTRICTED} style="padding-left:0"{/if}>
+      {if $error_message}<div class="errormessage my_0">{$error_message}</div>{/if}
+      {if $success_message}<div class="infomessage my_0">{$success_message}</div>{/if}
+
+      <div class="contentbox">
+        <div class="subline">{$T.subline_totp_setup}</div>
+        {if $RECOVERY_NOTE}<p class="mt_0">{$RECOVERY_NOTE}</p>{/if}
+
+        {* the QR code replaces the first text and the key stays as the manual way *}
+        <p data-ca-qr-off="1">{$T.setup_step1_manual}</p>
+        <div data-ca-qr-on="1" hidden="hidden" style="display:none">
+          <p>{$T.setup_step1}</p>
+          <div data-otpauth="{$OTPAUTH_URI}" data-alt="{$T.setup_qr_alt}"></div>
+        </div>
+        <p>{$T.setup_secret}<br /><code>{$SECRET_TEXT}</code></p>
+        <p>{$T.setup_multi}</p>
+
+        <p>{$T.setup_step2}</p>
+        {$FORM_ACTION}
+          <div class="field_item_1">
+            <label for="customers_auth_totp_code"><span class="field_text">{$T.setup_code}</span>{$INPUT_CODE}</label>
+          </div>
+
+          <div class="button_row customers_auth_back_row">
+            <div class="br_left">
+              <div class="br_btn_1">{$BUTTON_BACK}</div>
+            </div>
+            <div class="br_right">
+              <div class="br_btn_1">{$BUTTON_SUBMIT}</div>
+            </div>
+          </div>
+        {$FORM_END}
+      </div>
+
+      <script src="{$SCRIPT_QRCODE}"></script>
+      <script src="{$SCRIPT_TOTP}"></script>
+
+    </div>
+  </div>
+</div>

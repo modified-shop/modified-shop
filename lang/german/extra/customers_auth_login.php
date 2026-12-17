@@ -18,8 +18,8 @@
   defined('CUSTOMERS_AUTH_LOGIN_LABEL_CODE') OR define('CUSTOMERS_AUTH_LOGIN_LABEL_CODE', 'Code');
   defined('CUSTOMERS_AUTH_LOGIN_ERROR_CODE') OR define('CUSTOMERS_AUTH_LOGIN_ERROR_CODE', 'Der Code stimmt nicht.');
   defined('CUSTOMERS_AUTH_LOGIN_ERROR_BLOCKED') OR define('CUSTOMERS_AUTH_LOGIN_ERROR_BLOCKED', 'Zu viele Versuche, bitte warten Sie einige Minuten. Nach weiteren Fehlversuchen dauert die Pause l&auml;nger.');
-  defined('CUSTOMERS_AUTH_LOGIN_LINK_LOST') OR define('CUSTOMERS_AUTH_LOGIN_LINK_LOST', 'Code verloren?');
-  defined('CUSTOMERS_AUTH_LOGIN_TEXT_LOST') OR define('CUSTOMERS_AUTH_LOGIN_TEXT_LOST', 'Ihr Konto hat keine Wiederherstellungscodes. Wenn Sie keinen Zugriff auf Ihre Authenticator-App haben, wenden Sie sich an den Shop-Betreiber.');
+  defined('CUSTOMERS_AUTH_LOGIN_LINK_LOST') OR define('CUSTOMERS_AUTH_LOGIN_LINK_LOST', 'Zugang verloren?');
+  defined('CUSTOMERS_AUTH_LOGIN_TEXT_LOST') OR define('CUSTOMERS_AUTH_LOGIN_TEXT_LOST', 'Ihr Konto hat keine Wiederherstellungscodes. Wenn Sie keinen Zugriff auf Ihre Authenticator-App oder Ihren Passkey haben, wenden Sie sich an den Shop-Betreiber.');
   defined('CUSTOMERS_AUTH_LOGIN_LINK_BACK') OR define('CUSTOMERS_AUTH_LOGIN_LINK_BACK', 'Zur&uuml;ck zur Code-Eingabe');
   defined('CUSTOMERS_AUTH_CONFIRM_REQUIRED_PASSWORD') OR define('CUSTOMERS_AUTH_CONFIRM_REQUIRED_PASSWORD', 'Bitte best&auml;tigen Sie zuerst Ihre Identit&auml;t, bevor Sie das Passwort &auml;ndern. <a href="%s">Identit&auml;t best&auml;tigen</a>');
   defined('CUSTOMERS_AUTH_CONFIRM_REQUIRED_ACCOUNT_EDIT') OR define('CUSTOMERS_AUTH_CONFIRM_REQUIRED_ACCOUNT_EDIT', 'Bitte best&auml;tigen Sie zuerst Ihre Identit&auml;t, bevor Sie die E-Mail-Adresse &auml;ndern. <a href="%s">Identit&auml;t best&auml;tigen</a>');
@@ -73,6 +73,7 @@
   defined('CUSTOMERS_AUTH_LOGIN_SUPPORT_TEXT') OR define('CUSTOMERS_AUTH_LOGIN_SUPPORT_TEXT', 'Der Support hat Ihre Identit&auml;t gepr&uuml;ft und die bisherigen Zug&auml;nge Ihres Kontos gesperrt. Mit einem Klick auf &bdquo;Weiter&ldquo; beginnen Sie die Wiederherstellung in diesem Browser. Danach richten Sie ein neues Verfahren ein.');
   defined('CUSTOMERS_AUTH_LOGIN_SUPPORT_ACCOUNT') OR define('CUSTOMERS_AUTH_LOGIN_SUPPORT_ACCOUNT', 'Wiederherstellung f&uuml;r das Konto:');
   defined('CUSTOMERS_AUTH_LOGIN_SUPPORT_ERROR_LINK') OR define('CUSTOMERS_AUTH_LOGIN_SUPPORT_ERROR_LINK', 'Der Link ist ung&uuml;ltig oder abgelaufen. Bitte wenden Sie sich erneut an den Support.');
+  defined('CUSTOMERS_AUTH_LOGIN_RECOVERY_OFFLINE') OR define('CUSTOMERS_AUTH_LOGIN_RECOVERY_OFFLINE', 'Der Shop ist gerade wegen Wartungsarbeiten geschlossen. Ihr Link oder Code wurde nicht verwendet. Bitte versuchen Sie es nach der Wartung erneut.');
   defined('CUSTOMERS_AUTH_LOGIN_SUPPORT_RESET_BLOCKED') OR define('CUSTOMERS_AUTH_LOGIN_SUPPORT_RESET_BLOCKED', 'F&uuml;r dieses Konto l&auml;uft eine Wiederherstellung durch den Support. Das Passwort l&auml;sst sich derzeit nicht zur&uuml;cksetzen. Bitte wenden Sie sich an den Support.');
 
   // repair access login_admin.php

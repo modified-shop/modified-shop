@@ -374,6 +374,14 @@ if (isset ($_POST['action']) && ($_POST['action'] == 'process')) {
 
   $email_change_confirmed = false;
 
+  // customer sign-in: a fresh confirmation replaces the password, an account with the strong level needs one
+  if ($email_changed === true) {
+    $email_change_confirmed = CustomersAuthAccountPage::email_change_fresh();
+    if (!CustomersAuthAccountPage::change_allowed('account_edit', CUSTOMERS_AUTH_CONFIRM_REQUIRED_ACCOUNT_EDIT, 'account_edit')) {
+      $error = true;
+    }
+  }
+
   foreach(auto_include(DIR_FS_CATALOG.'includes/extra/account/account_edit_check_data/','php') as $file) require ($file);
 
   if ($email_changed === true && $email_change_password === true && $email_change_confirmed !== true) {
@@ -641,7 +649,8 @@ if (ACCOUNT_FAX == 'true') {
 
 $smarty->assign('INPUT_EMAIL', xtc_draw_input_fieldNote(array('name' => 'email_address', 'text' => (xtc_not_null(ENTRY_EMAIL_ADDRESS_TEXT) ? '<span class="inputRequirement">'.ENTRY_EMAIL_ADDRESS_TEXT.'</span>' : '')), '', 'autocomplete="email"'));
 $smarty->assign('INPUT_CONFIRM_EMAIL', xtc_draw_input_fieldNote(array('name' => 'confirm_email_address', 'text' => (xtc_not_null(ENTRY_EMAIL_ADDRESS_TEXT) ? '<span class="inputRequirement">'.ENTRY_EMAIL_ADDRESS_TEXT.'</span>' : '')), '', 'autocomplete="email"'));
-if ($_SESSION['account_type'] == '0' && $email_change_password === true) {
+// a fresh confirmation of the customer sign-in replaces the current password
+if ($_SESSION['account_type'] == '0' && $email_change_password === true && !CustomersAuthAccountPage::email_change_fresh()) {
   $smarty->assign('INPUT_PASSWORD_CURRENT', xtc_draw_password_fieldNote(array('name' => 'password_current', 'text' => ''), '', 'autocomplete="current-password"'));
 }
 

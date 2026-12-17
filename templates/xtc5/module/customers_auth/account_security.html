@@ -1,0 +1,136 @@
+<div class="customers_auth_account">
+<h1>{$T.heading}</h1>
+{if $error_message}<div class="errormessage">{$error_message}</div>{/if}
+{if $success_message}<div class="infomessage">{$success_message}</div>{/if}
+{if $SETUP_MODE}
+<div class="errormessage customers_auth_setup" role="alert">
+  <h2>{$T.setup_notice_title}</h2>
+  <p><strong>{$T.setup_notice_text}</strong></p>
+  {if $SETUP_CAUSE}<p>{$SETUP_CAUSE}</p>{/if}
+  <ol>
+    {foreach from=$SETUP_STEPS item=setup_step}
+      <li>{$setup_step.text}{if $setup_step.done} ({$T.setup_notice_done}){/if}</li>
+    {/foreach}
+  </ol>
+  {if $SETUP_CODES_LINK}<p>{$T.recovery_pending} {$SETUP_CODES_LINK}</p>{/if}
+  <p>{$T.setup_notice_logoff}</p>
+</div>
+{/if}
+<p>{$T.overview_intro}</p>
+
+<h2>{$T.password_title}</h2>
+<div class="highlightbox">
+  <p>{if $PASSWORD_REMOVED}{$T.password_removed}{else}{$T.password_set}{/if}</p>
+  {if $PASSWORD_REMOVED}
+    <p>{$BUTTON_PASSWORD_SET}</p>
+  {else}
+    <p>{$LINK_PASSWORD}</p>
+  {/if}
+</div>
+
+<h2>{$T.level_title}</h2>
+<div class="highlightbox">
+  <p><strong>{$LEVEL_TEXT}</strong></p>
+  {if $LEVEL_STRONG}<p>{$T.level_strong_info}</p>{/if}
+  {if $LEVEL_DUTY}<p>{$T.level_duty}</p>{/if}
+</div>
+
+<h2>{$T.totp_title}</h2>
+<div class="highlightbox">
+  {if $HAS_TOTP}
+    <p>{$TOTP_STATUS}</p>
+    {if $REMOVE_ALLOWED}
+      <p>{$BUTTON_TOTP_REMOVE}</p>
+    {else}
+      <p>{$T.totp_remove_blocked}</p>
+    {/if}
+  {elseif $TOTP_ENABLED}
+    <p>{$T.totp_info}</p>
+    <p>{$T.totp_off}</p>
+    {$FORM_TOTP_SETUP}
+    <p>{$BUTTON_TOTP_SETUP}</p>
+    {$FORM_END}
+  {else}
+    <p>{$T.totp_unavailable}</p>
+  {/if}
+</div>
+
+<h2>{$T.passkey_title}</h2>
+<div class="highlightbox">
+  <p>{$T.passkey_info}</p>
+  {if $PASSKEY_LIST_SHOWN}
+    {if $PASSKEYS}
+      {foreach from=$PASSKEYS item=passkey}
+        <div class="hr"></div>
+        <p>
+          <strong>{$passkey.name}</strong><br />
+          {$passkey.added}<br />
+          {$passkey.last_used}
+        </p>
+        {$passkey.form_rename}
+          <table border="0" cellspacing="0" cellpadding="0">
+            <tr>
+              <td style="padding-right:8px;">{$passkey.input_name}</td>
+              <td>{$passkey.button_rename}</td>
+            </tr>
+          </table>
+        </form>
+        {if $passkey.remove_allowed}
+          <p>{$passkey.button_remove}</p>
+        {else}
+          <p>{$passkey.remove_blocked}</p>
+        {/if}
+      {/foreach}
+    {else}
+      <p>{$T.passkey_none}</p>
+    {/if}
+  {/if}
+  {if $PASSKEY_NOTICE}<p>{$PASSKEY_NOTICE}</p>{/if}
+  {if $PASSKEY_ADD}<p>{$PASSKEY_ADD}</p>{/if}
+</div>
+
+<h2>{$T.email_title}</h2>
+<div class="highlightbox">
+  <p>{$T.email_info}</p>
+  {foreach from=$EMAIL_ROWS item=email_row}
+    <div class="hr"></div>
+    <p>
+      <strong>{$email_row.title}</strong><br />
+      {$email_row.status}
+      {if $email_row.hint}<br />{$email_row.hint}{/if}
+    </p>
+    {if $email_row.form}
+      {$email_row.form}
+        <p>{$email_row.button}</p>
+      </form>
+    {/if}
+  {/foreach}
+  {if $EMAIL_VERIFY_PENDING}
+    <div class="hr"></div>
+    <p>{$EMAIL_UNVERIFIED_TEXT} {$T.verify_resend_hint}</p>
+    {$EMAIL_VERIFY_FORM}
+      <p>{$EMAIL_VERIFY_BUTTON}</p>
+    </form>
+  {/if}
+</div>
+
+{if $SHOW_RECOVERY}
+  <h2>{$T.recovery_title}</h2>
+  <div class="highlightbox">
+    {if $RECOVERY_LEFT_TEXT}
+      <p>{$RECOVERY_LEFT_TEXT}</p>
+    {else}
+      <p>{$T.recovery_none}</p>
+    {/if}
+    {if $RECOVERY_CREATED_TEXT}
+      <p>{$RECOVERY_CREATED_TEXT} {if $RECOVERY_CONFIRMED}{$T.recovery_confirmed_yes}{else}{$T.recovery_confirmed_no}{/if}</p>
+    {/if}
+    {if $LINK_RECOVERY_PENDING}
+      <p>{$T.recovery_pending} <a href="{$LINK_RECOVERY_PENDING}">{$T.recovery_pending_link}</a></p>
+    {/if}
+    {if $HAS_STRONG}<p>{$BUTTON_RECOVERY_NEW}</p>{/if}
+  </div>
+{/if}
+
+<p>{$BUTTON_BACK}</p>
+</div>

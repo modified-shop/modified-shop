@@ -1,0 +1,16 @@
+<div class="customers_auth_account">
+<h1>{$T.remove_title}</h1>
+{if $error_message}<div class="errormessage">{$error_message}</div>{/if}
+{if $success_message}<div class="infomessage">{$success_message}</div>{/if}
+<div class="highlightbox">
+  {if $REMOVE_ALLOWED}
+    <p>{$T.remove_intro}</p>
+    {$FORM_ACTION}
+      <p>{$BUTTON_SUBMIT}</p>
+    {$FORM_END}
+  {else}
+    <p>{$T.totp_remove_blocked}</p>
+  {/if}
+</div>
+<p>{$BUTTON_BACK}</p>
+</div>

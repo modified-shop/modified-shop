@@ -1,0 +1,14 @@
+Wiederherstellung Ihres Kontos
+
+Guten Tag {$NAME},
+
+{$INTRO}
+
+Mit diesem Link richten Sie ein neues Anmeldeverfahren ein:
+{$LINK}
+
+Diese Mail wurde am {$DATE} verschickt. Der Link ist {$VALID_MINUTES} Minuten g&uuml;ltig, bis {$EXPIRES}, und funktioniert nur einmal. Geben Sie ihn an niemanden weiter. Ist er abgelaufen, wenden Sie sich an unseren Support.
+
+Sie haben das nicht erwartet? Dann wenden Sie sich bitte umgehend an unseren Support.
+
+[SIGNATUR]

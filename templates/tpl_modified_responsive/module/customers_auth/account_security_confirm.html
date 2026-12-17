@@ -1,0 +1,47 @@
+{literal}
+<style type="text/css">
+.customers_auth_passkey { margin: 10px 0 0 0; text-align: right; }
+.customers_auth_passkey a[role="button"] { display: inline-block; min-width: 130px; vertical-align: top; }
+.customers_auth_passkey [data-ca-message], .customers_auth_passkey [data-ca-unsupported] { display: block; margin: 5px 0 0 0; color: #e74c3c; font-size: 12px; line-height: 16px; }
+</style>
+{/literal}
+<div class="customers_auth_account cf">
+  <h1>{$T.confirm_title}</h1>
+  {if $error_message}<div class="errormessage">{$error_message}</div>{/if}
+  {if $success_message}<div class="infomessage">{$success_message}</div>{/if}
+
+  <p>{$T.confirm_intro}</p>
+
+  {if $CONFIRM_NO_WAY}
+    <p>{$T.confirm_no_way}</p>
+  {/if}
+
+  {if $FORM_PASSWORD}
+    {$FORM_ACTION}
+      <div class="highlightbox cf">
+        <table>
+          <tr>
+            <td><label class="fieldtext" for="customers_auth_password">{$T.confirm_password}</label>{$INPUT_PASSWORD}</td>
+          </tr>
+          {if $INPUT_TOTP}
+            <tr>
+              <td><label class="fieldtext" for="customers_auth_totp_code">{$T.confirm_totp}</label>{$INPUT_TOTP}</td>
+            </tr>
+          {/if}
+        </table>
+        <div class="button_right cf"><div class="cssButtonPos4">{$BUTTON_SUBMIT}</div></div>
+        <p>{$T.confirm_password_forgot}</p>
+      </div>
+    {$FORM_END}
+  {/if}
+
+  {if $PASSKEY_BUTTON}
+    <div class="highlightbox cf">
+      <p>{$T.confirm_passkey_intro}</p>
+      <div class="customers_auth_passkey cf"><div class="cssButtonPos4">{$PASSKEY_BUTTON}</div></div>
+      <script src="{$SCRIPT_PASSKEY}" defer="defer"></script>
+    </div>
+  {/if}
+
+  <div class="cf"><div class="button_left cf"><div class="cssButtonPos4">{$BUTTON_BACK}</div></div></div>
+</div>

@@ -1,0 +1,53 @@
+<div class="customers_auth_account account_security_totp_remove">
+  {literal}<style>
+    /* on phones the action comes first, back below it */
+    .button_row.customers_auth_back_row { flex-direction:column-reverse; }
+    @media only screen and (min-width: 520px) { .button_row.customers_auth_back_row { flex-direction:row; } }
+  </style>{/literal}
+
+  <h1>{$T.remove_title}</h1>
+
+  <div class="flex_account_row">
+
+    {if !$ACCOUNT_RESTRICTED}
+      <div class="flex_account_col_1">
+        {include file="module/account_navigation.html"}
+      </div>
+    {/if}
+
+    <div class="flex_account_col_2"{if $ACCOUNT_RESTRICTED} style="padding-left:0"{/if}>
+      {if $error_message}<div class="errormessage my_0">{$error_message}</div>{/if}
+      {if $success_message}<div class="infomessage my_0">{$success_message}</div>{/if}
+
+      {if $REMOVE_ALLOWED}
+        {$FORM_ACTION}
+          <div class="contentbox">
+            <div class="subline">{$T.subline_note}</div>
+            <p class="my_0">{$T.remove_intro}</p>
+          </div>
+
+          <div class="button_row customers_auth_back_row">
+            <div class="br_left">
+              <div class="br_btn_1">{$BUTTON_BACK}</div>
+            </div>
+            <div class="br_right">
+              <div class="br_btn_1">{$BUTTON_SUBMIT}</div>
+            </div>
+          </div>
+        {$FORM_END}
+      {else}
+        <div class="contentbox">
+          <div class="subline">{$T.subline_note}</div>
+          <p class="my_0">{$T.totp_remove_blocked}</p>
+        </div>
+
+        <div class="button_row">
+          <div class="br_left">
+            <div class="br_btn_1">{$BUTTON_BACK}</div>
+          </div>
+        </div>
+      {/if}
+
+    </div>
+  </div>
+</div>

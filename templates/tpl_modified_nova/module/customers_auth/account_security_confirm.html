@@ -1,0 +1,75 @@
+<div class="customers_auth_account account_security_confirm">
+  {literal}<style>
+    /* buttons and the "or" line share one column, as in the cart */
+    .customers_auth_alternatives { width:100%; }
+    @media only screen and (min-width: 520px) { .customers_auth_alternatives { width:250px; } }
+    /* on phones the action comes first, back below it */
+    .button_row.customers_auth_back_row { flex-direction:column-reverse; }
+    @media only screen and (min-width: 520px) { .button_row.customers_auth_back_row { flex-direction:row; } }
+  </style>{/literal}
+
+  <h1>{$T.confirm_title}</h1>
+
+  <div class="flex_account_row">
+
+    {if !$ACCOUNT_RESTRICTED}
+      <div class="flex_account_col_1">
+        {include file="module/account_navigation.html"}
+      </div>
+    {/if}
+
+    <div class="flex_account_col_2"{if $ACCOUNT_RESTRICTED} style="padding-left:0"{/if}>
+      {if $error_message}<div class="errormessage my_0">{$error_message}</div>{/if}
+      {if $success_message}<div class="infomessage my_0">{$success_message}</div>{/if}
+
+      <div class="contentbox">
+        <div class="subline">{$T.subline_confirm}</div>
+        <p class="mt_0">{$T.confirm_intro}</p>
+        {if $CONFIRM_NO_WAY}
+          <p class="mb_0">{$T.confirm_no_way}</p>
+        {/if}
+      </div>
+
+      {if $FORM_PASSWORD}
+        {$FORM_ACTION}
+          <div class="contentbox">
+            <div class="field_item_1">
+              <label for="customers_auth_password">
+                <span class="field_text">{$T.confirm_password}</span>
+                <span class="field_password">
+                  <span class="field_input">{$INPUT_PASSWORD}</span>
+                  <span class="field_eye"><i class="fa-solid fa-eye" data-name="password"></i></span>
+                </span>
+              </label>
+            </div>
+            {if $INPUT_TOTP}
+              <div class="field_item_1">
+                <label for="customers_auth_totp_code"><span class="field_text">{$T.confirm_totp}</span>{$INPUT_TOTP}</label>
+              </div>
+            {/if}
+            <p class="font_midi mb_0">{$T.confirm_password_forgot}</p>
+          </div>
+      {/if}
+
+      {* back on the left, the ways to confirm stacked on the right; the passkey link submits nothing, so it may sit in the password form *}
+      <div class="button_row customers_auth_back_row">
+        <div class="br_left">
+          <div class="br_btn_1">{$BUTTON_BACK}</div>
+        </div>
+        {if $FORM_PASSWORD || $PASSKEY_BUTTON}
+          <div class="br_right">
+            <div class="customers_auth_alternatives">
+              {if $FORM_PASSWORD}<div class="br_btn_0">{$BUTTON_SUBMIT}</div>{/if}
+              {if $FORM_PASSWORD && $PASSKEY_BUTTON}<div class="br_btn_alternate" data-ca-with-passkey="1" hidden="hidden" style="display:none"><span>{$T.confirm_or}</span></div>{/if}
+              {if $PASSKEY_BUTTON}<div class="br_btn_0">{$PASSKEY_BUTTON|replace:'cssButtonColor2':'cssButtonColor4'}</div>{/if}
+            </div>
+          </div>
+        {/if}
+      </div>
+      {if $PASSKEY_BUTTON}<script src="{$SCRIPT_PASSKEY}" defer="defer"></script>{/if}
+
+      {if $FORM_PASSWORD}{$FORM_END}{/if}
+
+    </div>
+  </div>
+</div>

@@ -1,0 +1,28 @@
+<div style="width:700px;margin: 0px auto;">
+<table width="700" border="0" align="center" cellpadding="5" cellspacing="0">
+    <tr>
+        <td align="center" style="padding: 10px 0px;"><img src="{$logo_path}{'logo.gif'|versioning}" /></td>
+    </tr>
+    <tr>
+        <td style="font-size:14px;text-transform:uppercase;padding:10px 5px;border-top: 1px dotted #999;border-bottom: 1px dotted #999;">
+        <font face="Tahoma, Verdana, sans-serif">Recovery of your account</font>
+      </td>
+    </tr>
+    <tr>
+        <td>
+        <br />
+        <font size="2" face="Tahoma, Verdana, sans-serif"><b>Hello {$NAME|escape:'html'},</b>
+        <br /><br />
+        {$INTRO}<br /><br />
+        With this code you confirm your e-mail address. Enter it on the recovery page:<br />
+        <b style="font-size:20px;letter-spacing:3px;">{$CODE}</b><br /><br />
+        The code is valid for {$VALID_MINUTES} minutes and works only in the browser where you requested it. Do not share it with anyone. After that you still need one of the recovery codes you saved when you set up the second factor. Those codes are not sent by e-mail.<br /><br />
+        You did not request this? Then ignore this e-mail and change your password if necessary.
+        </font>
+
+        </td>
+    </tr>
+</table>
+
+[SIGNATUR]
+</div>
