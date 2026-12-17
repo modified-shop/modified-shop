@@ -36,6 +36,7 @@ define('TEXT_DELETE_INTRO', 'Wollen Sie diesen Kunden wirklich l&ouml;schen?');
 define('TEXT_DELETE_REVIEWS', '%s Rezension(en) l&ouml;schen');
 define('TEXT_INFO_HEADING_DELETE_CUSTOMER', 'Kunden l&ouml;schen');
 define('ERROR_CUSTOMERS_DELETE_FAILED', 'Diese Kunden konnten nicht vollst&auml;ndig gel&ouml;scht werden: %s. Die Konten bestehen weiter, einzelne Daten wie die Zuordnung der Bestellungen sind bereits entfernt. L&ouml;schen Sie die Konten erneut.');
+define('ERROR_CUSTOMERS_DELETE_NEWSLETTER_FAILED', 'Diese Kunden wurden nicht gel&ouml;scht, weil die Abmeldung vom Newsletter fehlgeschlagen ist: %s. Die Konten bestehen mit ihren Bestellungen und Bewertungen weiter, die Ursache steht im Fehlerprotokoll. Versuchen Sie es sp&auml;ter erneut oder l&ouml;schen Sie die Konten ohne Newsletter-Abmeldung.');
 define('TYPE_BELOW', 'Bitte unten eingeben');
 define('PLEASE_SELECT', 'Ausw&auml;hlen');
 define('HEADING_TITLE_STATUS','Kundengruppe');
@@ -91,6 +92,8 @@ define('TEXT_MARKED_ELEMENTS','Markierte Elemente');
 define('TEXT_INFO_HEADING_DELETE_ELEMENTS', 'Elemente l&ouml;schen');
 define('TEXT_INFO_HEADING_STATUS_ELEMENTS', 'Elemente Kundengruppe');
 define('TEXT_DELETE_REVIEWS_ELEMENTS', 'Rezensionen l&ouml;schen');
+define('TEXT_DELETE_NEWSLETTER', 'E-Mail-Adresse vom Newsletter abmelden');
+define('TEXT_DELETE_NEWSLETTER_ELEMENTS', 'E-Mail-Adressen vom Newsletter abmelden');
 
 define('TEXT_INFO_DATE','Datum');
 define('TEXT_INFO_IP','IP');

@@ -64,22 +64,12 @@ class newsletter {
                                                ".$where);
       if (xtc_db_num_rows($check_mail_query) > 0) {
         $check_mail = xtc_db_fetch_array($check_mail_query);
-        // the address stays subscribed while a newsletter service still has it
-        if ($this->sendRequestMail($check_mail['customers_email_address'], 'unsubscribe') === false) {
+        // the address stays subscribed while a newsletter service or the update failed
+        if ($this->RemoveAddress($check_mail['customers_email_address'], $where) !== true) {
           $this->message = TEXT_EMAIL_DEL_ERROR;
           $this->message_class = 'error';
           return;
         }
-
-        $sql_data_array = array (
-          'mail_status' => '2',
-          'mail_key' => '',
-          'date_added' => '0000-00-00 00:00:00',
-          'ip_date_added' => '',
-          'date_confirmed' => '0000-00-00 00:00:00',
-          'ip_date_confirmed' => '',
-        );
-        xtc_db_perform(TABLE_NEWSLETTER_RECIPIENTS, $sql_data_array, 'update', "customers_email_address = '".xtc_db_input($check_mail['customers_email_address'])."'".$where);
 
         $this->message = TEXT_EMAIL_DEL;
         $this->message_class = 'info';
@@ -88,6 +78,92 @@ class newsletter {
         $this->message_class = 'error';
       }
     }
+  }
+
+
+  // the history and the newsletter services get the unsubscription as well; false when a service or the update fails
+  function RemoveAddress($mail, $where = '') {
+    global $LoggingManager;
+
+    // the address stays subscribed while a newsletter service still has it, a retry finds it
+    if ($this->sendRequestMail($mail, 'unsubscribe', false) === false) {
+      return false;
+    }
+
+    $sql_data_array = array (
+      'mail_status' => '2',
+      'mail_key' => '',
+      'date_added' => '0000-00-00 00:00:00',
+      'ip_date_added' => '',
+      'date_confirmed' => '0000-00-00 00:00:00',
+      'ip_date_confirmed' => '',
+    );
+    if (xtc_db_perform(TABLE_NEWSLETTER_RECIPIENTS, $sql_data_array, 'update', "customers_email_address = '".xtc_db_input($mail)."'".$where) === false) {
+      return false;
+    }
+
+    // the history follows the unsubscription, a failed entry does not undo it
+    if ($this->addHistory($mail, 'unsubscribe') === false) {
+      $LoggingManager->log('ERROR', 'Newsletter history entry failed');
+    }
+    return true;
+  }
+
+
+  function addHistory($mail, $action) {
+    $sql_data_array = array(
+      'customers_email_address' => $mail,
+      'customers_action' => $action,
+      'ip_address' => ((defined('RUN_MODE_ADMIN')) ? 'Admin' : ip_clearing($_SESSION['tracking']['ip'])),
+      'date_added' => 'now()'
+    );
+    return (xtc_db_perform(TABLE_NEWSLETTER_RECIPIENTS_HISTORY, $sql_data_array) !== false);
+  }
+
+
+  // subscribed or unconfirmed rows of the current address of an account, the one the deletion form names; false on a failed query
+  // an address the account used before stays subscribed: the customer confirms only the current one
+  static function CustomerAddresses($customers_id) {
+    $check_mail_query = xtc_db_query("SELECT nr.customers_email_address
+                                        FROM ".TABLE_NEWSLETTER_RECIPIENTS." nr
+                                        JOIN ".TABLE_CUSTOMERS." c
+                                             ON c.customers_id = '".(int)$customers_id."'
+                                       WHERE nr.customers_email_address = c.customers_email_address
+                                         AND nr.mail_status != '2'");
+    if ($check_mail_query === false) {
+      return false;
+    }
+    $addresses = array();
+    while ($check_mail = xtc_db_fetch_array($check_mail_query)) {
+      $addresses[] = $check_mail['customers_email_address'];
+    }
+    return $addresses;
+  }
+
+
+  // for the deletion of an account on request; false when a statement or a newsletter service failed, the account is then kept
+  function RemoveCustomer($customers_id) {
+    global $LoggingManager;
+
+    $addresses = newsletter::CustomerAddresses($customers_id);
+    if (!is_array($addresses)) {
+      // the SQL error itself is a warning, which the default log level drops
+      $LoggingManager->log('ERROR', 'Newsletter unsubscribe failed', array('customers_id' => (int)$customers_id));
+      return false;
+    }
+    foreach ($addresses as $mail) {
+      try {
+        if ($this->RemoveAddress($mail) !== true) {
+          $LoggingManager->log('ERROR', 'Newsletter unsubscribe failed', array('customers_id' => (int)$customers_id));
+          return false;
+        }
+      } catch (Throwable $e) {
+        // error level, the default log level drops warnings; no exception object or message, they can hold the API credentials and the address
+        $LoggingManager->log('ERROR', 'Newsletter unsubscribe failed', array('customers_id' => (int)$customers_id, 'type' => get_class($e), 'code' => $e->getCode(), 'file' => $e->getFile(), 'line' => $e->getLine()));
+        return false;
+      }
+    }
+    return true;
   }
 
 
@@ -255,7 +331,8 @@ class newsletter {
   }
 
 
-  function sendRequestMail($mail, $action = 'opt_in') {
+  // $history false: the caller writes the entry once the action succeeded
+  function sendRequestMail($mail, $action = 'opt_in', $history = true) {
     global $xtPrice, $LoggingManager;
     
     $sendmail = false;
@@ -267,13 +344,9 @@ class newsletter {
       $function = 'xtc_href_link_from_admin';
     }
 
-    $sql_data_array = array(
-      'customers_email_address' => $mail,
-      'customers_action' => $action,
-      'ip_address' => ((defined('RUN_MODE_ADMIN')) ? 'Admin' : ip_clearing($_SESSION['tracking']['ip'])),
-      'date_added' => 'now()'
-    );
-    xtc_db_perform(TABLE_NEWSLETTER_RECIPIENTS_HISTORY, $sql_data_array);
+    if ($history === true) {
+      $this->addHistory($mail, $action);
+    }
     
     switch ($action) {
       case 'opt_in':
@@ -295,9 +368,10 @@ class newsletter {
         break;
       
       case 'unsubscribe':
+        // once per address, the admin deletes several accounts in one request
         foreach(auto_include(DIR_FS_CATALOG.'includes/extra/newsletter/unsubscribe/','php') as $file) {
           try {
-            require_once ($file);
+            require ($file);
           } catch (Throwable $e) {
             $LoggingManager->log('ERROR', 'Newsletter unsubscribe failed', array('type' => get_class($e), 'code' => $e->getCode(), 'file' => $e->getFile(), 'line' => $e->getLine()));
             $hooks_done = false;

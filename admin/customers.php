@@ -851,30 +851,50 @@
         if (isset($_POST['multi_customers_confirm']) && is_array($_POST['multi_customers_confirm'])) {
           $locked = false;
           $delete_failed = array();
+          $newsletter_failed = array();
+          // the subscription is a consent of its own, it ends only on request
+          $newsletter = false;
+          if (isset($_POST['delete_newsletter']) && $_POST['delete_newsletter'] == 'on') {
+            require_once (DIR_FS_CATALOG.DIR_WS_CLASSES.'class.newsletter.php');
+            $newsletter = new newsletter();
+          }
           foreach (customers_id_list($_POST['multi_customers_confirm']) as $customers_id) {
             if (customers_account_locked($customers_id, true)) {
               $locked = true;
               continue;
             }
-            if (isset($_POST['delete_reviews']) && $_POST['delete_reviews'] == 'on') {
+            // first, so a failing newsletter service keeps the reviews
+            $newsletter_removed = (!is_object($newsletter) || $newsletter->RemoveCustomer($customers_id) === true);
+            if ($newsletter_removed === true && isset($_POST['delete_reviews']) && $_POST['delete_reviews'] == 'on') {
               $reviews_query = xtc_db_query("SELECT reviews_id FROM ".TABLE_REVIEWS." WHERE customers_id = '".$customers_id."'");
               while ($reviews = xtc_db_fetch_array($reviews_query)) {
                 xtc_db_query("DELETE FROM ".TABLE_REVIEWS_DESCRIPTION." WHERE reviews_id = '".$reviews['reviews_id']."'");
               }
               xtc_db_query("DELETE FROM ".TABLE_REVIEWS." WHERE customers_id = '".$customers_id."'");
-            } else {
+            } elseif ($newsletter_removed === true) {
               xtc_db_query("UPDATE ".TABLE_REVIEWS." SET customers_id = null WHERE customers_id = '".$customers_id."'");
             }
-            xtc_db_query("DELETE FROM ".TABLE_NEWSLETTER_RECIPIENTS." WHERE customers_id = '".$customers_id."'");
-            if (xtc_remove_customer($customers_id) !== true) {
+            if ($newsletter_removed !== true
+                || xtc_remove_customer($customers_id) !== true
+                )
+            {
               // every failed step keeps the customers row, the name is still there
               $failed_query = xtc_db_query("SELECT customers_firstname, customers_lastname FROM ".TABLE_CUSTOMERS." WHERE customers_id = '".$customers_id."'");
               $failed = (($failed_query !== false) ? xtc_db_fetch_array($failed_query) : false);
-              $delete_failed[] = (is_array($failed) ? encode_htmlspecialchars($failed['customers_firstname'].' '.$failed['customers_lastname']).' ' : '').'(ID '.$customers_id.')';
+              $failed_name = (is_array($failed) ? encode_htmlspecialchars($failed['customers_firstname'].' '.$failed['customers_lastname']).' ' : '').'(ID '.$customers_id.')';
+              // a failed unsubscription stops before any other data of the account
+              if ($newsletter_removed !== true) {
+                $newsletter_failed[] = $failed_name;
+              } else {
+                $delete_failed[] = $failed_name;
+              }
             }
           }
           if ($locked === true) {
             $messageStack->add_session((defined('ERROR_CUSTOMERS_ADMIN_ACCOUNT') ? ERROR_CUSTOMERS_ADMIN_ACCOUNT : 'Accounts with admin status can only be changed by administrators with the right to manage admin rights.'), 'warning');
+          }
+          if (count($newsletter_failed) > 0) {
+            $messageStack->add_session(sprintf(ERROR_CUSTOMERS_DELETE_NEWSLETTER_FAILED, implode(', ', $newsletter_failed)), 'error');
           }
           if (count($delete_failed) > 0) {
             $messageStack->add_session(sprintf(ERROR_CUSTOMERS_DELETE_FAILED, implode(', ', $delete_failed)), 'error');

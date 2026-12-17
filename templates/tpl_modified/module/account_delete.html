@@ -11,6 +11,14 @@
   <p>{#delete_account#}</p>
   {$FORM_ACTION}
   <div style="margin:10px 0px;width:300px;">{$INPUT_PASSWORD}</div>
+  {if $CHECKBOX_NEWSLETTER_UNSUBSCRIBE}
+  <table>
+    <tr>
+      <td class="checkbox">{$CHECKBOX_NEWSLETTER_UNSUBSCRIBE}</td>
+      <td class="midi td_full"><label for="newsletter_unsubscribe">{#text_newsletter_unsubscribe#}</label></td>
+    </tr>
+  </table>
+  {/if}
   <div class="button_left">{$BUTTON_BACK}</div>
   <div class="button_right">{$BUTTON_SUBMIT}</div>
   {$FORM_END}

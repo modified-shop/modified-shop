@@ -336,6 +336,7 @@
                         }
                       }
                       $contents[] = array ('text' => '<br />'.xtc_draw_checkbox_field('delete_reviews', 'on', true).' '.TEXT_DELETE_REVIEWS_ELEMENTS);
+                      $contents[] = array ('text' => xtc_draw_checkbox_field('delete_newsletter', 'on', false, '', 'id="delete_newsletter"').' <label for="delete_newsletter">'.TEXT_DELETE_NEWSLETTER_ELEMENTS.'</label>');
                       $contents[] = array('align' => 'center', 'text' => xtc_draw_hidden_field('multi_customers_form', '1') . '<input class="button" type="submit" name="multi_delete_confirm" value="' . BUTTON_DELETE . '"> <a class="button" href="' . xtc_href_link(FILENAME_CUSTOMERS, xtc_get_all_get_params(array ('cID', 'action')).'cID='.$cInfo->customers_id) . '">' . BUTTON_CANCEL . '</a>');
                     }
                     
@@ -365,6 +366,11 @@
                     $contents[] = array ('text' => TEXT_DELETE_INTRO.'<br /><br /><b>'.encode_htmlspecialchars($cInfo->customers_firstname.' '.$cInfo->customers_lastname).'</b>');
                     if ($cInfo->number_of_reviews > 0) {
                       $contents[] = array ('text' => '<br />'.xtc_draw_checkbox_field('delete_reviews', 'on', true).' '.sprintf(TEXT_DELETE_REVIEWS, $cInfo->number_of_reviews));
+                    }
+                    require_once (DIR_FS_CATALOG.DIR_WS_CLASSES.'class.newsletter.php');
+                    $newsletter_addresses = newsletter::CustomerAddresses($cInfo->customers_id);
+                    if (is_array($newsletter_addresses) && count($newsletter_addresses) > 0) {
+                      $contents[] = array ('text' => '<br />'.xtc_draw_checkbox_field('delete_newsletter', 'on', false, '', 'id="delete_newsletter"').' <label for="delete_newsletter">'.TEXT_DELETE_NEWSLETTER.'</label>');
                     }
                     $contents[] = array ('align' => 'center', 'text' => '<br /><input type="submit" class="button" value="'.BUTTON_DELETE.'"><a class="button" href="'.xtc_href_link(FILENAME_CUSTOMERS, xtc_get_all_get_params(array ('cID', 'action')).'cID='.$cInfo->customers_id).'">'.BUTTON_CANCEL.'</a>');
                     break;

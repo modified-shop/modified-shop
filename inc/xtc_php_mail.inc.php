@@ -33,7 +33,9 @@ function xtc_php_mail($from_email_address, $from_email_name,
 
   // confidential: the mail carries a link or code that signs in, no archive copy and no SMTP transcript may keep it.
   // language: directory of the mail language, it replaces the language of the session and of a loaded order
+  // recipient_required: the mail counts as sent only with its addressee, forwarding and archive copies alone do not count
   $confidential = (is_array($mail_options) && isset($mail_options['confidential']) && $mail_options['confidential'] === true);
+  $recipient_required = ($confidential || (is_array($mail_options) && isset($mail_options['recipient_required']) && $mail_options['recipient_required'] === true));
   $mail_language = ((is_array($mail_options) && isset($mail_options['language']) && is_string($mail_options['language'])) ? $mail_options['language'] : '');
 
   // include needed function
@@ -259,8 +261,8 @@ function xtc_php_mail($from_email_address, $from_email_name,
 
   //Recipients
   $mail->setFrom($from_email_address, $from_email_name);
-  // a confidential mail goes nowhere without its addressee
-  if (!$mail->addAddress($to_email_address, $to_name) && $confidential) {
+  // a mail that needs its addressee goes nowhere without it
+  if (!$mail->addAddress($to_email_address, $to_name) && $recipient_required) {
     return false;
   }
   $mail->addReplyTo($reply_address, $reply_address_name);
@@ -361,7 +363,7 @@ function xtc_php_mail($from_email_address, $from_email_name,
     // the callback holds the mailer, left in place it would keep the mailer and its SMTP
     // connection alive past this call
     try {
-      if ($confidential) {
+      if ($recipient_required) {
         // PHPMailer checks an address with an international domain only in preSend(), without the addressee the
         // forwarding addresses alone would get the mail
         $mail_sent = $mail->preSend();

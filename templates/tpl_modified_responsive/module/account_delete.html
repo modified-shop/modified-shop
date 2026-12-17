@@ -14,6 +14,12 @@
     {$INPUT_PASSWORD}
   </div>
   <div class="clearer"></div>
+  {if $CHECKBOX_NEWSLETTER_UNSUBSCRIBE}
+  <div class="cus_check cus_check_small">
+    {$CHECKBOX_NEWSLETTER_UNSUBSCRIBE}
+    <label for="newsletter_unsubscribe">{#text_newsletter_unsubscribe#}</label>
+  </div>
+  {/if}
   <div class="button_left cf"><div class="cssButtonPos4">{$BUTTON_BACK}</div></div>
   <div class="button_right cf"><div class="cssButtonPos4">{$BUTTON_SUBMIT}</div></div>
   {$FORM_END}
