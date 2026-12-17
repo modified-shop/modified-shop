@@ -1,5 +1,12 @@
 <?php    
-  if (defined('MODULE_SUPERMAILER_STATUS') && MODULE_SUPERMAILER_STATUS == 'True') {
+  // without an address SuperMailer is not set up, the shop treats it like a switched off module
+  if (defined('MODULE_SUPERMAILER_STATUS') && MODULE_SUPERMAILER_STATUS == 'True' && trim(MODULE_SUPERMAILER_EMAIL_ADDRESS) != '') {
+    require_once(DIR_FS_INC.'xtc_validate_email.inc.php');
+    // the mail helper reports success for the archive copy alone, an address it cannot use would go unnoticed
+    if (!xtc_validate_email(MODULE_SUPERMAILER_EMAIL_ADDRESS)) {
+      throw new Exception('SuperMailer address invalid');
+    }
+
     $txt_mail_arr = array(
       'EMail' => $mail,
       'RG' => MODULE_SUPERMAILER_GROUP,
