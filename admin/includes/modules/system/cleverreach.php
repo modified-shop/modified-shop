@@ -12,14 +12,6 @@
 
 defined( '_VALID_XTC' ) or die( 'Direct Access to this location is not allowed.' );
 
-use CleverReach\ApiManager;
-use CleverReach\Http\Guzzle as HttpAdapter;
-
-//include needed functions
-require_once(DIR_FS_EXTERNAL.'GuzzleHttp/functions_include.php');
-require_once(DIR_FS_EXTERNAL.'GuzzleHttp/Promise/functions_include.php');
-require_once(DIR_FS_EXTERNAL.'GuzzleHttp/Psr7/functions_include.php');
-
 // include needed functions
 class cleverreach {
 
@@ -40,23 +32,36 @@ class cleverreach {
 
     if (defined('MODULE_CLEVERREACH_WEBHOOK_TOKEN')) {
       $this->properties['button_update'] = '<a class="button btnbox" onclick="this.blur();" href="' . xtc_href_link(FILENAME_MODULE_EXPORT, 'set=' . 'system&module=' . $this->code . '&action=custom') . '">' . ((MODULE_CLEVERREACH_WEBHOOK_TOKEN == '') ? 'Webhook installieren' : 'Webhook deinstallieren') . '</a>';
+      $this->properties['button_update'] .= '<a class="button btnbox" onclick="this.blur();" href="' . xtc_href_link(FILENAME_CLEVERREACH) . '">' . MODULE_CLEVERREACH_TEXT_CONNECTION . '</a>';
+
+      // include needed classes
+      require_once(DIR_FS_CATALOG.'includes/classes/cleverreach_connection.php');
+
+      $cleverreach = new cleverreach_connection();
+      $status = $cleverreach->status();
+      if ($status != 'oauth') {
+        $status_text = array(
+          'expired' => MODULE_CLEVERREACH_TEXT_STATUS_EXPIRED,
+          'reconnect' => MODULE_CLEVERREACH_TEXT_STATUS_RECONNECT,
+          'legacy' => MODULE_CLEVERREACH_TEXT_STATUS_LEGACY,
+          'none' => MODULE_CLEVERREACH_TEXT_STATUS_NONE,
+        );
+        $this->description .= '<div class="' . (($status == 'none') ? 'info_message' : 'error_message') . '">' . $status_text[$status] . '</div>';
+      }
     }
   }
 
   function custom() {
     global $messageStack, $LoggingManager;
     
-    require_once(DIR_FS_EXTERNAL.'CleverReach/autoload.php');
+    // include needed classes
+    require_once(DIR_FS_CATALOG.'includes/classes/cleverreach_connection.php');
 
     try {
-      $cleverreach_adapter_config = array('connect_timeout' => 5, 'timeout' => 10);
-      $httpAdapter = new HttpAdapter(array('adapter_config' => $cleverreach_adapter_config));
-      $response = $httpAdapter->authorize(MODULE_CLEVERREACH_CLIENT_ID, MODULE_CLEVERREACH_SECRET);
+      $cleverreach = new cleverreach_connection();
+      $apiManager = $cleverreach->api();
   
-      if (isset($response['access_token'])) {
-        $httpAdapter = new HttpAdapter(array('access_token' => $response['access_token'], 'adapter_config' => $cleverreach_adapter_config));
-        $apiManager = new ApiManager($httpAdapter);
-      
+      if ($apiManager !== null) {
         if (MODULE_CLEVERREACH_WEBHOOK_TOKEN == '') {
           $url = xtc_catalog_href_link('callback/cleverreach/webhook.php', '', 'SSL', false);    
           $data = $apiManager->registerWebhook($url, 'receiver', MODULE_CLEVERREACH_GROUP, MODULE_CLEVERREACH_WEBHOOK_VERIFY);
@@ -70,11 +75,11 @@ class cleverreach {
                              SET configuration_value = '".xtc_db_input($data['secret'])."'
                            WHERE configuration_key = 'MODULE_CLEVERREACH_WEBHOOK_SECRET'");        
           } else {
-            $messageStack->add_session($data['message']);
+            // the answer of CleverReach can carry the address and the API credentials, only its status is logged
+            $LoggingManager->log('ERROR', 'CleverReach webhook setup refused', array('status' => ((isset($data['error']['code'])) ? (int)$data['error']['code'] : 0)));
+            $messageStack->add_session(MODULE_CLEVERREACH_TEXT_API_ERROR);
           }
-        } else {
-          $apiManager->deleteWebhook('receiver');
-
+        } elseif ($cleverreach->remove_webhook() === true) {
           xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
                            SET configuration_value = ''
                          WHERE configuration_key = 'MODULE_CLEVERREACH_WEBHOOK_TOKEN'");
@@ -82,9 +87,12 @@ class cleverreach {
           xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
                            SET configuration_value = ''
                          WHERE configuration_key = 'MODULE_CLEVERREACH_WEBHOOK_SECRET'");        
+        } else {
+          // the hook may still be registered, so the settings stay
+          $messageStack->add_session(MODULE_CLEVERREACH_TEXT_WEBHOOK_REMOVE_ERROR);
         }  
-      } elseif (isset($response['error_description'])) {
-        $messageStack->add_session($response['error_description']);
+      } else {
+        $messageStack->add_session(MODULE_CLEVERREACH_TEXT_STATUS_NONE . (($cleverreach->error != '') ? ' (' . encode_htmlspecialchars($cleverreach->error_text()) . ')' : ''));
       }
     } catch (Throwable $e) {
       // no exception object or message, they can hold the API credentials and the answer of CleverReach
@@ -127,7 +135,26 @@ class cleverreach {
   }
 
   function remove() {
-        xtc_db_query("DELETE FROM " . TABLE_CONFIGURATION . " WHERE configuration_key LIKE 'MODULE_CLEVERREACH_%'");
+    global $messageStack;
+
+    // include needed classes
+    require_once(DIR_FS_CATALOG.'includes/classes/cleverreach_connection.php');
+
+    // the app connection ends with the module, CleverReach would keep it otherwise
+    $cleverreach = new cleverreach_connection();
+    if ($cleverreach->disconnect() !== true) {
+      if ($cleverreach->changed === true) {
+        // a renewal or a new connection made meanwhile stays, and so does the module that holds it
+        $messageStack->add_session(MODULE_CLEVERREACH_TEXT_REMOVE_CHANGED, 'warning');
+        return;
+      }
+      $messageStack->add_session(sprintf(MODULE_CLEVERREACH_TEXT_DISCONNECT_ERROR, encode_htmlspecialchars($cleverreach->error_text())), 'warning');
+    }
+
+    // a connection saved after the disconnect stays, and so does the module
+    if ($cleverreach->remove_settings() !== true) {
+      $messageStack->add_session((($cleverreach->changed === true) ? MODULE_CLEVERREACH_TEXT_REMOVE_CHANGED : MODULE_CLEVERREACH_TEXT_REMOVE_BUSY), 'warning');
+    }
   }
 
   function keys() {

@@ -15,12 +15,45 @@
   define('MODULE_CLEVERREACH_STATUS_TITLE', 'Modul aktivieren?');
   define('MODULE_CLEVERREACH_STATUS_DESC', 'CleverReach Newslettersystem aktivieren<br/><b>Wichtig:</b> Es ist daf&uuml;r eine <a href="http://www.cleverreach.de/frontend/" target="_blank"><strong><u>Registrierung bei CleverReach</u></strong></a> erforderlich.');
   define('MODULE_CLEVERREACH_CLIENT_ID_TITLE', 'CleverReach API Client ID');
-  define('MODULE_CLEVERREACH_CLIENT_ID_DESC', 'Tragen Sie hier die API Client ID ein.');
+  define('MODULE_CLEVERREACH_CLIENT_ID_DESC', 'Nur f&uuml;r die alte Anbindung. Verbinden Sie den Dienst stattdessen &uuml;ber &bdquo;Mit CleverReach verbinden&ldquo;.');
   define('MODULE_CLEVERREACH_SECRET_TITLE', 'CleverReach API Secret');
-  define('MODULE_CLEVERREACH_SECRET_DESC', 'Tragen Sie hier das API Secret ein.');
+  define('MODULE_CLEVERREACH_SECRET_DESC', 'Nur f&uuml;r die alte Anbindung. Verbinden Sie den Dienst stattdessen &uuml;ber &bdquo;Mit CleverReach verbinden&ldquo;.');
   define('MODULE_CLEVERREACH_GROUP_TITLE', 'CleverReach Gruppen ID');
   define('MODULE_CLEVERREACH_GROUP_DESC', 'Tragen Sie hier die Gruppen ID f&uuml;r den Newsletter ein.');
 
   define('MODULE_CLEVERREACH_TEXT_WEBHOOK_INSTALL', 'Webhook installieren');
   define('MODULE_CLEVERREACH_TEXT_WEBHOOK_UNINSTALL', 'Webhook deinstallieren');
+
+  define('MODULE_CLEVERREACH_TEXT_CONNECTION', 'Verbindung zu CleverReach');
+  define('MODULE_CLEVERREACH_TEXT_CONNECT', 'Mit CleverReach verbinden');
+  define('MODULE_CLEVERREACH_TEXT_RENEW', 'Erneuerung testen');
+  define('MODULE_CLEVERREACH_TEXT_DISCONNECT', 'Verbindung trennen');
+  define('MODULE_CLEVERREACH_TEXT_STATUS_OAUTH', 'Der Shop ist seit %s &uuml;ber die CleverReach-App von modified verbunden. Der Zugang gilt bis %s und wird automatisch erneuert.');
+  define('MODULE_CLEVERREACH_TEXT_STATUS_EXPIRED', 'Der Zugang zu CleverReach ist abgelaufen und konnte nicht erneuert werden. Newsletter-Anmeldungen und -Abmeldungen erreichen CleverReach so nicht. Testen Sie die Erneuerung, den Grund nennt das Fehlerlog des Shops. Hilft das nicht, trennen Sie die Verbindung und verbinden Sie den Dienst neu.');
+  define('MODULE_CLEVERREACH_TEXT_STATUS_RECONNECT', 'CleverReach hat die Erneuerung des Zugangs abgelehnt. Bitte verbinden Sie den Dienst &uuml;ber &bdquo;Mit CleverReach verbinden&ldquo; neu.');
+  define('MODULE_CLEVERREACH_TEXT_STATUS_LEGACY', 'Der Shop nutzt noch die alte Anbindung mit API Client ID und Secret. Bitte verbinden Sie den Dienst &uuml;ber &bdquo;Mit CleverReach verbinden&ldquo; neu. Danach braucht der Shop Client ID und Secret nicht mehr.');
+  define('MODULE_CLEVERREACH_TEXT_STATUS_NONE', 'Der Shop ist nicht mit CleverReach verbunden.');
+  define('MODULE_CLEVERREACH_TEXT_CONNECT_INFO', 'Sie werden zu CleverReach weitergeleitet und geben dort den Zugriff f&uuml;r den Shop frei. Die Weiterleitung l&auml;uft &uuml;ber api.modified-shop.org.');
+  define('MODULE_CLEVERREACH_TEXT_CONNECT_HTTPS', 'Die Verbindung braucht eine Admin-Adresse mit https.');
+  define('MODULE_CLEVERREACH_TEXT_CONNECTED', 'Der Shop ist jetzt mit CleverReach verbunden.');
+  define('MODULE_CLEVERREACH_TEXT_CONNECT_EXPIRED', 'Die Verbindung wurde nicht hergestellt, die Anfrage ist abgelaufen oder ung&uuml;ltig. Bitte starten Sie &bdquo;Mit CleverReach verbinden&ldquo; erneut.');
+  define('MODULE_CLEVERREACH_TEXT_CONNECT_DENIED', 'Die Verbindung wurde nicht hergestellt, der Zugriff wurde bei CleverReach nicht freigegeben.');
+  define('MODULE_CLEVERREACH_TEXT_CONNECT_ERROR', 'Die Verbindung wurde nicht hergestellt (%s).');
+  define('MODULE_CLEVERREACH_TEXT_RENEW_SUCCESS', 'Der Zugang wurde erneuert und gilt jetzt bis %s.');
+  define('MODULE_CLEVERREACH_TEXT_RENEW_ERROR', 'Der Zugang konnte nicht erneuert werden (%s).');
+  define('MODULE_CLEVERREACH_TEXT_DISCONNECTED', 'Die Verbindung zu CleverReach wurde getrennt.');
+  define('MODULE_CLEVERREACH_TEXT_DISCONNECT_ERROR', 'Der Shop hat die Verbindung entfernt, CleverReach konnte aber nicht benachrichtigt werden (%s). Entfernen Sie den Zugriff bei Bedarf in Ihrem CleverReach-Konto.');
+  // plain text without entities, the admin encodes the error it is part of
+  define('MODULE_CLEVERREACH_TEXT_DISCONNECT_WEBHOOK', 'der Webhook des Shops ist bei CleverReach noch eingetragen, entfernen Sie ihn in Ihrem CleverReach-Konto');
   define('MODULE_CLEVERREACH_TEXT_API_ERROR', 'Die Anfrage an CleverReach ist fehlgeschlagen. Bitte versuchen Sie es sp&auml;ter erneut.');
+  // plain text without entities, the admin encodes the error it is part of
+  define('MODULE_CLEVERREACH_TEXT_REASON_UNREACHABLE', 'CleverReach oder der Verbindungsdienst hat nicht wie erwartet geantwortet');
+  define('MODULE_CLEVERREACH_TEXT_REASON_REFUSED', 'CleverReach hat die Anfrage abgelehnt');
+  define('MODULE_CLEVERREACH_TEXT_REASON_NO_REFRESH_TOKEN', 'CleverReach hat kein Refresh-Token ausgegeben');
+  define('MODULE_CLEVERREACH_TEXT_REASON_NOT_CONNECTED', 'der Shop ist nicht verbunden');
+  define('MODULE_CLEVERREACH_TEXT_REASON_REMOVED', 'das Modul wurde zwischenzeitlich entfernt');
+  define('MODULE_CLEVERREACH_TEXT_REASON_BUSY', 'die gespeicherte Verbindung war gerade belegt, bitte versuchen Sie es erneut');
+  define('MODULE_CLEVERREACH_TEXT_DISCONNECT_CHANGED', 'Die Verbindung zu CleverReach hat sich w&auml;hrenddessen ge&auml;ndert (Erneuerung oder neue Verbindung). Der Shop hat die neue Verbindung nicht getrennt. Trennen Sie sie bei Bedarf erneut oder entfernen Sie den Zugang in Ihrem CleverReach-Konto.');
+  define('MODULE_CLEVERREACH_TEXT_REMOVE_CHANGED', 'Die Verbindung zu CleverReach hat sich w&auml;hrenddessen ge&auml;ndert (Erneuerung oder neue Verbindung). Das Modul bleibt deshalb installiert. Entfernen Sie es bei Bedarf erneut.');
+  define('MODULE_CLEVERREACH_TEXT_REMOVE_BUSY', 'Die gespeicherte Verbindung war gerade belegt. Das Modul bleibt deshalb installiert. Entfernen Sie es bitte erneut.');
+  define('MODULE_CLEVERREACH_TEXT_WEBHOOK_REMOVE_ERROR', 'Der Webhook konnte bei CleverReach nicht entfernt werden, die Einstellungen im Shop bleiben bestehen. Bitte versuchen Sie es sp&auml;ter erneut.');

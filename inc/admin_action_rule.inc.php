@@ -32,6 +32,8 @@
         'banner_manager' => $list,
         'blacklist_logs' => $list,
         'campaigns' => $list,
+        // the merchant comes back from CleverReach by link, the page checks the state of its session
+        'cleverreach' => array('action' => array('connect', 'connect_return'), 'saction' => array()),
         'configuration' => $none,
         'content_manager' => array('action' => array('delete', 'edit', 'edit_content_manager_content', 'edit_email_content', 'edit_products_content', 'list', 'new', 'new_content_manager_content', 'new_email_content', 'new_products_content'), 'saction' => array(), 'special' => array('file_flag'), 'id' => array()),
         'cookie_consent' => array('action' => array('delete_option', 'edit_option', 'list', 'new_option'), 'saction' => array('delete_value', 'edit_value', 'new_value')),

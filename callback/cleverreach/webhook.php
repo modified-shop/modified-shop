@@ -14,9 +14,6 @@
   chdir('../../');
   include('includes/application_top.php');
 
-  use CleverReach\ApiManager;
-  use CleverReach\Http\Guzzle as HttpAdapter;
-     
   if (defined('MODULE_CLEVERREACH_STATUS') && MODULE_CLEVERREACH_STATUS == 'true') {
     if (isset($_GET['secret'])) {
       // CleverReach reads the answer as text; served as HTML a browser would render the echoed secret
@@ -31,27 +28,20 @@
     {
       //include needed functions
       require_once(DIR_FS_INC.'get_external_content.inc.php');
-      require_once(DIR_FS_EXTERNAL.'GuzzleHttp/functions_include.php');
-      require_once(DIR_FS_EXTERNAL.'GuzzleHttp/Promise/functions_include.php');
-      require_once(DIR_FS_EXTERNAL.'GuzzleHttp/Psr7/functions_include.php');
-
-      require_once(DIR_FS_EXTERNAL.'CleverReach/autoload.php');
       
       // include needed classes
       require_once (DIR_WS_CLASSES.'class.newsletter.php');
+      require_once(DIR_FS_CATALOG.'includes/classes/cleverreach_connection.php');
 
       $request_json = get_external_content('php://input', 3, false);
       $request = json_decode($request_json, true);
         
       if (isset($request['event'])) {
         try {
-          $cleverreach_adapter_config = array('connect_timeout' => 5, 'timeout' => 10);
-          $httpAdapter = new HttpAdapter(array('adapter_config' => $cleverreach_adapter_config));
-          $response = $httpAdapter->authorize(MODULE_CLEVERREACH_CLIENT_ID, MODULE_CLEVERREACH_SECRET);
+          $cleverreach = new cleverreach_connection();
+          $apiManager = $cleverreach->api();
       
-          if (isset($response['access_token'])) {
-            $httpAdapter = new HttpAdapter(array('access_token' => $response['access_token'], 'adapter_config' => $cleverreach_adapter_config));
-            $apiManager = new ApiManager($httpAdapter);
+          if ($apiManager !== null) {
   
             switch ($request['event']) {
               case 'receiver.unsubscribed':              

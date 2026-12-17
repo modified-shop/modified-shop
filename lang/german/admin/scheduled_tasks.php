@@ -78,3 +78,6 @@
 
   define('TEXT_HEADING_TASKS_CUSTOMERS_AUTH_CLEANUP', 'Kunden-Anmeldung aufr&auml;umen');
   define('TEXT_INFO_TASKS_CUSTOMERS_AUTH_CLEANUP', 'L&ouml;scht abgelaufene Anforderungen (Links und Codes per E-Mail), abgelaufene Sperrz&auml;hler, die Anmeldedaten gel&ouml;schter Kunden und Eintr&auml;ge des Support-Protokolls, die &auml;lter als die eingestellte Aufbewahrung sind.');
+
+  define('TEXT_HEADING_TASKS_CLEVERREACH_TOKEN', 'CleverReach-Verbindung erneuern');
+  define('TEXT_INFO_TASKS_CLEVERREACH_TOKEN', 'Erneuert den Zugang zu CleverReach, bevor er abl&auml;uft. Ohne diese Aufgabe verf&auml;llt die Verbindung, wenn der Shop l&auml;nger keine Newsletter-An- oder Abmeldung an CleverReach &uuml;bertr&auml;gt. Greift nur, wenn das System-Modul <i>cleverreach</i> installiert und &uuml;ber &bdquo;Mit CleverReach verbinden&ldquo; verbunden ist.');

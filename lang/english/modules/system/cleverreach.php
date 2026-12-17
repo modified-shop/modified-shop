@@ -15,12 +15,45 @@
   define('MODULE_CLEVERREACH_STATUS_TITLE', 'Enable Module?');
   define('MODULE_CLEVERREACH_STATUS_DESC', 'Activate CleverReach Newslettersystem<br/><b>Attention:</b> You have to <a href="http://www.cleverreach.de/frontend/" target="_blank"><strong><u>register at CleverReach</u></strong></a>.');
   define('MODULE_CLEVERREACH_CLIENT_ID_TITLE', 'CleverReach API Client ID');
-  define('MODULE_CLEVERREACH_CLIENT_ID_DESC', 'Enter the API Client ID here.');
+  define('MODULE_CLEVERREACH_CLIENT_ID_DESC', 'Only for the old connection. Connect the service with "Connect with CleverReach" instead.');
   define('MODULE_CLEVERREACH_SECRET_TITLE', 'CleverReach API Secret');
-  define('MODULE_CLEVERREACH_SECRET_DESC', 'Enter the API Secret here.');
+  define('MODULE_CLEVERREACH_SECRET_DESC', 'Only for the old connection. Connect the service with "Connect with CleverReach" instead.');
   define('MODULE_CLEVERREACH_GROUP_TITLE', 'CleverReach Group ID');
   define('MODULE_CLEVERREACH_GROUP_DESC', 'Enter the Group ID for your Newsletter.');
 
   define('MODULE_CLEVERREACH_TEXT_WEBHOOK_INSTALL', 'Webhook install');
   define('MODULE_CLEVERREACH_TEXT_WEBHOOK_UNINSTALL', 'Webhook uninstall');
+
+  define('MODULE_CLEVERREACH_TEXT_CONNECTION', 'Connection to CleverReach');
+  define('MODULE_CLEVERREACH_TEXT_CONNECT', 'Connect with CleverReach');
+  define('MODULE_CLEVERREACH_TEXT_RENEW', 'Test renewal');
+  define('MODULE_CLEVERREACH_TEXT_DISCONNECT', 'Disconnect');
+  define('MODULE_CLEVERREACH_TEXT_STATUS_OAUTH', 'The shop has been connected through the CleverReach app of modified since %s. The access is valid until %s and is renewed automatically.');
+  define('MODULE_CLEVERREACH_TEXT_STATUS_EXPIRED', 'The access to CleverReach has expired and could not be renewed. Newsletter subscriptions and unsubscriptions do not reach CleverReach. Test the renewal, the error log of the shop names the reason. If that does not help, disconnect and connect the service again.');
+  define('MODULE_CLEVERREACH_TEXT_STATUS_RECONNECT', 'CleverReach refused to renew the access. Please connect the service again with "Connect with CleverReach".');
+  define('MODULE_CLEVERREACH_TEXT_STATUS_LEGACY', 'The shop still uses the old connection with API Client ID and Secret. Please connect the service again with "Connect with CleverReach". After that the shop no longer needs Client ID and Secret.');
+  define('MODULE_CLEVERREACH_TEXT_STATUS_NONE', 'The shop is not connected to CleverReach.');
+  define('MODULE_CLEVERREACH_TEXT_CONNECT_INFO', 'You are sent to CleverReach, where you allow the shop to access your account. The redirect runs through api.modified-shop.org.');
+  define('MODULE_CLEVERREACH_TEXT_CONNECT_HTTPS', 'The connection needs an admin address with https.');
+  define('MODULE_CLEVERREACH_TEXT_CONNECTED', 'The shop is now connected to CleverReach.');
+  define('MODULE_CLEVERREACH_TEXT_CONNECT_EXPIRED', 'The connection was not made, the request has expired or is invalid. Please start "Connect with CleverReach" again.');
+  define('MODULE_CLEVERREACH_TEXT_CONNECT_DENIED', 'The connection was not made, the access was not allowed at CleverReach.');
+  define('MODULE_CLEVERREACH_TEXT_CONNECT_ERROR', 'The connection was not made (%s).');
+  define('MODULE_CLEVERREACH_TEXT_RENEW_SUCCESS', 'The access was renewed and is now valid until %s.');
+  define('MODULE_CLEVERREACH_TEXT_RENEW_ERROR', 'The access could not be renewed (%s).');
+  define('MODULE_CLEVERREACH_TEXT_DISCONNECTED', 'The connection to CleverReach was removed.');
+  define('MODULE_CLEVERREACH_TEXT_DISCONNECT_ERROR', 'The shop removed the connection, but CleverReach could not be told (%s). If needed, remove the access in your CleverReach account.');
+  // plain text without entities, the admin encodes the error it is part of
+  define('MODULE_CLEVERREACH_TEXT_DISCONNECT_WEBHOOK', 'the webhook of the shop is still registered at CleverReach, remove it in your CleverReach account');
   define('MODULE_CLEVERREACH_TEXT_API_ERROR', 'The request to CleverReach failed. Please try again later.');
+  // plain text without entities, the admin encodes the error it is part of
+  define('MODULE_CLEVERREACH_TEXT_REASON_UNREACHABLE', 'CleverReach or the connection service did not answer as expected');
+  define('MODULE_CLEVERREACH_TEXT_REASON_REFUSED', 'CleverReach refused the request');
+  define('MODULE_CLEVERREACH_TEXT_REASON_NO_REFRESH_TOKEN', 'CleverReach did not issue a refresh token');
+  define('MODULE_CLEVERREACH_TEXT_REASON_NOT_CONNECTED', 'the shop is not connected');
+  define('MODULE_CLEVERREACH_TEXT_REASON_REMOVED', 'the module was removed in the meantime');
+  define('MODULE_CLEVERREACH_TEXT_REASON_BUSY', 'the stored connection was busy, please try again');
+  define('MODULE_CLEVERREACH_TEXT_DISCONNECT_CHANGED', 'The connection to CleverReach changed in the meantime (renewal or new connection). The shop did not disconnect the new connection. Disconnect it again if needed or remove the access in your CleverReach account.');
+  define('MODULE_CLEVERREACH_TEXT_REMOVE_CHANGED', 'The connection to CleverReach changed in the meantime (renewal or new connection). The module therefore stays installed. Remove it again if needed.');
+  define('MODULE_CLEVERREACH_TEXT_REMOVE_BUSY', 'The stored connection was busy. The module therefore stays installed. Please remove it again.');
+  define('MODULE_CLEVERREACH_TEXT_WEBHOOK_REMOVE_ERROR', 'The webhook could not be removed at CleverReach, the settings in the shop stay in place. Please try again later.');
