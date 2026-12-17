@@ -153,7 +153,7 @@ class cleverreach {
 
     // a connection saved after the disconnect stays, and so does the module
     if ($cleverreach->remove_settings() !== true) {
-      $messageStack->add_session(MODULE_CLEVERREACH_TEXT_REMOVE_CHANGED, 'warning');
+      $messageStack->add_session((($cleverreach->changed === true) ? MODULE_CLEVERREACH_TEXT_REMOVE_CHANGED : MODULE_CLEVERREACH_TEXT_REMOVE_BUSY), 'warning');
     }
   }
 

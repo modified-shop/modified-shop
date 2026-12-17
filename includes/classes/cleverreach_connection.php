@@ -359,10 +359,13 @@
       $locked = $this->lock();
       $installed = false;
       try {
-        $check_query = xtc_db_query("SELECT configuration_key
-                                       FROM ".TABLE_CONFIGURATION."
-                                      WHERE configuration_key = 'MODULE_CLEVERREACH_STATUS'");
-        $installed = ($check_query !== false && xtc_db_num_rows($check_query) > 0);
+        // without the lock a removal may run at the same time, nothing is saved then
+        if ($locked === true) {
+          $check_query = xtc_db_query("SELECT configuration_key
+                                         FROM ".TABLE_CONFIGURATION."
+                                        WHERE configuration_key = 'MODULE_CLEVERREACH_STATUS'");
+          $installed = ($check_query !== false && xtc_db_num_rows($check_query) > 0);
+        }
 
         if ($installed === true) {
           // one statement: two connections made at once both find the row missing, the unique key would fail the second
@@ -393,7 +396,7 @@
         } catch (Throwable $e) {
           $this->log('CleverReach disconnect failed', $this->exception_context($e));
         }
-        $this->error = 'removed';
+        $this->error = (($locked === true) ? 'removed' : 'busy');
         return false;
       }
 
@@ -521,10 +524,15 @@
      *
      * the last step of the module removal after disconnect(), under the lock a new connection is saved with
      *
-     * @return boolean  false when a connection was saved after the disconnect, the settings stay then
+     * @return boolean  false when a connection was saved after the disconnect or the lock could not be had, the settings stay then
      */
     function remove_settings() {
       $locked = $this->lock();
+      // without the lock a new connection may be saved at the same time
+      if ($locked !== true) {
+        $this->error = 'busy';
+        return false;
+      }
       try {
         $token = $this->token();
         if ($token['raw'] !== null && $token['raw'] !== '') {
@@ -556,6 +564,7 @@
         'no_refresh_token' => MODULE_CLEVERREACH_TEXT_REASON_NO_REFRESH_TOKEN,
         'not_connected' => MODULE_CLEVERREACH_TEXT_REASON_NOT_CONNECTED,
         'removed' => MODULE_CLEVERREACH_TEXT_REASON_REMOVED,
+        'busy' => MODULE_CLEVERREACH_TEXT_REASON_BUSY,
       );
 
       $text = array();

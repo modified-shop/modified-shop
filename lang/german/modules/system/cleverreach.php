@@ -51,7 +51,9 @@
   define('MODULE_CLEVERREACH_TEXT_REASON_REFUSED', 'CleverReach hat die Anfrage abgelehnt');
   define('MODULE_CLEVERREACH_TEXT_REASON_NO_REFRESH_TOKEN', 'CleverReach hat kein Refresh-Token ausgegeben');
   define('MODULE_CLEVERREACH_TEXT_REASON_NOT_CONNECTED', 'der Shop ist nicht verbunden');
-  define('MODULE_CLEVERREACH_TEXT_REASON_REMOVED', 'das Modul wurde w&auml;hrenddessen entfernt');
+  define('MODULE_CLEVERREACH_TEXT_REASON_REMOVED', 'das Modul wurde zwischenzeitlich entfernt');
+  define('MODULE_CLEVERREACH_TEXT_REASON_BUSY', 'die gespeicherte Verbindung war gerade belegt, bitte versuchen Sie es erneut');
   define('MODULE_CLEVERREACH_TEXT_DISCONNECT_CHANGED', 'Die Verbindung zu CleverReach hat sich w&auml;hrenddessen ge&auml;ndert (Erneuerung oder neue Verbindung). Der Shop hat die neue Verbindung nicht getrennt. Trennen Sie sie bei Bedarf erneut oder entfernen Sie den Zugang in Ihrem CleverReach-Konto.');
   define('MODULE_CLEVERREACH_TEXT_REMOVE_CHANGED', 'Die Verbindung zu CleverReach hat sich w&auml;hrenddessen ge&auml;ndert (Erneuerung oder neue Verbindung). Das Modul bleibt deshalb installiert. Entfernen Sie es bei Bedarf erneut.');
+  define('MODULE_CLEVERREACH_TEXT_REMOVE_BUSY', 'Die gespeicherte Verbindung war gerade belegt. Das Modul bleibt deshalb installiert. Entfernen Sie es bitte erneut.');
   define('MODULE_CLEVERREACH_TEXT_WEBHOOK_REMOVE_ERROR', 'Der Webhook konnte bei CleverReach nicht entfernt werden, die Einstellungen im Shop bleiben bestehen. Bitte versuchen Sie es sp&auml;ter erneut.');

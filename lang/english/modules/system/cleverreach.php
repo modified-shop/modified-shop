@@ -52,6 +52,8 @@
   define('MODULE_CLEVERREACH_TEXT_REASON_NO_REFRESH_TOKEN', 'CleverReach did not issue a refresh token');
   define('MODULE_CLEVERREACH_TEXT_REASON_NOT_CONNECTED', 'the shop is not connected');
   define('MODULE_CLEVERREACH_TEXT_REASON_REMOVED', 'the module was removed in the meantime');
+  define('MODULE_CLEVERREACH_TEXT_REASON_BUSY', 'the stored connection was busy, please try again');
   define('MODULE_CLEVERREACH_TEXT_DISCONNECT_CHANGED', 'The connection to CleverReach changed in the meantime (renewal or new connection). The shop did not disconnect the new connection. Disconnect it again if needed or remove the access in your CleverReach account.');
   define('MODULE_CLEVERREACH_TEXT_REMOVE_CHANGED', 'The connection to CleverReach changed in the meantime (renewal or new connection). The module therefore stays installed. Remove it again if needed.');
+  define('MODULE_CLEVERREACH_TEXT_REMOVE_BUSY', 'The stored connection was busy. The module therefore stays installed. Please remove it again.');
   define('MODULE_CLEVERREACH_TEXT_WEBHOOK_REMOVE_ERROR', 'The webhook could not be removed at CleverReach, the settings in the shop stay in place. Please try again later.');
