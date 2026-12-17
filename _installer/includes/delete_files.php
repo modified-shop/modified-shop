@@ -394,6 +394,7 @@
     'includes/classes/class.moneybookers.php',
     'includes/classes/class.phpmailer.php',
     'includes/classes/class.smtp.php',
+    'includes/classes/modified_smtp.php',
     'includes/classes/class.debug.firephp.php',
     'includes/classes/class.debug.php',
     'includes/classes/navigation_history.php',
