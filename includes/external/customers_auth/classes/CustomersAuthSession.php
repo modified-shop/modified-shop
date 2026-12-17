@@ -269,6 +269,10 @@
         case 'setup':
           // while the shop is offline for the session its offline page takes over, the duty waits for the end
           if ($admin_area !== true && self::shop_offline()) {
+            // cart_actions.php would run an action of the address before the offline page, the duty still allows none
+            if (isset($_GET['action'])) {
+              xtc_redirect(xtc_href_link(FILENAME_DEFAULT));
+            }
             break;
           }
           self::restrict_setup($admin_area);
