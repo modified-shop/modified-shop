@@ -260,12 +260,29 @@
           self::end($admin_area);
           break;
         case 'recovery':
+          // the offline page sends the account page away too, which leaves the recovery no page: it ends
+          if ($admin_area !== true && self::shop_offline()) {
+            self::end($admin_area);
+          }
           self::restrict_recovery($admin_area);
           break;
         case 'setup':
+          // while the shop is offline for the session its offline page takes over, the duty waits for the end
+          if ($admin_area !== true && self::shop_offline()) {
+            break;
+          }
           self::restrict_setup($admin_area);
           break;
       }
+    }
+
+
+    // the decision of 25_shopoffline.php for this session
+    private static function shop_offline() {
+      if (!function_exists('get_shop_offline_status')) {
+        require_once(DIR_FS_INC.'xtc_get_shop_conf.inc.php');
+      }
+      return (get_shop_offline_status() === true);
     }
 
 
