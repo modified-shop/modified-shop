@@ -326,6 +326,11 @@ class paypalpui extends PayPalPaymentV2 {
       }
 
       if (in_array($PayPalOrder->status, array('COMPLETED', 'PENDING_APPROVAL'), true)) {
+        $_SESSION['paypal']['pui_confirmed_order'] = array(
+          'orders_id' => (int)$orders_id,
+          'payment_id' => $PayPalOrder->id,
+          'status' => $PayPalOrder->status,
+        );
         $_SESSION['paypal_payment_forbidden'][] = $this->code;
         xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PROCESS, '', 'SSL'));
       }
@@ -347,11 +352,23 @@ class paypalpui extends PayPalPaymentV2 {
 
     $OrderID = isset($_SESSION['paypal']['OrderID']) ? $_SESSION['paypal']['OrderID'] : '';
     $PayPalOrder = ($OrderID !== '') ? $this->GetOrder($OrderID) : null;
-    if (!isset($PayPalOrder->id, $PayPalOrder->status)
-        || $PayPalOrder->id !== $OrderID
-        || !in_array($PayPalOrder->status, array('COMPLETED', 'PENDING_APPROVAL'), true)
-        )
-    {
+    $confirmed_order = isset($_SESSION['paypal']['pui_confirmed_order']) ? $_SESSION['paypal']['pui_confirmed_order'] : null;
+    if ($confirmed_order !== null && (!isset($confirmed_order['orders_id'], $confirmed_order['payment_id'], $confirmed_order['status'])
+        || $confirmed_order['orders_id'] !== (int)$insert_id || $confirmed_order['payment_id'] !== $OrderID
+        || !in_array($confirmed_order['status'], array('COMPLETED', 'PENDING_APPROVAL'), true))) {
+      $this->stop_paypal_checkout($insert_id, $OrderID);
+    }
+
+    $comment = 'Order ID: '.$OrderID;
+    if ($PayPalOrder === null && $confirmed_order !== null) {
+      // Keep the verified order pending until its webhook supplies the payment details.
+      $completed = false;
+      $comment .= ' - previous PayPal status: '.$confirmed_order['status'].', status refresh unavailable';
+    } elseif (isset($PayPalOrder->id, $PayPalOrder->status) && $PayPalOrder->id === $OrderID
+              // APPROVED precedes the automatic capture, the webhook completes the order as for PENDING_APPROVAL.
+              && in_array($PayPalOrder->status, array('COMPLETED', 'APPROVED', 'PENDING_APPROVAL'), true)) {
+      $completed = ($PayPalOrder->status === 'COMPLETED');
+    } else {
       $this->stop_paypal_checkout($insert_id, $OrderID);
     }
 
@@ -365,14 +382,14 @@ class paypalpui extends PayPalPaymentV2 {
       'send_order' => $send ? 1 : 0,
     );
     if (!$this->save_paypal_mapping($data)
-        || ($PayPalOrder->status === 'COMPLETED' && $this->FinishOrderPui($insert_id, $PayPalOrder) === false)
+        || ($completed && $this->FinishOrderPui($insert_id, $PayPalOrder) === false)
         )
     {
       $this->stop_paypal_checkout($insert_id, $OrderID);
     }
 
-    $status_id = ($PayPalOrder->status === 'COMPLETED') ? $this->order_status_success : $this->order_status_pending;
-    $this->update_order('Order ID: '.$OrderID, $status_id, $insert_id);
+    $status_id = $completed ? $this->order_status_success : $this->order_status_pending;
+    $this->update_order($comment, $status_id, $insert_id);
 
     return $send;
   }
