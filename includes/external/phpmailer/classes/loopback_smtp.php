@@ -13,7 +13,7 @@
 use PHPMailer\PHPMailer\SMTP;
 
   // PHPMailer uses one set of TLS options for all hosts, so a server on this machine gets the relaxed options per connection
-  class modified_smtp extends SMTP {
+  class loopback_smtp extends SMTP {
 
     public function connect($host, $port = null, $timeout = 30, $options = []) {
       if (self::isLoopback($host)) {

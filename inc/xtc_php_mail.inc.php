@@ -233,8 +233,8 @@ function xtc_php_mail($from_email_address, $from_email_name,
 
     // a remote server must show a valid certificate for its name, a server on this machine cannot be impersonated
     if (!defined('SMTP_VERIFY_CERTIFICATE') || SMTP_VERIFY_CERTIFICATE != 'false') {
-      require_once (DIR_FS_CATALOG.'includes/classes/modified_smtp.php');
-      $mail->setSMTPInstance(new modified_smtp());
+      require_once (DIR_FS_EXTERNAL.'phpmailer/classes/loopback_smtp.php');
+      $mail->setSMTPInstance(new loopback_smtp());
     } else {
       $mail->SMTPOptions = array(
         'ssl' => array(
