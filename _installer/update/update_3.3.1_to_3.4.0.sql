@@ -319,6 +319,15 @@ UPDATE `customers` AS `guests`
    AND `guests`.`customers_status` = 0
    AND `visitors`.`configuration_value` NOT IN ('0', '');
 
+#GTB - 2026-12-15 - a booking of an order keeps its amount, its state tells whether it holds it, gave it back or is in doubt;
+# orders whose checkout records its bookings carry the version of that record
+ALTER TABLE `orders_bookings` ADD `state` INT(3) NOT NULL DEFAULT 30 AFTER `value`;
+ALTER TABLE `orders_bookings` ADD `date_added` DATETIME DEFAULT NULL AFTER `state`;
+ALTER TABLE `orders_bookings` ADD `last_modified` DATETIME DEFAULT NULL AFTER `date_added`;
+ALTER TABLE `orders_bookings` ADD INDEX `idx_state` (`state`);
+UPDATE `orders_bookings` SET `state` = 70 WHERE `value` = 0 AND `state` = 30 AND `date_added` IS NULL;
+ALTER TABLE `orders` ADD `orders_bookings_version` INT(3) NOT NULL DEFAULT 0 AFTER `orders_payment_state_date`;
+
 #GTB - 2026-12-09 - record the version only after all statements above, a second run adds no row
 INSERT INTO `database_version` (`version`, `date_added`)
 SELECT 'MOD_3.4.0', NOW() FROM DUAL
