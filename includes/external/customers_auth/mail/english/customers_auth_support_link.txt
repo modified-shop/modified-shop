@@ -1,0 +1,14 @@
+Recovery of your account
+
+Hello {$NAME},
+
+{$INTRO}
+
+Use this link to set up a new way to sign in:
+{$LINK}
+
+This e-mail was sent on {$DATE}. The link is valid for {$VALID_MINUTES} minutes, until {$EXPIRES}, and works only once. Do not share it with anyone. If it has expired, contact our support team.
+
+You did not expect this? Then please contact our support team right away.
+
+[SIGNATUR]

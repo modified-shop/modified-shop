@@ -1,0 +1,27 @@
+<div class="customers_auth_login_auth customers_auth_login_recovery">
+<h1>{$HEADING}</h1>
+{if $error_message}<div class="errormessage">{$error_message}</div>{/if}
+
+{$FORM_ACTION}
+<div class="twoColums">
+  <div class="highlightbox plainleft">
+    <h4>{$TITLE}</h4>
+    <p>{$TEXT}</p>
+  </div>
+</div>
+<div class="twoColums last">
+  <div class="highlightbox cf">
+    <table>
+      <tr>
+        <td><label class="fieldtext" for="customers_auth_recovery_code">{$LABEL_CODE}</label>{$INPUT_CODE}</td>
+      </tr>
+    </table>
+    {if $LINK_BACK}<p><a class="black" href="{$LINK_BACK}">{$TEXT_BACK}</a></p>{/if}
+    <p><a class="black" href="{$LINK_LOGIN}">{$TEXT_LOGIN}</a></p>
+  </div>
+</div>
+<br class="clearfix" />
+<div class="button_right" style="width:auto">{$BUTTON_SUBMIT}</div>
+{$FORM_END}
+<br class="clearfix" />
+</div>

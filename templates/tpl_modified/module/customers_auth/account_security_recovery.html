@@ -1,0 +1,67 @@
+<div class="customers_auth_account">
+<h1>{$T.wizard_title}</h1>
+{if $error_message}<div class="errormessage">{$error_message}</div>{/if}
+{if $success_message}<div class="infomessage">{$success_message}</div>{/if}
+
+<p>{$T.wizard_intro}</p>
+<p><strong>{$WIZARD_TIME}</strong></p>
+
+<div class="highlightbox cf">
+    <h4>{$T.wizard_step1_title} ({if $STEP1_DONE && !$STEP1_MORE}{$T.wizard_status_done}{else}{$T.wizard_status_open}{/if})</h4>
+    {if $STEP1_DONE}
+      {foreach from=$STEP1_DONE_TEXTS item=step1_text}
+        <p>{$step1_text}</p>
+      {/foreach}
+    {/if}
+    {if !$STEP1_DONE || $STEP1_MORE}
+      <p>{if $STEP1_MORE}{$STEP1_MORE}{else}{$T.wizard_step1_info}{/if}</p>
+      {if $TOTP_ENABLED}
+        {if $HAS_TOTP}<p>{$T.wizard_step1_totp_replace}</p>{/if}
+        {$FORM_TOTP_SETUP}
+          <p>{$BUTTON_TOTP_SETUP}</p>
+        {$FORM_END}
+      {/if}
+      {if $PASSKEY_ADD}<p>{$PASSKEY_ADD}</p>{/if}
+      {if $PASSKEY_NOTICE}<p>{$PASSKEY_NOTICE}</p>{/if}
+    {/if}
+  </div>
+  <br />
+
+  <div class="highlightbox cf">
+    <h4>{$T.wizard_step2_title} ({if $STEP2_DONE}{$T.wizard_status_done}{else}{$T.wizard_status_open}{/if})</h4>
+    {if $STEP2_DONE}
+      <p>{$T.wizard_step2_done}</p>
+    {elseif $STEP2_OPEN}
+      <p>{$T.wizard_step2_info}</p>
+      {if $LINK_CODES}
+        <div class="button_right" style="width:auto">{$LINK_CODES}</div>
+      {else}
+        {$FORM_CODES}
+          <div class="button_right" style="width:auto">{$BUTTON_CODES}</div>
+        {$FORM_END}
+      {/if}
+    {else}
+      <p>{$T.wizard_step2_needs_step1}</p>
+    {/if}
+  </div>
+  <br />
+
+  <div class="highlightbox cf">
+    <h4>{$T.wizard_step3_title}</h4>
+    <p>{$T.wizard_step3_info}</p>
+    {if $PASSWORD_KEEP}<p>{$T.wizard_password_keep}</p>{/if}
+    {if $PASSWORD_VOID}<p>{$T.wizard_password_void}</p>{/if}
+    {if $PASSWORD_NEW}
+      <p>{$PASSWORD_NEW}</p>
+      <div class="button_left" style="width:auto">{$BUTTON_PASSWORD_NEW}</div><br class="clearfix" />
+    {/if}
+    {if !$STEP3_READY}<p>{$T.wizard_step3_wait}</p>{/if}
+    {$FORM_FINISH}
+      <div class="button_right" style="width:auto">{$BUTTON_FINISH}</div>
+    {$FORM_END}
+  </div>
+<br class="clearfix" />
+<div class="text_left">{$T.wizard_cancel_info}</div>
+<div class="button_right" style="width:auto">{$LINK_CANCEL}</div>
+<br class="clearfix" />
+</div>

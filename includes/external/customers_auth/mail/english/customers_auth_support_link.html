@@ -1,0 +1,28 @@
+<div style="width:700px;margin: 0px auto;">
+<table width="700" border="0" align="center" cellpadding="5" cellspacing="0">
+    <tr>
+        <td align="center" style="padding: 10px 0px;"><img src="{$logo_path}{'logo.gif'|versioning}" /></td>
+    </tr>
+    <tr>
+        <td style="font-size:14px;text-transform:uppercase;padding:10px 5px;border-top: 1px dotted #999;border-bottom: 1px dotted #999;">
+        <font face="Tahoma, Verdana, sans-serif">Recovery of your account</font>
+      </td>
+    </tr>
+    <tr>
+        <td>
+        <br />
+        <font size="2" face="Tahoma, Verdana, sans-serif"><b>Hello {$NAME|escape:'html'},</b>
+        <br /><br />
+        {$INTRO}<br /><br />
+        Use this link to set up a new way to sign in:<br />
+        <a href="{$LINK}">{$LINK}</a><br /><br />
+        This e-mail was sent on {$DATE}. The link is valid for {$VALID_MINUTES} minutes, until {$EXPIRES}, and works only once. Do not share it with anyone. If it has expired, contact our support team.<br /><br />
+        You did not expect this? Then please contact our support team right away.
+        </font>
+
+        </td>
+    </tr>
+</table>
+
+[SIGNATUR]
+</div>

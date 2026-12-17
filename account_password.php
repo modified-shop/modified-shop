@@ -37,6 +37,11 @@ if (!isset($_SESSION['customer_id'])) {
   xtc_redirect(xtc_href_link(FILENAME_DEFAULT, '', 'SSL'));
 }
 
+// customer sign-in: an account without a password sets a new one on the security page
+if ($_SERVER['REQUEST_METHOD'] == 'GET') {
+  CustomersAuthAccountPage::password_removed_redirect();
+}
+
 // create smarty elements
 $smarty = new Smarty();
 
@@ -91,6 +96,10 @@ if (isset ($_POST['action']) && ($_POST['action'] == 'process')) {
 			$error = true;
 			$messageStack->add('account_password', ERROR_CURRENT_PASSWORD_NOT_MATCHING);
 		} else {
+			// customer sign-in: fresh confirmation and the lock of the account
+			if (!CustomersAuthAccountPage::password_change_allowed()) {
+				$error = true;
+			}
 			foreach(auto_include(DIR_FS_CATALOG.'includes/extra/account/account_password_check_data/','php') as $file) require ($file);
 		}
 
@@ -120,6 +129,7 @@ if (isset ($_POST['action']) && ($_POST['action'] == 'process')) {
 			               WHERE customers_info_id = '".(int) $_SESSION['customer_id']."'");
 			               
 			$messageStack->add_session('account', SUCCESS_PASSWORD_UPDATED, 'success');
+			CustomersAuthAccountPage::password_changed();
 			
 			foreach(auto_include(DIR_FS_CATALOG.'includes/extra/account/account_password_before_redirect/','php') as $file) require ($file);
 			

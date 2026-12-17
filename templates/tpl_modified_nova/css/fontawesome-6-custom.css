@@ -297,6 +297,15 @@
 
 .fa-fingerprint {
   --fa: "\f577"; }
+
+.fa-toggle-on {
+  --fa: "\f205"; }
+
+.fa-toggle-off {
+  --fa: "\f204"; }
+
+.fa-paper-plane {
+  --fa: "\f1d8"; }
   
 /* start add new icons here */
 

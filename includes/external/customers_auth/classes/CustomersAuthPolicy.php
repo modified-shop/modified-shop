@@ -52,6 +52,15 @@
     }
 
 
+    // a strong method the account page can set up here: a passkey, or the app with the key of the module; without the
+    // password method the app alone keeps no way to confirm and the page asks for a passkey first
+    public static function can_enroll($admin) {
+      return (CustomersAuthPasskey::available($admin)
+              || (self::method_enabled('totp', $admin) && self::method_enabled('password', $admin) && CustomersAuthCrypto::available())
+              );
+    }
+
+
     // true when the shop or the group of the account requires a strong method
     public static function duty($customer) {
       if (!is_array($customer)) {

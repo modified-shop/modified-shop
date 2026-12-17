@@ -1,0 +1,15 @@
+Wiederherstellung Ihres Kontos
+
+Guten Tag {$NAME},
+
+{$INTRO}
+
+Mit diesem Code best&auml;tigen Sie Ihre E-Mail-Adresse. Geben Sie ihn auf der Seite zur Wiederherstellung ein:
+
+{$CODE}
+
+Der Code ist {$VALID_MINUTES} Minuten g&uuml;ltig und funktioniert nur in dem Browser, in dem Sie ihn angefordert haben. Geben Sie ihn an niemanden weiter. Danach brauchen Sie noch einen der Wiederherstellungscodes, die Sie beim Einrichten des zweiten Faktors gesichert haben. Diese Codes kommen nicht per E-Mail.
+
+Sie haben das nicht angefordert? Dann ignorieren Sie diese Mail und &auml;ndern Sie bei Bedarf Ihr Passwort.
+
+[SIGNATUR]

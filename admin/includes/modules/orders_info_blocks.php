@@ -555,6 +555,115 @@
     ?>
     <!-- EOC ORDER STATE BLOCK -->
 
+    <!-- BOC ORDER BOOKINGS BLOCK -->
+    <?php
+      // what the checkout booked for the order and whether it came back; a record in doubt needs the shop to check its counter
+      require_once(DIR_FS_CATALOG.'includes/classes/order_bookings.php');
+      // a failed column check still asks for the records, without the columns the query fails and shows nothing
+      if (order_bookings::available() !== false) {
+        $order_bookings_query = xtc_db_query("SELECT ob.orders_products_id,
+                                                     ob.class,
+                                                     ob.reference_id,
+                                                     ob.value,
+                                                     ob.state,
+                                                     ob.date_added,
+                                                     op.products_name,
+                                                     opa.products_options,
+                                                     opa.products_options_values,
+                                                     c.coupon_code
+                                                FROM ".TABLE_ORDERS_BOOKINGS." ob
+                                           LEFT JOIN ".TABLE_ORDERS_PRODUCTS." op
+                                                     ON op.orders_products_id = ob.orders_products_id
+                                                        AND op.orders_id = ob.orders_id
+                                           LEFT JOIN ".TABLE_ORDERS_PRODUCTS_ATTRIBUTES." opa
+                                                     ON opa.orders_products_attributes_id = ob.reference_id
+                                                        AND opa.orders_products_id = ob.orders_products_id
+                                                        AND ob.class = 'attributes'
+                                           LEFT JOIN ".TABLE_COUPONS." c
+                                                     ON c.coupon_id = ob.reference_id
+                                                        AND ob.class = 'ot_coupon'
+                                               WHERE ob.orders_id = '".(int)$oID."'
+                                            ORDER BY ob.orders_bookings_id");
+        if ($order_bookings_query !== false && xtc_db_num_rows($order_bookings_query) > 0) {
+          $order_booking_classes = array(
+            'products' => TEXT_ORDER_BOOKING_CLASS_PRODUCTS,
+            'attributes' => TEXT_ORDER_BOOKING_CLASS_ATTRIBUTES,
+            'products_ordered' => TEXT_ORDER_BOOKING_CLASS_PRODUCTS_ORDERED,
+            'products_status' => TEXT_ORDER_BOOKING_CLASS_PRODUCTS_STATUS,
+            'specials' => TEXT_ORDER_BOOKING_CLASS_SPECIALS,
+            'ot_gv' => TEXT_ORDER_BOOKING_CLASS_OT_GV,
+            'ot_coupon' => TEXT_ORDER_BOOKING_CLASS_OT_COUPON,
+          );
+          $order_booking_states = array(
+            order_bookings::OPEN => TEXT_ORDER_BOOKING_STATE_10,
+            order_bookings::WORKING => TEXT_ORDER_BOOKING_STATE_20,
+            order_bookings::BOOKED => TEXT_ORDER_BOOKING_STATE_30,
+            order_bookings::UNCLEAR => TEXT_ORDER_BOOKING_STATE_40,
+            order_bookings::CANCELLED => TEXT_ORDER_BOOKING_STATE_50,
+            order_bookings::REVERTED => TEXT_ORDER_BOOKING_STATE_70,
+          );
+          // the switch-off belongs to the article, not to a position
+          $order_booking_products = array();
+          $order_booking_products_query = xtc_db_query("SELECT products_id,
+                                                               products_name
+                                                          FROM ".TABLE_ORDERS_PRODUCTS."
+                                                         WHERE orders_id = '".(int)$oID."'");
+          while ($order_booking_product = xtc_db_fetch_array($order_booking_products_query)) {
+            $order_booking_products[$order_booking_product['products_id']] = $order_booking_product['products_name'];
+          }
+          ?>
+          <div id="order_bookings_block">
+          <div class="heading"><?php echo TEXT_ORDER_BOOKINGS; ?></div>
+          <table cellspacing="0" cellpadding="5" class="table borderall">
+            <tr>
+              <td class="smallText" align="center"><b><?php echo TABLE_HEADING_DATE_ADDED; ?></b></td>
+              <td class="smallText" align="center"><b><?php echo TABLE_HEADING_ORDER_BOOKING_CLASS; ?></b></td>
+              <td class="smallText" align="center"><b><?php echo TABLE_HEADING_ORDER_BOOKING_TARGET; ?></b></td>
+              <td class="smallText" align="center"><b><?php echo TABLE_HEADING_ORDER_BOOKING_VALUE; ?></b></td>
+              <td class="smallText" align="center"><b><?php echo TABLE_HEADING_ORDER_BOOKING_STATE; ?></b></td>
+            </tr>
+            <?php
+              $count = xtc_db_num_rows($order_bookings_query);
+              while ($order_booking = xtc_db_fetch_array($order_bookings_query)) {
+                $count--;
+                $class = ($count == 0) ? ' last_row' : '';
+                switch ($order_booking['class']) {
+                  case 'products_status':
+                    $order_booking_target = ((isset($order_booking_products[$order_booking['reference_id']])) ? $order_booking_products[$order_booking['reference_id']] : '#'.(int)$order_booking['reference_id']);
+                    break;
+                  case 'ot_gv':
+                    $order_booking_target = '#'.(int)$order_booking['reference_id'];
+                    break;
+                  case 'ot_coupon':
+                    $order_booking_target = ((xtc_not_null($order_booking['coupon_code'])) ? $order_booking['coupon_code'] : '#'.(int)$order_booking['reference_id']);
+                    break;
+                  default:
+                    $order_booking_target = ((xtc_not_null($order_booking['products_name'])) ? $order_booking['products_name'] : '#'.(int)$order_booking['reference_id']);
+                    if (xtc_not_null($order_booking['products_options'])) {
+                      $order_booking_target .= ' ('.$order_booking['products_options'].': '.$order_booking['products_options_values'].')';
+                    }
+                    break;
+                }
+                // the voucher amount is stored in the default currency of its checkout; an amount of another class keeps
+                // its decimals, as one of a module derived from ot_gv
+                $order_booking_value = (($order_booking['class'] == 'ot_gv' || (float)$order_booking['value'] != (int)$order_booking['value']) ? preg_replace('/(\.\d\d)0+$/', '$1', number_format((float)$order_booking['value'], 4, '.', '')) : (int)$order_booking['value']).(($order_booking['class'] == 'ot_gv') ? ' ('.TEXT_ORDER_BOOKING_DEFAULT_CURRENCY.')' : '');
+                echo '                <tr>'.PHP_EOL;
+                echo '                  <td class="smallText'.$class.'" align="center">'.((xtc_not_null($order_booking['date_added'])) ? xtc_datetime_short($order_booking['date_added']) : '&nbsp;').'</td>'.PHP_EOL;
+                echo '                  <td class="smallText'.$class.'">'.((isset($order_booking_classes[$order_booking['class']])) ? $order_booking_classes[$order_booking['class']] : xtc_db_output($order_booking['class'])).'</td>'.PHP_EOL;
+                echo '                  <td class="smallText'.$class.'">'.xtc_db_output($order_booking_target).'</td>'.PHP_EOL;
+                echo '                  <td class="smallText'.$class.'" align="right">'.$order_booking_value.'</td>'.PHP_EOL;
+                echo '                  <td class="smallText'.$class.'">'.((isset($order_booking_states[(int)$order_booking['state']])) ? $order_booking_states[(int)$order_booking['state']] : (int)$order_booking['state']).'</td>'.PHP_EOL;
+                echo '                </tr>'.PHP_EOL;
+              }
+            ?>
+          </table>
+          </div>
+          <?php
+        }
+      }
+    ?>
+    <!-- EOC ORDER BOOKINGS BLOCK -->
+
     <!-- BOC ORDER STATUS BLOCK -->
     <div id="order_status_block">
     <div class="heading"><?php echo TEXT_ORDER_STATUS; ?></div>

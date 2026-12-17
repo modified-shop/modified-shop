@@ -1,0 +1,31 @@
+{literal}
+<style type="text/css">
+.customers_auth_gap { margin-left: 10px; }
+</style>
+{/literal}
+<div class="customers_auth_account cf">
+  <h1>{$T.recovery_show_title}</h1>
+  {if $error_message}<div class="errormessage">{$error_message}</div>{/if}
+  {if $success_message}<div class="infomessage">{$success_message}</div>{/if}
+
+  <div class="highlightbox cf">
+    <p>{$T.recovery_show_intro}</p>
+    <pre>{foreach from=$CODES item=code}{$code}
+{/foreach}</pre>
+    <div class="cf">
+      <div class="button_left cf"><div class="cssButtonPos4">{$BUTTON_DOWNLOAD}</div></div>
+      <div class="button_left cf customers_auth_gap"><div class="cssButtonPos4">{$BUTTON_PRINT}</div></div>
+    </div>
+  </div>
+
+  {$FORM_ACTION}
+    <div class="highlightbox cf">
+      <div class="cus_check cus_check_small">
+        {$INPUT_SAVED}
+        <label for="customers_auth_codes_saved">{$T.recovery_saved}</label>
+      </div>
+    </div>
+    <div class="button_right cf"><div class="cssButtonPos4">{$BUTTON_SUBMIT}</div></div>
+  {$FORM_END}
+
+</div>

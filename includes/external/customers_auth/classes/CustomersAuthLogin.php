@@ -47,8 +47,8 @@
     }
 
 
-    // after a failed login: $customer is null for an unknown address; $password_right is true when only the captcha failed
-    public static function failed($customer, $password_right) {
+    // after a failed login: $customer is null for an unknown address and for a wrong security code
+    public static function failed($customer) {
       $attempt = self::$attempt;
       self::$attempt = '';
       // a password that is switched off counts nothing
@@ -58,13 +58,8 @@
 
       CustomersAuthLimit::fail('login', 'ip', xtc_get_ip_address(), CustomersAuthLimit::IP_MAX, CustomersAuthLimit::IP_WINDOW, CustomersAuthLimit::IP_PAUSE);
 
-      if ($attempt == 'reserved') {
-        // the reserved attempt stays a failure, a right password with a wrong captcha is no guess
-        if ($password_right === true) {
-          CustomersAuthLimit::reset('password', 'account', (int)$customer['customers_id']);
-        }
-      } elseif (is_array($customer) && $attempt != 'paused' && $password_right !== true) {
-        // an error a hook of login_check_data raised before the reservation
+      // a reserved attempt already counts; an error a hook of login_check_data raised before the reservation counts here
+      if (is_array($customer) && $attempt != 'reserved' && $attempt != 'paused') {
         CustomersAuthLimit::fail('password', 'account', (int)$customer['customers_id'], CustomersAuthLimit::PASSWORD_MAX, CustomersAuthLimit::PASSWORD_WINDOW, CustomersAuthLimit::PASSWORD_PAUSE);
       }
     }
@@ -157,9 +152,11 @@
         $token = (string)CustomersAuthPasskey::endpoint_token('login');
       }
       $email = (CustomersAuthEmailLogin::available(false) || CustomersAuthEmailLogin::available(true));
+      // the way back for an account without access, the page tells nothing about the account
+      $recovery = self::recovery_by_mail();
 
       $page = CustomersAuthTemplate::page('login_options');
-      if ($page == '' || ($token === '' && !$email)) {
+      if ($page == '' || ($token === '' && !$email && !$recovery)) {
         return '';
       }
 
@@ -181,6 +178,12 @@
         self::$ways['link'] = xtc_href_link(FILENAME_LOGIN_AUTH, 'action=email', 'SSL');
         $options->assign('LINK_EMAIL', self::$ways['link']);
         $options->assign('T_EMAIL', CUSTOMERS_AUTH_LOGIN_EMAIL_OPTION);
+      }
+
+      if ($recovery) {
+        self::$ways['recovery'] = xtc_href_link(FILENAME_LOGIN_AUTH, 'action=recovery', 'SSL');
+        $options->assign('LINK_RECOVERY', self::$ways['recovery']);
+        $options->assign('T_RECOVERY', CUSTOMERS_AUTH_LOGIN_RECOVERY_OPTION);
       }
 
       // a template with this page shows the passkey button in the column of the login button
@@ -252,6 +255,12 @@
       if (isset(self::$ways['link']) && strpos($content, self::$ways['link']) === false) {
         $options->assign('LINK_EMAIL', self::$ways['link']);
         $options->assign('T_EMAIL', CUSTOMERS_AUTH_LOGIN_EMAIL_OPTION);
+        $missing = true;
+      }
+
+      if (isset(self::$ways['recovery']) && strpos($content, self::$ways['recovery']) === false) {
+        $options->assign('LINK_RECOVERY', self::$ways['recovery']);
+        $options->assign('T_RECOVERY', CUSTOMERS_AUTH_LOGIN_RECOVERY_OPTION);
         $missing = true;
       }
 
@@ -378,6 +387,77 @@
       }
       $history[] = FILENAME_LOGIN_AUTH;
       $_SESSION['tracking']['pageview_history'] = $history;
+    }
+
+
+    // true while the shop is offline for the account, by the rules of get_shop_offline_status(): its recovery session
+    // could reach no page; a failed read gives false, the next step reads the account again
+    public static function offline_for($customers_id) {
+      if (!function_exists('get_shop_configuration')) {
+        require_once(DIR_FS_INC.'xtc_get_shop_conf.inc.php');
+      }
+      $configuration = get_shop_configuration();
+      if (!isset($configuration['SHOP_OFFLINE']) || $configuration['SHOP_OFFLINE'] != 'checked') {
+        return false;
+      }
+      try {
+        $customer = CustomersAuthPolicy::customer((int)$customers_id);
+      } catch (RuntimeException $e) {
+        return false;
+      }
+      if (!is_array($customer) || (string)$customer['customers_status'] === '0') {
+        return false;
+      }
+      $groups = (isset($configuration['SHOP_OFFLINE_ALLOWED_CUSTOMERS_GROUPS']) ? trim((string)$configuration['SHOP_OFFLINE_ALLOWED_CUSTOMERS_GROUPS']) : '');
+      if ($groups != '' && strpos($groups, 'c_'.$customer['customers_status'].'_group') !== false) {
+        return false;
+      }
+      $emails = (isset($configuration['SHOP_OFFLINE_ALLOWED_CUSTOMERS_EMAILS']) ? preg_replace("'[\r\n\s]+'", '', (string)$configuration['SHOP_OFFLINE_ALLOWED_CUSTOMERS_EMAILS']) : '');
+      return !($emails != '' && in_array((string)$customer['customers_email_address'], explode(',', $emails), true));
+    }
+
+
+    // the recovery with the proof by e-mail needs the mails of the shop and the key of the module for the code
+    public static function recovery_by_mail() {
+      return (defined('SEND_EMAILS') && SEND_EMAILS == 'true' && CustomersAuthEmailLogin::code_ready());
+    }
+
+
+    // password_double_opt.php: while the support recovers the account no reset link goes out and none sets a password;
+    // a failed read blocks as well. '' lets the reset go on, else 'support' or 'error'
+    public static function reset_blocked($customers_id) {
+      if (!CustomersAuthSession::active()) {
+        return '';
+      }
+      try {
+        $account = CustomersAuthAccount::get((int)$customers_id);
+      } catch (RuntimeException $e) {
+        return 'error';
+      }
+      return (empty($account['state']) ? '' : 'support');
+    }
+
+
+    // password_double_opt.php after the new password: the account has a known password again, the owner learns of it
+    public static function password_reset($customer) {
+      if (!CustomersAuthSession::active() || !is_array($customer) || (string)$customer['account_type'] !== '0') {
+        return;
+      }
+      try {
+        $account = CustomersAuthAccount::get((int)$customer['customers_id']);
+        if (!empty($account['password_removed'])) {
+          CustomersAuthAccount::update((int)$customer['customers_id'], array('password_removed' => 0));
+        }
+      } catch (RuntimeException $e) {
+        // the mark stays, the security page offers to set the password
+      }
+      CustomersAuthNotify::send((int)$customer['customers_id'], 'password_reset');
+    }
+
+
+    // after a recovery code or the support link login_customer.php leads to the security page of the account
+    public static function to_account_security() {
+      $_SESSION['tracking']['pageview_history'] = array(FILENAME_ACCOUNT_SECURITY, FILENAME_LOGIN_AUTH);
     }
 
 

@@ -43,7 +43,7 @@
             <div class="col_account">
               <div id="account_short" style="cursor:pointer">
                 {if isset($smarty.session.customer_id)}
-                  <a title="{#link_account#}" id="toggle_account" href="{$account}"><i class="fa-solid fa-user"></i></a>
+                  <a title="{#link_account#}" id="toggle_account"{if isset($account)} href="{$account}"{/if}><i class="fa-solid fa-user"></i></a>
                 {else}
                   <a title="{#link_login#}" id="toggle_account" href="{$login}"><i class="fa-regular fa-user"></i></a>
                 {/if}

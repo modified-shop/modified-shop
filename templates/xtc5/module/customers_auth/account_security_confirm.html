@@ -1,0 +1,44 @@
+<div class="customers_auth_account">
+<h1>{$T.confirm_title}</h1>
+{if $error_message}<div class="errormessage">{$error_message}</div>{/if}
+{if $success_message}<div class="infomessage">{$success_message}</div>{/if}
+<div class="highlightbox">
+  <p>{$T.confirm_intro}</p>
+  {if $CONFIRM_NO_WAY}
+    <p>{$T.confirm_no_way}</p>
+  {/if}
+</div>
+
+{if $FORM_PASSWORD}
+  <br />
+  {$FORM_ACTION}
+  <div class="highlightbox">
+    <table width="100%" border="0" cellspacing="2" cellpadding="4">
+      <tr>
+        <td width="31%"><label for="customers_auth_password">{$T.confirm_password}</label></td>
+        <td width="69%">{$INPUT_PASSWORD}</td>
+      </tr>
+      {if $INPUT_TOTP}
+        <tr>
+          <td><label for="customers_auth_totp_code">{$T.confirm_totp}</label></td>
+          <td>{$INPUT_TOTP}</td>
+        </tr>
+      {/if}
+    </table>
+  </div>
+  <p>{$BUTTON_SUBMIT}</p>
+  {$FORM_END}
+  <p>{$T.confirm_password_forgot}</p>
+{/if}
+
+{if $PASSKEY_BUTTON}
+  <br />
+  <div class="highlightbox">
+    <p>{$T.confirm_passkey_intro}</p>
+    <p>{$PASSKEY_BUTTON}</p>
+  </div>
+  <script src="{$SCRIPT_PASSKEY}" defer="defer"></script>
+{/if}
+
+<p>{$BUTTON_BACK}</p>
+</div>

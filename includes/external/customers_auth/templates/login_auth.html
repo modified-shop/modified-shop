@@ -5,6 +5,13 @@
   <h1>{$HEADING}</h1>
   {if $error_message}<div class="errormessage">{$error_message}</div>{/if}
 
+  {if $SHOW_LOST}
+  <div class="highlightbox contentbox cf">
+    <h4 class="subline">{$TITLE}</h4>
+    <p>{$TEXT_LOST}</p>
+    <p><a href="{$LINK_BACK}">{$TEXT_BACK}</a></p>
+  </div>
+  {else}
   {if $HAS_TOTP}
   {$FORM_ACTION}
   <div class="highlightbox contentbox cf">
@@ -14,6 +21,7 @@
       <label for="customers_auth_totp_code"><span class="fieldtext field_text">{$LABEL_CODE}</span></label>
       <span class="field_input">{$INPUT_CODE}</span>
     </p>
+    <p><a href="{$LINK_LOST}">{$TEXT_LINK_LOST}</a></p>
   </div>
   <div class="button_right cf">{$BUTTON_SUBMIT}</div>
   {$FORM_END}
@@ -29,7 +37,16 @@
     </p>
     <p class="customers_auth_message" role="alert" aria-live="polite" data-ca-message="1"></p>
     <p hidden="hidden" style="display:none" data-ca-unsupported="1">{$PASSKEY_UNSUPPORTED}</p>
+    {if !$HAS_TOTP}<p><a href="{$LINK_LOST}">{$TEXT_LINK_LOST}</a></p>{/if}
     <script src="{$SCRIPT_PASSKEY}" defer="defer"></script>
+  </div>
+  {/if}
+  {/if}
+
+  {if $LINK_RECOVERY_CODE || $LINK_RECOVERY}
+  <div class="highlightbox contentbox cf customers_auth_login_recovery">
+    {if $LINK_RECOVERY_CODE}<p><a href="{$LINK_RECOVERY_CODE}">{$TEXT_RECOVERY_CODE}</a></p>{/if}
+    {if $LINK_RECOVERY}<p><a href="{$LINK_RECOVERY}">{$TEXT_RECOVERY}</a></p>{/if}
   </div>
   {/if}
 

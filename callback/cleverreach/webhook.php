@@ -19,8 +19,11 @@
       // CleverReach reads the answer as text; served as HTML a browser would render the echoed secret
       header('Content-Type: text/plain');
       echo sprintf('%s %s', MODULE_CLEVERREACH_WEBHOOK_VERIFY, $_GET['secret']);
-    } elseif (isset($_SERVER['HTTP_X_CR_CALLTOKEN'])
-              && $_SERVER['HTTP_X_CR_CALLTOKEN'] == MODULE_CLEVERREACH_WEBHOOK_TOKEN
+    } elseif (defined('MODULE_CLEVERREACH_WEBHOOK_TOKEN')
+              // without an installed webhook the token is empty, an empty header must not match it
+              && MODULE_CLEVERREACH_WEBHOOK_TOKEN != ''
+              && isset($_SERVER['HTTP_X_CR_CALLTOKEN'])
+              && hash_equals(MODULE_CLEVERREACH_WEBHOOK_TOKEN, $_SERVER['HTTP_X_CR_CALLTOKEN'])
               )
     {
       //include needed functions

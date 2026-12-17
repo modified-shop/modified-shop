@@ -104,11 +104,10 @@
               $messageStack->add(ERROR_DOWNLOAD_LINK_NOT_ACCEPTABLE, 'error');
               break;
             }
-            $buffer = stream_get_contents($fp);
-            fclose($fp);
             header('Content-type: application/x-octet-stream');
             header('Content-disposition: attachment; filename=' . $_GET['file']);
-            echo $buffer;
+            fpassthru($fp);
+            fclose($fp);
             exit;
           }
         } else {

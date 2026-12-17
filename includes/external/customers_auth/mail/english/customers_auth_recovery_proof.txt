@@ -1,0 +1,15 @@
+Recovery of your account
+
+Hello {$NAME},
+
+{$INTRO}
+
+With this code you confirm your e-mail address. Enter it on the recovery page:
+
+{$CODE}
+
+The code is valid for {$VALID_MINUTES} minutes and works only in the browser where you requested it. Do not share it with anyone. After that you still need one of the recovery codes you saved when you set up the second factor. Those codes are not sent by e-mail.
+
+You did not request this? Then ignore this e-mail and change your password if necessary.
+
+[SIGNATUR]

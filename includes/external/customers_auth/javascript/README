@@ -1,0 +1,10 @@
+qrcode.js
+  Source:  https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js
+  Project: qrcode-generator by Kazuhiko Arase, https://github.com/kazuhikoarase/qrcode-generator
+  Version: 1.4.4
+  License: MIT (license header kept in the file)
+  SHA-256: 18ae399f81182bc9de916e9c77b195df20cc58d6f2d55a62b085a299f1bf1780
+  The file is unchanged. Updates replace it completely.
+
+customers_auth_totp.js
+  Part of the customers_auth module. Draws the QR code of the TOTP setup as SVG.

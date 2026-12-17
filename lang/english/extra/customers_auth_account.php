@@ -94,6 +94,7 @@
   defined('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_PRINT') OR define('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_PRINT', 'Print');
   defined('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_SAVED') OR define('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_SAVED', 'I have saved the codes.');
   defined('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_SAVED_ERROR') OR define('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_SAVED_ERROR', 'Please confirm that you have saved the codes.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_CODES_CHANGED') OR define('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_CODES_CHANGED', 'New codes were created in the meantime. Please save the codes shown now.');
   defined('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_SAVED_DONE') OR define('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_SAVED_DONE', 'You confirmed that the recovery codes are saved.');
   defined('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_FILE_TITLE') OR define('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_FILE_TITLE', 'Recovery codes');
   defined('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_FILE_ACCOUNT') OR define('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_FILE_ACCOUNT', 'Account: %s');
@@ -117,6 +118,7 @@
   defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_LAST_USED') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_LAST_USED', 'Last used on %s');
   defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_NEVER_USED') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_NEVER_USED', 'Not used yet');
   defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_OTHER_HOST') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_OTHER_HOST', 'Registered for %s. This passkey does not work at this address.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_UNUSABLE') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_UNUSABLE', 'This passkey cannot be used to sign in.');
   defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_NAME_LABEL') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_NAME_LABEL', 'Name');
   defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_RENAME_BUTTON') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_RENAME_BUTTON', 'Rename');
   defined('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_UNAVAILABLE_HTTPS') OR define('CUSTOMERS_AUTH_ACCOUNT_PASSKEY_UNAVAILABLE_HTTPS', 'Passkeys are not available because this shop is not set up to be reached over HTTPS.');
@@ -156,6 +158,8 @@
   defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_CONFIRM') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_CONFIRM', 'The confirmation with the passkey failed.');
   defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_SAVE') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSKEY_SAVE', 'The action could not be carried out.');
   defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_BUSY') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_BUSY', 'Your account is being changed right now. Please try again in a moment.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_READ') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_READ', 'The security settings of your account could not be loaded just now. Please try again in a few minutes.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_SIGNED_OUT') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_SIGNED_OUT', 'Your session has ended. Please sign in again.');
 
   // sign-in by e-mail and confirmation with a code by e-mail
   defined('CUSTOMERS_AUTH_ACCOUNT_EMAIL_TITLE') OR define('CUSTOMERS_AUTH_ACCOUNT_EMAIL_TITLE', 'Sign-in by e-mail');
@@ -172,6 +176,7 @@
   defined('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_LOGIN_NOTICE') OR define('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_LOGIN_NOTICE', 'You signed in with a recovery code. Was a device lost? Delete the passkey of that device and set up a new passkey or an authenticator app. Recovery codes left: %d.');
   defined('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_LOGIN_FEW') OR define('CUSTOMERS_AUTH_ACCOUNT_RECOVERY_LOGIN_FEW', 'Only a few codes are left. Create new codes.');
   defined('CUSTOMERS_AUTH_ACCOUNT_EMAIL_OFF_BLOCKED') OR define('CUSTOMERS_AUTH_ACCOUNT_EMAIL_OFF_BLOCKED', 'You cannot switch this method off because you would have no way left to sign in or to confirm a change.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_EMAIL_TOGGLE_NO_WAY') OR define('CUSTOMERS_AUTH_ACCOUNT_EMAIL_TOGGLE_NO_WAY', 'Switching needs a confirmation with your password or a passkey. Please set a password or add a passkey first.');
   defined('CUSTOMERS_AUTH_ACCOUNT_EMAIL_ON_DONE') OR define('CUSTOMERS_AUTH_ACCOUNT_EMAIL_ON_DONE', 'The method is switched on. All other sessions have ended.');
   defined('CUSTOMERS_AUTH_ACCOUNT_EMAIL_OFF_DONE') OR define('CUSTOMERS_AUTH_ACCOUNT_EMAIL_OFF_DONE', 'The method is switched off. All other sessions have ended.');
   defined('CUSTOMERS_AUTH_ACCOUNT_EMAIL_OFF_HEADING') OR define('CUSTOMERS_AUTH_ACCOUNT_EMAIL_OFF_HEADING', '%s: switch off');
@@ -249,6 +254,7 @@
   defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_WAYS') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_WAYS', 'With this setup you could not sign in or confirm a change afterwards. Please add a passkey as well.');
   defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_WAYS_PASSWORD') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_WAYS_PASSWORD', 'With this setup you could not sign in or confirm a change afterwards. Set a new password or add a passkey as well.');
   defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_FINISH') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_FINISH', 'The recovery could not be finished. Part of the new access may already be in force. Please finish the recovery again right away.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_RESTART') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_ERROR_RESTART', 'A new way to sign in could not be taken over. Please finish the recovery once more. If it fails again, cancel it and start again. Part of the new access may already be in force.');
   defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_EXPIRED') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_EXPIRED', 'The recovery has expired. Please start again. If you did not try to finish it, everything new was discarded and your previous ways to sign in still apply. If finishing failed, part of the new access may already be in force.');
   defined('CUSTOMERS_AUTH_ACCOUNT_WIZARD_DONE') OR define('CUSTOMERS_AUTH_ACCOUNT_WIZARD_DONE', 'The recovery is finished. Please sign in again.');
 ?>
