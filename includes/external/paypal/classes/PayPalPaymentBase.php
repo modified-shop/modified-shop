@@ -49,6 +49,7 @@ class PayPalPaymentBase extends PayPalCommon {
   var $free_shipping_value_over;
   var $paypal_config;
   var $numberFormat;
+  var $paypal_order_locks = null;
 
   function __construct() {
 
@@ -1327,6 +1328,9 @@ class PayPalPaymentBase extends PayPalCommon {
     $_SESSION['paypal_payment_recovery'] = array('orders_id' => (int)$orders_id, 'payment_id' => $payment_id);
     $_SESSION['paypal_payment_error'] = 'PAYMENT_RECONCILIATION_REQUIRED';
     $this->record_paypal_recovery($orders_id, $payment_id);
+    if ($this->paypal_order_locks !== null) {
+      $this->release_paypal_order_locks();
+    }
     xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
     exit;
   }
@@ -1389,18 +1393,72 @@ class PayPalPaymentBase extends PayPalCommon {
 
 
   function lock_paypal_order($orders_id) {
-    $query = @xtc_db_query("SELECT GET_LOCK('".$this->paypal_order_lock_name($orders_id)."', 10) AS acquired", 'db_link', $info);
+    global $db_link;
+
+    $name = $this->paypal_order_lock_name($orders_id);
+    $query = @xtc_db_query("SELECT GET_LOCK('".$name."', 10) AS acquired", 'db_link', $info);
     $lock = ($query !== false ? xtc_db_fetch_array($query) : false);
     if (!is_array($lock) || (int)$lock['acquired'] !== 1) {
       return false;
     }
-    register_shutdown_function(array($this, 'unlock_paypal_order'), $orders_id);
+
+    if ($this->paypal_order_locks === null) {
+      $this->paypal_order_locks = array();
+      register_shutdown_function(array($this, 'release_paypal_order_locks'));
+    }
+    $this->paypal_order_locks[$name][] = array($db_link, $this->paypal_order_lock_thread_id($db_link));
     return true;
   }
 
 
   function unlock_paypal_order($orders_id) {
-    @xtc_db_query("SELECT RELEASE_LOCK('".$this->paypal_order_lock_name($orders_id)."')", 'db_link', $info);
+    $name = $this->paypal_order_lock_name($orders_id);
+    if (empty($this->paypal_order_locks[$name])) {
+      return;
+    }
+
+    $connection = end($this->paypal_order_locks[$name]);
+    if ($this->release_paypal_order_lock($name, $connection)) {
+      array_pop($this->paypal_order_locks[$name]);
+    }
+  }
+
+
+  function release_paypal_order_locks() {
+    foreach ($this->paypal_order_locks as $name => $connections) {
+      foreach ($connections as $connection) {
+        $this->release_paypal_order_lock($name, $connection);
+      }
+    }
+    $this->paypal_order_locks = array();
+  }
+
+
+  function release_paypal_order_lock($name, $connection) {
+    list($link, $thread_id) = $connection;
+    if ($thread_id === 0 || $thread_id !== $this->paypal_order_lock_thread_id($link)) {
+      return true;
+    }
+
+    $sql = "SELECT RELEASE_LOCK('".$name."')";
+    try {
+      return ($link instanceof mysqli ? @mysqli_query($link, $sql) : @mysql_query($sql, $link)) !== false;
+    } catch (Exception $ex) {
+      return false;
+    }
+  }
+
+
+  function paypal_order_lock_thread_id($link) {
+    if ($link instanceof mysqli) {
+      try {
+        return (int)@mysqli_thread_id($link);
+      } catch (Error $ex) {
+        // A closed mysqli connection can still be an object during shutdown.
+        return 0;
+      }
+    }
+    return is_resource($link) && function_exists('mysql_thread_id') ? (int)@mysql_thread_id($link) : 0;
   }
 
 

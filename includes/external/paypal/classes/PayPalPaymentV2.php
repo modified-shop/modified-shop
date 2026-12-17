@@ -761,6 +761,9 @@
         $_SESSION['paypal_payment_error'] = strtoupper($details->details[0]->issue);
       }
       
+      if (!empty($this->paypal_order_locks)) {
+        $this->release_paypal_order_locks();
+      }
       xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL')); 
     }
 
@@ -834,6 +837,9 @@
         $_SESSION['paypal_payment_error'] = strtoupper($details->details[0]->issue);
       }
        
+      if (!empty($this->paypal_order_locks)) {
+        $this->release_paypal_order_locks();
+      }
       xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL')); 
     }
 
@@ -1104,6 +1110,9 @@
       unset($_SESSION['paypal']);
       unset($_SESSION['tmp_oID']);
       unset($_SESSION['payment_nonce']);
+      if (!empty($this->paypal_order_locks)) {
+        $this->release_paypal_order_locks();
+      }
       xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
     }
 
@@ -1178,10 +1187,15 @@
         unset($_SESSION['shipping']);
         unset($_SESSION['comments']);
         unset($_SESSION['payment']);
-        xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, '', 'SSL'));
+        $redirect_url = xtc_href_link(FILENAME_SHOPPING_CART, '', 'SSL');
+      } else {
+        $redirect_url = xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL');
       }
 
-      xtc_redirect(xtc_href_link(FILENAME_CHECKOUT_PAYMENT, 'payment_error='.$this->code, 'SSL'));
+      if (!empty($this->paypal_order_locks)) {
+        $this->release_paypal_order_locks();
+      }
+      xtc_redirect($redirect_url);
     }
 
 
@@ -1858,6 +1872,9 @@
     function redirectOrder($links, $action) {
       foreach ($links as $link) {
         if ($link->rel == $action) {
+          if ($action === 'payer-action' && !empty($this->paypal_order_locks) && isset($link->href) && is_string($link->href) && $link->href !== '') {
+            $this->release_paypal_order_locks();
+          }
           xtc_redirect($link->href);
           break;
         }
