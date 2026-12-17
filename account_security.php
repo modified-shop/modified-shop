@@ -23,7 +23,7 @@ require_once (DIR_FS_INC.'xtc_date_short.inc.php');
 define('EMAIL_VERIFY_VALID_TIME', 24*60*60);
 
 $json_action = CustomersAuthAccountPage::input((isset($_GET['action']) ? $_GET : $_POST), 'action');
-$json_request = in_array($json_action, array('passkey_options', 'passkey_verify'), true);
+$json_request = in_array($json_action, CustomersAuthAccountPage::json_actions(), true);
 
 if (!isset($_SESSION['customer_id'])) {
   // the passkey script cannot follow the redirect, it shows the message
@@ -226,7 +226,7 @@ try {
     'recovery_finish' => 'overview',
     'recovery_password' => 'recovery_password',
   );
-  $get_views = array('confirm', 'totp_setup', 'totp_remove', 'recovery_new', 'recovery_show', 'recovery_download', 'recovery_print', 'passkey_add', 'passkey_remove', 'email_toggle', 'password', 'recovery_password');
+  $get_views = CustomersAuthAccountPage::views();
 
   $view = 'overview';
 

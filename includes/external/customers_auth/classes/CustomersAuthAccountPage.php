@@ -22,6 +22,18 @@
     }
 
 
+    // the views a GET of the page opens
+    public static function views() {
+      return array('confirm', 'totp_setup', 'totp_remove', 'recovery_new', 'recovery_show', 'recovery_download', 'recovery_print', 'passkey_add', 'passkey_remove', 'email_toggle', 'password', 'recovery_password');
+    }
+
+
+    // the requests of the passkey script, which names them in the address as well
+    public static function json_actions() {
+      return array('passkey_options', 'passkey_verify');
+    }
+
+
     // only these values are valid targets after the confirmation
     public static function return_key($value) {
       // the page to delete a passkey carries its id, the page to switch an e-mail method its method and state

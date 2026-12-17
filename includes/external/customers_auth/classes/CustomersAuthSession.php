@@ -245,6 +245,10 @@
       }
       // the logoff must stay possible
       if ($admin_area !== true && isset($PHP_SELF) && basename($PHP_SELF) == FILENAME_LOGOFF) {
+        // cart_actions.php would run an action of the address before the logoff; state() also knows a duty not stored yet
+        if (isset($_GET['action']) && (self::recovery() || self::state() != 'ok')) {
+          xtc_redirect(xtc_href_link(FILENAME_LOGOFF, '', 'SSL'));
+        }
         return;
       }
       if (!self::active()) {
@@ -393,6 +397,7 @@
       $page = (($admin_area !== true && isset($PHP_SELF)) ? basename($PHP_SELF) : '');
       if ($admin_area !== true
           && in_array($page, array(self::filename('FILENAME_ACCOUNT_SECURITY', 'account_security.php'), self::filename('FILENAME_LOGOFF', 'logoff.php')), true)
+          && !self::foreign_action($page)
           )
       {
         return;
@@ -411,6 +416,15 @@
     }
 
 
+    // an action in the address that is not one of the account page's: cart_actions.php would run it before the page
+    private static function foreign_action($page) {
+      if (!isset($_GET['action']) || $page != self::filename('FILENAME_ACCOUNT_SECURITY', 'account_security.php')) {
+        return false;
+      }
+      return (!is_string($_GET['action']) || !in_array($_GET['action'], array_merge(CustomersAuthAccountPage::views(), CustomersAuthAccountPage::json_actions()), true));
+    }
+
+
     // the setup mode may use the account page and the logoff, everything else leads there
     private static function restrict_setup($admin_area) {
       global $PHP_SELF;
@@ -418,6 +432,7 @@
       $page = (($admin_area !== true && isset($PHP_SELF)) ? basename($PHP_SELF) : '');
       if ($admin_area !== true
           && in_array($page, array(self::filename('FILENAME_ACCOUNT_SECURITY', 'account_security.php'), self::filename('FILENAME_LOGOFF', 'logoff.php')), true)
+          && !self::foreign_action($page)
           )
       {
         return;
