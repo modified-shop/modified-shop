@@ -20,7 +20,7 @@ require ('includes/application_top.php');
 
 if (defined('MODULE_CLEVERREACH_STATUS')) {
   // include needed classes
-  require_once(DIR_FS_CATALOG.'includes/classes/cleverreach_connection.php');
+  require_once(DIR_FS_EXTERNAL.'CleverReach/classes/cleverreach_connection.php');
   include_once(DIR_FS_LANGUAGES.$_SESSION['language'].'/modules/system/cleverreach.php');
 
   $cleverreach = new cleverreach_connection();

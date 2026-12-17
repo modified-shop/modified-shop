@@ -12,7 +12,7 @@
 
   if (defined('MODULE_CLEVERREACH_STATUS') && MODULE_CLEVERREACH_STATUS == 'true') {
     // include needed classes
-    require_once(DIR_FS_CATALOG.'includes/classes/cleverreach_connection.php');
+    require_once(DIR_FS_EXTERNAL.'CleverReach/classes/cleverreach_connection.php');
 
     // a failure ends up in the newsletter class; without a connection there is no CleverReach account to keep in step, like a switched off module
     $cleverreach = new cleverreach_connection();

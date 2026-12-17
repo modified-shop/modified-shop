@@ -35,7 +35,7 @@ class cleverreach {
       $this->properties['button_update'] .= '<a class="button btnbox" onclick="this.blur();" href="' . xtc_href_link(FILENAME_CLEVERREACH) . '">' . MODULE_CLEVERREACH_TEXT_CONNECTION . '</a>';
 
       // include needed classes
-      require_once(DIR_FS_CATALOG.'includes/classes/cleverreach_connection.php');
+      require_once(DIR_FS_EXTERNAL.'CleverReach/classes/cleverreach_connection.php');
 
       $cleverreach = new cleverreach_connection();
       $status = $cleverreach->status();
@@ -55,7 +55,7 @@ class cleverreach {
     global $messageStack, $LoggingManager;
     
     // include needed classes
-    require_once(DIR_FS_CATALOG.'includes/classes/cleverreach_connection.php');
+    require_once(DIR_FS_EXTERNAL.'CleverReach/classes/cleverreach_connection.php');
 
     try {
       $cleverreach = new cleverreach_connection();
@@ -138,7 +138,7 @@ class cleverreach {
     global $messageStack;
 
     // include needed classes
-    require_once(DIR_FS_CATALOG.'includes/classes/cleverreach_connection.php');
+    require_once(DIR_FS_EXTERNAL.'CleverReach/classes/cleverreach_connection.php');
 
     // the app connection ends with the module, CleverReach would keep it otherwise
     $cleverreach = new cleverreach_connection();

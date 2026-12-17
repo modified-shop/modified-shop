@@ -18,7 +18,7 @@
     }
 
     // include needed classes
-    require_once(DIR_FS_CATALOG.'includes/classes/cleverreach_connection.php');
+    require_once(DIR_FS_EXTERNAL.'CleverReach/classes/cleverreach_connection.php');
 
     $cleverreach = new cleverreach_connection();
     return $cleverreach->renew_due();
