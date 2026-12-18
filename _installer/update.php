@@ -133,7 +133,13 @@
   );
   $smarty->assign('modulelist', $modulelist);
     
-  if (isset($_GET['action'])) {
+  $paypal_error = null;
+  if (in_array($_GET['action'] ?? '', array('delete_files', 'configure'), true)) {
+    $paypal_error = installer_paypal_preflight();
+  }
+  if ($paypal_error !== null) {
+    $messageStack->add('update', $paypal_error, 'error');
+  } elseif (isset($_GET['action'])) {
     switch ($_GET['action']) {
       case 'system_updates':
         include(DIR_FS_INSTALLER.'includes/update_system.php');
