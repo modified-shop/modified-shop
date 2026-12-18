@@ -20,7 +20,5 @@ function xtc_forget_checkout_shipping_address() {
 }
 
 function xtc_checkout_shipping_country_error() {
-  return defined('ERROR_CHECKOUT_SHIPPING_COUNTRY_DISABLED')
-         ? ERROR_CHECKOUT_SHIPPING_COUNTRY_DISABLED
-         : 'We do not ship to the country of the selected shipping address. Please choose another address.';
+  return ERROR_CHECKOUT_SHIPPING_COUNTRY_DISABLED;
 }
