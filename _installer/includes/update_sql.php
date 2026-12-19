@@ -87,22 +87,28 @@
 
     // Match the system update, including empty IDs and repeated rows for a single order.
     $table = '`'.str_replace('`', '``', $table).'`';
-    $duplicates = xtc_db_query("SELECT DISTINCT p.orders_id
+    $duplicates = xtc_db_query("SELECT p.orders_id, MAX(p.payment_id = '') AS empty_id
                                   FROM ".$table." p
                                   JOIN (SELECT payment_id FROM ".$table."
                                       GROUP BY payment_id HAVING COUNT(*) > 1) d
                                     ON p.payment_id = d.payment_id
+                              GROUP BY p.orders_id
                               ORDER BY p.orders_id LIMIT 21");
     if (!$duplicates) {
       return ERROR_UPDATE_PAYPAL_CHECK;
     }
     $ids = array();
+    $empty_id = false;
     while ($row = xtc_db_fetch_array($duplicates)) {
       $ids[] = (int)$row['orders_id'];
+      $empty_id = $empty_id || !empty($row['empty_id']);
     }
     if ($ids) {
       $orders = implode(', ', array_slice($ids, 0, 20));
-      return sprintf(ERROR_UPDATE_PAYPAL_DUPLICATES, $orders.(count($ids) > 20 ? ' ...' : ''));
+      $message = (count($ids) === 1) ? ERROR_UPDATE_PAYPAL_SINGLE_ORDER : ERROR_UPDATE_PAYPAL_DUPLICATES;
+      return sprintf($message, $orders.(count($ids) > 20 ? ' ...' : ''))
+             . ($empty_id ? ' '.ERROR_UPDATE_PAYPAL_EMPTY_ID : '')
+             . ' '.ERROR_UPDATE_PAYPAL_RECONCILE;
     }
     return null;
   }
