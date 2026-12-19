@@ -43,6 +43,77 @@
   }
 
 
+  // The automatic update starts on the old shop, before the schema helper is installed.
+  function installer_paypal_preflight() {
+    if (is_file(DIR_FS_INC.'security_module_schema.inc.php')) {
+      require_once(DIR_FS_INC.'security_module_schema.inc.php');
+      try {
+        $modules = security_update_module_states(security_update_module_shop_version());
+      } catch (Exception $e) {
+        return ERROR_UPDATE_PAYPAL_CHECK;
+      }
+      if ($modules['paypal'] !== 'installed') {
+        return null;
+      }
+    } else {
+      // Only the bundled 3.3.0 payment classes own these tables. Ignore similarly named add-ons.
+      $classes = array(
+        'paypal', 'paypalacdc', 'paypalapplepay', 'paypalbancontact', 'paypalblik', 'paypalcard',
+        'paypalcart', 'paypalclassic', 'paypaleps', 'paypalexpress', 'paypalgooglepay', 'paypalideal',
+        'paypallink', 'paypalmybank', 'paypalplus', 'paypalpluslink', 'paypalprzelewy', 'paypalpui',
+        'paypalsepa', 'paypalsubscription', 'paypaltrustly',
+      );
+      $installed = defined('MODULE_PAYMENT_INSTALLED') ? explode(';', strtolower(MODULE_PAYMENT_INSTALLED)) : array();
+      $registered = false;
+      foreach ($classes as $class) {
+        if (in_array($class.'.php', $installed, true) || defined('MODULE_PAYMENT_'.strtoupper($class).'_STATUS')) {
+          $registered = true;
+          break;
+        }
+      }
+      if (!$registered) {
+        return null;
+      }
+    }
+
+    $table = defined('TABLE_PAYPAL_PAYMENT') ? TABLE_PAYPAL_PAYMENT : 'paypal_payment';
+    $columns = xtc_db_query("SELECT COUNT(*) AS n FROM information_schema.COLUMNS
+                              WHERE TABLE_SCHEMA = DATABASE()
+                                AND TABLE_NAME = '".xtc_db_input($table)."'
+                                AND COLUMN_NAME IN ('orders_id', 'payment_id')");
+    if (!$columns || (int)xtc_db_fetch_array($columns)['n'] !== 2) {
+      return ERROR_UPDATE_PAYPAL_CHECK;
+    }
+
+    // Match the system update, including empty IDs and repeated rows for a single order.
+    $table = '`'.str_replace('`', '``', $table).'`';
+    $duplicates = xtc_db_query("SELECT p.orders_id, MAX(p.payment_id = '') AS empty_id
+                                  FROM ".$table." p
+                                  JOIN (SELECT payment_id FROM ".$table."
+                                      GROUP BY payment_id HAVING COUNT(*) > 1) d
+                                    ON p.payment_id = d.payment_id
+                              GROUP BY p.orders_id
+                              ORDER BY p.orders_id LIMIT 21");
+    if (!$duplicates) {
+      return ERROR_UPDATE_PAYPAL_CHECK;
+    }
+    $ids = array();
+    $empty_id = false;
+    while ($row = xtc_db_fetch_array($duplicates)) {
+      $ids[] = (int)$row['orders_id'];
+      $empty_id = $empty_id || !empty($row['empty_id']);
+    }
+    if ($ids) {
+      $orders = implode(', ', array_slice($ids, 0, 20));
+      $message = (count($ids) === 1) ? ERROR_UPDATE_PAYPAL_SINGLE_ORDER : ERROR_UPDATE_PAYPAL_DUPLICATES;
+      return sprintf($message, $orders.(count($ids) > 20 ? ' ...' : ''))
+             . ($empty_id ? ' '.ERROR_UPDATE_PAYPAL_EMPTY_ID : '')
+             . ' '.ERROR_UPDATE_PAYPAL_RECONCILE;
+    }
+    return null;
+  }
+
+
   function installer_prepare_sql_plan($sql_data_array) {
     if (empty($sql_data_array)) {
       return ERROR_SQL_UPDATE_NO_FILE;
@@ -54,6 +125,10 @@
     $version = installer_sql_database_version();
     if (empty($version)) {
       return ERROR_SQL_UPDATE_DATABASE_VERSION;
+    }
+    $paypal_error = installer_paypal_preflight();
+    if ($paypal_error !== null) {
+      return $paypal_error;
     }
     $queue = json_encode($sql_data_array, JSON_PRETTY_PRINT);
     if ($queue === false) {
@@ -168,6 +243,13 @@
         return array('error' => ERROR_SQL_UPDATE_QUEUE_READ);
       }
 
+      // The first request may arrive long after the plan was prepared.
+      if ($sql_update['start'] === 0) {
+        $paypal_error = installer_paypal_preflight();
+        if ($paypal_error !== null) {
+          return array('error' => $paypal_error, 'retry' => true);
+        }
+      }
       $executed = execute_sql($sql);
       if ($executed === false) {
         $log_filename = installer_log('FAILED SQL ('.$entry['source'].'): '.$sql);

@@ -166,7 +166,14 @@
     );
   }
 
-  if (isset($_GET['uaction'])) {
+  // Stop before taking the shop offline or replacing files. Keep the start form available for a retry.
+  $paypal_error = null;
+  if (isset($_GET['uaction']) && in_array($_GET['step'] ?? '1', array('1', '2'), true)) {
+    $paypal_error = installer_paypal_preflight();
+  }
+  if ($paypal_error !== null) {
+    $messageStack->add('update', $paypal_error, 'error');
+  } elseif (isset($_GET['uaction'])) {
     $step = isset($_GET['step']) ? $_GET['step'] : 1;
     
     $smarty->clear_assign('LINK_DB_BACKUP');

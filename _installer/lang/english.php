@@ -236,6 +236,11 @@
   define('ERROR_SQL_UPDATE_FAILED', 'An SQL statement failed. Check the installer log at log/%s. '.TEXT_UPDATE_REOPEN_SHOP);
   define('ERROR_SQL_UPDATE_QUEUE_WRITE', 'The SQL update queue could not be written. Check the permissions and available disk space in the installer update directory, then try again.');
   define('ERROR_SQL_UPDATE_QUEUE_READ', 'The saved SQL update queue is missing or unreadable. Return to the installer overview for recovery. '.TEXT_UPDATE_SECURITY_SEQUENCE);
+  define('ERROR_UPDATE_PAYPAL_CHECK', 'The PayPal payment mappings could not be checked. Check the PayPal table and database permissions, then retry this step.');
+  define('ERROR_UPDATE_PAYPAL_DUPLICATES', 'Duplicate PayPal payment IDs. Affected order numbers: %s.');
+  define('ERROR_UPDATE_PAYPAL_SINGLE_ORDER', 'Duplicate PayPal payment IDs. Multiple entries refer to a single order (%s).');
+  define('ERROR_UPDATE_PAYPAL_EMPTY_ID', 'Multiple entries have a blank payment ID. This does not tell you whether a payment was made.');
+  define('ERROR_UPDATE_PAYPAL_RECONCILE', 'Check the entries against your PayPal records. If you have no access, ask the account holder for help. Cancellation alone does not identify the correct mapping. Ask your service provider to back up the database and correct only confirmed errors in paypal_payment. Do not delete any orders. Retry this step once the mappings are clear.');
   define('ERROR_SQL_UPDATE_DATABASE_VERSION', 'The installer could not read the database version. Check the database connection and error log, then try again.');
   define('ERROR_SQL_UPDATE_DATABASE_CHANGED', 'The database version record changed outside this SQL update. The saved progress was discarded. If you restored a backup, start a new installer session and restart the SQL update. Otherwise use Database restore in the installer before restarting. '.TEXT_UPDATE_REOPEN_SHOP);
   define('ERROR_SQL_UPDATE_DATABASE_UNKNOWN', 'The installer could not verify the database version after running an SQL statement. The SQL update stopped. '.TEXT_UPDATE_SECURITY_SEQUENCE);
