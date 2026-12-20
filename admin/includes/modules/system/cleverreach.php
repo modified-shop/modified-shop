@@ -31,13 +31,9 @@ class cleverreach {
     $this->sort_order = defined('MODULE_CLEVERREACH_SORT_ORDER') ? MODULE_CLEVERREACH_SORT_ORDER : '';
     $this->enabled = ((defined('MODULE_CLEVERREACH_STATUS') && MODULE_CLEVERREACH_STATUS == 'true') ? true : false);
 
-    // only a connection made before the app uses client ID and secret, connecting over the app clears both
-    if ((!defined('MODULE_CLEVERREACH_CLIENT_ID') || MODULE_CLEVERREACH_CLIENT_ID == '')
-        && (!defined('MODULE_CLEVERREACH_SECRET') || MODULE_CLEVERREACH_SECRET == '')
-        )
-    {
-      $this->keys_dispnone = array('MODULE_CLEVERREACH_CLIENT_ID', 'MODULE_CLEVERREACH_SECRET');
-    }
+    // only a connection made before the app uses client ID and secret, new ones are not entered any more;
+    // stored ones keep working until the shop connects over the app, which clears both
+    $this->keys_dispnone = array('MODULE_CLEVERREACH_CLIENT_ID', 'MODULE_CLEVERREACH_SECRET');
 
     if (defined('MODULE_CLEVERREACH_WEBHOOK_TOKEN')) {
       $this->properties['button_update'] = '<a class="button btnbox" onclick="this.blur();" href="' . xtc_href_link(FILENAME_MODULE_EXPORT, 'set=' . 'system&module=' . $this->code . '&action=custom') . '">' . ((MODULE_CLEVERREACH_WEBHOOK_TOKEN == '') ? 'Webhook installieren' : 'Webhook deinstallieren') . '</a>';

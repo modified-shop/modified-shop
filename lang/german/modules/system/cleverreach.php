@@ -31,7 +31,7 @@
   define('MODULE_CLEVERREACH_TEXT_STATUS_OAUTH', 'Der Shop ist seit %s &uuml;ber die CleverReach-App von modified verbunden. Der Zugang gilt bis %s und wird automatisch erneuert.');
   define('MODULE_CLEVERREACH_TEXT_STATUS_EXPIRED', 'Der Zugang zu CleverReach ist abgelaufen und konnte nicht erneuert werden. Newsletter-Anmeldungen und -Abmeldungen erreichen CleverReach so nicht. Testen Sie die Erneuerung, den Grund nennt das Fehlerlog des Shops. Hilft das nicht, trennen Sie die Verbindung und verbinden Sie den Dienst neu.');
   define('MODULE_CLEVERREACH_TEXT_STATUS_RECONNECT', 'CleverReach hat die Erneuerung des Zugangs abgelehnt. Bitte verbinden Sie den Dienst &uuml;ber &bdquo;Mit CleverReach verbinden&ldquo; neu.');
-  define('MODULE_CLEVERREACH_TEXT_STATUS_LEGACY', 'Der Shop nutzt noch die alte Anbindung mit API Client ID und Secret. Bitte verbinden Sie den Dienst &uuml;ber &bdquo;Mit CleverReach verbinden&ldquo; neu. Danach braucht der Shop Client ID und Secret nicht mehr.');
+  define('MODULE_CLEVERREACH_TEXT_STATUS_LEGACY', 'Der Shop nutzt noch die alte Anbindung mit API Client ID und Secret. Bitte verbinden Sie den Dienst &uuml;ber &bdquo;Mit CleverReach verbinden&ldquo; neu. Danach braucht der Shop Client ID und Secret nicht mehr. Die alte Anbindung entf&auml;llt in einer k&uuml;nftigen Version.');
   define('MODULE_CLEVERREACH_TEXT_STATUS_NONE', 'Der Shop ist nicht mit CleverReach verbunden.');
   define('MODULE_CLEVERREACH_TEXT_CONNECT_INFO', 'Sie werden zu CleverReach weitergeleitet und geben dort den Zugriff f&uuml;r den Shop frei. Die Weiterleitung l&auml;uft &uuml;ber api.modified-shop.org.');
   define('MODULE_CLEVERREACH_TEXT_CONNECT_HTTPS', 'Die Verbindung braucht eine Admin-Adresse mit https.');

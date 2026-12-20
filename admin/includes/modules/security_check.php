@@ -293,6 +293,15 @@ foreach ($requirement_array as $k => $requirement) {
 /*******************************************************************************
  ** requirements modules configure:
  ******************************************************************************/
+// a CleverReach connection made before the app of modified, the merchant has to connect again
+if (defined('MODULE_CLEVERREACH_STATUS') && MODULE_CLEVERREACH_STATUS == 'true'
+    && defined('MODULE_CLEVERREACH_CLIENT_ID') && MODULE_CLEVERREACH_CLIENT_ID != ''
+    && defined('MODULE_CLEVERREACH_SECRET') && MODULE_CLEVERREACH_SECRET != ''
+    )
+{
+  $warnings[] = sprintf(WARNING_CLEVERREACH_LEGACY, xtc_href_link(FILENAME_CLEVERREACH));
+}
+
 require_once(DIR_FS_EXTERNAL.'paypal/classes/PayPalAdmin.php');
 $paypal = new PayPalAdmin();
 
