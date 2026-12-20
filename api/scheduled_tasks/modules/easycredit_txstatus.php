@@ -17,6 +17,9 @@
     }
 
     require_once(DIR_FS_EXTERNAL.'Teambank/classes/TeambankPayment.php');
+    // the order mail needs the nova Smarty modifier and the shop texts, the callback bootstrap loads neither
+    require_once(DIR_FS_INC.'xtc_date_short.inc.php');
+    require_once(DIR_FS_CATALOG.'lang/'.$_SESSION['language'].'/'.$_SESSION['language'].'.php');
 
     $TeambankPayment = new TeambankPayment();
 
