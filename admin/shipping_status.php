@@ -65,12 +65,20 @@
       }
 
       if (isset($_POST['delete_image']) && $_POST['delete_image'] == 'on') {
-        $image_location = DIR_FS_DOCUMENT_ROOT . DIR_WS_IMAGES . $_POST['shipping_image'];        
-        if (is_file($image_location)) {
-          unlink($image_location);
-          xtc_db_query("UPDATE " . TABLE_SHIPPING_STATUS . " 
-                           SET shipping_status_image = '' 
-                         WHERE shipping_status_id = '" . xtc_db_input($oID) . "'");
+        $shipping_status_image_query = xtc_db_query("SELECT shipping_status_image
+                                                       FROM " . TABLE_SHIPPING_STATUS . "
+                                                      WHERE shipping_status_id = '" . (int)$oID . "'
+                                                        AND shipping_status_image != ''
+                                                      LIMIT 1");
+        if (xtc_db_num_rows($shipping_status_image_query) > 0) {
+          $shipping_status_image = xtc_db_fetch_array($shipping_status_image_query);
+          $image_location = DIR_FS_DOCUMENT_ROOT . DIR_WS_IMAGES . $shipping_status_image['shipping_status_image'];
+          if (is_file($image_location)) {
+            unlink($image_location);
+            xtc_db_query("UPDATE " . TABLE_SHIPPING_STATUS . "
+                             SET shipping_status_image = ''
+                           WHERE shipping_status_id = '" . xtc_db_input($oID) . "'");
+          }
         }
       }
 
@@ -257,7 +265,7 @@
                 $contents = array('form' => xtc_draw_form('status', FILENAME_SHIPPING_STATUS, 'page=' . $page . '&oID=' . $oInfo->shipping_status_id  . '&action=save', 'post', 'enctype="multipart/form-data"'));
                 $contents[] = array('text' => TEXT_INFO_EDIT_INTRO);
                 $contents[] = array('text' => '<br />' . TEXT_INFO_SHIPPING_STATUS_IMAGE . '<br />' . xtc_draw_file_field('shipping_status_image') . 
-                                              '<br />' . $oInfo->shipping_status_image . xtc_draw_hidden_field('shipping_image', $oInfo->shipping_status_image) .
+                                              '<br />' . $oInfo->shipping_status_image .
                                               '<br />' . xtc_draw_checkbox_field('delete_image', '', false) . ' ' . TEXT_DELETE_IMAGE);
 
                 $shipping_status_inputs_string = '';
