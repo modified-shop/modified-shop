@@ -22,6 +22,7 @@ class cleverreach {
   var $enabled;
   var $_check;
   var $properties;
+  var $keys_dispnone;
 
   function __construct() {
     $this->code = 'cleverreach';
@@ -29,6 +30,14 @@ class cleverreach {
     $this->description = MODULE_CLEVERREACH_TEXT_DESCRIPTION;
     $this->sort_order = defined('MODULE_CLEVERREACH_SORT_ORDER') ? MODULE_CLEVERREACH_SORT_ORDER : '';
     $this->enabled = ((defined('MODULE_CLEVERREACH_STATUS') && MODULE_CLEVERREACH_STATUS == 'true') ? true : false);
+
+    // only a connection made before the app uses client ID and secret, connecting over the app clears both
+    if ((!defined('MODULE_CLEVERREACH_CLIENT_ID') || MODULE_CLEVERREACH_CLIENT_ID == '')
+        && (!defined('MODULE_CLEVERREACH_SECRET') || MODULE_CLEVERREACH_SECRET == '')
+        )
+    {
+      $this->keys_dispnone = array('MODULE_CLEVERREACH_CLIENT_ID', 'MODULE_CLEVERREACH_SECRET');
+    }
 
     if (defined('MODULE_CLEVERREACH_WEBHOOK_TOKEN')) {
       $this->properties['button_update'] = '<a class="button btnbox" onclick="this.blur();" href="' . xtc_href_link(FILENAME_MODULE_EXPORT, 'set=' . 'system&module=' . $this->code . '&action=custom') . '">' . ((MODULE_CLEVERREACH_WEBHOOK_TOKEN == '') ? 'Webhook installieren' : 'Webhook deinstallieren') . '</a>';
