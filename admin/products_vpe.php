@@ -73,25 +73,56 @@
         xtc_redirect(xtc_href_link(FILENAME_PRODUCTS_VPE, 'page=' . $page . '&oID=' . $products_vpe_id));
         break;
       case 'deleteconfirm':
-        $oID = (int)$_GET['oID'];
-        $products_vpe_query = xtc_db_query("SELECT configuration_value 
-                                              FROM " . TABLE_CONFIGURATION . " 
-                                             WHERE configuration_key = 'DEFAULT_PRODUCTS_VPE_ID'");
-        $products_vpe = xtc_db_fetch_array($products_vpe_query);
-        if ($products_vpe['configuration_value'] == $oID) {
-          xtc_db_query("UPDATE " . TABLE_CONFIGURATION . " 
-                           SET configuration_value = '' 
-                         WHERE configuration_key = 'DEFAULT_PRODUCTS_VPE_ID'");
+        $oID = (isset($_GET['oID']) ? (int)$_GET['oID'] : 0);
+        // an array would be cast to 1, an empty id would match unit 0 in SQL
+        $products_vpe_query = xtc_db_query("SELECT products_vpe_id 
+                                              FROM " . TABLE_PRODUCTS_VPE . " 
+                                             WHERE products_vpe_id = '" . $oID . "' 
+                                             LIMIT 1");
+        if (!isset($_GET['oID']) || !is_string($_GET['oID']) || $_GET['oID'] == '' || xtc_db_num_rows($products_vpe_query) < 1) {
+          xtc_redirect(xtc_href_link(FILENAME_PRODUCTS_VPE, 'page=' . $page));
+        }
+        $products_query = xtc_db_query("SELECT count(*) as count 
+                                          FROM " . TABLE_PRODUCTS . " 
+                                         WHERE products_vpe = '" . $oID . "'");
+        $products = xtc_db_fetch_array($products_query);
+        $attributes_query = xtc_db_query("SELECT count(*) as count 
+                                            FROM " . TABLE_PRODUCTS_ATTRIBUTES . " 
+                                           WHERE attributes_vpe_id = '" . $oID . "'");
+        $attributes = xtc_db_fetch_array($attributes_query);
+        if ($oID == DEFAULT_PRODUCTS_VPE_ID || $products['count'] > 0 || $attributes['count'] > 0) {
+          // the delete view shows the reason
+          xtc_redirect(xtc_href_link(FILENAME_PRODUCTS_VPE, 'page=' . $page . '&oID=' . $oID . '&action=delete'));
         }
         xtc_db_query("DELETE FROM " . TABLE_PRODUCTS_VPE . " WHERE products_vpe_id = '" . $oID . "'");
         xtc_redirect(xtc_href_link(FILENAME_PRODUCTS_VPE, 'page=' . $page));
         break;
       case 'delete':
-        $oID = (int)$_GET['oID'];
+        $oID = (isset($_GET['oID']) ? (int)$_GET['oID'] : 0);
+        // like the list: a row in the admin language; an array would be cast to 1, an empty id would match unit 0 in SQL
+        $products_vpe_query = xtc_db_query("SELECT products_vpe_id 
+                                              FROM " . TABLE_PRODUCTS_VPE . " 
+                                             WHERE products_vpe_id = '" . $oID . "' 
+                                               AND language_id = '" . (int)$_SESSION['languages_id'] . "' 
+                                             LIMIT 1");
+        if (!isset($_GET['oID']) || !is_string($_GET['oID']) || $_GET['oID'] == '' || xtc_db_num_rows($products_vpe_query) < 1) {
+          xtc_redirect(xtc_href_link(FILENAME_PRODUCTS_VPE, 'page=' . $page));
+        }
+        $products_query = xtc_db_query("SELECT count(*) as count 
+                                          FROM " . TABLE_PRODUCTS . " 
+                                         WHERE products_vpe = '" . $oID . "'");
+        $products = xtc_db_fetch_array($products_query);
+        $attributes_query = xtc_db_query("SELECT count(*) as count 
+                                            FROM " . TABLE_PRODUCTS_ATTRIBUTES . " 
+                                           WHERE attributes_vpe_id = '" . $oID . "'");
+        $attributes = xtc_db_fetch_array($attributes_query);
         $remove_status = true;
         if ($oID == DEFAULT_PRODUCTS_VPE_ID) {
           $remove_status = false;
           $messageStack->add(ERROR_REMOVE_DEFAULT_PRODUCTS_VPE, 'error');
+        } elseif ($products['count'] > 0 || $attributes['count'] > 0) {
+          $remove_status = false;
+          $messageStack->add(ERROR_VPE_USED_IN_PRODUCTS, 'error');
         }
         break;
     }

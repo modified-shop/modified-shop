@@ -85,7 +85,25 @@
       break;
 
     case 'deleteconfirm':
-      $oID = (int)$_GET['oID'];
+      $oID = (isset($_GET['oID']) ? (int)$_GET['oID'] : 0);
+
+      // an array would be cast to 1, an empty id would match status 0 in SQL
+      $shipping_status_query = xtc_db_query("SELECT shipping_status_id 
+                                               FROM " . TABLE_SHIPPING_STATUS . " 
+                                              WHERE shipping_status_id = '" . $oID . "' 
+                                              LIMIT 1");
+      if (!isset($_GET['oID']) || !is_string($_GET['oID']) || $_GET['oID'] == '' || xtc_db_num_rows($shipping_status_query) < 1) {
+        xtc_redirect(xtc_href_link(FILENAME_SHIPPING_STATUS, 'page=' . $page));
+      }
+
+      $status_query = xtc_db_query("SELECT count(*) as count 
+                                      FROM " . TABLE_PRODUCTS . " 
+                                     WHERE products_shippingtime = '" . $oID . "'");
+      $status = xtc_db_fetch_array($status_query);
+      if ($status['count'] > 0) {
+        // the delete view shows the reason
+        xtc_redirect(xtc_href_link(FILENAME_SHIPPING_STATUS, 'page=' . $page . '&oID=' . $oID . '&action=delete'));
+      }
 
       $shipping_status_query = xtc_db_query("SELECT configuration_value 
                                                FROM " . TABLE_CONFIGURATION . " 
@@ -110,7 +128,17 @@
       break;
 
     case 'delete':
-      $oID = (int)$_GET['oID'];
+      $oID = (isset($_GET['oID']) ? (int)$_GET['oID'] : 0);
+
+      // like the list: a row in the admin language; an array would be cast to 1, an empty id would match status 0 in SQL
+      $shipping_status_query = xtc_db_query("SELECT shipping_status_id 
+                                               FROM " . TABLE_SHIPPING_STATUS . " 
+                                              WHERE shipping_status_id = '" . $oID . "' 
+                                                AND language_id = '" . (int)$_SESSION['languages_id'] . "' 
+                                              LIMIT 1");
+      if (!isset($_GET['oID']) || !is_string($_GET['oID']) || $_GET['oID'] == '' || xtc_db_num_rows($shipping_status_query) < 1) {
+        xtc_redirect(xtc_href_link(FILENAME_SHIPPING_STATUS, 'page=' . $page));
+      }
 
       $status_query = xtc_db_query("SELECT count(*) as count 
                                       FROM " . TABLE_PRODUCTS . " 

@@ -67,7 +67,26 @@
       break;
 
     case 'deleteconfirm':
-      $cross_sell_id = (int)$_GET['oID'];
+      $cross_sell_id = (isset($_GET['oID']) ? (int)$_GET['oID'] : 0);
+
+      // an array would be cast to 1, an empty id would match group 0 in SQL
+      $cross_sell_query = xtc_db_query("SELECT products_xsell_grp_name_id 
+                                          FROM " . TABLE_PRODUCTS_XSELL_GROUPS . " 
+                                         WHERE products_xsell_grp_name_id = '" . $cross_sell_id . "' 
+                                         LIMIT 1");
+      if (!isset($_GET['oID']) || !is_string($_GET['oID']) || $_GET['oID'] == '' || xtc_db_num_rows($cross_sell_query) < 1) {
+        xtc_redirect(xtc_href_link(FILENAME_XSELL_GROUPS, 'page=' . $page));
+      }
+
+      $cross_sell_query = xtc_db_query("SELECT COUNT(*) as count 
+                                          FROM " . TABLE_PRODUCTS_XSELL . " 
+                                         WHERE products_xsell_grp_name_id = '" . $cross_sell_id . "'");
+      $cross_sell = xtc_db_fetch_array($cross_sell_query);
+      if ($cross_sell['count'] > 0) {
+        // the delete view shows the reason
+        xtc_redirect(xtc_href_link(FILENAME_XSELL_GROUPS, 'page=' . $page . '&oID=' . $cross_sell_id . '&action=delete'));
+      }
+
       xtc_db_query("DELETE FROM " . TABLE_PRODUCTS_XSELL_GROUPS . " 
                           WHERE products_xsell_grp_name_id = '" . $cross_sell_id . "'");
 
@@ -75,7 +94,18 @@
       break;
 
     case 'delete':
-      $cross_sell_id = (int)$_GET['oID'];
+      $cross_sell_id = (isset($_GET['oID']) ? (int)$_GET['oID'] : 0);
+
+      // like the list: a row in the admin language; an array would be cast to 1, an empty id would match group 0 in SQL
+      $cross_sell_query = xtc_db_query("SELECT products_xsell_grp_name_id 
+                                          FROM " . TABLE_PRODUCTS_XSELL_GROUPS . " 
+                                         WHERE products_xsell_grp_name_id = '" . $cross_sell_id . "' 
+                                           AND language_id = '" . (int)$_SESSION['languages_id'] . "' 
+                                         LIMIT 1");
+      if (!isset($_GET['oID']) || !is_string($_GET['oID']) || $_GET['oID'] == '' || xtc_db_num_rows($cross_sell_query) < 1) {
+        xtc_redirect(xtc_href_link(FILENAME_XSELL_GROUPS, 'page=' . $page));
+      }
+
       $cross_sell_query = xtc_db_query("SELECT COUNT(*) as count 
                                           FROM " . TABLE_PRODUCTS_XSELL . " 
                                          WHERE products_xsell_grp_name_id = '" . $cross_sell_id . "'");
@@ -210,7 +240,11 @@
                 $contents = array('form' => xtc_draw_form('status', FILENAME_XSELL_GROUPS, 'page=' . $page . '&oID=' . $oInfo->products_xsell_grp_name_id  . '&action=deleteconfirm'));
                 $contents[] = array('text' => TEXT_INFO_DELETE_INTRO);
                 $contents[] = array('text' => '<br /><b>' . $oInfo->groupname . '</b>');
-                if ($remove_group) $contents[] = array('align' => 'center', 'text' => '<br /><input type="submit" class="button" onclick="this.blur();" value="' . BUTTON_DELETE . '"/> <a class="button" onclick="this.blur();" href="' . xtc_href_link(FILENAME_XSELL_GROUPS, 'page=' . $page . '&oID=' . $oInfo->products_xsell_grp_name_id) . '">' . BUTTON_CANCEL . '</a>');
+                if ($remove_group) {
+                  $contents[] = array('align' => 'center', 'text' => '<br /><input type="submit" class="button" onclick="this.blur();" value="' . BUTTON_DELETE . '"/> <a class="button" onclick="this.blur();" href="' . xtc_href_link(FILENAME_XSELL_GROUPS, 'page=' . $page . '&oID=' . $oInfo->products_xsell_grp_name_id) . '">' . BUTTON_CANCEL . '</a>');
+                } else {
+                  $contents[] = array('align' => 'center', 'text' => '<br /><a class="button" onclick="this.blur();" href="' . xtc_href_link(FILENAME_XSELL_GROUPS, 'page=' . $page . '&oID=' . $oInfo->products_xsell_grp_name_id) . '">' . BUTTON_CANCEL . '</a>');
+                }
                 break;
 
               default:
