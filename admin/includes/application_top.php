@@ -241,6 +241,10 @@ if (isset($_SESSION['country'])) {
   unset($_SESSION['country']);
 }
 
+// the status call of the admin lock of the customer sign-in answers from the session, before the checks of the account
+require_once(DIR_FS_EXTERNAL.'customers_auth/autoload.php');
+CustomersAuthAdminLock::check_status();
+
 // write customers status in session
 require(DIR_FS_CATALOG.DIR_WS_INCLUDES.'write_customers_status.php');
 

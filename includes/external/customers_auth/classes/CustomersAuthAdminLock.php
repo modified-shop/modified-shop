@@ -36,19 +36,21 @@
 
       $xhr = self::xhr();
       $was_locked = !empty($_SESSION[CustomersAuthSession::KEY]['admin_locked']);
-      // an Ajax POST is a step the admin started (backup, image processing, file manager), an Ajax GET may run in the background
-      $locked = CustomersAuthSession::admin_lock_check($xhr && !self::post());
-      $action = self::action();
 
       // without a real request for the lifetime of the session the admin is signed out instead of asked to unlock,
-      // however the shop stores its sessions: file sessions live on until their garbage collection
-      if ($locked && CustomersAuthSession::admin_idle() >= self::session_life()) {
+      // however the shop stores its sessions: file sessions live on until their garbage collection. Before the request
+      // counts as activity, the lifetime may end before the lock sets in
+      if (CustomersAuthSession::admin_idle() >= self::session_life()) {
         if ($xhr) {
           xtc_session_destroy();
           self::json(array('success' => false, 'customers_auth_ended' => true));
         }
         CustomersAuthSession::end(true);
       }
+
+      // an Ajax POST is a step the admin started (backup, image processing, file manager), an Ajax GET may run in the background
+      $locked = CustomersAuthSession::admin_lock_check($xhr && !self::post());
+      $action = self::action();
 
       if ($action != '' && CustomersAuthSession::admin_lock_applies()) {
         self::endpoint($action, $locked, $xhr, ($locked && !$was_locked));
@@ -60,6 +62,22 @@
         }
         self::return_set();
         self::page();
+      }
+    }
+
+
+    // admin/includes/application_top.php before the checks of the account: the status call of the overlay reads the
+    // session only. A tab in the background must not end the session, e.g. while a restore rewrites the account
+    public static function check_status() {
+      if (self::action() == 'lock_status'
+          && !self::post()
+          && self::xhr()
+          && CustomersAuthSession::active()
+          && isset($_SESSION['customer_id'])
+          && CustomersAuthSession::admin_lock_applies()
+          )
+      {
+        self::check();
       }
     }
 

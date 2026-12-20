@@ -86,7 +86,7 @@
       // whether the account needs the second factor is not known before the password check, so the field is always there
       $html = '<table>
         <tr>
-          <td><span class="fieldtext">'.CUSTOMERS_AUTH_REPAIR_CODE_LABEL.'</span><input type="text" name="customers_auth_code" maxlength="32" autocomplete="one-time-code" autocapitalize="characters" autocorrect="off" spellcheck="false" /><span style="display:block;font-size:11px;line-height:15px;color:#777;">'.CUSTOMERS_AUTH_REPAIR_CODE_HINT.'</span></td>
+          <td><label class="fieldtext" for="customers_auth_code">'.CUSTOMERS_AUTH_REPAIR_CODE_LABEL.'</label><input type="text" name="customers_auth_code" id="customers_auth_code" aria-describedby="customers_auth_code_hint" maxlength="32" autocomplete="one-time-code" autocapitalize="characters" autocorrect="off" spellcheck="false" /><span id="customers_auth_code_hint" style="display:block;font-size:11px;line-height:15px;color:#777;">'.CUSTOMERS_AUTH_REPAIR_CODE_HINT.'</span></td>
         </tr>
       </table>
 ';
