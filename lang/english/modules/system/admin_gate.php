@@ -82,6 +82,7 @@
   define('MODULE_ADMIN_GATE_TEXT_ERROR_ATTEMPTS', 'PHP cannot read or write the file %s, or it is damaged. Set its permissions via FTP or delete the file.');
   define('MODULE_ADMIN_GATE_TEXT_ERROR_DATABASE', 'The database reported an error, your account cannot be checked. Try again later.');
   define('MODULE_ADMIN_GATE_TEXT_ERROR_ADD_RIGHT', 'The database did not add the admin right <i>%s</i>, so nothing was saved. Try again.');
+  define('MODULE_ADMIN_GATE_TEXT_ERROR_DROP_RIGHT', 'The module is removed, but the database did not delete the admin right <i>%s</i>. Install the module again, then remove it once more.');
   define('MODULE_ADMIN_GATE_TEXT_ERROR_PHP', 'The module needs PHP 5.6 or newer.');
 
   define('MODULE_ADMIN_GATE_TEXT_PROMPT_TITLE', 'Admin');

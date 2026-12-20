@@ -257,9 +257,13 @@
         @unlink(admin_gate_attempts_file());
       }
 
-      // a new installation grants the right to the main admin only
+      // a new installation grants the right to the main admin and the installing admin only
       if ($this->right_column()) {
         xtc_db_query("ALTER TABLE ".TABLE_ADMIN_ACCESS." DROP `".self::RIGHT."`");
+        // removed all the same: a new installation resets the grants, removing it again drops the column
+        if ($this->right_column()) {
+          $error .= (($error !== '') ? '<br />' : '').sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_DROP_RIGHT, self::RIGHT);
+        }
       }
       return $error;
     }
@@ -664,17 +668,17 @@
     }
 
     /**
-     * Column for the admin rights page, granted to the main admin and the admin of this session.
+     * Column for the admin rights page, granted to the main admin and the admin of this session only.
      *
      * @return bool the column exists and the grants were written
      */
     function add_right() {
-      $done = true;
-      if (!$this->right_column()) {
-        $done = (xtc_db_query("ALTER TABLE ".TABLE_ADMIN_ACCESS." ADD `".self::RIGHT."` INT(1) NOT NULL DEFAULT 0") !== false
-                 && xtc_db_query("UPDATE ".TABLE_ADMIN_ACCESS." SET `".self::RIGHT."` = '".self::RIGHT_GROUP."' WHERE customers_id = 'groups'") !== false);
-      }
-      $done = ($done && xtc_db_query("UPDATE ".TABLE_ADMIN_ACCESS."
+      $done = ($this->right_column()
+               // grants a failed removal left behind do not carry over into a new installation
+               ? (xtc_db_query("UPDATE ".TABLE_ADMIN_ACCESS." SET `".self::RIGHT."` = '0' WHERE customers_id != 'groups'") !== false)
+               : (xtc_db_query("ALTER TABLE ".TABLE_ADMIN_ACCESS." ADD `".self::RIGHT."` INT(1) NOT NULL DEFAULT 0") !== false));
+      $done = ($done && xtc_db_query("UPDATE ".TABLE_ADMIN_ACCESS." SET `".self::RIGHT."` = '".self::RIGHT_GROUP."' WHERE customers_id = 'groups'") !== false
+               && xtc_db_query("UPDATE ".TABLE_ADMIN_ACCESS."
                                          SET `".self::RIGHT."` = '1'
                                        WHERE customers_id IN ('".self::MAIN_ADMIN."', '".$this->customer_id()."')") !== false);
       $this->right = null;

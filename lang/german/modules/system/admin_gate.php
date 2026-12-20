@@ -82,6 +82,7 @@
   define('MODULE_ADMIN_GATE_TEXT_ERROR_ATTEMPTS', 'PHP kann die Datei %s nicht lesen oder schreiben, oder sie ist besch&auml;digt. Setzen Sie per FTP die Rechte oder l&ouml;schen Sie die Datei.');
   define('MODULE_ADMIN_GATE_TEXT_ERROR_DATABASE', 'Die Datenbank hat einen Fehler gemeldet, Ihr Konto l&auml;sst sich nicht pr&uuml;fen. Versuchen Sie es sp&auml;ter erneut.');
   define('MODULE_ADMIN_GATE_TEXT_ERROR_ADD_RIGHT', 'Die Datenbank hat das Adminrecht <i>%s</i> nicht angelegt, deshalb wurde nichts gespeichert. Versuchen Sie es erneut.');
+  define('MODULE_ADMIN_GATE_TEXT_ERROR_DROP_RIGHT', 'Das Modul ist entfernt, aber die Datenbank hat das Adminrecht <i>%s</i> nicht gel&ouml;scht. Installieren Sie das Modul erneut und entfernen Sie es danach wieder.');
   define('MODULE_ADMIN_GATE_TEXT_ERROR_PHP', 'Das Modul braucht PHP 5.6 oder neuer.');
 
   define('MODULE_ADMIN_GATE_TEXT_PROMPT_TITLE', 'Admin');
