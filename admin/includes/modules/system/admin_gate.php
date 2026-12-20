@@ -140,13 +140,13 @@
       }
 
       $error = $this->requirements();
-      $lock = (($error === '') ? $this->lock() : false);
+      $lock = (($error === '') ? admin_gate_lock() : false);
       if ($error === '' && $lock === false) {
         $error = $this->lock_error();
       }
       // another request installed it in the meantime
       if ($error === '' && is_file(admin_gate_file())) {
-        $this->unlock($lock);
+        admin_gate_unlock($lock);
         return;
       }
       // the accounts of earlier users went with the settings, a new installation starts without them
@@ -174,7 +174,7 @@
       // locks from an earlier installation belong to its users
       admin_gate_attempts(0, 'clear');
       if ($lock !== false) {
-        $this->unlock($lock);
+        admin_gate_unlock($lock);
       }
       if ($error !== '') {
         $messageStack->add_session($error, 'error');
@@ -185,10 +185,10 @@
       global $messageStack;
 
       // the empty lock file stays: deleted, a request waiting on it would run beside the next one
-      $lock = $this->lock();
+      $lock = admin_gate_lock();
       $error = (($lock !== false) ? $this->uninstall() : $this->lock_error());
       if ($lock !== false) {
-        $this->unlock($lock);
+        admin_gate_unlock($lock);
       }
       if ($error !== '') {
         $messageStack->add_session($error, 'error');
@@ -290,12 +290,12 @@
      * @return string error, empty when saved
      */
     function save_status($post) {
-      $lock = $this->lock();
+      $lock = admin_gate_lock();
       if ($lock === false) {
         return $this->lock_error();
       }
       $error = $this->change_status($post);
-      $this->unlock($lock);
+      admin_gate_unlock($lock);
       return $error;
     }
 
@@ -360,12 +360,12 @@
      * @return string error, empty when saved
      */
     function save_user($post, $mode, $uid = '') {
-      $lock = $this->lock();
+      $lock = admin_gate_lock();
       if ($lock === false) {
         return $this->lock_error();
       }
       $error = $this->change_user($post, $mode, $uid);
-      $this->unlock($lock);
+      admin_gate_unlock($lock);
       return $error;
     }
 
@@ -682,49 +682,13 @@
     }
 
     /**
-     * @return string the file of lock()
-     */
-    function lock_file() {
-      return dirname(admin_gate_file()).'/admin_gate_lock.php';
-    }
-
-    /**
-     * Install, remove and every save run one at a time, from the first read to the last write:
-     * two admins who save at once both keep their change.
-     *
-     * @return resource|false
-     */
-    function lock() {
-      $file = $this->lock_file();
-      // checked first, the error handler of the shop logs a failed fopen() despite the @
-      $created = !is_file($file);
-      $handle = (($created ? (is_dir(dirname($file)) && is_writable(dirname($file))) : is_writable($file)) ? @fopen($file, 'c') : false);
-      if ($handle !== false && !flock($handle, LOCK_EX)) {
-        fclose($handle);
-        $handle = false;
-      }
-      if ($handle !== false && $created) {
-        @chmod($file, 0600);
-      }
-      return $handle;
-    }
-
-    /**
-     * @param resource $handle from lock()
-     */
-    function unlock($handle) {
-      flock($handle, LOCK_UN);
-      fclose($handle);
-    }
-
-    /**
-     * @return string why lock() failed: the folder when the file does not exist yet
+     * @return string why admin_gate_lock() failed: the folder when the file does not exist yet
      */
     function lock_error() {
-      if (!is_file($this->lock_file())) {
-        return sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_DIR, $this->file_name(dirname($this->lock_file())).'/');
+      if (!is_file(admin_gate_lock_file())) {
+        return sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_DIR, $this->file_name(dirname(admin_gate_lock_file())).'/');
       }
-      return sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_WRITE, $this->file_name($this->lock_file()));
+      return sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_WRITE, $this->file_name(admin_gate_lock_file()));
     }
 
     /**

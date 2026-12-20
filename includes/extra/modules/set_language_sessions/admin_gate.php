@@ -84,8 +84,17 @@
           // a weak bcrypt hash from htpasswd is written anew while the password is known, a file without the header gets it and keeps its hash
           if (admin_gate_needs_rehash($admin_gate_user['hash']) || $admin_gate_user['header'] === false) {
             $admin_gate_hash = (admin_gate_needs_rehash($admin_gate_user['hash']) ? password_hash($admin_gate_password, PASSWORD_BCRYPT, array('cost' => admin_gate_cost())) : $admin_gate_user['hash']);
-            if (is_string($admin_gate_hash) && admin_gate_user_write($admin_gate_name, $admin_gate_hash)) {
-              $admin_gate_user['hash'] = $admin_gate_hash;
+            // under the lock of the module and only while the file still holds the checked hash: a user deleted
+            // or changed meanwhile stays as the admin left it; a busy lock leaves it to the next login
+            $admin_gate_lock = admin_gate_lock(false);
+            if ($admin_gate_lock !== false) {
+              $admin_gate_now = admin_gate_user($admin_gate_name);
+              if (is_string($admin_gate_hash) && $admin_gate_now['valid'] === true && hash_equals($admin_gate_now['hash'], $admin_gate_user['hash'])
+                  && admin_gate_user_write($admin_gate_name, $admin_gate_hash))
+              {
+                $admin_gate_user['hash'] = $admin_gate_hash;
+              }
+              admin_gate_unlock($admin_gate_lock);
             }
           }
           $_SESSION['admin_gate'] = admin_gate_release($admin_gate_name, $admin_gate_user['hash'], $admin_gate['release']);

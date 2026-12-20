@@ -318,6 +318,43 @@
   }
 
   /**
+   * @return string the file of admin_gate_lock()
+   */
+  function admin_gate_lock_file() {
+    return dirname(admin_gate_file()).'/admin_gate_lock.php';
+  }
+
+  /**
+   * Install, remove and every save of the module run one at a time, from the first read to the last write:
+   * two admins who save at once both keep their change. The prompt takes it to write a user file.
+   *
+   * @param bool $wait false returns at once while another request holds the lock
+   * @return resource|false
+   */
+  function admin_gate_lock($wait = true) {
+    $file = admin_gate_lock_file();
+    // checked first, the error handler of the shop logs a failed fopen() despite the @
+    $created = !is_file($file);
+    $handle = (($created ? (is_dir(dirname($file)) && is_writable(dirname($file))) : is_writable($file)) ? @fopen($file, 'c') : false);
+    if ($handle !== false && !flock($handle, ($wait ? LOCK_EX : LOCK_EX | LOCK_NB))) {
+      fclose($handle);
+      $handle = false;
+    }
+    if ($handle !== false && $created) {
+      @chmod($file, 0600);
+    }
+    return $handle;
+  }
+
+  /**
+   * @param resource $handle from admin_gate_lock()
+   */
+  function admin_gate_unlock($handle) {
+    flock($handle, LOCK_UN);
+    fclose($handle);
+  }
+
+  /**
    * Value of $_SESSION['admin_gate'] for the logged in admin released by this user.
    * Signed with the hash for this session id: copied into another session it releases nothing.
    * The key of the settings is new each time the prompt is switched on, that ends every release before.
