@@ -35,6 +35,10 @@ if (file_exists(dirname(__FILE__).'/local/configure.php')) {
   require(dirname(__FILE__).'/configure.php');
 }
 
+// default time zone
+defined('DEFAULT_TIMEZONE') OR define('DEFAULT_TIMEZONE', 'Europe/Berlin');
+date_default_timezone_set(DEFAULT_TIMEZONE);
+
 @ini_set('display_errors', false);
 error_reporting(0);
 
