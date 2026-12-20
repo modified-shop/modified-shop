@@ -14,10 +14,10 @@
   define('MODULE_CLEVERREACH_TEXT_DESCRIPTION', 'The interface allows a direct connection to your online store. Without manual effort recipient data is automatically imported into your account.<hr noshade>');
   define('MODULE_CLEVERREACH_STATUS_TITLE', 'Enable Module?');
   define('MODULE_CLEVERREACH_STATUS_DESC', 'Activate CleverReach Newslettersystem<br/><b>Attention:</b> You have to <a href="http://www.cleverreach.de/frontend/" target="_blank"><strong><u>register at CleverReach</u></strong></a>.');
-  define('MODULE_CLEVERREACH_CLIENT_ID_TITLE', 'CleverReach API Client ID');
-  define('MODULE_CLEVERREACH_CLIENT_ID_DESC', 'Only for the old connection. Connect the service with "Connect with CleverReach" instead.');
-  define('MODULE_CLEVERREACH_SECRET_TITLE', 'CleverReach API Secret');
-  define('MODULE_CLEVERREACH_SECRET_DESC', 'Only for the old connection. Connect the service with "Connect with CleverReach" instead.');
+  define('MODULE_CLEVERREACH_CLIENT_ID_TITLE', 'CleverReach API Client ID (deprecated)');
+  define('MODULE_CLEVERREACH_CLIENT_ID_DESC', 'Only for the deprecated connection. Connect the service with "Connect with CleverReach" instead, the field is gone after that.');
+  define('MODULE_CLEVERREACH_SECRET_TITLE', 'CleverReach API Secret (deprecated)');
+  define('MODULE_CLEVERREACH_SECRET_DESC', 'Only for the deprecated connection. Connect the service with "Connect with CleverReach" instead, the field is gone after that.');
   define('MODULE_CLEVERREACH_GROUP_TITLE', 'CleverReach Group ID');
   define('MODULE_CLEVERREACH_GROUP_DESC', 'Enter the Group ID for your Newsletter.');
 
@@ -31,7 +31,7 @@
   define('MODULE_CLEVERREACH_TEXT_STATUS_OAUTH', 'The shop has been connected through the CleverReach app of modified since %s. The access is valid until %s and is renewed automatically.');
   define('MODULE_CLEVERREACH_TEXT_STATUS_EXPIRED', 'The access to CleverReach has expired and could not be renewed. Newsletter subscriptions and unsubscriptions do not reach CleverReach. Test the renewal, the error log of the shop names the reason. If that does not help, disconnect and connect the service again.');
   define('MODULE_CLEVERREACH_TEXT_STATUS_RECONNECT', 'CleverReach refused to renew the access. Please connect the service again with "Connect with CleverReach".');
-  define('MODULE_CLEVERREACH_TEXT_STATUS_LEGACY', 'The shop still uses the old connection with API Client ID and Secret. Please connect the service again with "Connect with CleverReach". After that the shop no longer needs Client ID and Secret. The old connection will be removed in a future version.');
+  define('MODULE_CLEVERREACH_TEXT_STATUS_LEGACY', 'The shop still uses the deprecated connection with API Client ID and Secret. Please connect the service again with "Connect with CleverReach". After that the shop no longer needs Client ID and Secret. The deprecated connection will be removed in a future version.');
   define('MODULE_CLEVERREACH_TEXT_STATUS_NONE', 'The shop is not connected to CleverReach.');
   define('MODULE_CLEVERREACH_TEXT_CONNECT_INFO', 'You are sent to CleverReach, where you allow the shop to access your account. The redirect runs through api.modified-shop.org.');
   define('MODULE_CLEVERREACH_TEXT_CONNECT_HTTPS', 'The connection needs an admin address with https.');

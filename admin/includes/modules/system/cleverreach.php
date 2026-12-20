@@ -22,7 +22,6 @@ class cleverreach {
   var $enabled;
   var $_check;
   var $properties;
-  var $keys_dispnone;
 
   function __construct() {
     $this->code = 'cleverreach';
@@ -30,10 +29,6 @@ class cleverreach {
     $this->description = MODULE_CLEVERREACH_TEXT_DESCRIPTION;
     $this->sort_order = defined('MODULE_CLEVERREACH_SORT_ORDER') ? MODULE_CLEVERREACH_SORT_ORDER : '';
     $this->enabled = ((defined('MODULE_CLEVERREACH_STATUS') && MODULE_CLEVERREACH_STATUS == 'true') ? true : false);
-
-    // only a connection made before the app uses client ID and secret, new ones are not entered any more;
-    // stored ones keep working until the shop connects over the app, which clears both
-    $this->keys_dispnone = array('MODULE_CLEVERREACH_CLIENT_ID', 'MODULE_CLEVERREACH_SECRET');
 
     if (defined('MODULE_CLEVERREACH_WEBHOOK_TOKEN')) {
       $this->properties['button_update'] = '<a class="button btnbox" onclick="this.blur();" href="' . xtc_href_link(FILENAME_MODULE_EXPORT, 'set=' . 'system&module=' . $this->code . '&action=custom') . '">' . ((MODULE_CLEVERREACH_WEBHOOK_TOKEN == '') ? 'Webhook installieren' : 'Webhook deinstallieren') . '</a>';
@@ -131,8 +126,6 @@ class cleverreach {
     
   function install() {
     xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value,  configuration_group_id, sort_order, set_function, date_added) VALUES ('MODULE_CLEVERREACH_STATUS', 'false',  '6', '1', 'xtc_cfg_select_option(array(\'true\', \'false\'), ', now())");
-    xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value,  configuration_group_id, sort_order, use_function, date_added) VALUES ('MODULE_CLEVERREACH_CLIENT_ID', '',  '6', '1', '', now())");
-    xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value,  configuration_group_id, sort_order, use_function, date_added) VALUES ('MODULE_CLEVERREACH_SECRET', '',  '6', '1', '', now())");
     xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value,  configuration_group_id, sort_order, use_function, date_added) VALUES ('MODULE_CLEVERREACH_GROUP', '',  '6', '1', '', now())");
     xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value,  configuration_group_id, sort_order, use_function, date_added) VALUES ('MODULE_CLEVERREACH_WEBHOOK_VERIFY', '".md5(time() . xtc_rand(0, 99999))."',  '6', '1', '', now())");
     xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value,  configuration_group_id, sort_order, use_function, date_added) VALUES ('MODULE_CLEVERREACH_WEBHOOK_SECRET', '',  '6', '1', '', now())");
@@ -166,9 +159,16 @@ class cleverreach {
     $key = array(
       'MODULE_CLEVERREACH_STATUS',
       'MODULE_CLEVERREACH_GROUP',
-      'MODULE_CLEVERREACH_CLIENT_ID',
-      'MODULE_CLEVERREACH_SECRET',
     );
+
+    // deprecated: only a connection made before the app still has client ID and secret, connecting over the app clears both
+    if (defined('MODULE_CLEVERREACH_CLIENT_ID') && defined('MODULE_CLEVERREACH_SECRET')
+        && (MODULE_CLEVERREACH_CLIENT_ID != '' || MODULE_CLEVERREACH_SECRET != '')
+        )
+    {
+      $key[] = 'MODULE_CLEVERREACH_CLIENT_ID';
+      $key[] = 'MODULE_CLEVERREACH_SECRET';
+    }
 
     return $key;
   }

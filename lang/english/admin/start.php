@@ -170,4 +170,4 @@ define('WARNING_WEBSERVER_RULES', '<strong>WARNING:</strong> Files from protecte
 
 define('WARNING_REQUIREMENTS', '<b>%s installed</b>:%s <b>Min</b>:%s <b>Max</b>:%s');
 
-define('WARNING_CLEVERREACH_LEGACY', '<strong>CleverReach:</strong> The shop still uses the old connection with API Client ID and Secret. Please connect the service again with "Connect with CleverReach" under <a href="%s">Connection to CleverReach</a>. The old connection will be removed in a future version.');
+define('WARNING_CLEVERREACH_LEGACY', '<strong>CleverReach:</strong> The shop still uses the deprecated connection with API Client ID and Secret. Please connect the service again with "Connect with CleverReach" under <a href="%s">Connection to CleverReach</a>. The deprecated connection will be removed in a future version.');
