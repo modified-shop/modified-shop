@@ -57,6 +57,7 @@
   define('MODULE_ADMIN_GATE_TEXT_STATE_INVALID', 'The file %s is invalid. The prompt locks the admin area until you delete the file via FTP. Then install the module again.');
   define('MODULE_ADMIN_GATE_TEXT_STATE_NO_HOOK', 'The prompt does not run: the file includes/extra/modules/set_language_sessions/admin_gate.php is missing.');
   define('MODULE_ADMIN_GATE_TEXT_STATE_NO_RIGHT', 'Your account lacks the admin right <i>%s</i>. Without it you can neither change nor remove the module. An admin grants it under Customers &gt; Admin rights.');
+  define('MODULE_ADMIN_GATE_TEXT_STATE_RIGHT_GONE', 'The admin right <i>%s</i> is missing in the database, for example after restoring an older backup. The admin with customer ID 1 restores it: open Edit and save. The Configuration button then shows again.');
   define('MODULE_ADMIN_GATE_TEXT_STATE_NO_RESTORE', 'The database restore does not check the release: the file admin/includes/extra/backup_restore/admin_gate.php is missing.');
   define('MODULE_ADMIN_GATE_TEXT_REMOVE_INFO', 'Removing deletes the settings file, every user and the admin right <i>admingate</i> and switches the prompt off.');
 
@@ -80,6 +81,7 @@
   define('MODULE_ADMIN_GATE_TEXT_ERROR_ACCESS', 'PHP cannot read or write %s. Set its permissions via FTP.');
   define('MODULE_ADMIN_GATE_TEXT_ERROR_ATTEMPTS', 'PHP cannot read or write the file %s, or it is damaged. Set its permissions via FTP or delete the file.');
   define('MODULE_ADMIN_GATE_TEXT_ERROR_DATABASE', 'The database reported an error, your account cannot be checked. Try again later.');
+  define('MODULE_ADMIN_GATE_TEXT_ERROR_ADD_RIGHT', 'The database did not add the admin right <i>%s</i>, so nothing was saved. Try again.');
   define('MODULE_ADMIN_GATE_TEXT_ERROR_PHP', 'The module needs PHP 5.6 or newer.');
 
   define('MODULE_ADMIN_GATE_TEXT_PROMPT_TITLE', 'Admin');

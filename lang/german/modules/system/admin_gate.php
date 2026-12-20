@@ -57,6 +57,7 @@
   define('MODULE_ADMIN_GATE_TEXT_STATE_INVALID', 'Die Datei %s ist ung&uuml;ltig. Die Abfrage sperrt den Adminbereich, bis Sie die Datei per FTP l&ouml;schen. Danach installieren Sie das Modul neu.');
   define('MODULE_ADMIN_GATE_TEXT_STATE_NO_HOOK', 'Die Abfrage l&auml;uft nicht: Die Datei includes/extra/modules/set_language_sessions/admin_gate.php fehlt.');
   define('MODULE_ADMIN_GATE_TEXT_STATE_NO_RIGHT', 'Ihrem Konto fehlt das Adminrecht <i>%s</i>. Ohne dieses Recht k&ouml;nnen Sie das Modul weder &auml;ndern noch deinstallieren. Ein Admin vergibt es Ihnen unter Kunden &gt; Adminrechte.');
+  define('MODULE_ADMIN_GATE_TEXT_STATE_RIGHT_GONE', 'Das Adminrecht <i>%s</i> fehlt in der Datenbank, zum Beispiel nach dem Einspielen einer &auml;lteren Sicherung. Der Admin mit der Kunden-ID 1 stellt es wieder her: Bearbeiten &ouml;ffnen und speichern. Danach erscheint auch der Button Konfiguration wieder.');
   define('MODULE_ADMIN_GATE_TEXT_STATE_NO_RESTORE', 'Die Datenbank-Wiederherstellung pr&uuml;ft die Freigabe nicht: Die Datei admin/includes/extra/backup_restore/admin_gate.php fehlt.');
   define('MODULE_ADMIN_GATE_TEXT_REMOVE_INFO', 'Deinstallieren l&ouml;scht die Einstellungsdatei, alle Benutzer und das Adminrecht <i>admingate</i> und schaltet die Abfrage ab.');
 
@@ -80,6 +81,7 @@
   define('MODULE_ADMIN_GATE_TEXT_ERROR_ACCESS', 'PHP kann %s nicht lesen oder schreiben. Setzen Sie per FTP die Rechte.');
   define('MODULE_ADMIN_GATE_TEXT_ERROR_ATTEMPTS', 'PHP kann die Datei %s nicht lesen oder schreiben, oder sie ist besch&auml;digt. Setzen Sie per FTP die Rechte oder l&ouml;schen Sie die Datei.');
   define('MODULE_ADMIN_GATE_TEXT_ERROR_DATABASE', 'Die Datenbank hat einen Fehler gemeldet, Ihr Konto l&auml;sst sich nicht pr&uuml;fen. Versuchen Sie es sp&auml;ter erneut.');
+  define('MODULE_ADMIN_GATE_TEXT_ERROR_ADD_RIGHT', 'Die Datenbank hat das Adminrecht <i>%s</i> nicht angelegt, deshalb wurde nichts gespeichert. Versuchen Sie es erneut.');
   define('MODULE_ADMIN_GATE_TEXT_ERROR_PHP', 'Das Modul braucht PHP 5.6 oder neuer.');
 
   define('MODULE_ADMIN_GATE_TEXT_PROMPT_TITLE', 'Admin');

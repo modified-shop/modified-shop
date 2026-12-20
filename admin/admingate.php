@@ -14,8 +14,7 @@
   require('includes/application_top.php');
 
   require_once(DIR_FS_INC.'admin_gate_settings.inc.php');
-  $admin_gate_lang = DIR_FS_LANGUAGES.basename($_SESSION['language']).'/modules/system/admin_gate.php';
-  include_once(is_file($admin_gate_lang) ? $admin_gate_lang : DIR_FS_LANGUAGES.'english/modules/system/admin_gate.php');
+  include_once(DIR_FS_LANGUAGES.basename($_SESSION['language']).'/modules/system/admin_gate.php');
   require_once(DIR_FS_ADMIN.'includes/modules/system/admin_gate.php');
 
   $admin_gate_module = new admin_gate();

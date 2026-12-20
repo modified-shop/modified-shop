@@ -119,10 +119,7 @@
   }
 
   $admin_gate_languages = (defined('DIR_FS_LANGUAGES') ? DIR_FS_LANGUAGES : DIR_FS_CATALOG.'lang/');
-  $admin_gate_language = ((isset($_SESSION['language']) && is_string($_SESSION['language'])) ? basename($_SESSION['language']) : 'english');
-  if (!is_file($admin_gate_languages.$admin_gate_language.'/modules/system/admin_gate.php')) {
-    $admin_gate_language = 'english';
-  }
+  $admin_gate_language = ((isset($_SESSION['language']) && is_string($_SESSION['language'])) ? basename($_SESSION['language']) : '');
   include_once($admin_gate_languages.$admin_gate_language.'/modules/system/admin_gate.php');
 
   http_response_code($admin_gate_ready ? (($admin_gate_wait > 0) ? 429 : 401) : 503);

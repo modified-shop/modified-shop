@@ -42,6 +42,8 @@
     var $properties;
     // see may_change()
     var $right;
+    // save_status() switched the prompt on, process() reports the release
+    var $switched_on = false;
 
     function __construct() {
       $this->version = '1.0.0';
@@ -59,8 +61,9 @@
         $state = $this->state($settings);
         $this->description .= (($state !== '') ? '<br /><br />'.$state : '');
 
-        // module_export.php shows it from 2.0.7.0 on, older versions reach the page via the menu
-        if ($settings['installed'] === true && $this->may_change() === true) {
+        // module_export.php shows it from 2.0.7.0 on, older versions reach the page via the menu;
+        // without the column the page refuses everyone, saving the module brings it back
+        if ($settings['installed'] === true && $this->may_change() === true && $this->right_column()) {
           $this->properties['button_update'] = '<a class="button btnbox" onclick="this.blur();" href="'.xtc_href_link($this->page()).'">'.MODULE_ADMIN_GATE_TEXT_BUTTON_CONFIG.'</a>';
         }
 
@@ -68,7 +71,7 @@
         if ($settings['installed'] === true && $this->may_change() === true) {
           $remove .= '<br /><br />'.$this->token_field($settings).$this->confirm_fields();
         } elseif ($settings['installed'] === true) {
-          $remove .= '<br /><br /><span style="color:#a94442;"><b>'.sprintf(MODULE_ADMIN_GATE_TEXT_STATE_NO_RIGHT, self::RIGHT).'</b></span>';
+          $remove .= '<br /><br /><span style="color:#a94442;"><b>'.sprintf(($this->right_column() ? MODULE_ADMIN_GATE_TEXT_STATE_NO_RIGHT : MODULE_ADMIN_GATE_TEXT_STATE_RIGHT_GONE), self::RIGHT).'</b></span>';
         }
         $this->properties['remove'] = array($remove);
       }
@@ -81,7 +84,6 @@
         return;
       }
 
-      $before = admin_gate_settings();
       $error = $this->save_status($this->raw_post());
       if ($error !== '') {
         $messageStack->add_session($error, 'error');
@@ -89,8 +91,7 @@
       }
 
       // switched on: save_status() keeps this session released and ends every other release
-      $settings = admin_gate_settings();
-      $messageStack->add_session(MODULE_ADMIN_GATE_TEXT_SAVED.(($settings['active'] === true && $before['status'] === false) ? ' '.MODULE_ADMIN_GATE_TEXT_SAVED_RELEASED : ''), 'success');
+      $messageStack->add_session(MODULE_ADMIN_GATE_TEXT_SAVED.(($this->switched_on === true) ? ' '.MODULE_ADMIN_GATE_TEXT_SAVED_RELEASED : ''), 'success');
     }
 
     function display() {
@@ -139,19 +140,42 @@
       }
 
       $error = $this->requirements();
+      $lock = (($error === '') ? $this->lock() : false);
+      if ($error === '' && $lock === false) {
+        $error = $this->lock_error();
+      }
+      // another request installed it in the meantime
+      if ($error === '' && is_file(admin_gate_file())) {
+        $this->unlock($lock);
+        return;
+      }
       // the accounts of earlier users went with the settings, a new installation starts without them
       if ($error === '') {
         $users = admin_gate_users();
         $error = (is_array($users) ? $this->delete_users($users) : sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_ACCESS, $this->file_name(admin_gate_users_dir())));
       }
+      // the right first, the settings file last: it marks the module installed, a failed step leaves it
+      // uninstalled for another try
+      $column = true;
+      if ($error === '') {
+        $column = $this->right_column();
+        if (!$this->add_right()) {
+          $error = sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_ADD_RIGHT, self::RIGHT);
+        }
+      }
       if ($error === '' && !$this->write_settings(false, array(), array())) {
         $error = sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_WRITE, $this->file_name());
       }
-      if ($error === '') {
-        $this->add_right();
+      // without the settings file the column would mark the module installed for a folder PHP cannot list;
+      // only a column this call added
+      if ($error !== '' && !$column && $this->right_column()) {
+        xtc_db_query("ALTER TABLE ".TABLE_ADMIN_ACCESS." DROP `".self::RIGHT."`");
       }
       // locks from an earlier installation belong to its users
       admin_gate_attempts(0, 'clear');
+      if ($lock !== false) {
+        $this->unlock($lock);
+      }
       if ($error !== '') {
         $messageStack->add_session($error, 'error');
       }
@@ -160,42 +184,84 @@
     function remove() {
       global $messageStack;
 
+      // the empty lock file stays: deleted, a request waiting on it would run beside the next one
+      $lock = $this->lock();
+      $error = (($lock !== false) ? $this->uninstall() : $this->lock_error());
+      if ($lock !== false) {
+        $this->unlock($lock);
+      }
+      if ($error !== '') {
+        $messageStack->add_session($error, 'error');
+      }
+    }
+
+    /**
+     * Removes settings, users, counter and right; under the lock of remove().
+     *
+     * @return string the error, empty when the module is gone
+     */
+    function uninstall() {
       // removing switches the prompt off, so it needs the right and the password like the switch
       $settings = admin_gate_settings();
       // the users of a folder that cannot be read would stay
       $error = (($settings['users_read'] === false) ? sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_ACCESS, $this->file_name(admin_gate_users_dir())) : $this->verify($this->raw_post(), $settings));
       if ($error !== '') {
-        $messageStack->add_session($error, 'error');
-        return;
+        return $error;
       }
 
-      // checked before anything is deleted, a half removal would leave the prompt without users
+      // checked before anything changes
       if (is_file(admin_gate_file()) && !is_writable(dirname(admin_gate_file()))) {
-        $messageStack->add_session(sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_DELETE, $this->file_name()), 'error');
-        return;
+        return sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_DELETE, $this->file_name());
       }
-      // the users belong to this installation, a new one starts without them
-      $error = $this->delete_users($settings['users']);
-      if ($error !== '') {
-        $messageStack->add_session($error, 'error');
-        return;
+      // the users folder moves aside in one step and comes back while the settings stay:
+      // a failed removal keeps every user; checked first, the shop logs a failed rename() despite the @
+      $users = rtrim(admin_gate_users_dir(), '/');
+      if (is_dir($users) && (!is_writable($users) || !is_writable(dirname($users)))) {
+        return sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_DELETE, $this->file_name(admin_gate_users_dir()));
       }
-      $rest = (is_dir(admin_gate_users_dir()) ? scandir(admin_gate_users_dir()) : false);
-      if (is_array($rest) && count($rest) == 2 && is_writable(dirname(rtrim(admin_gate_users_dir(), '/')))) {
-        @rmdir(admin_gate_users_dir());
+      $aside = '';
+      if (is_dir($users)) {
+        $aside = dirname($users).'/.'.basename($users).'.'.bin2hex(function_exists('random_bytes') ? random_bytes(8) : openssl_random_pseudo_bytes(8));
+        if (!@rename($users, $aside)) {
+          return sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_DELETE, $this->file_name(admin_gate_users_dir()));
+        }
+      }
+      if (is_file(admin_gate_file()) && !@unlink(admin_gate_file())) {
+        // settings without the users folder would switch the prompt off
+        if ($aside !== '' && !@rename($aside, $users)) {
+          return sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_DELETE, $this->file_name($aside.'/'));
+        }
+        return sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_DELETE, $this->file_name());
       }
 
-      if (is_file(admin_gate_file()) && (!is_writable(dirname(admin_gate_file())) || !@unlink(admin_gate_file()))) {
-        $messageStack->add_session(sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_DELETE, $this->file_name()), 'error');
+      // removed from here on, the rest clears up
+      if ($aside !== '') {
+        $names = ((is_readable($aside) && is_writable($aside)) ? scandir($aside) : false);
+        $left = !is_array($names);
+        foreach ((is_array($names) ? $names : array()) as $name) {
+          // the users and the files a failed delete left, other files stay where they were
+          if (substr($name, -4) === '.php' && is_file($aside.'/'.$name) && !@unlink($aside.'/'.$name)) {
+            $left = true;
+          }
+        }
+        $rest = (is_readable($aside) ? scandir($aside) : false);
+        if (is_array($rest) && count($rest) == 2) {
+          @rmdir($aside);
+        } elseif (!@rename($aside, $users)) {
+          $error = sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_DELETE, $this->file_name($aside.'/'));
+        } elseif ($left) {
+          $error = sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_DELETE, $this->file_name(admin_gate_users_dir()));
+        }
       }
       if (is_file(admin_gate_attempts_file()) && is_writable(dirname(admin_gate_attempts_file()))) {
         @unlink(admin_gate_attempts_file());
       }
 
       // a new installation grants the right to the main admin only
-      if (!is_file(admin_gate_file()) && $this->right_column()) {
+      if ($this->right_column()) {
         xtc_db_query("ALTER TABLE ".TABLE_ADMIN_ACCESS." DROP `".self::RIGHT."`");
       }
+      return $error;
     }
 
     function keys() {
@@ -224,6 +290,20 @@
      * @return string error, empty when saved
      */
     function save_status($post) {
+      $lock = $this->lock();
+      if ($lock === false) {
+        return $this->lock_error();
+      }
+      $error = $this->change_status($post);
+      $this->unlock($lock);
+      return $error;
+    }
+
+    /**
+     * @param array $post the raw form
+     * @return string error, empty when saved
+     */
+    function change_status($post) {
       $settings = admin_gate_settings();
       if ($settings['installed'] === false) {
         return sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_WRITE, $this->file_name());
@@ -249,16 +329,22 @@
         return MODULE_ADMIN_GATE_TEXT_ERROR_NO_USER;
       }
 
+      // gone after restoring a database from before the installation, see may_change();
+      // before the settings, a failure leaves the prompt and the release of this session as they were
+      if (!$this->right_column() && !$this->add_right()) {
+        // a column without the grants would lock out the main admin as well
+        if ($this->right_column()) {
+          xtc_db_query("ALTER TABLE ".TABLE_ADMIN_ACCESS." DROP `".self::RIGHT."`");
+        }
+        return sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_ADD_RIGHT, self::RIGHT);
+      }
+
       // switched on with a new key: no release from an earlier time switched on holds
       $release = (($status === true && $settings['status'] === false) ? bin2hex(function_exists('random_bytes') ? random_bytes(16) : openssl_random_pseudo_bytes(16)) : $settings['release']);
       if (!$this->write_settings($status, $settings['accounts'], $settings['dates'], null, $release)) {
         return sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_WRITE, $this->file_name());
       }
-
-      // gone after restoring a database from before the installation, see may_change()
-      if (!$this->right_column()) {
-        $this->add_right();
-      }
+      $this->switched_on = ($status === true && $settings['status'] === false);
 
       $this->release('');
 
@@ -274,6 +360,22 @@
      * @return string error, empty when saved
      */
     function save_user($post, $mode, $uid = '') {
+      $lock = $this->lock();
+      if ($lock === false) {
+        return $this->lock_error();
+      }
+      $error = $this->change_user($post, $mode, $uid);
+      $this->unlock($lock);
+      return $error;
+    }
+
+    /**
+     * @param array $post the raw form
+     * @param string $mode insert, update or delete
+     * @param string $uid sha1 of the user name, for update and delete
+     * @return string error, empty when saved
+     */
+    function change_user($post, $mode, $uid = '') {
       $settings = admin_gate_settings();
       if ($settings['installed'] === false) {
         return sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_WRITE, $this->file_name());
@@ -563,16 +665,66 @@
 
     /**
      * Column for the admin rights page, granted to the main admin and the admin of this session.
+     *
+     * @return bool the column exists and the grants were written
      */
     function add_right() {
+      $done = true;
       if (!$this->right_column()) {
-        xtc_db_query("ALTER TABLE ".TABLE_ADMIN_ACCESS." ADD `".self::RIGHT."` INT(1) NOT NULL DEFAULT 0");
-        xtc_db_query("UPDATE ".TABLE_ADMIN_ACCESS." SET `".self::RIGHT."` = '".self::RIGHT_GROUP."' WHERE customers_id = 'groups'");
+        $done = (xtc_db_query("ALTER TABLE ".TABLE_ADMIN_ACCESS." ADD `".self::RIGHT."` INT(1) NOT NULL DEFAULT 0") !== false
+                 && xtc_db_query("UPDATE ".TABLE_ADMIN_ACCESS." SET `".self::RIGHT."` = '".self::RIGHT_GROUP."' WHERE customers_id = 'groups'") !== false);
       }
-      xtc_db_query("UPDATE ".TABLE_ADMIN_ACCESS."
-                       SET `".self::RIGHT."` = '1'
-                     WHERE customers_id IN ('".self::MAIN_ADMIN."', '".$this->customer_id()."')");
+      $done = ($done && xtc_db_query("UPDATE ".TABLE_ADMIN_ACCESS."
+                                         SET `".self::RIGHT."` = '1'
+                                       WHERE customers_id IN ('".self::MAIN_ADMIN."', '".$this->customer_id()."')") !== false);
       $this->right = null;
+      return ($done && $this->right_column());
+    }
+
+    /**
+     * @return string the file of lock()
+     */
+    function lock_file() {
+      return dirname(admin_gate_file()).'/admin_gate_lock.php';
+    }
+
+    /**
+     * Install, remove and every save run one at a time, from the first read to the last write:
+     * two admins who save at once both keep their change.
+     *
+     * @return resource|false
+     */
+    function lock() {
+      $file = $this->lock_file();
+      // checked first, the error handler of the shop logs a failed fopen() despite the @
+      $created = !is_file($file);
+      $handle = (($created ? (is_dir(dirname($file)) && is_writable(dirname($file))) : is_writable($file)) ? @fopen($file, 'c') : false);
+      if ($handle !== false && !flock($handle, LOCK_EX)) {
+        fclose($handle);
+        $handle = false;
+      }
+      if ($handle !== false && $created) {
+        @chmod($file, 0600);
+      }
+      return $handle;
+    }
+
+    /**
+     * @param resource $handle from lock()
+     */
+    function unlock($handle) {
+      flock($handle, LOCK_UN);
+      fclose($handle);
+    }
+
+    /**
+     * @return string why lock() failed: the folder when the file does not exist yet
+     */
+    function lock_error() {
+      if (!is_file($this->lock_file())) {
+        return sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_DIR, $this->file_name(dirname($this->lock_file())).'/');
+      }
+      return sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_WRITE, $this->file_name($this->lock_file()));
     }
 
     /**
@@ -728,7 +880,10 @@
         $lines[] = $requirements;
       }
 
-      if ($settings['installed'] === true && $this->may_change() === false) {
+      if ($settings['installed'] === true && !$this->right_column()) {
+        // a database restored from before the installation, see may_change()
+        $lines[] = sprintf(MODULE_ADMIN_GATE_TEXT_STATE_RIGHT_GONE, self::RIGHT);
+      } elseif ($settings['installed'] === true && $this->may_change() === false) {
         $lines[] = sprintf(MODULE_ADMIN_GATE_TEXT_STATE_NO_RIGHT, self::RIGHT);
       }
 
