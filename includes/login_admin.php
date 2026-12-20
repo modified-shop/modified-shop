@@ -38,6 +38,9 @@ if (file_exists(dirname(__FILE__).'/local/configure.php')) {
 @ini_set('display_errors', false);
 error_reporting(0);
 
+// the form takes the password and the second factor, no other site shows it in a frame
+header('X-Frame-Options: SAMEORIGIN');
+
 // loading only necessary functions
 require_once(DIR_FS_INC . 'xtc_not_null.inc.php');
 require_once(DIR_FS_INC . 'xtc_draw_password_field.inc.php');
@@ -137,6 +140,12 @@ if(isset($_POST['repair'])  || isset($_POST['show_error'])) {
     die('Zugriff verweigert. E-Mail und/oder Passwort falsch!');
   } else {
     foreach(auto_include(DIR_FS_CATALOG.'includes/extra/login_admin/login_admin_check_data/','php') as $file) require ($file);
+
+    // the customer sign-in asks for the second factor of the admin account when the account needs it
+    require_once(DIR_FS_EXTERNAL.'customers_auth/autoload.php');
+    if (!CustomersAuthRepair::check($check_customer)) {
+      die('Zugriff verweigert. E-Mail und/oder Passwort falsch!');
+    }
 
     if (isset($_POST['repair']) && xtc_not_null($_POST['repair'])) {
       // reset login
@@ -389,6 +398,10 @@ table td {
         </tr>  
       </table>  
       <?php foreach(auto_include(DIR_FS_CATALOG.'includes/extra/login_admin/login_admin_form/','php') as $file) require ($file); ?>
+      <?php
+      require_once(DIR_FS_EXTERNAL.'customers_auth/autoload.php');
+      echo CustomersAuthRepair::form();
+      ?>
       <input type="submit" class="login" name="Submit" value="Anmelden" />
       <?php
       if (isset($_GET['repair']) && $_GET['repair']!='') {
