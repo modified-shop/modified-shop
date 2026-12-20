@@ -31,7 +31,7 @@ class cleverreach {
     $this->enabled = ((defined('MODULE_CLEVERREACH_STATUS') && MODULE_CLEVERREACH_STATUS == 'true') ? true : false);
 
     if (defined('MODULE_CLEVERREACH_WEBHOOK_TOKEN')) {
-      $this->properties['button_update'] = '<a class="button btnbox" onclick="this.blur();" href="' . xtc_href_link(FILENAME_MODULE_EXPORT, 'set=' . 'system&module=' . $this->code . '&action=custom') . '">' . ((MODULE_CLEVERREACH_WEBHOOK_TOKEN == '') ? 'Webhook installieren' : 'Webhook deinstallieren') . '</a>';
+      $this->properties['button_update'] = '<a class="button btnbox" onclick="this.blur();" href="' . xtc_href_link(FILENAME_MODULE_EXPORT, 'set=' . 'system&module=' . $this->code . '&action=custom') . '">' . ((MODULE_CLEVERREACH_WEBHOOK_TOKEN == '') ? MODULE_CLEVERREACH_TEXT_WEBHOOK_INSTALL : MODULE_CLEVERREACH_TEXT_WEBHOOK_UNINSTALL) . '</a>';
       $this->properties['button_update'] .= '<a class="button btnbox" onclick="this.blur();" href="' . xtc_href_link(FILENAME_CLEVERREACH) . '">' . MODULE_CLEVERREACH_TEXT_CONNECTION . '</a>';
 
       // include needed classes
@@ -63,21 +63,10 @@ class cleverreach {
   
       if ($apiManager !== null) {
         if (MODULE_CLEVERREACH_WEBHOOK_TOKEN == '') {
-          $url = xtc_catalog_href_link('callback/cleverreach/webhook.php', '', 'SSL', false);    
-          $data = $apiManager->registerWebhook($url, 'receiver', MODULE_CLEVERREACH_GROUP, MODULE_CLEVERREACH_WEBHOOK_VERIFY);
-     
-          if (isset($data['success'])) {
-            xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
-                             SET configuration_value = '".xtc_db_input($data['call_token'])."'
-                           WHERE configuration_key = 'MODULE_CLEVERREACH_WEBHOOK_TOKEN'");
-          
-            xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
-                             SET configuration_value = '".xtc_db_input($data['secret'])."'
-                           WHERE configuration_key = 'MODULE_CLEVERREACH_WEBHOOK_SECRET'");        
-          } else {
-            // the answer of CleverReach can carry the address and the API credentials, only its status is logged
-            $LoggingManager->log('ERROR', 'CleverReach webhook setup refused', array('status' => ((isset($data['error']['code'])) ? (int)$data['error']['code'] : 0)));
-            $messageStack->add_session(MODULE_CLEVERREACH_TEXT_API_ERROR);
+          if (MODULE_CLEVERREACH_GROUP == '') {
+            $messageStack->add_session(MODULE_CLEVERREACH_TEXT_WEBHOOK_NO_GROUP, 'warning');
+          } elseif ($cleverreach->install_webhook() !== true) {
+            $messageStack->add_session(sprintf(MODULE_CLEVERREACH_TEXT_WEBHOOK_INSTALL_ERROR, encode_htmlspecialchars($cleverreach->error_text())));
           }
         } elseif ($cleverreach->remove_webhook() === true) {
           xtc_db_query("UPDATE ".TABLE_CONFIGURATION."

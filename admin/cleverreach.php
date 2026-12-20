@@ -54,6 +54,17 @@ if (defined('MODULE_CLEVERREACH_STATUS')) {
         $messageStack->add_session(MODULE_CLEVERREACH_TEXT_CONNECT_DENIED, 'error');
       } elseif ($cleverreach->exchange($_GET['code']) === true) {
         $messageStack->add_session(MODULE_CLEVERREACH_TEXT_CONNECTED, 'success');
+
+        // without the webhook the shop misses unsubscriptions made at CleverReach, a failure keeps the connection
+        if (defined('MODULE_CLEVERREACH_WEBHOOK_TOKEN') && MODULE_CLEVERREACH_WEBHOOK_TOKEN == '') {
+          if (MODULE_CLEVERREACH_GROUP == '') {
+            $messageStack->add_session(MODULE_CLEVERREACH_TEXT_WEBHOOK_NO_GROUP, 'warning');
+          } elseif ($cleverreach->install_webhook() === true) {
+            $messageStack->add_session(MODULE_CLEVERREACH_TEXT_WEBHOOK_INSTALLED, 'success');
+          } else {
+            $messageStack->add_session(sprintf(MODULE_CLEVERREACH_TEXT_WEBHOOK_INSTALL_ERROR, encode_htmlspecialchars($cleverreach->error_text())), 'warning');
+          }
+        }
       } else {
         $messageStack->add_session(sprintf(MODULE_CLEVERREACH_TEXT_CONNECT_ERROR, encode_htmlspecialchars($cleverreach->error_text())), 'error');
       }

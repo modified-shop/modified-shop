@@ -482,6 +482,47 @@
 
 
     /**
+     * install_webhook
+     *
+     * for the admin: CleverReach checks the address by calling the shop, a shop it cannot reach gets no hook
+     *
+     * @return boolean  false when the shop is not connected or CleverReach did not register the hook
+     */
+    function install_webhook() {
+      try {
+        $apiManager = $this->api();
+        if ($apiManager === null) {
+          $this->error = (($this->error != '') ? $this->error : 'not_connected');
+          return false;
+        }
+
+        $data = $apiManager->registerWebhook(xtc_catalog_href_link('callback/cleverreach/webhook.php', '', 'SSL', false), 'receiver', MODULE_CLEVERREACH_GROUP, MODULE_CLEVERREACH_WEBHOOK_VERIFY);
+      } catch (Throwable $e) {
+        $this->error = 'unreachable';
+        $this->log('CleverReach webhook setup failed', $this->exception_context($e));
+        return false;
+      }
+
+      if (!isset($data['success'], $data['call_token'], $data['secret'])) {
+        // the answer of CleverReach can carry the address and the API credentials, only its status is logged
+        $this->error = 'refused';
+        $this->log('CleverReach webhook setup refused', array('status' => ((isset($data['error']['code'])) ? (int)$data['error']['code'] : 0)));
+        return false;
+      }
+
+      xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
+                       SET configuration_value = '".xtc_db_input($data['call_token'])."'
+                     WHERE configuration_key = 'MODULE_CLEVERREACH_WEBHOOK_TOKEN'");
+
+      xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
+                       SET configuration_value = '".xtc_db_input($data['secret'])."'
+                     WHERE configuration_key = 'MODULE_CLEVERREACH_WEBHOOK_SECRET'");
+
+      return true;
+    }
+
+
+    /**
      * remove_webhook
      *
      * only the hook of this shop, in the documented form /{eventname}/{condition}
