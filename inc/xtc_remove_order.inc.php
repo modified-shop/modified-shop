@@ -31,6 +31,9 @@
     xtc_db_query("DELETE FROM ".TABLE_BANKTRANSFER." WHERE orders_id = '".(int)$order_id."'");
     xtc_db_query("DELETE FROM ".TABLE_COUPON_GV_QUEUE." WHERE order_id = '".(int)$order_id."'");
     xtc_db_query("DELETE FROM ".TABLE_ORDERS_BOOKINGS." WHERE orders_id = '".(int)$order_id."'");
+    require_once(DIR_FS_CATALOG.'includes/classes/order_duties.php');
+    $order_duties = new order_duties($order_id);
+    $order_duties->remove();
     xtc_db_query("DELETE FROM ".TABLE_ORDERS_STATE_LOG." WHERE orders_id = '".(int)$order_id."'");
 
     // these tables come with the withdraw module and can be missing

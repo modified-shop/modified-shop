@@ -1048,6 +1048,26 @@ CREATE TABLE orders_bookings (
   KEY idx_state (state)
 );
 
+DROP TABLE IF EXISTS orders_duties;
+CREATE TABLE orders_duties (
+  orders_duties_id INT(11) NOT NULL AUTO_INCREMENT,
+  orders_id INT(11) NOT NULL,
+  orders_products_id INT(11) NOT NULL DEFAULT 0,
+  class VARCHAR(32) NOT NULL,
+  reference_id INT(11) NOT NULL DEFAULT 0,
+  value DECIMAL(15,4) NOT NULL DEFAULT 0,
+  state INT(3) NOT NULL,
+  attempts INT(11) NOT NULL DEFAULT 0,
+  completed INT(11) NOT NULL DEFAULT 0,
+  failed INT(11) NOT NULL DEFAULT 0,
+  date_added DATETIME DEFAULT NULL,
+  date_completed DATETIME DEFAULT NULL,
+  last_modified DATETIME DEFAULT NULL,
+  PRIMARY KEY (orders_duties_id),
+  UNIQUE KEY idx_duty (orders_id, class, orders_products_id, reference_id),
+  KEY idx_state (state)
+);
+
 DROP TABLE IF EXISTS orders_products;
 CREATE TABLE orders_products (
   orders_products_id INT(11) NOT NULL AUTO_INCREMENT,
