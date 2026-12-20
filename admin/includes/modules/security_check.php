@@ -294,12 +294,18 @@ foreach ($requirement_array as $k => $requirement) {
  ** requirements modules configure:
  ******************************************************************************/
 // a CleverReach connection made before the app of modified, the merchant has to connect again
-if (defined('MODULE_CLEVERREACH_STATUS') && MODULE_CLEVERREACH_STATUS == 'true'
-    && defined('MODULE_CLEVERREACH_CLIENT_ID') && MODULE_CLEVERREACH_CLIENT_ID != ''
-    && defined('MODULE_CLEVERREACH_SECRET') && MODULE_CLEVERREACH_SECRET != ''
-    )
-{
-  $warnings[] = sprintf(WARNING_CLEVERREACH_LEGACY, xtc_href_link(FILENAME_MODULE_EXPORT, 'set=system&module=cleverreach'));
+if (defined('MODULE_CLEVERREACH_STATUS') && MODULE_CLEVERREACH_STATUS == 'true') {
+  require_once(DIR_FS_EXTERNAL.'CleverReach/classes/cleverreach_connection.php');
+  $cleverreach_connection = new cleverreach_connection();
+  // a connection over the app goes first, client ID and secret may be left from before
+  if ($cleverreach_connection->status() == 'legacy') {
+    $cleverreach_page = BOX_MODULE_SYSTEM.' &gt; '.BOX_CLEVERREACH;
+    $cleverreach_access = get_admin_access($_SESSION['customer_id']);
+    if (isset($cleverreach_access['module_export']) && $cleverreach_access['module_export'] == '1') {
+      $cleverreach_page = '<a href="'.xtc_href_link(FILENAME_MODULE_EXPORT, 'set=system&module=cleverreach').'">'.$cleverreach_page.'</a>';
+    }
+    $warnings[] = sprintf(WARNING_CLEVERREACH_LEGACY, $cleverreach_page);
+  }
 }
 
 require_once(DIR_FS_EXTERNAL.'paypal/classes/PayPalAdmin.php');

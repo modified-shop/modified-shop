@@ -265,4 +265,27 @@ class cleverreach {
 
     return $key;
   }
+
+  function restore() {
+    // keys() leaves out client ID and secret once both are empty, so the restore of the keys skipped them
+    require_once(DIR_FS_EXTERNAL.'CleverReach/classes/cleverreach_connection.php');
+
+    $cleverreach = new cleverreach_connection();
+    $token = $cleverreach->token();
+    // a connection over the app cleared them, it stays
+    if ($token['access_token'] != '' || $token['refresh_token'] != '') {
+      return;
+    }
+
+    // only from the backup the other keys came from, an older one is out of date
+    $backup_query = xtc_db_query("SELECT l.configuration_key
+                                    FROM ".TABLE_MODULE_BACKUP." l
+                                    JOIN ".TABLE_MODULE_BACKUP." s
+                                         ON s.configuration_key = 'MODULE_CLEVERREACH_STATUS'
+                                   WHERE l.configuration_key IN ('MODULE_CLEVERREACH_CLIENT_ID', 'MODULE_CLEVERREACH_SECRET')
+                                     AND l.last_modified >= s.last_modified");
+    if (xtc_db_num_rows($backup_query) == 2) {
+      xtc_restore_configuration(array('MODULE_CLEVERREACH_CLIENT_ID', 'MODULE_CLEVERREACH_SECRET'));
+    }
+  }
 }
