@@ -249,7 +249,11 @@ require_once(DIR_FS_EXTERNAL.'customers_auth/autoload.php');
 CustomersAuthSession::check(true);
 
 // call from filemanager
-if (defined('_IS_FILEMANAGER')) return;
+if (defined('_IS_FILEMANAGER')) {
+  // it leaves before the lock of the admin area at the end of this file
+  CustomersAuthAdminLock::check_filemanager();
+  return;
+}
 
 // check permission
 if (is_file(DIR_FS_ADMIN.$current_page) == false || $_SESSION['customers_status']['customers_status_id'] !== '0') {
