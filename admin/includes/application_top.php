@@ -326,6 +326,9 @@ if (!isset($_SESSION['customer_id'])) {
 
 xtc_check_permission($pagename);
 
+// lock of the admin area after inactivity, after the token and the permission check
+CustomersAuthAdminLock::check();
+
 // set which precautions should be checked
 defined('WARN_CONFIG_WRITEABLE') OR define('WARN_CONFIG_WRITEABLE', 'true');
 defined('WARN_FILES_WRITEABLE') OR define('WARN_FILES_WRITEABLE', 'true');

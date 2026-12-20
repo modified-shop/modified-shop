@@ -178,5 +178,6 @@
   /*]]>*/
   </script>
   <?php 
+  echo CustomersAuthAdminLock::head();
   foreach(auto_include(DIR_FS_ADMIN.'includes/extra/javascript/','php') as $file) require ($file);
   ?>
