@@ -20,7 +20,7 @@ if(preg_match('#' . basename(__FILE__) . '#', $_SERVER['PHP_SELF'])) {
   die('Direct Access to this location is not allowed.');
 }
 
-// for the caller: true sent, null left out on purpose, false failed or never tried
+// for the caller: true sent or handed over before, null left out on purpose, false failed or never tried
 $send_order_customer_mail = false;
 
 // check if customer is allowed to send this order!
@@ -157,6 +157,11 @@ if ((isset($send_order_customer_id)
   //email attachments
   $email_attachments = defined('EMAIL_BILLING_ATTACHMENTS') ? EMAIL_BILLING_ATTACHMENTS : '';
 
+  // a hook names the duty of a mail it sends in place of the confirmation, or resends one whose data came later
+  require_once(DIR_FS_CATALOG.'includes/classes/order_duties.php');
+  $send_order_duty_class = order_duties::ORDER_MAIL;
+  $send_order_duty_resend = false;
+
   foreach(auto_include(DIR_FS_CATALOG.'includes/extra/send_order/data/','php') as $file) require ($file);
   
   $smarty->caching = 0;
@@ -168,10 +173,6 @@ if ((isset($send_order_customer_id)
   $order_subject = str_replace('{$date}', xtc_date_long($order->info['date_purchased']), $order_subject); // Tomcraft - 2011-12-28 - Use date_puchased instead of current date in E-Mail subject
   $order_subject = str_replace('{$lastname}', $order->customer['lastname'], $order_subject);
   $order_subject = str_replace('{$firstname}', $order->customer['firstname'], $order_subject);
-
-  // a hook that sends another mail in place of the confirmation names its duty here
-  require_once(DIR_FS_CATALOG.'includes/classes/order_duties.php');
-  $send_order_duty_class = order_duties::ORDER_MAIL;
 
   foreach(auto_include(DIR_FS_CATALOG.'includes/extra/send_order/mail/','php') as $file) require ($file);
 
@@ -196,7 +197,7 @@ if ((isset($send_order_customer_id)
 
   // an automatic retry skips a mail handed over before, the administration always sends
   $send_order_duties = new order_duties($insert_id);
-  $send_order_duty_forced = (isset($send_by_admin) && $send_by_admin == true);
+  $send_order_duty_forced = ((isset($send_by_admin) && $send_by_admin == true) || $send_order_duty_resend === true);
   $send_order_duty_copy = order_duties::copy_class($send_order_duty_class);
 
   // send mail to admin, a retry of a failed confirmation sent it the first time already
@@ -281,7 +282,7 @@ if ((isset($send_order_customer_id)
       $send_order_duties->finish(order_duties::SEPA_MAIL, $send_order_duty_sent);
     }
   }
-  unset($send_order_duties, $send_order_duty_class, $send_order_duty_copy, $send_order_duty_forced, $send_order_duty_locked, $send_order_duty_sent);
+  unset($send_order_duties, $send_order_duty_class, $send_order_duty_copy, $send_order_duty_forced, $send_order_duty_locked, $send_order_duty_resend, $send_order_duty_sent);
 
 } else {
   $smarty->assign('language', $_SESSION['language']);

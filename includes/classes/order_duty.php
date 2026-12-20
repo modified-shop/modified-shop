@@ -48,10 +48,4 @@
       $this->current = (isset($row['current']) && (int)$row['current'] === 1);
     }
 
-
-    // attempts that ended without a known outcome, as a request that stopped inside the mail
-    function unknown_attempts() {
-      return max(0, $this->attempts - $this->completed - $this->failed);
-    }
-
   }

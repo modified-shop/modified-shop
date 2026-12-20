@@ -669,7 +669,13 @@
       // the mails of the order and whether one was handed over; a mail in progress may have gone out or not
       require_once(DIR_FS_CATALOG.'includes/classes/order_duties.php');
       $order_duties = new order_duties($oID);
-      $order_duty_rows = $order_duties->rows();
+      $order_duty_rows = array();
+      foreach ($order_duties->rows() as $order_duty) {
+        // a row older than the order was left by a deleted order with the same number
+        if ($order_duty->current === true) {
+          $order_duty_rows[] = $order_duty;
+        }
+      }
       if (count($order_duty_rows) > 0) {
         $order_duty_classes = array(
           order_duties::ORDER_MAIL => TEXT_ORDER_DUTY_CLASS_ORDER_MAIL,

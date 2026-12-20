@@ -67,22 +67,9 @@
     }
 
 
-    // the copy to the shop follows the mail it copies
+    // the copy to the shop follows the mail it copies, so a class with a copy has up to 27 characters
     static function copy_class($class) {
       return (is_string($class) ? $class.'_copy' : '');
-    }
-
-
-    // null without a row, without the table or when the read failed; every null sends as before
-    function find($class, $orders_products_id = 0, $reference_id = 0) {
-      if ($this->orders_id < 1 || !self::valid_class($class) || self::available() !== true) {
-        return null;
-      }
-      $duties = $this->select("od.class = '".xtc_db_input($class)."'
-                               AND od.orders_products_id = '".(int)$orders_products_id."'
-                               AND od.reference_id = '".(int)$reference_id."'");
-
-      return ((count($duties) > 0) ? $duties[0] : null);
     }
 
 
@@ -95,20 +82,32 @@
     }
 
 
-    // a row left by a deleted order whose number came back is removed, else this order would never count as done
+    // read right before the mail; no row, no table or a failed read sends as before
     function locked($class, $forced = false, $orders_products_id = 0, $reference_id = 0) {
-      $duty = $this->find($class, $orders_products_id, $reference_id);
-      if ($duty !== null && $duty->current !== true) {
+      if ($this->orders_id < 1 || !self::valid_class($class) || self::available() !== true) {
+        return false;
+      }
+      $duty = null;
+      $stale = false;
+      foreach ($this->select() as $row) {
+        if ($row->current !== true) {
+          $stale = true;
+        } elseif ($row->class === $class
+                  && $row->orders_products_id === (int)$orders_products_id
+                  && $row->reference_id === (int)$reference_id
+                  )
+        {
+          $duty = $row;
+        }
+      }
+      // rows left by a deleted order whose number came back, else this order would never count as done
+      if ($stale === true) {
         self::query("DELETE od
                        FROM ".TABLE_ORDERS_DUTIES." od
                        JOIN ".TABLE_ORDERS." o
                             ON o.orders_id = od.orders_id
                       WHERE od.orders_id = '".$this->orders_id."'
-                        AND od.class = '".xtc_db_input($class)."'
-                        AND od.orders_products_id = '".(int)$orders_products_id."'
-                        AND od.reference_id = '".(int)$reference_id."'
                         AND (o.date_purchased IS NULL OR od.date_added IS NULL OR od.date_added < o.date_purchased)");
-        $duty = null;
       }
       return order_duty_rules::locks($duty, ($forced === true));
     }
@@ -135,7 +134,21 @@
 
     // one upsert per step, addressed by the key; only the state expression reads state
     private function apply($class, $event, $orders_products_id, $reference_id) {
-      if ($this->orders_id < 1 || !self::valid_class($class) || !order_duty_rules::known($event) || self::available() !== true) {
+      static $invalid = array();
+
+      if ($this->orders_id < 1 || !order_duty_rules::known($event)) {
+        return false;
+      }
+      if (!self::valid_class($class)) {
+        // a hook named a class the key cannot hold, its mail goes out without a row
+        $name = (is_string($class) ? $class : gettype($class));
+        if (!isset($invalid[$name])) {
+          $invalid[$name] = true;
+          trigger_error('order_duties: invalid class '.$name, E_USER_WARNING);
+        }
+        return false;
+      }
+      if (self::available() !== true) {
         return false;
       }
       $counter = order_duty_rules::counter($event);
