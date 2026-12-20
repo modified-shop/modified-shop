@@ -534,7 +534,7 @@
 
 
     // runs once per admin request; true when the session is locked
-    // a request without the Ajax header counts as activity, a locked session never gets activity from a request
+    // $is_xhr true: the request does not count as activity (an Ajax call in the background); a locked session never gets activity from a request
     public static function admin_lock_check($is_xhr) {
       if (!self::admin_lock_applies()) {
         return false;

@@ -155,6 +155,7 @@
   // checked before the first table changes, from the database like the admin bootstrap: this page never refreshes the session
   if ($action == 'restorenow') {
     require_once(DIR_FS_INC.'get_admin_access.inc.php');
+    require_once(DIR_FS_EXTERNAL.'customers_auth/autoload.php');
     $restore_customer_id = (isset($_SESSION['customer_id']) ? (int)$_SESSION['customer_id'] : 0);
     $restore_customer_query = xtc_db_query("SELECT customers_status,
                                                    customers_password_time
@@ -169,6 +170,8 @@
         || $_SESSION['customer_time'] != $restore_customer['customers_password_time']
         || !isset($access_permission['backup'])
         || $access_permission['backup'] != '1'
+        // a locked admin area of the customer sign-in starts no restore; the steps of a running restore are not stopped
+        || CustomersAuthSession::admin_lock_check(false)
         )
     {
       die('Direct Access to this location is not allowed.');

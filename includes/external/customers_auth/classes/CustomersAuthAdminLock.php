@@ -17,18 +17,27 @@
 
     // the actions of the endpoints, on start.php?ca_lock=1 only
     private static $actions = array('unlock', 'unlock_options', 'unlock_verify', 'lock_status', 'passkey_options', 'passkey_verify');
+    const DIALOG = 'includes/modules/filemanager/dialog.php';
     private static $ways;
+    // head() writes the overlay only on pages of the admin bootstrap; backup_restore.php boots on its own
+    private static $checked = false;
 
 
     // end of admin/includes/application_top.php, after the token and the permission check
     public static function check() {
+      self::$checked = true;
       if (!CustomersAuthSession::active() || !isset($_SESSION['customer_id'])) {
+        // pages opened before the switch went off still ask; their script stops on this answer
+        if (self::on_endpoint()) {
+          self::json(array('success' => false, 'customers_auth_off' => true));
+        }
         return;
       }
 
       $xhr = self::xhr();
       $was_locked = !empty($_SESSION[CustomersAuthSession::KEY]['admin_locked']);
-      $locked = CustomersAuthSession::admin_lock_check($xhr);
+      // an Ajax POST is a step the admin started (backup, image processing, file manager), an Ajax GET may run in the background
+      $locked = CustomersAuthSession::admin_lock_check($xhr && !self::post());
       $action = self::action();
 
       // without a real request for the lifetime of the session the admin is signed out instead of asked to unlock,
@@ -81,8 +90,7 @@
     // inc/csrf_token.inc.php: the status call must not renew the token of the open page, the passkey calls carry
     // their own token (session, origin), and a background call of a locked page keeps the token for the unlock
     public static function csrf_exempt() {
-      if (!CustomersAuthSession::active()
-          || !isset($_SESSION['customer_id'])
+      if (!isset($_SESSION['customer_id'])
           || !isset($_SERVER['REQUEST_METHOD'])
           || !is_array($_GET)
           || !is_array($_POST)
@@ -92,6 +100,7 @@
       }
 
       $action = ((isset($_GET['action']) && is_string($_GET['action'])) ? $_GET['action'] : '');
+      // also with the switch off: check() answers the endpoints then without doing anything
       if (self::on_endpoint()) {
         return (($_SERVER['REQUEST_METHOD'] === 'GET' && $action == 'lock_status' && count($_POST) == 0)
                 || ($_SERVER['REQUEST_METHOD'] === 'POST'
@@ -106,7 +115,7 @@
 
     // style and script tags for the head of every admin page; '' without a lockable session
     public static function head() {
-      if (!CustomersAuthSession::admin_lock_applies() || !isset($_SESSION[CustomersAuthSession::KEY]['admin_activity'])) {
+      if (!self::$checked || !CustomersAuthSession::admin_lock_applies() || !isset($_SESSION[CustomersAuthSession::KEY]['admin_activity'])) {
         return '';
       }
 
@@ -156,6 +165,11 @@
               && is_string($_SERVER['HTTP_X_REQUESTED_WITH'])
               && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest'
               );
+    }
+
+
+    private static function post() {
+      return (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST');
     }
 
 
@@ -230,7 +244,15 @@
           $query = '';
         }
       }
-      $_SESSION['customers_auth_lock_return'] = array('file' => basename($PHP_SELF), 'query' => $query);
+      $file = basename($PHP_SELF);
+      // the pages of check_filemanager(): backup_db.php runs only with an action, the dialog lives below includes/
+      if ($file == 'backup_db.php') {
+        $file = FILENAME_BACKUP;
+        $query = '';
+      } elseif ($file == 'dialog.php') {
+        $file = self::DIALOG;
+      }
+      $_SESSION['customers_auth_lock_return'] = array('file' => $file, 'query' => $query);
     }
 
 
@@ -239,7 +261,9 @@
       $query = '';
       if (isset($_SESSION['customers_auth_lock_return']['file'], $_SESSION['customers_auth_lock_return']['query'])
           && is_string($_SESSION['customers_auth_lock_return']['file'])
-          && preg_match('/^[a-z0-9_]+\.php$/D', $_SESSION['customers_auth_lock_return']['file']) === 1
+          && (preg_match('/^[a-z0-9_]+\.php$/D', $_SESSION['customers_auth_lock_return']['file']) === 1
+              || $_SESSION['customers_auth_lock_return']['file'] === self::DIALOG
+              )
           && is_file(DIR_FS_ADMIN.$_SESSION['customers_auth_lock_return']['file'])
           )
       {
@@ -398,6 +422,11 @@
       }
 
       if ($action == 'unlock') {
+        // application_top_end loads Smarty after the lock, the notice mail of a blocked code needs it; the request ends here
+        if (!class_exists('Smarty', false)) {
+          defined('TEMPLATE_ENGINE') OR define('TEMPLATE_ENGINE', 'smarty_2');
+          require_once(DIR_FS_EXTERNAL.'smarty/'.TEMPLATE_ENGINE.'/Smarty.class.php');
+        }
         // the admin token was checked before; a failed check removed $_POST and the action
         $password = (isset($_POST['password']) && is_string($_POST['password'])) ? xtc_db_prepare_input($_POST['password']) : '';
         $code = (isset($_POST['totp_code']) && is_string($_POST['totp_code'])) ? xtc_db_prepare_input($_POST['totp_code']) : '';

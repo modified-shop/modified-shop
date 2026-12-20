@@ -65,6 +65,9 @@
   var submit = null;
   var open = false;
   var checking = false;
+  // the switch of the function went off while the page was open: no more calls, no overlay
+  var stopped = false;
+  var timers = [];
   var previousFocus = null;
 
   function text(key) {
@@ -242,15 +245,27 @@
     previousFocus = null;
   }
 
+  function stop() {
+    stopped = true;
+    for (var i = 0; i < timers.length; i++) {
+      window.clearInterval(timers[i]);
+    }
+    hideOverlay();
+  }
+
   // asks the server; with force the overlay shows even without an answer, because the time has run out
   function check(force) {
-    if (checking) {
+    if (checking || stopped) {
       return;
     }
     checking = true;
     call('GET', 'lock_status').then(function (result) {
       checking = false;
       var data = result.data;
+      if (data && data.customers_auth_off) {
+        stop();
+        return;
+      }
       // the session has ended: sign in again instead of asking for a proof that can no longer unlock
       if (((data && data.customers_auth_ended) || result.gone) && leave()) {
         return;
@@ -296,6 +311,10 @@
     call('POST', 'unlock', fields).then(function (result) {
       var data = result.data;
       submit.disabled = false;
+      if (data && data.customers_auth_off) {
+        stop();
+        return;
+      }
       if (((data && data.customers_auth_ended) || result.gone) && leave()) {
         return;
       }
@@ -415,16 +434,16 @@
     });
     watchAjax();
 
-    window.setInterval(function () {
+    timers.push(window.setInterval(function () {
       check(false);
-    }, POLL);
+    }, POLL));
     // the clock of the page may run late in a background tab, so it counts on its own and the server confirms
-    window.setInterval(function () {
+    timers.push(window.setInterval(function () {
       if (!open && Date.now() >= deadline) {
         deadline = Date.now() + 5000;
         check(true);
       }
-    }, 1000);
+    }, 1000));
 
     if (parseInt(attr('remaining'), 10) <= 0) {
       check(true);
