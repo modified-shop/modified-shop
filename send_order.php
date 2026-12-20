@@ -157,10 +157,15 @@ if ((isset($send_order_customer_id)
   //email attachments
   $email_attachments = defined('EMAIL_BILLING_ATTACHMENTS') ? EMAIL_BILLING_ATTACHMENTS : '';
 
-  // a hook names the duty of a mail it sends in place of the confirmation, or resends one whose data came later
+  // a hook names the duty of a mail it sends in place of the confirmation (never sepa_mail or *_copy), or resends one whose data came later
   require_once(DIR_FS_CATALOG.'includes/classes/order_duties.php');
   $send_order_duty_class = order_duties::ORDER_MAIL;
   $send_order_duty_resend = false;
+
+  // download links come with a status reached after the order, a mail sent before them lacks them
+  if (isset($dl) && is_array($dl) && in_array(true, array_column($dl, 'allowed'), true)) {
+    $send_order_duty_resend = true;
+  }
 
   foreach(auto_include(DIR_FS_CATALOG.'includes/extra/send_order/data/','php') as $file) require ($file);
   
@@ -197,7 +202,7 @@ if ((isset($send_order_customer_id)
 
   // an automatic retry skips a mail handed over before, the administration always sends
   $send_order_duties = new order_duties($insert_id);
-  $send_order_duty_forced = ((isset($send_by_admin) && $send_by_admin == true) || $send_order_duty_resend === true);
+  $send_order_duty_forced = ((isset($send_by_admin) && $send_by_admin == true) || $send_order_duty_resend == true);
   $send_order_duty_copy = order_duties::copy_class($send_order_duty_class);
 
   // send mail to admin, a retry of a failed confirmation sent it the first time already
