@@ -182,8 +182,8 @@ class cleverreach {
     global $messageStack;
 
     $status = $cleverreach->status();
-    // the next connection registers the hook
-    if ($status != 'oauth' && $status != 'legacy') {
+    // the next connection registers the hook; an expired token is renewed by the request to CleverReach
+    if ($status != 'oauth' && $status != 'expired' && $status != 'legacy') {
       return;
     }
     if (MODULE_CLEVERREACH_WEBHOOK_TOKEN != '' && ($move !== true || $cleverreach->remove_webhook() !== true)) {
