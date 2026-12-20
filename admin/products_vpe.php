@@ -90,7 +90,8 @@
                                             FROM " . TABLE_PRODUCTS_ATTRIBUTES . " 
                                            WHERE attributes_vpe_id = '" . $oID . "'");
         $attributes = xtc_db_fetch_array($attributes_query);
-        if ($oID == DEFAULT_PRODUCTS_VPE_ID || $products['count'] > 0 || $attributes['count'] > 0) {
+        // 0 in products and attributes means no unit
+        if ($oID == DEFAULT_PRODUCTS_VPE_ID || ($oID > 0 && ($products['count'] > 0 || $attributes['count'] > 0))) {
           // the delete view shows the reason
           xtc_redirect(xtc_href_link(FILENAME_PRODUCTS_VPE, 'page=' . $page . '&oID=' . $oID . '&action=delete'));
         }
@@ -120,7 +121,7 @@
         if ($oID == DEFAULT_PRODUCTS_VPE_ID) {
           $remove_status = false;
           $messageStack->add(ERROR_REMOVE_DEFAULT_PRODUCTS_VPE, 'error');
-        } elseif ($products['count'] > 0 || $attributes['count'] > 0) {
+        } elseif ($oID > 0 && ($products['count'] > 0 || $attributes['count'] > 0)) {
           $remove_status = false;
           $messageStack->add(ERROR_VPE_USED_IN_PRODUCTS, 'error');
         }
