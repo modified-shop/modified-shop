@@ -484,11 +484,22 @@
     /**
      * install_webhook
      *
-     * for the admin: CleverReach checks the address by calling the shop, a shop it cannot reach gets no hook
+     * for the admin: CleverReach checks the address by calling the shop, which answers only while the module is active,
+     * a shop it cannot reach gets no hook
      *
-     * @return boolean  false when the shop is not connected or CleverReach did not register the hook
+     * @return boolean  false when the module is inactive, no group is set, the shop is not connected or CleverReach did not register the hook
      */
     function install_webhook() {
+      $group = $this->setting('MODULE_CLEVERREACH_GROUP');
+      if ($this->setting('MODULE_CLEVERREACH_STATUS') != 'true') {
+        $this->error = 'inactive';
+        return false;
+      }
+      if ($group == '') {
+        $this->error = 'no_group';
+        return false;
+      }
+
       try {
         $apiManager = $this->api();
         if ($apiManager === null) {
@@ -496,7 +507,7 @@
           return false;
         }
 
-        $data = $apiManager->registerWebhook(xtc_catalog_href_link('callback/cleverreach/webhook.php', '', 'SSL', false), 'receiver', MODULE_CLEVERREACH_GROUP, MODULE_CLEVERREACH_WEBHOOK_VERIFY);
+        $data = $apiManager->registerWebhook(xtc_catalog_href_link('callback/cleverreach/webhook.php', '', 'SSL', false), 'receiver', $group, MODULE_CLEVERREACH_WEBHOOK_VERIFY);
       } catch (Throwable $e) {
         $this->error = 'unreachable';
         $this->log('CleverReach webhook setup failed', $this->exception_context($e));
@@ -523,9 +534,33 @@
 
 
     /**
+     * webhook_text
+     *
+     * for the admin after install_webhook()
+     *
+     * @param boolean $installed  its result
+     * @return string
+     */
+    function webhook_text($installed) {
+      if ($installed === true) {
+        return MODULE_CLEVERREACH_TEXT_WEBHOOK_INSTALLED;
+      }
+      if ($this->error == 'inactive') {
+        return MODULE_CLEVERREACH_TEXT_WEBHOOK_INACTIVE;
+      }
+      if ($this->error == 'no_group') {
+        return MODULE_CLEVERREACH_TEXT_WEBHOOK_NO_GROUP;
+      }
+
+      return sprintf(MODULE_CLEVERREACH_TEXT_WEBHOOK_INSTALL_ERROR, encode_htmlspecialchars($this->error_text()));
+    }
+
+
+    /**
      * remove_webhook
      *
-     * only the hook of this shop, in the documented form /{eventname}/{condition}
+     * only the hook of this shop, in the documented form /{eventname}/{condition}; the group is the one of the constant,
+     * a request that saved a new group still has the old one
      *
      * @return boolean  false when CleverReach did not confirm the removal, a hook that is gone counts as removed
      */
@@ -536,7 +571,34 @@
         return false;
       }
 
-      return $this->delete($this->adapter($access_token), '/hooks/eventhook/receiver/'.(int)MODULE_CLEVERREACH_GROUP, array(404), 'webhook delete');
+      if ($this->delete($this->adapter($access_token), '/hooks/eventhook/receiver/'.(int)MODULE_CLEVERREACH_GROUP, array(404), 'webhook delete') !== true) {
+        // the hook may still be registered, so its settings stay
+        return false;
+      }
+
+      xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
+                       SET configuration_value = ''
+                     WHERE configuration_key IN ('MODULE_CLEVERREACH_WEBHOOK_TOKEN', 'MODULE_CLEVERREACH_WEBHOOK_SECRET')");
+
+      return true;
+    }
+
+
+    /**
+     * setting
+     *
+     * from the database: a request that saved the module settings still has the old constants
+     *
+     * @param string $key
+     * @return string
+     */
+    function setting($key) {
+      $setting_query = xtc_db_query("SELECT configuration_value
+                                       FROM ".TABLE_CONFIGURATION."
+                                      WHERE configuration_key = '".xtc_db_input($key)."'");
+      $setting = (($setting_query !== false) ? xtc_db_fetch_array($setting_query) : false);
+
+      return ((is_array($setting)) ? (string)$setting['configuration_value'] : '');
     }
 
 
