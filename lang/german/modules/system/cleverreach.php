@@ -22,7 +22,6 @@
   define('MODULE_CLEVERREACH_GROUP_DESC', 'Tragen Sie hier die Gruppen ID f&uuml;r den Newsletter ein.');
 
 
-  define('MODULE_CLEVERREACH_TEXT_CONNECTION', 'Verbindung zu CleverReach');
   define('MODULE_CLEVERREACH_TEXT_CONNECT', 'Mit CleverReach verbinden');
   define('MODULE_CLEVERREACH_TEXT_RENEW', 'Erneuerung testen');
   define('MODULE_CLEVERREACH_TEXT_DISCONNECT', 'Verbindung trennen');

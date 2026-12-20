@@ -299,7 +299,7 @@ if (defined('MODULE_CLEVERREACH_STATUS') && MODULE_CLEVERREACH_STATUS == 'true'
     && defined('MODULE_CLEVERREACH_SECRET') && MODULE_CLEVERREACH_SECRET != ''
     )
 {
-  $warnings[] = sprintf(WARNING_CLEVERREACH_LEGACY, xtc_href_link(FILENAME_CLEVERREACH));
+  $warnings[] = sprintf(WARNING_CLEVERREACH_LEGACY, xtc_href_link(FILENAME_MODULE_EXPORT, 'set=system&module=cleverreach'));
 }
 
 require_once(DIR_FS_EXTERNAL.'paypal/classes/PayPalAdmin.php');

@@ -170,4 +170,4 @@ define('WARNING_WEBSERVER_RULES', '<strong>WARNUNG:</strong> Dateien aus gesch&u
 
 define('WARNING_REQUIREMENTS', '<b>%s installiert</b>:%s <b>Min</b>:%s <b>Max</b>:%s');
 
-define('WARNING_CLEVERREACH_LEGACY', '<strong>CleverReach:</strong> Der Shop nutzt noch die veraltete Anbindung mit API Client ID und Secret. Bitte verbinden Sie den Dienst unter <a href="%s">Verbindung zu CleverReach</a> &uuml;ber &bdquo;Mit CleverReach verbinden&ldquo; neu. Die veraltete Anbindung entf&auml;llt in einer k&uuml;nftigen Version.');
+define('WARNING_CLEVERREACH_LEGACY', '<strong>CleverReach:</strong> Der Shop nutzt noch die veraltete Anbindung mit API Client ID und Secret. Bitte verbinden Sie den Dienst im <a href="%s">CleverReach-Modul</a> &uuml;ber &bdquo;Mit CleverReach verbinden&ldquo; neu. Die veraltete Anbindung entf&auml;llt in einer k&uuml;nftigen Version.');
