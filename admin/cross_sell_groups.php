@@ -29,6 +29,17 @@
     case 'save':
       $cross_sell_id = ((isset($_GET['oID'])) ? (int)$_GET['oID'] : 0);
 
+      if ($action == 'save') {
+        // an array would be cast to 1, an empty id would match group 0 in SQL
+        $cross_sell_query = xtc_db_query("SELECT products_xsell_grp_name_id
+                                            FROM " . TABLE_PRODUCTS_XSELL_GROUPS . "
+                                           WHERE products_xsell_grp_name_id = '" . $cross_sell_id . "'
+                                           LIMIT 1");
+        if (!isset($_GET['oID']) || !is_string($_GET['oID']) || $_GET['oID'] == '' || xtc_db_num_rows($cross_sell_query) < 1) {
+          xtc_redirect(xtc_href_link(FILENAME_XSELL_GROUPS, 'page=' . $page));
+        }
+      }
+
       $languages = xtc_get_languages();
       for ($i = 0, $n = sizeof($languages); $i < $n; $i++) {
         $cross_sell_name_array = $_POST['cross_sell_group_name'];
@@ -82,7 +93,8 @@
                                           FROM " . TABLE_PRODUCTS_XSELL . " 
                                          WHERE products_xsell_grp_name_id = '" . $cross_sell_id . "'");
       $cross_sell = xtc_db_fetch_array($cross_sell_query);
-      if ($cross_sell['count'] > 0) {
+      // 0 in products_xsell means no group
+      if ($cross_sell_id > 0 && $cross_sell['count'] > 0) {
         // the delete view shows the reason
         xtc_redirect(xtc_href_link(FILENAME_XSELL_GROUPS, 'page=' . $page . '&oID=' . $cross_sell_id . '&action=delete'));
       }
@@ -112,9 +124,23 @@
       $cross_sell = xtc_db_fetch_array($cross_sell_query);
 
       $remove_group = true;
-      if ($cross_sell['count'] > 0) {
+      if ($cross_sell_id > 0 && $cross_sell['count'] > 0) {
         $remove_group = false;
         $messageStack->add(ERROR_STATUS_USED_IN_CROSS_SELLS, 'error');
+      }
+      break;
+
+    case 'edit':
+      $cross_sell_id = (isset($_GET['oID']) ? (int)$_GET['oID'] : 0);
+
+      // like the list: a row in the admin language; an array would be cast to 1, an empty id would match group 0 in SQL
+      $cross_sell_query = xtc_db_query("SELECT products_xsell_grp_name_id
+                                          FROM " . TABLE_PRODUCTS_XSELL_GROUPS . "
+                                         WHERE products_xsell_grp_name_id = '" . $cross_sell_id . "'
+                                           AND language_id = '" . (int)$_SESSION['languages_id'] . "'
+                                         LIMIT 1");
+      if (!isset($_GET['oID']) || !is_string($_GET['oID']) || $_GET['oID'] == '' || xtc_db_num_rows($cross_sell_query) < 1) {
+        xtc_redirect(xtc_href_link(FILENAME_XSELL_GROUPS, 'page=' . $page));
       }
       break;
   }
