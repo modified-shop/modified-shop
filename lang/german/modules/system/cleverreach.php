@@ -21,8 +21,6 @@
   define('MODULE_CLEVERREACH_GROUP_TITLE', 'CleverReach Gruppen ID');
   define('MODULE_CLEVERREACH_GROUP_DESC', 'Tragen Sie hier die Gruppen ID f&uuml;r den Newsletter ein.');
 
-  define('MODULE_CLEVERREACH_TEXT_WEBHOOK_INSTALL', 'Webhook installieren');
-  define('MODULE_CLEVERREACH_TEXT_WEBHOOK_UNINSTALL', 'Webhook deinstallieren');
 
   define('MODULE_CLEVERREACH_TEXT_CONNECTION', 'Verbindung zu CleverReach');
   define('MODULE_CLEVERREACH_TEXT_CONNECT', 'Mit CleverReach verbinden');
@@ -33,7 +31,7 @@
   define('MODULE_CLEVERREACH_TEXT_STATUS_RECONNECT', 'CleverReach hat die Erneuerung des Zugangs abgelehnt. Bitte verbinden Sie den Dienst &uuml;ber &bdquo;Mit CleverReach verbinden&ldquo; neu.');
   define('MODULE_CLEVERREACH_TEXT_STATUS_LEGACY', 'Der Shop nutzt noch die alte Anbindung mit API Client ID und Secret. Bitte verbinden Sie den Dienst &uuml;ber &bdquo;Mit CleverReach verbinden&ldquo; neu. Danach braucht der Shop Client ID und Secret nicht mehr.');
   define('MODULE_CLEVERREACH_TEXT_STATUS_NONE', 'Der Shop ist nicht mit CleverReach verbunden.');
-  define('MODULE_CLEVERREACH_TEXT_CONNECT_INFO', 'Sie werden zu CleverReach weitergeleitet und geben dort den Zugriff f&uuml;r den Shop frei. Die Weiterleitung l&auml;uft &uuml;ber api.modified-shop.org.');
+  define('MODULE_CLEVERREACH_TEXT_CONNECT_INFO', 'Sie werden zu CleverReach weitergeleitet und geben dort den Zugriff f&uuml;r den Shop frei.');
   define('MODULE_CLEVERREACH_TEXT_CONNECT_HTTPS', 'Die Verbindung braucht eine Admin-Adresse mit https.');
   define('MODULE_CLEVERREACH_TEXT_CONNECTED', 'Der Shop ist jetzt mit CleverReach verbunden.');
   define('MODULE_CLEVERREACH_TEXT_CONNECT_EXPIRED', 'Die Verbindung wurde nicht hergestellt, die Anfrage ist abgelaufen oder ung&uuml;ltig. Bitte starten Sie &bdquo;Mit CleverReach verbinden&ldquo; erneut.');
@@ -56,8 +54,8 @@
   define('MODULE_CLEVERREACH_TEXT_DISCONNECT_CHANGED', 'Die Verbindung zu CleverReach hat sich w&auml;hrenddessen ge&auml;ndert (Erneuerung oder neue Verbindung). Der Shop hat die neue Verbindung nicht getrennt. Trennen Sie sie bei Bedarf erneut oder entfernen Sie den Zugang in Ihrem CleverReach-Konto.');
   define('MODULE_CLEVERREACH_TEXT_REMOVE_CHANGED', 'Die Verbindung zu CleverReach hat sich w&auml;hrenddessen ge&auml;ndert (Erneuerung oder neue Verbindung). Das Modul bleibt deshalb installiert. Entfernen Sie es bei Bedarf erneut.');
   define('MODULE_CLEVERREACH_TEXT_REMOVE_BUSY', 'Die gespeicherte Verbindung war gerade belegt. Das Modul bleibt deshalb installiert. Entfernen Sie es bitte erneut.');
-  define('MODULE_CLEVERREACH_TEXT_WEBHOOK_REMOVE_ERROR', 'Der Webhook konnte bei CleverReach nicht entfernt werden, die Einstellungen im Shop bleiben bestehen. Bitte versuchen Sie es sp&auml;ter erneut.');
+  define('MODULE_CLEVERREACH_TEXT_WEBHOOK_MOVE_ERROR', 'Der Webhook konnte bei CleverReach nicht auf die neue Gruppe umgestellt werden, deshalb bleibt die Gruppe %s eingestellt. Bitte speichern Sie die neue Gruppen ID sp&auml;ter erneut.');
   define('MODULE_CLEVERREACH_TEXT_WEBHOOK_INSTALLED', 'Der Webhook ist bei CleverReach eingetragen. Abmeldungen bei CleverReach &uuml;bernimmt der Shop jetzt automatisch.');
-  define('MODULE_CLEVERREACH_TEXT_WEBHOOK_INSTALL_ERROR', 'Der Webhook konnte bei CleverReach nicht eingetragen werden (%s). Ohne ihn erf&auml;hrt der Shop nichts von Abmeldungen bei CleverReach. CleverReach muss den Shop dazu &ouml;ffentlich &uuml;ber https erreichen. Versuchen Sie es sp&auml;ter erneut mit &bdquo;Webhook installieren&ldquo; in den Moduleinstellungen.');
+  define('MODULE_CLEVERREACH_TEXT_WEBHOOK_INSTALL_ERROR', 'Der Webhook konnte bei CleverReach nicht eingetragen werden (%s). Ohne ihn erf&auml;hrt der Shop nichts von Abmeldungen bei CleverReach. CleverReach muss den Shop dazu &ouml;ffentlich &uuml;ber https erreichen. Speichern Sie die Moduleinstellungen sp&auml;ter erneut, dann versucht der Shop es noch einmal.');
   define('MODULE_CLEVERREACH_TEXT_WEBHOOK_NO_GROUP', 'Es ist keine Gruppe eingestellt, deshalb ist noch kein Webhook eingetragen. Der Shop tr&auml;gt ihn ein, sobald Sie die Gruppen ID in den Moduleinstellungen speichern.');
   define('MODULE_CLEVERREACH_TEXT_WEBHOOK_INACTIVE', 'Das Modul ist nicht aktiviert, deshalb ist noch kein Webhook eingetragen. Der Shop tr&auml;gt ihn ein, sobald Sie das Modul in den Moduleinstellungen aktivieren.');

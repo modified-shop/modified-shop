@@ -31,8 +31,7 @@ class cleverreach {
     $this->enabled = ((defined('MODULE_CLEVERREACH_STATUS') && MODULE_CLEVERREACH_STATUS == 'true') ? true : false);
 
     if (defined('MODULE_CLEVERREACH_WEBHOOK_TOKEN')) {
-      $this->properties['button_update'] = '<a class="button btnbox" onclick="this.blur();" href="' . xtc_href_link(FILENAME_MODULE_EXPORT, 'set=' . 'system&module=' . $this->code . '&action=custom') . '">' . ((MODULE_CLEVERREACH_WEBHOOK_TOKEN == '') ? MODULE_CLEVERREACH_TEXT_WEBHOOK_INSTALL : MODULE_CLEVERREACH_TEXT_WEBHOOK_UNINSTALL) . '</a>';
-      $this->properties['button_update'] .= '<a class="button btnbox" onclick="this.blur();" href="' . xtc_href_link(FILENAME_CLEVERREACH) . '">' . MODULE_CLEVERREACH_TEXT_CONNECTION . '</a>';
+      $this->properties['button_update'] = '<a class="button btnbox" onclick="this.blur();" href="' . xtc_href_link(FILENAME_CLEVERREACH) . '">' . MODULE_CLEVERREACH_TEXT_CONNECTION . '</a>';
 
       // include needed classes
       require_once(DIR_FS_EXTERNAL.'CleverReach/classes/cleverreach_connection.php');
@@ -51,34 +50,6 @@ class cleverreach {
     }
   }
 
-  function custom() {
-    global $messageStack, $LoggingManager;
-    
-    // include needed classes
-    require_once(DIR_FS_EXTERNAL.'CleverReach/classes/cleverreach_connection.php');
-
-    try {
-      $cleverreach = new cleverreach_connection();
-      $apiManager = $cleverreach->api();
-  
-      if ($apiManager !== null) {
-        if (MODULE_CLEVERREACH_WEBHOOK_TOKEN == '') {
-          $installed = $cleverreach->install_webhook();
-          $messageStack->add_session($cleverreach->webhook_text($installed), (($installed === true) ? 'success' : 'error'));
-        } elseif ($cleverreach->remove_webhook() !== true) {
-          // the hook may still be registered, so the settings stay
-          $messageStack->add_session(MODULE_CLEVERREACH_TEXT_WEBHOOK_REMOVE_ERROR);
-        }  
-      } else {
-        $messageStack->add_session(MODULE_CLEVERREACH_TEXT_STATUS_NONE . (($cleverreach->error != '') ? ' (' . encode_htmlspecialchars($cleverreach->error_text()) . ')' : ''));
-      }
-    } catch (Throwable $e) {
-      // no exception object or message, they can hold the API credentials and the answer of CleverReach
-      $LoggingManager->log('ERROR', 'CleverReach webhook setup failed', array('type' => get_class($e), 'code' => $e->getCode(), 'file' => $e->getFile(), 'line' => $e->getLine()));
-      $messageStack->add_session(MODULE_CLEVERREACH_TEXT_API_ERROR);
-    }
-  }
-  
   function process($file) {
     global $messageStack, $LoggingManager;
 
@@ -90,41 +61,47 @@ class cleverreach {
     // include needed classes
     require_once(DIR_FS_EXTERNAL.'CleverReach/classes/cleverreach_connection.php');
 
+    $cleverreach = new cleverreach_connection();
+    // the constant still holds the group from before the save, a stored hook belongs to it
+    $move = (MODULE_CLEVERREACH_WEBHOOK_TOKEN != '' && $cleverreach->setting('MODULE_CLEVERREACH_GROUP') != MODULE_CLEVERREACH_GROUP);
+
+    $failed = false;
     try {
-      $cleverreach = new cleverreach_connection();
-      $status = $cleverreach->status();
-      // the next connection registers the hook
-      if ($status != 'oauth' && $status != 'legacy') {
-        return;
-      }
-
-      // the constants still hold the values from before the save
-      $group_changed = ($cleverreach->setting('MODULE_CLEVERREACH_GROUP') != MODULE_CLEVERREACH_GROUP);
-      $activated = (MODULE_CLEVERREACH_STATUS != 'true' && $cleverreach->setting('MODULE_CLEVERREACH_STATUS') == 'true');
-
-      if (MODULE_CLEVERREACH_WEBHOOK_TOKEN != '') {
-        if ($group_changed !== true) {
-          return;
-        }
-        // the hook belongs to the group from before the save
-        if ($cleverreach->remove_webhook() !== true) {
-          $messageStack->add_session(MODULE_CLEVERREACH_TEXT_WEBHOOK_REMOVE_ERROR, 'warning');
-          return;
-        }
-      } elseif ($group_changed !== true && $activated !== true) {
-        // a hook that failed or was removed before is registered again with the button
-        return;
-      }
-
-      $installed = $cleverreach->install_webhook();
-      // a module saved as inactive gets its hook when it is activated
-      if ($installed === true || $cleverreach->error != 'inactive') {
-        $messageStack->add_session($cleverreach->webhook_text($installed), (($installed === true) ? 'success' : 'warning'));
-      }
+      $this->update_webhook($cleverreach, $move);
     } catch (Throwable $e) {
       // no exception object or message, they can hold the API credentials and the answer of CleverReach
       $LoggingManager->log('ERROR', 'CleverReach webhook update failed', array('type' => get_class($e), 'code' => $e->getCode(), 'file' => $e->getFile(), 'line' => $e->getLine()));
+      $failed = true;
+    }
+
+    // a hook that could not move keeps its group, saving the new group again moves it
+    if ($move === true && $cleverreach->setting('MODULE_CLEVERREACH_WEBHOOK_TOKEN') == MODULE_CLEVERREACH_WEBHOOK_TOKEN) {
+      xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
+                       SET configuration_value = '".xtc_db_input(MODULE_CLEVERREACH_GROUP)."'
+                     WHERE configuration_key = 'MODULE_CLEVERREACH_GROUP'");
+      $messageStack->add_session(sprintf(MODULE_CLEVERREACH_TEXT_WEBHOOK_MOVE_ERROR, (int)MODULE_CLEVERREACH_GROUP), 'warning');
+    } elseif ($failed === true) {
       $messageStack->add_session(MODULE_CLEVERREACH_TEXT_API_ERROR, 'warning');
+    }
+  }
+
+  function update_webhook($cleverreach, $move) {
+    global $messageStack;
+
+    $status = $cleverreach->status();
+    // the next connection registers the hook
+    if ($status != 'oauth' && $status != 'legacy') {
+      return;
+    }
+    if (MODULE_CLEVERREACH_WEBHOOK_TOKEN != '' && ($move !== true || $cleverreach->remove_webhook() !== true)) {
+      return;
+    }
+
+    // every save without a hook tries again, also after a failed registration
+    $installed = $cleverreach->install_webhook();
+    // a module saved as inactive gets its hook when it is activated
+    if ($installed === true || $cleverreach->error != 'inactive') {
+      $messageStack->add_session($cleverreach->webhook_text($installed), (($installed === true) ? 'success' : 'warning'));
     }
   }
 

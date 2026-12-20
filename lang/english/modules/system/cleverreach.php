@@ -21,8 +21,6 @@
   define('MODULE_CLEVERREACH_GROUP_TITLE', 'CleverReach Group ID');
   define('MODULE_CLEVERREACH_GROUP_DESC', 'Enter the Group ID for your Newsletter.');
 
-  define('MODULE_CLEVERREACH_TEXT_WEBHOOK_INSTALL', 'Webhook install');
-  define('MODULE_CLEVERREACH_TEXT_WEBHOOK_UNINSTALL', 'Webhook uninstall');
 
   define('MODULE_CLEVERREACH_TEXT_CONNECTION', 'Connection to CleverReach');
   define('MODULE_CLEVERREACH_TEXT_CONNECT', 'Connect with CleverReach');
@@ -33,7 +31,7 @@
   define('MODULE_CLEVERREACH_TEXT_STATUS_RECONNECT', 'CleverReach refused to renew the access. Please connect the service again with "Connect with CleverReach".');
   define('MODULE_CLEVERREACH_TEXT_STATUS_LEGACY', 'The shop still uses the old connection with API Client ID and Secret. Please connect the service again with "Connect with CleverReach". After that the shop no longer needs Client ID and Secret.');
   define('MODULE_CLEVERREACH_TEXT_STATUS_NONE', 'The shop is not connected to CleverReach.');
-  define('MODULE_CLEVERREACH_TEXT_CONNECT_INFO', 'You are sent to CleverReach, where you allow the shop to access your account. The redirect runs through api.modified-shop.org.');
+  define('MODULE_CLEVERREACH_TEXT_CONNECT_INFO', 'You are sent to CleverReach, where you allow the shop to access your account.');
   define('MODULE_CLEVERREACH_TEXT_CONNECT_HTTPS', 'The connection needs an admin address with https.');
   define('MODULE_CLEVERREACH_TEXT_CONNECTED', 'The shop is now connected to CleverReach.');
   define('MODULE_CLEVERREACH_TEXT_CONNECT_EXPIRED', 'The connection was not made, the request has expired or is invalid. Please start "Connect with CleverReach" again.');
@@ -56,8 +54,8 @@
   define('MODULE_CLEVERREACH_TEXT_DISCONNECT_CHANGED', 'The connection to CleverReach changed in the meantime (renewal or new connection). The shop did not disconnect the new connection. Disconnect it again if needed or remove the access in your CleverReach account.');
   define('MODULE_CLEVERREACH_TEXT_REMOVE_CHANGED', 'The connection to CleverReach changed in the meantime (renewal or new connection). The module therefore stays installed. Remove it again if needed.');
   define('MODULE_CLEVERREACH_TEXT_REMOVE_BUSY', 'The stored connection was busy. The module therefore stays installed. Please remove it again.');
-  define('MODULE_CLEVERREACH_TEXT_WEBHOOK_REMOVE_ERROR', 'The webhook could not be removed at CleverReach, the settings in the shop stay in place. Please try again later.');
+  define('MODULE_CLEVERREACH_TEXT_WEBHOOK_MOVE_ERROR', 'The webhook could not be moved to the new group at CleverReach, so group %s stays set. Please save the new group ID again later.');
   define('MODULE_CLEVERREACH_TEXT_WEBHOOK_INSTALLED', 'The webhook is registered at CleverReach. The shop now takes over unsubscriptions made at CleverReach automatically.');
-  define('MODULE_CLEVERREACH_TEXT_WEBHOOK_INSTALL_ERROR', 'The webhook could not be registered at CleverReach (%s). Without it the shop does not learn of unsubscriptions made at CleverReach. For this, CleverReach has to reach the shop publicly over https. Try again later with "Webhook install" in the module settings.');
+  define('MODULE_CLEVERREACH_TEXT_WEBHOOK_INSTALL_ERROR', 'The webhook could not be registered at CleverReach (%s). Without it the shop does not learn of unsubscriptions made at CleverReach. For this, CleverReach has to reach the shop publicly over https. Save the module settings again later and the shop tries once more.');
   define('MODULE_CLEVERREACH_TEXT_WEBHOOK_NO_GROUP', 'No group is set, so no webhook is registered yet. The shop registers it as soon as you save the group ID in the module settings.');
   define('MODULE_CLEVERREACH_TEXT_WEBHOOK_INACTIVE', 'The module is not active, so no webhook is registered yet. The shop registers it as soon as you activate the module in the module settings.');
