@@ -126,8 +126,6 @@ class cleverreach {
     
   function install() {
     xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value,  configuration_group_id, sort_order, set_function, date_added) VALUES ('MODULE_CLEVERREACH_STATUS', 'false',  '6', '1', 'xtc_cfg_select_option(array(\'true\', \'false\'), ', now())");
-    xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value,  configuration_group_id, sort_order, use_function, date_added) VALUES ('MODULE_CLEVERREACH_CLIENT_ID', '',  '6', '1', '', now())");
-    xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value,  configuration_group_id, sort_order, use_function, date_added) VALUES ('MODULE_CLEVERREACH_SECRET', '',  '6', '1', '', now())");
     xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value,  configuration_group_id, sort_order, use_function, date_added) VALUES ('MODULE_CLEVERREACH_GROUP', '',  '6', '1', '', now())");
     xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value,  configuration_group_id, sort_order, use_function, date_added) VALUES ('MODULE_CLEVERREACH_WEBHOOK_VERIFY', '".md5(time() . xtc_rand(0, 99999))."',  '6', '1', '', now())");
     xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value,  configuration_group_id, sort_order, use_function, date_added) VALUES ('MODULE_CLEVERREACH_WEBHOOK_SECRET', '',  '6', '1', '', now())");
@@ -161,9 +159,16 @@ class cleverreach {
     $key = array(
       'MODULE_CLEVERREACH_STATUS',
       'MODULE_CLEVERREACH_GROUP',
-      'MODULE_CLEVERREACH_CLIENT_ID',
-      'MODULE_CLEVERREACH_SECRET',
     );
+
+    // deprecated: only a connection made before the app still has client ID and secret, connecting over the app clears both
+    if (defined('MODULE_CLEVERREACH_CLIENT_ID') && defined('MODULE_CLEVERREACH_SECRET')
+        && (MODULE_CLEVERREACH_CLIENT_ID != '' || MODULE_CLEVERREACH_SECRET != '')
+        )
+    {
+      $key[] = 'MODULE_CLEVERREACH_CLIENT_ID';
+      $key[] = 'MODULE_CLEVERREACH_SECRET';
+    }
 
     return $key;
   }

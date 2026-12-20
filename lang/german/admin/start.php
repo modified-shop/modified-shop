@@ -169,3 +169,5 @@ define('WARNING_DOMAIN_INVALID', '<strong>WARNUNG:</strong> Ihre Shop Domain kon
 define('WARNING_WEBSERVER_RULES', '<strong>WARNUNG:</strong> Dateien aus gesch&uuml;tzten Verzeichnissen wie Logs und Datenbank-Backups sind &ouml;ffentlich abrufbar. Die Zugriffsregeln des Webservers greifen nicht. Details und bei nginx eine passende Konfiguration finden Sie unter %s.');
 
 define('WARNING_REQUIREMENTS', '<b>%s installiert</b>:%s <b>Min</b>:%s <b>Max</b>:%s');
+
+define('WARNING_CLEVERREACH_LEGACY', '<strong>CleverReach:</strong> Der Shop nutzt noch die veraltete Anbindung mit API Client ID und Secret. Bitte verbinden Sie den Dienst unter <a href="%s">Verbindung zu CleverReach</a> &uuml;ber &bdquo;Mit CleverReach verbinden&ldquo; neu. Die veraltete Anbindung entf&auml;llt in einer k&uuml;nftigen Version.');
