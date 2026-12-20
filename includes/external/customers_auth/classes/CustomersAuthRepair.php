@@ -188,7 +188,11 @@
           $query = xtc_db_query("SELECT configuration_key, configuration_value
                                    FROM ".TABLE_CONFIGURATION."
                                   WHERE configuration_key LIKE 'MODULE\\_CUSTOMERS\\_AUTH\\_%'
-                                     OR configuration_key IN ('SEND_EMAILS', 'STORE_NAME', 'SESSION_LIFE_CUSTOMERS', 'SESSION_WRITE_DIRECTORY')");
+                                     OR configuration_key IN ('SEND_EMAILS', 'STORE_NAME', 'SESSION_LIFE_CUSTOMERS', 'SESSION_LIFE_ADMIN', 'SESSION_WRITE_DIRECTORY')");
+          // xtc_db_query() answers a failed read with false: unknown is not off
+          if ($query === false) {
+            throw new RuntimeException('configuration');
+          }
           while ($row = xtc_db_fetch_array($query)) {
             $row = xtc_db_data($row);
             defined($row['configuration_key']) OR define($row['configuration_key'], stripslashes($row['configuration_value']));
@@ -212,7 +216,12 @@
     // a passkey of the same account confirmed within MARK_LIFETIME, password version unchanged; reading uses it up.
     // The session is only read: no cookie is sent and the checks of the shop session are not run
     private static function mark_take($customers_id) {
-      if (!isset($_COOKIE['MODsid']) || !is_string($_COOKIE['MODsid']) || preg_match('/^[A-Za-z0-9]{16,128}$/D', $_COOKIE['MODsid']) !== 1) {
+      // sessions.php sets the lifetime for its save handler in the global scope
+      global $SESS_LIFE;
+
+      require_once(DIR_FS_INC.'get_session_name.inc.php');
+      $name = get_session_name();
+      if (!isset($_COOKIE[$name]) || !is_string($_COOKIE[$name]) || preg_match('/^[A-Za-z0-9]{16,128}$/D', $_COOKIE[$name]) !== 1) {
         return false;
       }
       if (session_status() !== PHP_SESSION_NONE || headers_sent()) {
@@ -225,11 +234,11 @@
         // no cookie, no garbage collection: the shop session is only visited
         @ini_set('session.use_cookies', '0');
         @ini_set('session.gc_probability', '0');
-        xtc_session_name('MODsid');
+        xtc_session_name($name);
         if (STORE_SESSIONS == 'files' && defined('SESSION_WRITE_DIRECTORY')) {
           xtc_session_save_path(SESSION_WRITE_DIRECTORY);
         }
-        xtc_session_id($_COOKIE['MODsid']);
+        xtc_session_id($_COOKIE[$name]);
         if (xtc_session_start() !== true) {
           return false;
         }
