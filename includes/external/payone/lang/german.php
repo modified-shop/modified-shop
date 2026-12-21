@@ -341,6 +341,9 @@ define('REFUND_BANKCHECKDIGIT', 'Pr&uuml;fziffer');
 define('REFUND_IBAN', 'IBAN');
 define('REFUND_BIC', 'BIC');
 define('AMOUNT_REFUNDED', 'Betrag gutgeschrieben');
+define('PAYONE_ERROR_FORM_RESENT', 'Dieses Formular ist nicht mehr g&uuml;ltig, zum Beispiel weil es bereits gesendet wurde. Es wurde nichts ausgef&uuml;hrt. Bitte pr&uuml;fen Sie die Transaktionen, bevor Sie es erneut versuchen.');
+define('PAYONE_ERROR_BUSY', 'Ihre Sitzung war durch eine andere Anfrage belegt, zum Beispiel durch das erste Senden dieses Formulars. Diese Anfrage hat nichts ausgef&uuml;hrt. Bitte &ouml;ffnen Sie die Bestellung erneut und pr&uuml;fen Sie die Transaktionen, bevor Sie es noch einmal versuchen.');
+define('PAYONE_RELOAD', 'Ihre Sitzung ist gerade durch eine andere Anfrage belegt, deshalb stehen die Zahlungsaktionen nicht bereit. Bitte laden Sie die Seite neu.');
 
 // Log
 define('PAYONE_LOGS_TITLE', 'PAYONE API Log');
