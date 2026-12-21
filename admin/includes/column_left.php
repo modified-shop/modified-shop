@@ -76,6 +76,8 @@ if (count($admin_access) > 0) {
   $menu_access[] = mainMenue(BOX_HEADING_CUSTOMERS);
   if ($admin_access['customers'] == '1') $menu_access[] = '<li><a href="' . xtc_href_link(FILENAME_CUSTOMERS, '', 'NONSSL') . '" class="menuBoxContentLink"> -' . BOX_CUSTOMERS . '</a></li>';
   if ($admin_access['customers_status'] == '1') $menu_access[] = '<li><a href="' . xtc_href_link(FILENAME_CUSTOMERS_STATUS, '', 'NONSSL') . '" class="menuBoxContentLink"> -' . BOX_CUSTOMERS_STATUS . '</a></li>';
+  if ($admin_access['customers_auth'] == '1') $menu_access[] = '<li><a href="' . xtc_href_link(FILENAME_CUSTOMERS_AUTH, '', 'NONSSL') . '" class="menuBoxContentLink"> -' . BOX_CUSTOMERS_AUTH . '</a></li>';
+  if ($admin_access['customers_auth_support'] == '1') $menu_access[] = '<li><a href="' . xtc_href_link(FILENAME_CUSTOMERS_AUTH_SUPPORT, '', 'NONSSL') . '" class="menuBoxContentLink"> -' . BOX_CUSTOMERS_AUTH_SUPPORT . '</a></li>';
   if ($admin_access['customers_group'] == '1' && GROUP_CHECK == 'true') $menu_access[] = '<li><a href="' . xtc_href_link('customers_group.php', '', 'NONSSL') . '" class="menuBoxContentLink"> -' . BOX_CUSTOMERS_GROUP . '</a></li>';
   if ($admin_access['orders'] == '1') $menu_access[] = '<li><a href="' . xtc_href_link(FILENAME_ORDERS, '', 'NONSSL') . '" class="menuBoxContentLink"> -' . BOX_ORDERS . '</a></li>';
   if ($admin_access['module_export'] == '1') $menu_access[] = '<li><a href="' . xtc_href_link(FILENAME_MODULE_EXPORT, 'set=export&module=dsgvo_export', 'NONSSL') . '" class="menuBoxContentLink"> -' . BOX_DSGVO_EXPORT . '</a></li>';

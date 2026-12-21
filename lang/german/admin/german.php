@@ -129,6 +129,8 @@ define('BOX_PRODUCTS_EXPECTED', 'Erwartete Artikel');
 define('BOX_CUSTOMERS', 'Kunden');
 define('BOX_ACCOUNTING', 'Adminrechte Verwaltung');
 define('BOX_CUSTOMERS_STATUS','Kundengruppen');
+define('BOX_CUSTOMERS_AUTH', 'Kunden-Anmeldung');
+define('BOX_CUSTOMERS_AUTH_SUPPORT', 'Konto-Wiederherstellung');
 define('BOX_ORDERS', 'Bestellungen');
 define('BOX_COUNTRIES', 'Land');
 define('BOX_ZONES', 'Bundesl&auml;nder');
