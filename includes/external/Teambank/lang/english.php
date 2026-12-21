@@ -27,7 +27,7 @@
     'TEXT_TEAMBANK_TRANSACTION_CUSTOMER' => 'Customer:',
     'TEXT_TEAMBANK_TRANSACTION_TOTAL' => 'Total amount:',
     'TEXT_TEAMBANK_TRANSACTION_REFUNDED' => 'Refunds',
-    'TEXT_TEAMBANK_TRANSACTION_BALANCE' => 'Outstanding amount:',
+    'TEXT_TEAMBANK_TRANSACTION_BALANCE' => 'Remaining amount:',
     'TEXT_TEAMBANK_TRANSACTION_CLEARING' => 'Paid on:',
     'TEXT_TEAMBANK_TRANSACTION_VALID' => 'Valid until:',
     
@@ -47,7 +47,7 @@
     'TEXT_TEAMBANK_REFUND_AMOUNT' => 'Amount:',
     'TEXT_TEAMBANK_REFUND_SUBMIT' => 'Refund',    
     'TEXT_TEAMBANK_REFUND_SUCCESS' => 'The refund was confirmed.',
-    'TEXT_TEAMBANK_REFUND_ERROR' => 'The refund could not be confirmed.',
+    'TEXT_TEAMBANK_REFUND_ERROR' => 'The refund was not successful.',
     'TEXT_TEAMBANK_ERROR_AMOUNT' => 'Please enter a valid amount.',
   );
   
