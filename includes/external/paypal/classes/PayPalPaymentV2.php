@@ -836,7 +836,7 @@
     }
 
 
-    function CaptureAuthorizedOrder($authorize_id, $amount, $currency, $final_capture = false) {
+    function CaptureAuthorizedOrder($authorize_id, $amount, $currency, $final_capture = false, $request_id = '') {
 
       // auth
       $client = $this->GetClient();
@@ -853,6 +853,11 @@
 
       if ($final_capture == true) {
         $request->body['final_capture'] = true;
+      }
+
+      if ($request_id != '') {
+        // PayPal answers a repeat with the same id without capturing again
+        $request->payPalRequestId($request_id);
       }
 
       try {
@@ -999,7 +1004,7 @@
     }
 
 
-    function refundOrder($captureId, $amount, $currency, $comment) {
+    function refundOrder($captureId, $amount, $currency, $comment, $request_id = '') {
 
       // auth
       $client = $this->GetClient();
@@ -1014,6 +1019,11 @@
 
       if ($comment != '') {
         $request->body['note_to_payer'] = $this->encode_utf8($comment);
+      }
+
+      if ($request_id != '') {
+        // PayPal answers a repeat with the same id without refunding again
+        $request->payPalRequestId($request_id);
       }
 
       try {
