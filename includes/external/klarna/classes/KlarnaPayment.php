@@ -85,6 +85,11 @@ class KlarnaPayment extends KlarnaPaymentBase {
 
 
   function setConnector() {
+    $this->connector = $this->getConnector();
+  }
+
+
+  function getConnector($headers = array()) {
     require_once(DIR_FS_INC.'get_database_version.inc.php');
     $db_version = get_database_version();
     
@@ -93,12 +98,17 @@ class KlarnaPayment extends KlarnaPaymentBase {
     $user_agent->setField('Klarna', 'v', $this->klarna_version);
     
     // build the client with timeouts, the SDK factory leaves them unlimited
-    $client = new \GuzzleHttp\Client(array(
+    $options = array(
       'base_uri' => $this->api_endpoint,
       'connect_timeout' => 10,
       'timeout' => 30,
-    ));
-    $this->connector = new Klarna\Rest\Transport\GuzzleConnector(
+    );
+    if (count($headers) > 0) {
+      // the SDK takes no headers per call, the client adds them to every request of this connector
+      $options['headers'] = $headers;
+    }
+    $client = new \GuzzleHttp\Client($options);
+    return new Klarna\Rest\Transport\GuzzleConnector(
       $client,
       $this->merchant_id,
       $this->shared_secret,
@@ -692,9 +702,11 @@ class KlarnaPayment extends KlarnaPaymentBase {
   }
 
 
-  function captureOrder($amount, $order_id) {
+  function captureOrder($amount, $order_id, $idempotency_key = '') {
     try {
-      $management = new Klarna\Rest\OrderManagement\Order($this->connector, $order_id);
+      // Klarna answers a repeat with the same key without capturing again
+      $connector = (($idempotency_key != '') ? $this->getConnector(array('Klarna-Idempotency-Key' => $idempotency_key)) : $this->connector);
+      $management = new Klarna\Rest\OrderManagement\Order($connector, $order_id);
       $management->createCapture(array(
         'captured_amount' => $this->format_amount($amount),
       ));
@@ -707,9 +719,11 @@ class KlarnaPayment extends KlarnaPaymentBase {
   }
 
 
-  function refundOrder($amount, $order_id, $description = '') {
+  function refundOrder($amount, $order_id, $description = '', $idempotency_key = '') {
     try {
-      $management = new Klarna\Rest\OrderManagement\Order($this->connector, $order_id);
+      // Klarna answers a repeat with the same key without refunding again
+      $connector = (($idempotency_key != '') ? $this->getConnector(array('Klarna-Idempotency-Key' => $idempotency_key)) : $this->connector);
+      $management = new Klarna\Rest\OrderManagement\Order($connector, $order_id);
       $management->refund(array(
         'refunded_amount' => $this->format_amount($amount),
         'description' => $description,

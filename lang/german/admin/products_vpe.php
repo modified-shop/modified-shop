@@ -29,4 +29,5 @@ define('TEXT_INFO_HEADING_EDIT_PRODUCTS_VPE', 'Verpackungseinheit bearbeiten');
 define('TEXT_INFO_HEADING_DELETE_PRODUCTS_VPE', 'Verpackungseinheit l&ouml;schen');
 
 define('ERROR_REMOVE_DEFAULT_PRODUCTS_VPE', 'Fehler: Die Standard-Verpackungseinheit kann nicht gel&ouml;scht werden. Bitte definieren Sie eine neue Standard-VPE und wiederholen Sie den Vorgang.');
+define('ERROR_VPE_USED_IN_PRODUCTS', 'Fehler: Diese Verpackungseinheit wird zurzeit noch f&uuml;r Artikel oder Artikelmerkmale verwendet.');
 ?>

@@ -214,6 +214,8 @@
             }
             if ($query_info['affected_rows'] === 1) {
               CustomersAuthLimit::reset('recovery', 'account', $customers_id);
+              // the last code is used: a required strong level asks for a new set with the next request (setup)
+              self::reconcile($customers_id);
               return 'ok';
             }
             break;
@@ -242,6 +244,27 @@
         throw new RuntimeException('customers_auth: the recovery codes of the account '.(int)$customers_id.' could not be counted');
       }
       return (int)$left['total'];
+    }
+
+
+    // a confirmed set without an unused code counts as no set: after the last code and at every strong sign-in,
+    // so a set used up before the update or a failed write after the last code is caught later.
+    // Check and write are one statement: a new set another session saves meanwhile has unused codes and stays confirmed
+    public static function reconcile($customers_id) {
+      $customers_id = (int)$customers_id;
+      try {
+        xtc_db_query("UPDATE ".TABLE_CUSTOMERS_AUTH."
+                         SET recovery_confirmed = 0,
+                             date_modified = ".CustomersAuthTime::sql(time())."
+                       WHERE customers_id = '".$customers_id."'
+                         AND recovery_confirmed > 0
+                         AND NOT EXISTS (SELECT 1
+                                           FROM ".TABLE_CUSTOMERS_AUTH_RECOVERY_CODES."
+                                          WHERE customers_id = '".$customers_id."'
+                                            AND used_time IS NULL)", 'db_link', $query_info);
+      } catch (Throwable $e) {
+        // the next strong sign-in tries again
+      }
     }
 
 

@@ -30,7 +30,7 @@
    */
   class cleverreach_connection {
 
-    const RELAY_URL = 'https://api.modified-shop.org/partner/cleverreach/';
+    const RELAY_URL = 'https://api.modified-shop.org/cleverreach/';
     const TOKEN_KEY = 'MODULE_CLEVERREACH_TOKEN';
     const WEBHOOK_GROUP_KEY = 'MODULE_CLEVERREACH_WEBHOOK_GROUP';
     const WEBHOOK_RENEW_KEY = 'MODULE_CLEVERREACH_WEBHOOK_RENEW';

@@ -15,14 +15,38 @@ require_once('includes/application_top.php');
 $method_class_file = DIR_FS_EXTERNAL.'micropayment/class.micropayment_method.php';
 require_once($method_class_file);
 
+// only for an admin with the right for the modules
+$cleanup_allowed = false;
 if (defined('MODULE_PAYMENT_MCP_SERVICE_STATUS')
+    && isset($_SESSION['customer_id'])
     && $_SESSION['customers_status']['customers_status'] == 0
     )
+{
+    require_once(DIR_FS_INC.'get_admin_access.inc.php');
+    $admin_access = get_admin_access($_SESSION['customer_id']);
+    $cleanup_allowed = (isset($admin_access['modules']) && $admin_access['modules'] == '1');
+}
+
+if ($cleanup_allowed === true)
 {
     $age = MODULE_PAYMENT_MCP_SERVICE_EXPIRE_DAYS;
     if($age < 3 ) {
         $age = 3;
     }
+
+    // the removal runs only after the confirmation with the token of the session
+    if (!isset($_SESSION['mcp_cleanup_token'])
+        || !isset($_POST['mcp_cleanup_token'])
+        || !is_string($_POST['mcp_cleanup_token'])
+        || !hash_equals($_SESSION['mcp_cleanup_token'], $_POST['mcp_cleanup_token'])
+        )
+    {
+        $_SESSION['mcp_cleanup_token'] = bin2hex(random_bytes(16));
+        echo '<form method="post" action="cleanup.php">Remove incomplete orders which are ' . $age . ' days old? <input type="hidden" name="mcp_cleanup_token" value="' . $_SESSION['mcp_cleanup_token'] . '"><input type="submit" value="Remove orders"></form>';
+        exit;
+    }
+    unset($_SESSION['mcp_cleanup_token']);
+
     $query = xtc_db_query(
         sprintf(
             'SELECT *, `micropayment_orders`.`payment_method` `mcp_payment_method`,

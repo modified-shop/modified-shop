@@ -75,16 +75,20 @@ if (isset($order) && is_object($order)) {
         </table>
         <?php
           $show_error = 0;
+          // one box for both messages, the heading hides it by its id
+          $klarna_messages = '';
           if (isset($_SESSION['klarna_success']) && $_SESSION['klarna_success'] != '') {
-            echo '<div id="pp_error"><p class="info_message">'.$_SESSION['klarna_success'].'</p></div>';
+            $klarna_messages .= '<p class="info_message">'.$_SESSION['klarna_success'].'</p>';
             unset($_SESSION['klarna_success']);
-            $show_error = 1;
           } 
           if (isset($_SESSION['klarna_error']) && $_SESSION['klarna_error'] != '') {
-            echo '<div id="pp_error"><p class="error_message">'.$_SESSION['klarna_error'].'</p></div>';
+            $klarna_messages .= '<p class="error_message">'.$_SESSION['klarna_error'].'</p>';
             unset($_SESSION['klarna_error']);
-            $show_error = 1;
           } 
+          if ($klarna_messages != '') {
+            echo '<div id="pp_error">'.$klarna_messages.'</div>';
+            $show_error = 1;
+          }
           echo '<div id="pp"></div>';
           echo "<script type=\"text/javascript\">
                   var show_error = ".$show_error.";

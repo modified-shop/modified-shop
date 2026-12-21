@@ -35,8 +35,15 @@ if (file_exists(dirname(__FILE__).'/local/configure.php')) {
   require(dirname(__FILE__).'/configure.php');
 }
 
+// default time zone
+defined('DEFAULT_TIMEZONE') OR define('DEFAULT_TIMEZONE', 'Europe/Berlin');
+date_default_timezone_set(DEFAULT_TIMEZONE);
+
 @ini_set('display_errors', false);
 error_reporting(0);
+
+// the form takes the password and the second factor, no other site shows it in a frame
+header('X-Frame-Options: SAMEORIGIN');
 
 // loading only necessary functions
 require_once(DIR_FS_INC . 'xtc_not_null.inc.php');
@@ -137,6 +144,12 @@ if(isset($_POST['repair'])  || isset($_POST['show_error'])) {
     die('Zugriff verweigert. E-Mail und/oder Passwort falsch!');
   } else {
     foreach(auto_include(DIR_FS_CATALOG.'includes/extra/login_admin/login_admin_check_data/','php') as $file) require ($file);
+
+    // the customer sign-in asks for the second factor of the admin account when the account needs it
+    require_once(DIR_FS_EXTERNAL.'customers_auth/autoload.php');
+    if (!CustomersAuthRepair::check($check_customer)) {
+      die('Zugriff verweigert. E-Mail und/oder Passwort falsch!');
+    }
 
     if (isset($_POST['repair']) && xtc_not_null($_POST['repair'])) {
       // reset login
@@ -240,100 +253,95 @@ if(isset($_POST['repair'])  || isset($_POST['show_error'])) {
 <style type="text/css">
 <!--
 
+* {
+  box-sizing: border-box;
+  margin:0;
+  padding:0;
+}
+img {
+  vertical-align:top;
+  max-width:100%;
+}
+
 body {
-  font-family: Tahoma, sans-serif;
-  font-weight: normal;
-  font-size:13px;
+  font-family: sans-serif, Tahoma;
+  font-weight: 400;
+  font-size:14px;
+  line-height:22px;
   background-color:#fff;
-  color:#555;
-  line-height:19px;
+  color:#333;
 }
-.clearfix, .clear, .clearer {
-  line-height:0px;
-  height:0px;
-  clear:both;   
-}
-         
-.cf:before, .cf:after { content: ""; display: table; }
-.cf:after { clear: both; }
-.cf { zoom: 1; }
 
 h1 {
-  font-family: Tahoma, sans-serif;
+  font-family: sans-serif, Tahoma;
   color:#444;
-  font-weight:normal;
-  font-size:18px;
-  margin:20px 0 15px 0;
-  padding:0 0 5px;
-  border:#ddd solid;
+  font-weight:800;
+  font-size:16px;
+  line-height:20px;
+  margin:0 0 15px 0;
+  padding:0 42px 5px 0;
+  border:#e1e1e1 solid;
   border-width:0 0 1px 0;
+  text-transform:uppercase;
 }
 
-.fieldtext, .fieldtext_stern {
+.field_item_1 {
+  position:relative;
+  width:100%;
+  padding: 5px 0;
+}
+.field_text {
+  display:block;
   font-size:11px;
   line-height:15px;
-  font-weight:bold;
-  padding: 0px 0px 2px 0px;
-  display:block;
+  padding: 0 1px 2px 1px;
+  font-weight:600;
+  white-space:nowrap;
+  color:#555;
+}
+.field_item_1:focus-within .field_text {
+  color:#333;
 }
 
 input {
-  font-family: Tahoma, sans-serif;
-  font-size:13px;
+  font-family: sans-serif, Tahoma;
+  font-size:14px;
+  line-height:20px;
+  font-weight:400;
 }
 input[type=text], input[type=password], input[type=email] {
-  background-color:#fafafa;
-  border-color: #C6C6C6 #DADADA #EAEAEA;
-  color: #999999;
+  color: #555;
+  background-color:#f2f2f2;
+  border-color: #d9d9d9;
   border-style: solid;
   border-width: 1px;
   vertical-align: middle;
-	padding: 6px 5px 6px 5px;
-	-webkit-border-radius: 2px;
-	-moz-border-radius: 2px;
-	border-radius: 2px;
-  -moz-box-sizing: border-box;
-  -webkit-box-sizing: border-box;
-  box-sizing: border-box;
+  padding: 11px;
+  border-radius: 4px;
   width:100%;
-  height:32px;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  transition: all 0.3s ease-in-out;
+  height:44px;
 }
 input[type=text]:hover, input[type=password]:hover, input[type=email]:hover {
-    background-color:#FFFFFF;
-    border-color: #C6C6C6 #DADADA #EAEAEA;
-    color: #666666;
-}    
+  border-color: #999;
+}
 input[type=text]:focus, input[type=password]:focus, input[type=email]:focus {
-    background-color:#FFFFFF;
-    border-color: #659EC9 #70AEDD #A8CFEC;
-    color: #333333;
-    outline: 0 none;
-}
-table {
-  width:100%;
-  border-spacing: 0;
-  border-collapse:collapse;
-}
-table td {
-  padding:4px 0px;
+  background-color:#fff;
+  border-color: #999;
+  color: #333;
+  outline: 0 none;
 }
 
-#layout_offline {
-  width:80%;
-  max-width:700px;
-  margin:40px auto;
-  padding:20px;
-  border: 1px solid #ddd;
-}
 #layout_adminlogin {
   position:relative;
   margin: 50px auto;
   padding:15px;
   background:#fff;
-  border:solid #eee 1px;
-  -webkit-box-shadow: 0px 0px 15px #3d3d3d; 
-  -moz-box-shadow: 0px 0px 15px #3d3d3d; 
-  box-shadow: 0px 0px 15px #3d3d3d;
+  border:solid #e1e1e1 1px;
+  box-shadow: 0px 0px 15px #ccc;
   max-width:400px;
 }
 #layout_adminlogin a.help_adminlogin {
@@ -341,55 +349,61 @@ table td {
   width:32px;
   height:32px;
   outline:none;
-  top:10px;
-  right:10px;  
+  top:5px;
+  right:10px;
   display:block;
 }
-#layout_adminlogin .login {
-  float:right;
+#layout_adminlogin .login_buttons {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
   margin: 10px 0 0 0;
-  font-family: Tahoma, sans-serif;
-  outline: none;
+}
+#layout_adminlogin .login, #layout_adminlogin .cancel {
+  font-family: sans-serif, Tahoma;
   cursor: pointer;
   text-align: center;
   text-decoration: none;
-  font-size: 16px;
-  padding: 2px 20px;
-  -webkit-border-radius: 2px;
-  -moz-border-radius: 2px;
-  border-radius: 2px;
-  color: #fff;
-  border: solid 1px #101010;
-  background: #3a3a3a;
-  background: -webkit-gradient(linear, left top, left bottom, from(#494949), to(#242424));
-  background: -moz-linear-gradient(top,  #494949,  #242424);
-  filter:  progid:DXImageTransform.Microsoft.gradient(startColorstr='#494949', endColorstr='#242424');
+  font-size: 12px;
+  line-height:18px;
+  padding: 10px 25px;
+  border-radius: 4px;
+  border: solid 1px #333;
+  font-weight:800;
+  text-transform:uppercase;
 }
-#layout_adminlogin .login:hover {
-  text-decoration: none;
-  background: #3a3a3a;
-  background: -webkit-gradient(linear, left top, left bottom, from(#242424), to(#494949));
-  background: -moz-linear-gradient(top,  #242424,  #494949);
-  filter:  progid:DXImageTransform.Microsoft.gradient(startColorstr='#242424', endColorstr='#494949');
+#layout_adminlogin .login {
+  outline: none;
+  color: #fff;
+  background: #333;
+}
+#layout_adminlogin .cancel {
+  color: #333;
+  background: #fff;
+}
+#layout_adminlogin .login:hover, #layout_adminlogin .cancel:hover {
+  opacity:0.8;
 }
 -->
 </style>
 </head>
 <body>
-  <div id="layout_adminlogin" class="cf">
+  <div id="layout_adminlogin">
     <a class="help_adminlogin" href="https://www.modified-shop.org/wiki/Login_in_den_Administrationsbereich_nach_%C3%84nderungen_nicht_mehr_m%C3%B6glich" rel="nofollow noopener" target="_blank"><img src="images/icons/question.png" width="32" height="32" title="Eingabehilfe und Reparaturoptionen" /></a>
+    <h1>Administrator-Login</h1>
     <form name="login" method="post" action="<?php echo basename($PHP_SELF); ?>">
-      <h1>Administrator-Login</h1>
-      <table>
-        <tr>
-          <td><span class="fieldtext">E-Mail</span><input type="email" name="email_address" maxlength="50" /></td>
-        </tr>  
-        <tr>
-          <td><span class="fieldtext">Passwort</span><?php echo xtc_draw_password_field('password'); ?></td>
-        </tr>  
-      </table>  
+      <div class="field_item_1"><label><span class="field_text">E-Mail</span><input type="email" name="email_address" maxlength="50" /></label></div>
+      <div class="field_item_1"><label><span class="field_text">Passwort</span><?php echo xtc_draw_password_field('password'); ?></label></div>
       <?php foreach(auto_include(DIR_FS_CATALOG.'includes/extra/login_admin/login_admin_form/','php') as $file) require ($file); ?>
-      <input type="submit" class="login" name="Submit" value="Anmelden" />
+      <?php
+      require_once(DIR_FS_EXTERNAL.'customers_auth/autoload.php');
+      echo CustomersAuthRepair::form();
+      ?>
+      <div class="login_buttons">
+        <a class="cancel" href="<?php echo HTTP_SERVER . DIR_WS_CATALOG; ?>">Abbrechen</a>
+        <input type="submit" class="login" name="Submit" value="Anmelden" />
+      </div>
+      <?php echo CustomersAuthRepair::form_passkey(); ?>
       <?php
       if (isset($_GET['repair']) && $_GET['repair']!='') {
         echo '<input type="hidden" name="repair" value="'. $_GET['repair'] .'" />';

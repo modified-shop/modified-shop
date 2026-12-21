@@ -178,5 +178,9 @@
   /*]]>*/
   </script>
   <?php 
+  // backup_restore.php boots on its own and loads the classes of the customer sign-in only for its restore
+  if (defined('CUSTOMERS_AUTH_AUTOLOAD')) {
+    echo CustomersAuthAdminLock::head();
+  }
   foreach(auto_include(DIR_FS_ADMIN.'includes/extra/javascript/','php') as $file) require ($file);
   ?>
