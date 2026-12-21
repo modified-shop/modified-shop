@@ -259,9 +259,8 @@
 
       // a new installation grants the right to the main admin and the installing admin only
       if ($this->right_column()) {
-        xtc_db_query("ALTER TABLE ".TABLE_ADMIN_ACCESS." DROP `".self::RIGHT."`");
         // removed all the same: a new installation resets the grants, removing it again drops the column
-        if ($this->right_column()) {
+        if (xtc_db_query("ALTER TABLE ".TABLE_ADMIN_ACCESS." DROP `".self::RIGHT."`") === false || $this->right_column()) {
           $error .= (($error !== '') ? '<br />' : '').sprintf(MODULE_ADMIN_GATE_TEXT_ERROR_DROP_RIGHT, self::RIGHT);
         }
       }
