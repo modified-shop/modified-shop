@@ -32,6 +32,7 @@
   define('MODULE_CLEVERREACH_TEXT_STATUS_EXPIRED', 'The access to CleverReach has expired and could not be renewed. Newsletter subscriptions and unsubscriptions do not reach CleverReach. Test the renewal, the error log of the shop names the reason. If that does not help, disconnect and connect the service again.');
   define('MODULE_CLEVERREACH_TEXT_STATUS_RECONNECT', 'CleverReach refused to renew the access. Please connect the service again with "Connect with CleverReach".');
   define('MODULE_CLEVERREACH_TEXT_STATUS_LEGACY', 'The shop still uses the deprecated connection with API Client ID and Secret. Please connect the service again with "Connect with CleverReach". After that the shop no longer needs Client ID and Secret. The deprecated connection will be removed in a future version.');
+  define('MODULE_CLEVERREACH_TEXT_RESTORE_LEGACY', 'The backup contains the API Client ID and Secret of the deprecated connection. The shop did not restore them, because the reinstalled module no longer has these fields. Please connect the service again with "Connect with CleverReach".');
   define('MODULE_CLEVERREACH_TEXT_STATUS_NONE', 'The shop is not connected to CleverReach.');
   define('MODULE_CLEVERREACH_TEXT_CONNECT_INFO', 'You are sent to CleverReach, where you allow the shop to access your account. The redirect runs through api.modified-shop.org.');
   define('MODULE_CLEVERREACH_TEXT_CONNECT_HTTPS', 'The connection needs an admin address with https.');
