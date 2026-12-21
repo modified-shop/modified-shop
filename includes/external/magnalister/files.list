@@ -1,5 +1,6 @@
 ChangeLog	80e127e906214811527e52d8e882f0a3
-MagnaUpdater.php	a84e70f8807eaabc6a254f52be5b04a9
+MagnaUpdater.php	4028970faa3c599297fd7d861afc446f
+UpdateSigningKeys.php	03b14130f7a11a924f9d3d0b24d6b787
 config/	0
 config/english/	0
 config/english/amazon.form	552721c299894106275f6ffdcb1c5557
@@ -705,7 +706,7 @@ images/togglebuttons.png	d2ba9a07f0b0f516179443ca4ac0984d
 images/under_construction.png	03e55b9713106de44e3dc1913dbad8de
 images/view-refresh.png	9c9dd4cd3020f8231574bf9181d0b57b
 images/warning-exclamation-triangle.png	673e1208dfba9f3baf3542167600666d
-init.php	1f2c468f4a18d69fb06820868e30eb29
+init.php	74fcf3180514271fe749d88189a839a3
 js/	0
 js/classes/	0
 js/classes/CheckinSubmit.js	bced11a397ea484fcd06b3e9b34efbb9
@@ -878,6 +879,7 @@ lang/french.php	286429d63f6c3401716c796e86323e87
 lang/german.php	1f76db0cff22f57e97475b4c4e29f860
 logs/	0
 logs/index.html	391ebb4c8dada0793c3d9a1ef3bb1a58
+manifest.list	d41d8cd98f00b204e9800998ecf8427e
 permissions.list	2a9e37bce1c91267ba61795593b264d8
 php/	0
 php/admin_view_bottom.php	dacaa160475ed101de9b453af9cd2f99

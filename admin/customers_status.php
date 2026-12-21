@@ -62,6 +62,15 @@
       case 'save':
         if (isset($_POST) && count($_POST) > 0) {
           $customers_status_id = ((isset($_GET['cID'])) ? (int)$_GET['cID'] : null);
+
+          if ($action == 'save') {
+            // an empty id would match group 0 in SQL
+            $group_query = xtc_db_query("SELECT customers_status_id FROM " . TABLE_CUSTOMERS_STATUS . " WHERE customers_status_id = '" . (int)$customers_status_id . "' LIMIT 1");
+            if (!isset($_GET['cID']) || $_GET['cID'] == '' || xtc_db_num_rows($group_query) < 1) {
+              xtc_redirect(xtc_href_link(FILENAME_CUSTOMERS_STATUS, 'page=' . $page));
+            }
+          }
+
           $languages = xtc_get_languages();
           for ($i=0; $i < sizeof($languages); $i++) {
             $language_id = $languages[$i]['id'];
@@ -237,6 +246,16 @@
         } elseif ($status['count'] > 0) {
           $remove_status = false;
           $messageStack->add(ERROR_STATUS_USED_IN_CUSTOMERS, 'error');
+        }
+        break;
+
+      case 'edit':
+        $cID = (isset($_GET['cID']) ? (int)$_GET['cID'] : 0);
+
+        // like the list: a row in the admin language; an empty id would match group 0 in SQL
+        $group_query = xtc_db_query("SELECT customers_status_id FROM " . TABLE_CUSTOMERS_STATUS . " WHERE customers_status_id = '" . $cID . "' AND language_id = '" . (int)$_SESSION['languages_id'] . "' LIMIT 1");
+        if (!isset($_GET['cID']) || $_GET['cID'] == '' || xtc_db_num_rows($group_query) < 1) {
+          xtc_redirect(xtc_href_link(FILENAME_CUSTOMERS_STATUS, 'page=' . $page));
         }
         break;
     }

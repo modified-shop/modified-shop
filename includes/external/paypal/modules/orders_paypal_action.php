@@ -135,7 +135,8 @@ if (isset($oID) && $oID != '') {
           if ($_POST['capture_price'] > 0) {
             $response = $paypal->CaptureAuthorizedOrder($_POST['authorize_id'], $_POST['capture_price'], $order->info['currency'], (isset($_POST['final_capture'])));
 
-            if (method_exists($response, 'getMessage')) {
+            // without an answer from PayPal the capture returns nothing
+            if (is_object($response) && method_exists($response, 'getMessage')) {
               $messages = $response->getMessage();
               $messages = json_decode($messages, true);
               if (isset($messages['details'])) {

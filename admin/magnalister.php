@@ -639,7 +639,146 @@ if (!MAGNA_SAFE_MODE && MAGNA_DEBUG && isset($_GET['PurgeFiles'])) {
 	}
 }
 
+/**
+ * Loads the signed manifest of the update server (manifest.list, see generate_dirlist.php in the update server
+ * handlers) and checks it: signature with the keys installed in the shop (UpdateSigningKeys.php), format, channel and
+ * shop system of the update URL, and no older build within the same channel.
+ *
+ * MagnaUpdater.php has its own copy of this check, on purpose. During an update the magnalister.php that is already
+ * installed runs together with the MagnaUpdater.php just downloaded, so they must not share a class or function: PHP
+ * would keep the older one, and the newer file would call what it does not have.
+ *
+ * @param string $error The reason (English), when the manifest cannot be used.
+ * @return array|false array('channel', 'system', 'build', 'files' => path => sha256, 'targets'), or false.
+ */
+function magnaLoadUpdateManifest($updateUrl, $pluginDir, &$error) {
+	$error = '';
+	// Always the keys installed in the shop, never keys from this download (see UpdateSigningKeys.php).
+	$keys = is_file($pluginDir.'UpdateSigningKeys.php') ? include($pluginDir.'UpdateSigningKeys.php') : array();
+	if (!is_array($keys) || empty($keys)) {
+		$error = 'no update signing keys installed';
+		return false;
+	}
+	if (!function_exists('openssl_verify')) {
+		$error = 'PHP extension openssl is missing';
+		return false;
+	}
+	// The same query as for files.list (see MagnaUpdater::getFileList()), so that both list the same files.
+	$url = $updateUrl.'magnalister/manifest.list';
+	if (isset($_GET['special']) && is_string($_GET['special']) && ($_GET['special'] !== '')) {
+		$url .= '?'.$_GET['special'];
+	}
+	$warnings = '';
+	$raw = fileGetContents($url, $warnings, 30);
+	if ($raw === false) {
+		$error = 'manifest could not be loaded'.(($warnings != '') ? ' ('.$warnings.')' : '');
+		return false;
+	}
+	$envelope = json_decode($raw, true);
+	if (!is_array($envelope)
+		|| !isset($envelope['manifest'], $envelope['signature'], $envelope['key'])
+		|| !is_string($envelope['manifest']) || !is_string($envelope['signature']) || !is_string($envelope['key'])
+	) {
+		$error = 'manifest answer is invalid';
+		return false;
+	}
+	if (!isset($keys[$envelope['key']])) {
+		$error = 'manifest is signed with an unknown key ('.$envelope['key'].')';
+		return false;
+	}
+	$manifestJson = base64_decode($envelope['manifest'], true);
+	$signature = base64_decode($envelope['signature'], true);
+	if (($manifestJson === false) || ($signature === false)) {
+		$error = 'manifest answer is invalid';
+		return false;
+	}
+	if (openssl_verify("magnalister-update-manifest-v1\n".$manifestJson, $signature, $keys[$envelope['key']], OPENSSL_ALGO_SHA256) !== 1) {
+		$error = 'manifest signature is invalid';
+		return false;
+	}
+	$manifest = json_decode($manifestJson, true);
+	if (!is_array($manifest)
+		|| !isset($manifest['format'], $manifest['channel'], $manifest['system'], $manifest['files'], $manifest['targets'])
+		|| ($manifest['format'] !== 1)
+		|| !is_array($manifest['files'])
+		|| !is_array($manifest['targets'])
+	) {
+		$error = 'manifest format is not supported';
+		return false;
+	}
+	// A correctly signed manifest of another channel or shop system must not be accepted for this one.
+	$parts = array_values(array_filter(explode('/', (string)parse_url($updateUrl, PHP_URL_PATH)), 'strlen'));
+	$count = count($parts);
+	$channel = ($count >= 2) ? $parts[$count - 2] : '';
+	$system = ($count >= 2) ? $parts[$count - 1] : '';
+	if (($manifest['channel'] !== $channel) || ($manifest['system'] !== $system)) {
+		$error = 'manifest is for '.$manifest['channel'].'/'.$manifest['system'].', not for '.$channel.'/'.$system;
+		return false;
+	}
+	// No older build within the same channel, compared with the build of the last checked manifest (MANIFEST_BUILD).
+	// A change of the channel (e.g. from "updatedebug" back to "update") may go to a lower build.
+	$build = (isset($manifest['build']) && is_int($manifest['build'])) ? $manifest['build'] : false;
+	$local = is_file($pluginDir.'ClientVersion') ? json_decode((string)file_get_contents($pluginDir.'ClientVersion'), true) : array();
+	if (($build !== false) && is_array($local)
+		&& isset($local['CHANNEL'], $local['MANIFEST_BUILD'])
+		&& ($local['CHANNEL'] === $channel)
+		&& ((int)$local['MANIFEST_BUILD'] > $build)
+	) {
+		$error = 'build '.$build.' is older than the installed build '.(int)$local['MANIFEST_BUILD'].' of channel '.$channel;
+		return false;
+	}
+	return array(
+		'channel' => $channel,
+		'system' => $system,
+		'build' => $build,
+		'files' => $manifest['files'],
+		'targets' => $manifest['targets'],
+	);
+}
+
+/**
+ * Checks a downloaded update file (init.php, MagnaUpdater.php) against the signed manifest, before it is written.
+ * The manifest is loaded once per request.
+ *
+ * Before the first update to a version with signed updates the shop has no keys yet: then the file is accepted without
+ * a check, as before. Otherwise the request ends with an error page if the file cannot be checked or does not match.
+ *
+ * @param string $path Path relative to the update URL, e.g. "magnalister/init.php".
+ */
+function magnaVerifyUpdateFile($path, $content) {
+	static $manifest = null;
+	if (!is_file(DIR_MAGNALISTER_FS.'UpdateSigningKeys.php')) {
+		return;
+	}
+	$german = ($_SESSION['language'] == 'german');
+	if ($manifest === null) {
+		$error = '';
+		$manifest = magnaLoadUpdateManifest(MAGNA_UPDATE_FILEURL, DIR_MAGNALISTER_FS, $error);
+		if ($manifest === false) {
+			echoDiePage(
+				$german ? 'Update kann nicht gepr&uuml;ft werden' : 'Update cannot be verified',
+				($german
+					? 'Die Signatur des Updates von <tt>'.MAGNA_UPDATE_FILEURL.'</tt> kann nicht gepr&uuml;ft werden. Das Update wird deshalb nicht installiert.'
+					: 'The signature of the update from <tt>'.MAGNA_UPDATE_FILEURL.'</tt> cannot be verified, so the update is not installed.'
+				).'<br />'.htmlspecialchars($error, ENT_QUOTES, 'UTF-8')
+			);
+		}
+	}
+	if (!isset($manifest['files'][$path]) || !is_string($manifest['files'][$path]) || !is_string($content)
+		|| !hash_equals(strtolower($manifest['files'][$path]), hash('sha256', $content))
+	) {
+		echoDiePage(
+			$german ? 'Update-Datei ung&uuml;ltig' : 'Invalid update file',
+			$german
+				? 'Die Datei <tt>'.htmlspecialchars($path, ENT_QUOTES, 'UTF-8').'</tt> passt nicht zur Signatur des Updates. Sie wird nicht installiert.'
+				: 'The file <tt>'.htmlspecialchars($path, ENT_QUOTES, 'UTF-8').'</tt> does not match the signature of the update, so it is not installed.'
+		);
+	}
+}
+
 if (!MAGNA_SAFE_MODE) {
+	// Download and check both files first, then write them, so that a failed check leaves the installed files alone.
+	$downloadedFiles = array();
 	foreach ($requiredFiles as $file) {
 		$doDownload = MAGNA_UPDATE_REQUESTED || ($_SESSION['MagnaPurge'] === true);
 		$scriptPath = MAGNA_UPDATE_FILEURL.'magnalister/'.$file;
@@ -658,22 +797,26 @@ if (!MAGNA_SAFE_MODE) {
 					)
 				);
 			}
-		
-			if (@file_put_contents(DIR_MAGNALISTER_FS.$file, $scriptContent) === false) {
-				echoDiePage(
-					DIR_MAGNALISTER_WS.$file.' '.(
-						($_SESSION['language'] == 'german') ? 
-							'kann nicht gespeichert werden' : 
-							'can\'t be loaded'
-					),
-					(($_SESSION['language'] == 'german') ?
-						'Die Datei <tt>'.DIR_MAGNALISTER_WS.$file.'</tt> kann nicht gespeichert werden.' :
-						'The File <tt>'.DIR_MAGNALISTER_WS.$file.'</tt> can not be saved.'
-					)
-				);
-			}
+			magnaVerifyUpdateFile('magnalister/'.$file, $scriptContent);
+			$downloadedFiles[$file] = $scriptContent;
 		}
 	}
+	foreach ($downloadedFiles as $file => $scriptContent) {
+		if (@file_put_contents(DIR_MAGNALISTER_FS.$file, $scriptContent) === false) {
+			echoDiePage(
+				DIR_MAGNALISTER_WS.$file.' '.(
+					($_SESSION['language'] == 'german') ? 
+						'kann nicht gespeichert werden' : 
+						'can\'t be loaded'
+				),
+				(($_SESSION['language'] == 'german') ?
+					'Die Datei <tt>'.DIR_MAGNALISTER_WS.$file.'</tt> kann nicht gespeichert werden.' :
+					'The File <tt>'.DIR_MAGNALISTER_WS.$file.'</tt> can not be saved.'
+				)
+			);
+		}
+	}
+	unset($downloadedFiles, $scriptContent);
 }
 
 /**

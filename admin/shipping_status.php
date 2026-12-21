@@ -29,6 +29,17 @@
     case 'save':
       $oID = ((isset($_GET['oID'])) ? (int)$_GET['oID'] : 0);
 
+      if ($action == 'save') {
+        // an array would be cast to 1, an empty id would match status 0 in SQL
+        $shipping_status_query = xtc_db_query("SELECT shipping_status_id
+                                                 FROM " . TABLE_SHIPPING_STATUS . "
+                                                WHERE shipping_status_id = '" . $oID . "'
+                                                LIMIT 1");
+        if (!isset($_GET['oID']) || !is_string($_GET['oID']) || $_GET['oID'] == '' || xtc_db_num_rows($shipping_status_query) < 1) {
+          xtc_redirect(xtc_href_link(FILENAME_SHIPPING_STATUS, 'page=' . $page));
+        }
+      }
+
       $languages = xtc_get_languages();
       for ($i = 0, $n = sizeof($languages); $i < $n; $i++) {
         $shipping_status_name_array = $_POST['shipping_status_name'];
@@ -65,12 +76,20 @@
       }
 
       if (isset($_POST['delete_image']) && $_POST['delete_image'] == 'on') {
-        $image_location = DIR_FS_DOCUMENT_ROOT . DIR_WS_IMAGES . $_POST['shipping_image'];        
-        if (is_file($image_location)) {
-          unlink($image_location);
-          xtc_db_query("UPDATE " . TABLE_SHIPPING_STATUS . " 
-                           SET shipping_status_image = '' 
-                         WHERE shipping_status_id = '" . xtc_db_input($oID) . "'");
+        $shipping_status_image_query = xtc_db_query("SELECT shipping_status_image
+                                                       FROM " . TABLE_SHIPPING_STATUS . "
+                                                      WHERE shipping_status_id = '" . (int)$oID . "'
+                                                        AND shipping_status_image != ''
+                                                      LIMIT 1");
+        if (xtc_db_num_rows($shipping_status_image_query) > 0) {
+          $shipping_status_image = xtc_db_fetch_array($shipping_status_image_query);
+          $image_location = DIR_FS_DOCUMENT_ROOT . DIR_WS_IMAGES . $shipping_status_image['shipping_status_image'];
+          if (is_file($image_location)) {
+            unlink($image_location);
+            xtc_db_query("UPDATE " . TABLE_SHIPPING_STATUS . "
+                             SET shipping_status_image = ''
+                           WHERE shipping_status_id = '" . xtc_db_input($oID) . "'");
+          }
         }
       }
 
@@ -85,7 +104,25 @@
       break;
 
     case 'deleteconfirm':
-      $oID = (int)$_GET['oID'];
+      $oID = (isset($_GET['oID']) ? (int)$_GET['oID'] : 0);
+
+      // an array would be cast to 1, an empty id would match status 0 in SQL
+      $shipping_status_query = xtc_db_query("SELECT shipping_status_id 
+                                               FROM " . TABLE_SHIPPING_STATUS . " 
+                                              WHERE shipping_status_id = '" . $oID . "' 
+                                              LIMIT 1");
+      if (!isset($_GET['oID']) || !is_string($_GET['oID']) || $_GET['oID'] == '' || xtc_db_num_rows($shipping_status_query) < 1) {
+        xtc_redirect(xtc_href_link(FILENAME_SHIPPING_STATUS, 'page=' . $page));
+      }
+
+      $status_query = xtc_db_query("SELECT count(*) as count 
+                                      FROM " . TABLE_PRODUCTS . " 
+                                     WHERE products_shippingtime = '" . $oID . "'");
+      $status = xtc_db_fetch_array($status_query);
+      if ($status['count'] > 0) {
+        // the delete view shows the reason
+        xtc_redirect(xtc_href_link(FILENAME_SHIPPING_STATUS, 'page=' . $page . '&oID=' . $oID . '&action=delete'));
+      }
 
       $shipping_status_query = xtc_db_query("SELECT configuration_value 
                                                FROM " . TABLE_CONFIGURATION . " 
@@ -110,7 +147,17 @@
       break;
 
     case 'delete':
-      $oID = (int)$_GET['oID'];
+      $oID = (isset($_GET['oID']) ? (int)$_GET['oID'] : 0);
+
+      // like the list: a row in the admin language; an array would be cast to 1, an empty id would match status 0 in SQL
+      $shipping_status_query = xtc_db_query("SELECT shipping_status_id 
+                                               FROM " . TABLE_SHIPPING_STATUS . " 
+                                              WHERE shipping_status_id = '" . $oID . "' 
+                                                AND language_id = '" . (int)$_SESSION['languages_id'] . "' 
+                                              LIMIT 1");
+      if (!isset($_GET['oID']) || !is_string($_GET['oID']) || $_GET['oID'] == '' || xtc_db_num_rows($shipping_status_query) < 1) {
+        xtc_redirect(xtc_href_link(FILENAME_SHIPPING_STATUS, 'page=' . $page));
+      }
 
       $status_query = xtc_db_query("SELECT count(*) as count 
                                       FROM " . TABLE_PRODUCTS . " 
@@ -122,6 +169,20 @@
         $remove_status = false;
         $messageStack->add(ERROR_STATUS_USED_IN_PRODUCTS, 'error');
       } 
+      break;
+
+    case 'edit':
+      $oID = (isset($_GET['oID']) ? (int)$_GET['oID'] : 0);
+
+      // like the list: a row in the admin language; an array would be cast to 1, an empty id would match status 0 in SQL
+      $shipping_status_query = xtc_db_query("SELECT shipping_status_id
+                                               FROM " . TABLE_SHIPPING_STATUS . "
+                                              WHERE shipping_status_id = '" . $oID . "'
+                                                AND language_id = '" . (int)$_SESSION['languages_id'] . "'
+                                              LIMIT 1");
+      if (!isset($_GET['oID']) || !is_string($_GET['oID']) || $_GET['oID'] == '' || xtc_db_num_rows($shipping_status_query) < 1) {
+        xtc_redirect(xtc_href_link(FILENAME_SHIPPING_STATUS, 'page=' . $page));
+      }
       break;
   }
   require (DIR_WS_INCLUDES.'head.php');
@@ -229,7 +290,7 @@
                 $contents = array('form' => xtc_draw_form('status', FILENAME_SHIPPING_STATUS, 'page=' . $page . '&oID=' . $oInfo->shipping_status_id  . '&action=save', 'post', 'enctype="multipart/form-data"'));
                 $contents[] = array('text' => TEXT_INFO_EDIT_INTRO);
                 $contents[] = array('text' => '<br />' . TEXT_INFO_SHIPPING_STATUS_IMAGE . '<br />' . xtc_draw_file_field('shipping_status_image') . 
-                                              '<br />' . $oInfo->shipping_status_image . xtc_draw_hidden_field('shipping_image', $oInfo->shipping_status_image) .
+                                              '<br />' . $oInfo->shipping_status_image .
                                               '<br />' . xtc_draw_checkbox_field('delete_image', '', false) . ' ' . TEXT_DELETE_IMAGE);
 
                 $shipping_status_inputs_string = '';
