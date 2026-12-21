@@ -36,8 +36,14 @@ define('MagnaUpdaterFileNotWritable', 3009);
 
 define('MagnaUpdaterSafeMode', 3020);
 
+define('MagnaUpdaterManifestInvalid', 3010);
+define('MagnaUpdaterFileListNotSigned', 3011);
+define('MagnaUpdaterFileSignatureMismatch', 3012);
+
 class MagnaUpdater {
 	const DEBUG = false;
+	/* First line of the signed message, see ManifestSigner::SIGNATURE_CONTEXT in the update server handlers. */
+	const MANIFEST_SIGNATURE_CONTEXT = "magnalister-update-manifest-v1\n";
 	const ECHO_LOG = false;
 	
 	private $updaterRoot = '';
@@ -48,6 +54,9 @@ class MagnaUpdater {
 	private $paths = array();
 	
 	private $fileQueue = array();
+
+	/* The checked manifest of this update (see loadManifest()), or null before the first update with signing keys. */
+	private $manifest = null;
 	
 	private $logFile = '';
 	
@@ -159,6 +168,11 @@ class MagnaUpdater {
 		
 		ignore_user_abort('1');
 		
+		if (!$this->loadManifest()) {
+			@file_put_contents($this->paths['DIR_MAGNALISTER'].'UpdaterError', serialize($this->getUpdaterAllErrors()));
+			return MagnaUpdaterFailedOnUpdatingFiles;
+		}
+		
 		$updateAllFilesSuccess = $this->updateAllFiles() === true;
 		$updateSpecialFilesSuccess = $this->updateSpecialFiles() === true;
 		
@@ -178,10 +192,20 @@ class MagnaUpdater {
 				@unlink($this->paths['DIR_MAGNALISTER'].'UpdaterError');
 			}
 			# Neue Versionsnummer speichern.
+			$version = $this->currentClientVersion;
+			if ($this->manifest !== null) {
+				// Channel and build of the checked manifest, for the check against older builds
+				// (fetchManifest()). CLIENT_BUILD_VERSION comes from the unsigned ClientVersion answer and
+				// may even come from another update server, so it is not used for that check.
+				$version['CHANNEL'] = $this->manifest['channel'];
+				if ($this->manifest['build'] !== false) {
+					$version['MANIFEST_BUILD'] = $this->manifest['build'];
+				}
+			}
 			if (function_exists('json_encode')) {
-				$blob = json_encode($this->currentClientVersion);
+				$blob = json_encode($version);
 			} else {
-				$blob = encodeClientVersion($this->currentClientVersion);
+				$blob = encodeClientVersion($version);
 			}
 			file_put_contents($this->paths['DIR_MAGNALISTER'].'ClientVersion', $blob);
 			return MagnaUpdaterUpdatedFiles;
@@ -189,6 +213,253 @@ class MagnaUpdater {
 		
 		@file_put_contents($this->paths['DIR_MAGNALISTER'].'UpdaterError', serialize($this->getUpdaterAllErrors()));
 		return MagnaUpdaterFailedOnUpdatingFiles;
+	}
+
+	/**
+	 * Loads the signed manifest of this update server (manifest.list, see generate_dirlist.php in the update server
+	 * handlers) and checks it: signature with the keys installed in the shop (UpdateSigningKeys.php), format, channel
+	 * and shop system of the update URL, and no older build within the same channel.
+	 *
+	 * Self-contained on purpose: magnalister.php has its own copy (magnaLoadUpdateManifest()). During an update the
+	 * magnalister.php already installed runs together with this MagnaUpdater.php just downloaded, so they must not
+	 * share a class or function: PHP would keep the older one, and this file would call what it does not have.
+	 *
+	 * Without installed keys (the first update to a version with signed updates) the update runs without a check, as
+	 * before.
+	 *
+	 * @return bool false if the update must not run.
+	 */
+	private function loadManifest() {
+		$this->manifest = null;
+		$pluginDir = $this->paths['DIR_MAGNALISTER'];
+		if (!is_file($pluginDir.'UpdateSigningKeys.php')) {
+			$this->log(__METHOD__.' :: no signing keys installed, update without check'."\n");
+			return true;
+		}
+		$error = '';
+		$manifest = $this->fetchManifest($pluginDir, $error);
+		if ($manifest === false) {
+			$this->log(__METHOD__.' :: '.$error."\n");
+			$this->updaterAllErrors[] = array(
+				'file' => 'manifest.list ('.htmlspecialchars($error, ENT_QUOTES, 'UTF-8').')',
+				'error' => MagnaUpdaterManifestInvalid
+			);
+			return false;
+		}
+		$this->manifest = $manifest;
+		return true;
+	}
+
+	/**
+	 * @return array|false array('channel', 'system', 'build', 'files' => path => sha256, 'targets'), or false.
+	 */
+	private function fetchManifest($pluginDir, &$error) {
+		// Always the keys installed in the shop, never keys from this download (see UpdateSigningKeys.php).
+		$keys = include($pluginDir.'UpdateSigningKeys.php');
+		if (!is_array($keys) || empty($keys)) {
+			$error = 'no update signing keys installed';
+			return false;
+		}
+		if (!function_exists('openssl_verify')) {
+			$error = 'PHP extension openssl is missing';
+			return false;
+		}
+		// The same query as for files.list (see getFileList()), so that both list the same files.
+		$url = $this->updaterRoot.'magnalister/manifest.list';
+		if (isset($_GET['special']) && is_string($_GET['special']) && ($_GET['special'] !== '')) {
+			$url .= '?'.$_GET['special'];
+		}
+		$warnings = '';
+		$raw = fileGetContents($url, $warnings, 30);
+		if ($raw === false) {
+			$error = 'manifest could not be loaded'.(($warnings != '') ? ' ('.$warnings.')' : '');
+			return false;
+		}
+		$envelope = json_decode($raw, true);
+		if (!is_array($envelope)
+			|| !isset($envelope['manifest'], $envelope['signature'], $envelope['key'])
+			|| !is_string($envelope['manifest']) || !is_string($envelope['signature']) || !is_string($envelope['key'])
+		) {
+			$error = 'manifest answer is invalid';
+			return false;
+		}
+		if (!isset($keys[$envelope['key']])) {
+			$error = 'manifest is signed with an unknown key ('.$envelope['key'].')';
+			return false;
+		}
+		$manifestJson = base64_decode($envelope['manifest'], true);
+		$signature = base64_decode($envelope['signature'], true);
+		if (($manifestJson === false) || ($signature === false)) {
+			$error = 'manifest answer is invalid';
+			return false;
+		}
+		if (openssl_verify(self::MANIFEST_SIGNATURE_CONTEXT.$manifestJson, $signature, $keys[$envelope['key']], OPENSSL_ALGO_SHA256) !== 1) {
+			$error = 'manifest signature is invalid';
+			return false;
+		}
+		$manifest = json_decode($manifestJson, true);
+		if (!is_array($manifest)
+			|| !isset($manifest['format'], $manifest['channel'], $manifest['system'], $manifest['files'], $manifest['targets'])
+			|| ($manifest['format'] !== 1)
+			|| !is_array($manifest['files'])
+			|| !is_array($manifest['targets'])
+		) {
+			$error = 'manifest format is not supported';
+			return false;
+		}
+		// A correctly signed manifest of another channel or shop system must not be accepted for this one.
+		$parts = array_values(array_filter(explode('/', (string)parse_url($this->updaterRoot, PHP_URL_PATH)), 'strlen'));
+		$count = count($parts);
+		$channel = ($count >= 2) ? $parts[$count - 2] : '';
+		$system = ($count >= 2) ? $parts[$count - 1] : '';
+		if (($manifest['channel'] !== $channel) || ($manifest['system'] !== $system)) {
+			$error = 'manifest is for '.$manifest['channel'].'/'.$manifest['system'].', not for '.$channel.'/'.$system;
+			return false;
+		}
+		// No older build within the same channel, compared with the build of the last checked manifest
+		// (MANIFEST_BUILD). A change of the channel (e.g. from "updatedebug" back to "update") may go to a lower build.
+		$build = (isset($manifest['build']) && is_int($manifest['build'])) ? $manifest['build'] : false;
+		$local = is_file($pluginDir.'ClientVersion') ? json_decode((string)file_get_contents($pluginDir.'ClientVersion'), true) : array();
+		if (($build !== false) && is_array($local)
+			&& isset($local['CHANNEL'], $local['MANIFEST_BUILD'])
+			&& ($local['CHANNEL'] === $channel)
+			&& ((int)$local['MANIFEST_BUILD'] > $build)
+		) {
+			$error = 'build '.$build.' is older than the installed build '.(int)$local['MANIFEST_BUILD'].' of channel '.$channel;
+			return false;
+		}
+		return array(
+			'channel' => $channel,
+			'system' => $system,
+			'build' => $build,
+			'files' => $manifest['files'],
+			'targets' => $manifest['targets'],
+		);
+	}
+
+	/**
+	 * Whether content is exactly the file of the manifest. Path relative to the update URL, e.g. "magnalister/init.php".
+	 */
+	private function manifestMatches($path, $content) {
+		if (!isset($this->manifest['files'][$path]) || !is_string($this->manifest['files'][$path]) || !is_string($content)) {
+			return false;
+		}
+		return hash_equals(strtolower($this->manifest['files'][$path]), hash('sha256', $content));
+	}
+
+	/**
+	 * The signed target of a special file: array(base, path), base "root" or "admin", or false.
+	 */
+	private function manifestTargetOf($path) {
+		if (!isset($this->manifest['targets'][$path]) || !is_array($this->manifest['targets'][$path])
+			|| (count($this->manifest['targets'][$path]) !== 2)
+		) {
+			return false;
+		}
+		return array_values($this->manifest['targets'][$path]);
+	}
+
+	/**
+	 * The file lists of the update (magnalister/*.list). The update server generates them on every request, so they are
+	 * not in the manifest. They are only read as data (file names and hashes for the update and the permission check)
+	 * and never executed, so they may be written without a check. Every other file must be in the manifest.
+	 */
+	private static function isUnsignedDataFile($path) {
+		return in_array($path, array (
+			'magnalister/files.list',
+			'magnalister/manifest.list',
+			'magnalister/permissions.list',
+			'magnalister/specialfiles.list',
+		), true);
+	}
+
+	/**
+	 * Whether a path from a file list may be used to write in the shop: relative, without "..", backslash, drive letter
+	 * or NUL. The file lists are not signed, so this is checked for every entry, directories included.
+	 */
+	private static function isSafeRelativePath($path) {
+		if (!is_string($path) || ($path === '') || ($path[0] === '/') || (strpbrk($path, "\\:\0") !== false)) {
+			return false;
+		}
+		return !in_array('..', explode('/', $path), true);
+	}
+
+	/**
+	 * Whether a file list holds exactly the files of the manifest under a prefix. The lists themselves are not signed:
+	 * a changed list could add a file, or drop one, which cleanDir() would then delete.
+	 *
+	 * @param array  $files     The file names of the list (relative to the prefix), directories end with "/".
+	 * @param string $prefix    "magnalister/" for files.list, "" for specialfiles.list.
+	 * @param string $listName  For the error message.
+	 */
+	private function fileListMatchesManifest($files, $prefix, $listName) {
+		if ($this->manifest === null) {
+			return true;
+		}
+		$listed = array();
+		foreach ($files as $file) {
+			if ($file === '') {
+				continue;
+			}
+			// Every entry is used to write (files) or to create (directories) below the plugin directory.
+			if (!self::isSafeRelativePath($file)) {
+				$this->log(__METHOD__.' :: '.$listName.' has an unsafe path: '.$file."\n");
+				$this->updaterAllErrors[] = array('file' => $listName, 'error' => MagnaUpdaterFileListNotSigned);
+				return false;
+			}
+			if ((substr($file, -1) === '/') || self::isUnsignedDataFile($prefix.$file)) {
+				continue;
+			}
+			$listed[$prefix.$file] = true;
+		}
+		$signed = array();
+		foreach (array_keys($this->manifest['files']) as $path) {
+			// The same files as skipped in the list above, so that both sides compare alike.
+			if (!is_string($path) || (substr($path, -1) === '/') || self::isUnsignedDataFile($path)) {
+				continue;
+			}
+			// A special file is one with a signed target, wherever it lies in the update tree (also below magnalister/).
+			$isSpecialFile = isset($this->manifest['targets'][$path]);
+			if (($prefix === 'magnalister/') ? !$isSpecialFile : $isSpecialFile) {
+				$signed[$path] = true;
+			}
+		}
+		$difference = array_merge(array_keys(array_diff_key($listed, $signed)), array_keys(array_diff_key($signed, $listed)));
+		if (empty($difference)) {
+			return true;
+		}
+		$this->log(__METHOD__.' :: '.$listName.' differs from the manifest: '.implode(', ', array_slice($difference, 0, 20))."\n");
+		$this->updaterAllErrors[] = array('file' => $listName, 'error' => MagnaUpdaterFileListNotSigned);
+		return false;
+	}
+
+	/**
+	 * Whether specialfiles.list holds exactly the special files of the manifest, each once and with its signed target
+	 * (base and path). Special files are written outside the plugin directory, so the target matters as much as the
+	 * content: otherwise a changed list could write a signed file to another place in the shop.
+	 *
+	 * @param array $items The lines of the list without hash: "name\tbase\tpath".
+	 */
+	private function specialFileListMatchesManifest($items) {
+		if ($this->manifest === null) {
+			return true;
+		}
+		$names = array();
+		foreach ($items as $item) {
+			$parts = explode("\t", $item);
+			if ((count($parts) !== 3)
+				|| !self::isSafeRelativePath($parts[0])
+				|| !self::isSafeRelativePath($parts[2])
+				|| isset($names[$parts[0]])
+				|| ($this->manifestTargetOf($parts[0]) !== array($parts[1], $parts[2]))
+			) {
+				$this->log(__METHOD__.' :: specialfiles.list does not match the manifest: '.str_replace("\t", ' ', $item)."\n");
+				$this->updaterAllErrors[] = array('file' => 'specialfiles.list', 'error' => MagnaUpdaterFileListNotSigned);
+				return false;
+			}
+			$names[$parts[0]] = true;
+		}
+		return $this->fileListMatchesManifest(array_keys($names), '', 'specialfiles.list');
 	}
 
 	# Den kompletten Fehlerspeicher auslesen.
@@ -290,7 +561,15 @@ class MagnaUpdater {
 			'md5'  => $md5hash,
 		), true).'</pre>';
 		//*/
-		if (file_exists($destination) && ($md5hash != '0') && (md5(file_get_contents($destination)) == $md5hash)) {
+		// The path in the manifest is relative to the update URL.
+		$manifestPath = (string)substr($origin.$name, strlen($this->updaterRoot));
+		$checkManifest = ($this->manifest !== null) && !self::isUnsignedDataFile($manifestPath);
+		if ($checkManifest) {
+			// The md5 of the file lists is not signed: an installed file is only kept if it matches the manifest.
+			if (file_exists($destination) && $this->manifestMatches($manifestPath, file_get_contents($destination))) {
+				return MagnaUpdaterWroteFiles;
+			}
+		} else if (file_exists($destination) && ($md5hash != '0') && (md5(file_get_contents($destination)) == $md5hash)) {
 			return MagnaUpdaterWroteFiles;
 		}
 
@@ -303,6 +582,15 @@ class MagnaUpdater {
 		if ($tdata === false) {
 			$this->updaterAllErrors[] = array('file' => $name, 'error' => MagnaUpdaterFailedOnLoadingFile);
 			return MagnaUpdaterFailedOnLoadingFile;
+		}
+		
+		// Only content that matches the signed manifest is written.
+		if ($checkManifest) {
+			if (!$this->manifestMatches($manifestPath, $tdata)) {
+				$this->log(__METHOD__.' :: does not match the manifest: '.$manifestPath."\n");
+				$this->updaterAllErrors[] = array('file' => $name, 'error' => MagnaUpdaterFileSignatureMismatch);
+				return MagnaUpdaterFileSignatureMismatch;
+			}
 		}
 		
 		# File lokal speichern.
@@ -369,6 +657,9 @@ class MagnaUpdater {
 		if (!is_array($fileList)) {
 			return $fileList;
 		}
+		if (!$this->fileListMatchesManifest(array_keys($fileList), 'magnalister/', 'files.list')) {
+			return MagnaUpdaterFileListNotSigned;
+		}
 
 		# Files durchgehen
 		$errorOccured = false;
@@ -395,6 +686,9 @@ class MagnaUpdater {
 		$fileList = $this->getFileList($this->updaterRoot.'magnalister/specialfiles.list');
 		if (!is_array($fileList)) {
 			return $fileList;
+		}
+		if (!$this->specialFileListMatchesManifest(array_keys($fileList))) {
+			return MagnaUpdaterFileListNotSigned;
 		}
 		
 		# Files durchgehen
