@@ -32,6 +32,7 @@
 
     const RELAY_URL = 'https://api.modified-shop.org/cleverreach/';
     const TOKEN_KEY = 'MODULE_CLEVERREACH_TOKEN';
+    const WEBHOOK_GROUP_KEY = 'MODULE_CLEVERREACH_WEBHOOK_GROUP';
 
     // renewed a day ahead, so an outage of the relay does not stop a token that is still valid
     const RENEW_BEFORE = 86400;
@@ -48,6 +49,9 @@
 
     // set by disconnect(): the webhook of the shop is still registered at CleverReach
     var $hook_left = false;
+
+    // set by sync_webhook(): the hook could not move, the group was set back to this one
+    var $group_kept = '';
 
     // false while the merchant disconnects: a refusal then needs no reconnect mail
     private $notify_refusal = true;
@@ -436,7 +440,7 @@
             $adapter = $this->adapter($access_token);
             if ($hook === true) {
               // only the hook of this shop, in the documented form /{eventname}/{condition}: without the condition every shop on the account loses its hook
-              $hook_removed = $this->delete($adapter, '/hooks/eventhook/receiver/'.(int)MODULE_CLEVERREACH_GROUP, array(404), 'webhook delete');
+              $hook_removed = $this->delete($adapter, '/hooks/eventhook/receiver/'.$this->hook_group(), array(404), 'webhook delete');
               if ($hook_removed !== true) {
                 $done = false;
               }
@@ -474,7 +478,7 @@
         xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
                          SET configuration_value = '',
                              last_modified = NOW()
-                       WHERE configuration_key IN ('MODULE_CLEVERREACH_WEBHOOK_TOKEN', 'MODULE_CLEVERREACH_WEBHOOK_SECRET')");
+                       WHERE configuration_key IN ('MODULE_CLEVERREACH_WEBHOOK_TOKEN', 'MODULE_CLEVERREACH_WEBHOOK_SECRET', '".self::WEBHOOK_GROUP_KEY."')");
       }
 
       return $done;
@@ -529,7 +533,114 @@
                        SET configuration_value = '".xtc_db_input($data['secret'])."'
                      WHERE configuration_key = 'MODULE_CLEVERREACH_WEBHOOK_SECRET'");
 
+      $this->store_hook_group($group);
+
       return true;
+    }
+
+
+    /**
+     * sync_webhook
+     *
+     * brings the hook in line with the module settings in the database: a stored hook of the group set stays without a request,
+     * one of another group moves, a missing one is registered
+     *
+     * @param boolean $renew  after a new connection: a stored hook may belong to the connection before, it is registered again
+     * @return boolean|null  null when there was nothing to do, otherwise the result of the registration (see $error and $group_kept)
+     */
+    function sync_webhook($renew = false) {
+      $this->error = '';
+      $this->group_kept = '';
+
+      // the next connection registers the hook; an expired token is renewed by the request to CleverReach
+      $status = $this->status();
+      if ($status != 'oauth' && $status != 'expired' && $status != 'legacy') {
+        return null;
+      }
+
+      // one request at a time, so the stored hook belongs to the group saved last; a lock of its own, a renewal inside takes the one of the connection
+      if ($this->lock(false, '_webhook') !== true) {
+        $this->error = 'busy';
+        return false;
+      }
+      try {
+        return $this->sync_webhook_locked($renew);
+      } finally {
+        $this->lock(true, '_webhook');
+      }
+    }
+
+
+    /**
+     * sync_webhook_locked
+     *
+     * @param boolean $renew
+     * @return boolean|null
+     */
+    private function sync_webhook_locked($renew) {
+      $group = $this->setting('MODULE_CLEVERREACH_GROUP');
+
+      if ($this->setting('MODULE_CLEVERREACH_WEBHOOK_TOKEN') != '') {
+        // empty for a hook registered before the group was stored with it, it is registered again once
+        $hook_group = $this->setting(self::WEBHOOK_GROUP_KEY);
+        if ($renew !== true && $hook_group == $group) {
+          return null;
+        }
+
+        try {
+          $removed = $this->remove_webhook();
+        } catch (Throwable $e) {
+          $this->error = 'unreachable';
+          $this->log('CleverReach webhook delete failed', $this->exception_context($e));
+          $removed = false;
+        }
+
+        if ($removed !== true) {
+          if ($renew === true) {
+            // the next save tries again
+            $this->store_hook_group('');
+          } elseif ($hook_group != '' && $hook_group != $group) {
+            // a hook that could not move keeps its group, unless a later save set another one meanwhile
+            xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
+                             SET configuration_value = '".xtc_db_input($hook_group)."'
+                           WHERE configuration_key = 'MODULE_CLEVERREACH_GROUP'
+                             AND configuration_value = '".xtc_db_input($group)."'");
+            if (xtc_db_affected_rows() > 0) {
+              $this->group_kept = $hook_group;
+            }
+          }
+          return false;
+        }
+      }
+
+      return $this->install_webhook();
+    }
+
+
+    /**
+     * store_hook_group
+     *
+     * @param string $group
+     */
+    private function store_hook_group($group) {
+      // shops from before have no row, one statement for two requests at once like the token
+      xtc_db_query("INSERT INTO ".TABLE_CONFIGURATION." (configuration_key, configuration_value, configuration_group_id, sort_order, date_added)
+                         VALUES ('".self::WEBHOOK_GROUP_KEY."', '', 6, 1, NOW())
+        ON DUPLICATE KEY UPDATE configuration_key = configuration_key");
+      xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
+                       SET configuration_value = '".xtc_db_input($group)."'
+                     WHERE configuration_key = '".self::WEBHOOK_GROUP_KEY."'");
+    }
+
+
+    /**
+     * hook_group
+     *
+     * @return integer  the group the stored hook is registered for; for a hook from before the group was stored with it, the group before this request
+     */
+    private function hook_group() {
+      $group = $this->setting(self::WEBHOOK_GROUP_KEY);
+      return (int)(($group != '') ? $group : MODULE_CLEVERREACH_GROUP);
     }
 
 
@@ -559,8 +670,7 @@
     /**
      * remove_webhook
      *
-     * only the hook of this shop, in the documented form /{eventname}/{condition}; the group is the one of the constant,
-     * a request that saved a new group still has the old one
+     * only the hook of this shop, in the documented form /{eventname}/{condition}, on the group it is registered for
      *
      * @return boolean  false when CleverReach did not confirm the removal, a hook that is gone counts as removed
      */
@@ -571,14 +681,14 @@
         return false;
       }
 
-      if ($this->delete($this->adapter($access_token), '/hooks/eventhook/receiver/'.(int)MODULE_CLEVERREACH_GROUP, array(404), 'webhook delete') !== true) {
+      if ($this->delete($this->adapter($access_token), '/hooks/eventhook/receiver/'.$this->hook_group(), array(404), 'webhook delete') !== true) {
         // the hook may still be registered, so its settings stay
         return false;
       }
 
       xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
                        SET configuration_value = ''
-                     WHERE configuration_key IN ('MODULE_CLEVERREACH_WEBHOOK_TOKEN', 'MODULE_CLEVERREACH_WEBHOOK_SECRET')");
+                     WHERE configuration_key IN ('MODULE_CLEVERREACH_WEBHOOK_TOKEN', 'MODULE_CLEVERREACH_WEBHOOK_SECRET', '".self::WEBHOOK_GROUP_KEY."')");
 
       return true;
     }
@@ -812,28 +922,30 @@
      * keep one named lock per connection
      *
      * @param boolean $release
+     * @param string $kind  a lock of its own beside the one of the connection
      * @return boolean  false when the lock could not be had in time
      */
-    private function lock($release = false) {
+    private function lock($release = false, $kind = '') {
+      $link = 'cleverreach_lock_link'.$kind;
       if ($release === true) {
-        xtc_db_query("SELECT RELEASE_LOCK('".xtc_db_input($this->lock_name())."')", 'cleverreach_lock_link');
-        xtc_db_close('cleverreach_lock_link');
+        xtc_db_query("SELECT RELEASE_LOCK('".xtc_db_input($this->lock_name($kind))."')", $link);
+        xtc_db_close($link);
         return true;
       }
 
-      if (!is_object(xtc_db_connect(DB_SERVER, DB_SERVER_USERNAME, DB_SERVER_PASSWORD, DB_DATABASE, 'cleverreach_lock_link', false))) {
+      if (!is_object(xtc_db_connect(DB_SERVER, DB_SERVER_USERNAME, DB_SERVER_PASSWORD, DB_DATABASE, $link, false))) {
         return false;
       }
 
       // longer than a renewal at the relay may take
-      $lock_query = xtc_db_query("SELECT GET_LOCK('".xtc_db_input($this->lock_name())."', 15) AS cleverreach_lock", 'cleverreach_lock_link');
+      $lock_query = xtc_db_query("SELECT GET_LOCK('".xtc_db_input($this->lock_name($kind))."', 15) AS cleverreach_lock", $link);
       $lock = (($lock_query !== false) ? xtc_db_fetch_array($lock_query) : false);
       if (is_array($lock) && isset($lock['cleverreach_lock']) && $lock['cleverreach_lock'] == '1') {
         return true;
       }
 
       // closing the connection lets go of a lock whose answer got lost
-      xtc_db_close('cleverreach_lock_link');
+      xtc_db_close($link);
       return false;
     }
 
@@ -845,8 +957,8 @@
      *
      * @return string
      */
-    private function lock_name() {
-      return 'MODcr_'.md5(DB_DATABASE.'|'.TABLE_CONFIGURATION);
+    private function lock_name($kind = '') {
+      return 'MODcr'.$kind.'_'.md5(DB_DATABASE.'|'.TABLE_CONFIGURATION);
     }
 
 
