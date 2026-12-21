@@ -14,7 +14,8 @@
    * xtc_add_customers_status_language_rows()
    *
    * a customer group needs a row in every language of the shop; a missing row becomes a copy
-   * of the row in the default language, or else of the first language by sort order
+   * of a row in an admin language, whose settings the form keeps current, the default language
+   * first, then by sort order
    *
    * @param int $language_id language of the rows
    * @param int|null $customers_status_id only this group, null for every group
@@ -35,7 +36,8 @@
                                       JOIN " . TABLE_LANGUAGES . " l
                                            ON l.languages_id = cs.language_id
                                      WHERE cs.customers_status_id = '" . (int)$missing['customers_status_id'] . "'
-                                  ORDER BY (l.code = '" . xtc_db_input(DEFAULT_LANGUAGE) . "') DESC,
+                                  ORDER BY (l.status_admin = '1') DESC,
+                                           (l.code = '" . xtc_db_input(DEFAULT_LANGUAGE) . "') DESC,
                                            l.sort_order
                                      LIMIT 1");
       if (!$sql_data_array = xtc_db_fetch_array($source_query)) {
@@ -44,17 +46,21 @@
       $sql_data_array['language_id'] = (int)$language_id;
 
       // the name is unique within a language, and nobody may edit it in a language without the admin flag
-      $name_query = xtc_db_query("SELECT customers_status_id
-                                    FROM " . TABLE_CUSTOMERS_STATUS . "
-                                   WHERE language_id = '" . (int)$language_id . "'
-                                     AND customers_status_name = '" . xtc_db_input($sql_data_array['customers_status_name']) . "'
-                                   LIMIT 1");
-      if (xtc_db_num_rows($name_query) > 0) {
-        $suffix = ' (' . (int)$missing['customers_status_id'] . ')';
+      $name = $sql_data_array['customers_status_name'];
+      for ($try = 1; ; $try++) {
+        $name_query = xtc_db_query("SELECT customers_status_id
+                                      FROM " . TABLE_CUSTOMERS_STATUS . "
+                                     WHERE language_id = '" . (int)$language_id . "'
+                                       AND customers_status_name = '" . xtc_db_input($sql_data_array['customers_status_name']) . "'
+                                     LIMIT 1");
+        if (xtc_db_num_rows($name_query) < 1) {
+          break;
+        }
+        // every try has its own suffix, so a free name turns up
+        $suffix = ' (' . (int)$missing['customers_status_id'] . (($try > 1) ? '-' . $try : '') . ')';
         $length = max(get_column_length(TABLE_CUSTOMERS_STATUS, 'customers_status_name') - strlen($suffix), 0);
-        $name = $sql_data_array['customers_status_name'];
-        $name = ((function_exists('mb_substr') && mb_check_encoding($name, 'UTF-8')) ? mb_substr($name, 0, $length, 'UTF-8') : substr($name, 0, $length));
-        $sql_data_array['customers_status_name'] = $name . $suffix;
+        $short = ((function_exists('mb_substr') && mb_check_encoding($name, 'UTF-8')) ? mb_substr($name, 0, $length, 'UTF-8') : substr($name, 0, $length));
+        $sql_data_array['customers_status_name'] = $short . $suffix;
       }
 
       xtc_db_perform(TABLE_CUSTOMERS_STATUS, $sql_data_array);

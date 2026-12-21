@@ -122,8 +122,9 @@
             unset($sql_data_array['customers_status_name'], $sql_data_array['customers_status_id'], $sql_data_array['language_id']);
             $other_languages_query = xtc_db_query("SELECT languages_id FROM " . TABLE_LANGUAGES . " WHERE status_admin != '1'");
             while ($other_languages = xtc_db_fetch_array($other_languages_query)) {
-              xtc_db_perform(TABLE_CUSTOMERS_STATUS, $sql_data_array, 'update', "customers_status_id = '" . (int)$customers_status_id . "' AND language_id = '" . (int)$other_languages['languages_id'] . "'");
+              // a new copy may come from a row this loop has not updated yet, the update follows the copy
               xtc_add_customers_status_language_rows($other_languages['languages_id'], $customers_status_id);
+              xtc_db_perform(TABLE_CUSTOMERS_STATUS, $sql_data_array, 'update', "customers_status_id = '" . (int)$customers_status_id . "' AND language_id = '" . (int)$other_languages['languages_id'] . "'");
             }
           }
 
