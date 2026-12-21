@@ -565,6 +565,7 @@
       $this->error = '';
       $this->group_kept = '';
       $this->account_hook_left = false;
+      $requested = $this->setting('MODULE_CLEVERREACH_GROUP');
 
       // before the status and the lock, both can end this request early
       $this->adopt_hook();
@@ -574,8 +575,12 @@
         $this->renewal();
       }
 
-      // the next connection registers the hook; an expired token is renewed by the request to CleverReach
+      // the next connection registers the hook; an expired token is renewed by the request to CleverReach;
+      // client ID and secret a save or a restore of this request stored count as well
       $status = $this->status();
+      if ($status == 'none' && $this->stored_legacy() === true) {
+        $status = 'legacy';
+      }
       if ($status != 'oauth' && $status != 'expired' && $status != 'legacy') {
         return null;
       }
@@ -586,10 +591,20 @@
         return false;
       }
       try {
-        return $this->sync_webhook_locked();
+        $synced = $this->sync_webhook_locked();
       } finally {
         $this->lock(true, '_webhook');
       }
+
+      // a request before could not move the hook and set its group back over the one of this request
+      if ($synced === null && $this->group_kept == '') {
+        $group = $this->setting('MODULE_CLEVERREACH_GROUP');
+        if ($group != $requested) {
+          $this->group_kept = $group;
+        }
+      }
+
+      return $synced;
     }
 
 
@@ -636,12 +651,11 @@
 
           if ($removed !== true) {
             if ($switched !== true) {
-              if ($hook_group != '' && $hook_group != $group) {
-                // a hook that could not move keeps its group, unless a later save set another one meanwhile
+              if ($hook_group != '') {
+                // a hook that could not move keeps its group, also over one a later save set meanwhile: that save waits and reports it, or got the busy warning
                 xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
                                  SET configuration_value = '".xtc_db_input($hook_group)."'
-                               WHERE configuration_key = 'MODULE_CLEVERREACH_GROUP'
-                                 AND configuration_value = '".xtc_db_input($group)."'");
+                               WHERE configuration_key = 'MODULE_CLEVERREACH_GROUP'");
                 if (xtc_db_affected_rows() > 0) {
                   $this->group_kept = $hook_group;
                 }
@@ -732,6 +746,18 @@
         'client_id' => $this->setting('MODULE_CLEVERREACH_CLIENT_ID'),
         'client_secret' => $this->setting('MODULE_CLEVERREACH_SECRET'),
       );
+    }
+
+
+    /**
+     * stored_legacy
+     *
+     * @return boolean  client ID and secret are stored and authorize, without the app connection
+     */
+    private function stored_legacy() {
+      $account = $this->stored_account();
+
+      return ($account !== null && $account['client_id'] != '' && $account['client_secret'] != '');
     }
 
 
