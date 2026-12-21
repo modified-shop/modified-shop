@@ -226,9 +226,8 @@
   }
 
   // the SQL cannot read an app secret, the mail package or a passkey key and may find accounts that have no way already;
-  // keeps_ways() checks them under the stored settings. The number that keep their ways now, false when a read fails.
-  // $unusable: only accounts without a passkey the login can use here (count_usable())
-  function customers_auth_recheck_ways($admin, $where, $unusable = false) {
+  // keeps_ways() checks them under the stored settings. The number that keep their ways now, false when a read fails
+  function customers_auth_recheck_ways($admin, $where) {
     $query = xtc_db_query("SELECT c.customers_id
                              FROM ".TABLE_CUSTOMERS." c
                         LEFT JOIN ".TABLE_CUSTOMERS_AUTH." a ON a.customers_id = c.customers_id
@@ -242,13 +241,14 @@
     if ($row === false) {
       return false;
     }
+    return customers_auth_keeping_ways($ids);
+  }
 
+  // how many of the accounts $ids keep their ways under the stored settings, false when a read fails
+  function customers_auth_keeping_ways($ids) {
     $count = 0;
     try {
       foreach ($ids as $customers_id) {
-        if ($unusable && CustomersAuthPasskey::count_usable($customers_id) > 0) {
-          continue;
-        }
         $customer = CustomersAuthPolicy::customer($customers_id);
         if (is_array($customer) && CustomersAuthPolicy::keeps_ways($customer, CustomersAuthAccount::get($customers_id))) {
           $count++;
@@ -258,6 +258,48 @@
       return false;
     }
     return $count;
+  }
+
+  // the accounts of $where without a passkey the login can use here, in one read: domain, handle and key as in
+  // CustomersAuthPasskey::usable_ids(). Their ids, false when the read fails
+  function customers_auth_unusable_passkeys($admin, $where) {
+    $query = xtc_db_query("SELECT c.customers_id,
+                                  a.user_handle,
+                                  k.public_key
+                             FROM ".TABLE_CUSTOMERS." c
+                        LEFT JOIN ".TABLE_CUSTOMERS_AUTH." a ON a.customers_id = c.customers_id
+                        LEFT JOIN ".TABLE_CUSTOMERS_AUTH_PASSKEYS." k ON k.customers_id = c.customers_id
+                                  AND k.rp_id = '".xtc_db_input(CustomersAuthPasskey::rp_id())."'
+                                  AND k.user_handle = a.user_handle
+                            WHERE c.account_type = 0
+                              AND c.customers_status ".($admin ? '= 0' : '!= 0')."
+                              AND (".$where.")
+                         ORDER BY c.customers_id");
+    $ids = array();
+    $current = 0;
+    $usable = true;
+    while ($row = xtc_db_fetch_array($query)) {
+      if ((int)$row['customers_id'] !== $current) {
+        if (!$usable) {
+          $ids[] = $current;
+        }
+        $current = (int)$row['customers_id'];
+        $usable = false;
+      }
+      if (!$usable && $row['public_key'] !== null
+          && preg_match('/^[0-9a-f]{64}$/D', (string)$row['user_handle']) === 1
+          && CustomersAuthPasskey::public_key_valid($row['public_key'])
+          ) {
+        $usable = true;
+      }
+    }
+    if ($row === false) {
+      return false;
+    }
+    if (!$usable) {
+      $ids[] = $current;
+    }
+    return $ids;
   }
 
   // the checks against the stored accounts; $new holds the values of one block
@@ -363,15 +405,19 @@
       }
     }
 
-    // the SQL takes a passkey of this address without reading its key: an account that keeps its way after the change
-    // only through such passkeys loses it when the login can use none of them
+    // the SQL takes a passkey of this address without its key: an account that keeps its way only through such passkeys
+    // loses it when the login can use none. One read of the keys covers all accounts, keeps_ways() runs up to the limit
     if (count($errors) == $errors_before && $on['PASSKEY']) {
       $where = customers_auth_ways_sql($was, false).' AND NOT '.customers_auth_ways_sql($on, false).' AND '.customers_auth_ways_sql($on);
-      $count = customers_auth_count($admin, 'left', $where);
-      if ($count > 0) {
-        $checked = customers_auth_recheck_ways($admin, $where, true);
+      $unusable = customers_auth_unusable_passkeys($admin, $where);
+      if ($unusable === false) {
+        $errors[] = sprintf(ERROR_WAYS_IN_USE, $block, customers_auth_count($admin, 'left', $where)).' '.TEXT_WAYS_RECHECK_FAILED;
+      } elseif (count($unusable) > $ca_recheck_limit) {
+        $errors[] = sprintf(ERROR_WAYS_IN_USE, $block, count($unusable)).' '.sprintf(TEXT_WAYS_NOT_RECHECKED, $ca_recheck_limit);
+      } elseif (count($unusable) > 0) {
+        $checked = customers_auth_keeping_ways($unusable);
         if ($checked === false) {
-          $errors[] = sprintf(ERROR_WAYS_IN_USE, $block, $count).' '.TEXT_WAYS_RECHECK_FAILED;
+          $errors[] = sprintf(ERROR_WAYS_IN_USE, $block, count($unusable)).' '.TEXT_WAYS_RECHECK_FAILED;
         } elseif ($checked > 0) {
           $errors[] = sprintf(ERROR_WAYS_IN_USE, $block, $checked);
         }

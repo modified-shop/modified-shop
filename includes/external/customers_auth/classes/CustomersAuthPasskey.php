@@ -1038,7 +1038,7 @@
 
 
     // the key must be usable: P-256, RSA from 2048 bit or Ed25519 with sodium
-    private static function public_key_valid($pem) {
+    public static function public_key_valid($pem) {
       if (!is_string($pem)) {
         return false;
       }
