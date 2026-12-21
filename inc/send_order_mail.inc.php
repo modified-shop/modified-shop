@@ -11,12 +11,13 @@
    ---------------------------------------------------------------------------------------*/
 
   // sends the order confirmation outside of the checkout, for payment callbacks, tasks
-  // and the administration. $force sends it even when SEND_EMAILS is off, which is what
-  // an explicit request from the administration means. $customer_only leaves out the
-  // merchant copy, for a retry once the confirmation itself failed. False means the
-  // confirmation did not go out, true that it did or was left out on purpose.
-  // $customer_mail_sent reports the delivery to the customer alone: true delivered, false
-  // failed or not processed, null left out on purpose.
+  // and the administration. $force sends it even when SEND_EMAILS is off or when it was
+  // handed over before, which is what an explicit request from the administration means.
+  // $customer_only leaves out the merchant copy, for a retry once the confirmation itself
+  // failed. False means the confirmation did not go out, true that it did, was handed over
+  // before or was left out on purpose.
+  // $customer_mail_sent reports the delivery to the customer alone: true delivered or
+  // handed over before, false failed or not processed, null left out on purpose.
   function send_order_mail($orders_id, $force = false, $customer_only = false, &$customer_mail_sent = null) {
     $customer_mail_sent = false;
     $orders_query = xtc_db_query("SELECT customers_id,

@@ -664,6 +664,80 @@
     ?>
     <!-- EOC ORDER BOOKINGS BLOCK -->
 
+    <!-- BOC ORDER DUTIES BLOCK -->
+    <?php
+      // the mails of the order and whether one was handed over; a mail in progress may have gone out or not
+      require_once(DIR_FS_CATALOG.'includes/classes/order_duties.php');
+      $order_duties = new order_duties($oID);
+      $order_duty_rows = array();
+      foreach ($order_duties->rows() as $order_duty) {
+        // a row older than the order was left by a deleted order with the same number
+        if ($order_duty->current === true) {
+          $order_duty_rows[] = $order_duty;
+        }
+      }
+      if (count($order_duty_rows) > 0) {
+        $order_duty_classes = array(
+          order_duties::ORDER_MAIL => TEXT_ORDER_DUTY_CLASS_ORDER_MAIL,
+          order_duties::copy_class(order_duties::ORDER_MAIL) => TEXT_ORDER_DUTY_CLASS_ORDER_MAIL_COPY,
+          order_duties::ORDER_RECEIPT => TEXT_ORDER_DUTY_CLASS_ORDER_RECEIPT,
+          order_duties::copy_class(order_duties::ORDER_RECEIPT) => TEXT_ORDER_DUTY_CLASS_ORDER_RECEIPT_COPY,
+          order_duties::SEPA_MAIL => TEXT_ORDER_DUTY_CLASS_SEPA_MAIL,
+        );
+        $order_duty_states = array(
+          order_duties::OPEN => TEXT_ORDER_DUTY_STATE_10,
+          order_duties::WORKING => TEXT_ORDER_DUTY_STATE_20,
+          order_duties::DONE => TEXT_ORDER_DUTY_STATE_30,
+          order_duties::UNCLEAR => TEXT_ORDER_DUTY_STATE_40,
+          order_duties::CANCELLED => TEXT_ORDER_DUTY_STATE_50,
+        );
+        $order_duty_working = false;
+        ?>
+        <div id="order_duties_block">
+        <div class="heading"><?php echo TEXT_ORDER_DUTIES; ?></div>
+        <table cellspacing="0" cellpadding="5" class="table borderall">
+          <tr>
+            <td class="smallText" align="center"><b><?php echo TABLE_HEADING_ORDER_BOOKING_CLASS; ?></b></td>
+            <td class="smallText" align="center"><b><?php echo TABLE_HEADING_ORDER_BOOKING_STATE; ?></b></td>
+            <td class="smallText" align="center"><b><?php echo TABLE_HEADING_ORDER_DUTY_ATTEMPTS; ?></b></td>
+            <td class="smallText" align="center"><b><?php echo TABLE_HEADING_ORDER_DUTY_COMPLETED; ?></b></td>
+            <td class="smallText" align="center"><b><?php echo TABLE_HEADING_ORDER_DUTY_FAILED; ?></b></td>
+            <td class="smallText" align="center"><b><?php echo TABLE_HEADING_ORDER_DUTY_DATE_ADDED; ?></b></td>
+            <td class="smallText" align="center"><b><?php echo TABLE_HEADING_ORDER_DUTY_DATE_COMPLETED; ?></b></td>
+            <td class="smallText" align="center"><b><?php echo TABLE_HEADING_ORDER_DUTY_LAST_MODIFIED; ?></b></td>
+          </tr>
+          <?php
+            foreach ($order_duty_rows as $order_duty) {
+              // no last_row here, it has the colour of the notice
+              $class = '';
+              if ($order_duty->state === order_duties::WORKING) {
+                $order_duty_working = true;
+                $class .= ' bg_notice';
+              }
+              echo '          <tr>'.PHP_EOL;
+              echo '            <td class="smallText'.$class.'">'.((isset($order_duty_classes[$order_duty->class])) ? $order_duty_classes[$order_duty->class] : xtc_db_output($order_duty->class)).'</td>'.PHP_EOL;
+              echo '            <td class="smallText'.$class.'">'.((isset($order_duty_states[$order_duty->state])) ? $order_duty_states[$order_duty->state] : $order_duty->state).'</td>'.PHP_EOL;
+              echo '            <td class="smallText'.$class.'" align="right">'.$order_duty->attempts.'</td>'.PHP_EOL;
+              echo '            <td class="smallText'.$class.'" align="right">'.$order_duty->completed.'</td>'.PHP_EOL;
+              echo '            <td class="smallText'.$class.'" align="right">'.$order_duty->failed.'</td>'.PHP_EOL;
+              foreach (array($order_duty->date_added, $order_duty->date_completed, $order_duty->last_modified) as $order_duty_date) {
+                echo '            <td class="smallText'.$class.'" align="center">'.(($order_duty_date !== null) ? xtc_datetime_short($order_duty_date) : '&nbsp;').'</td>'.PHP_EOL;
+              }
+              echo '          </tr>'.PHP_EOL;
+            }
+          ?>
+        </table>
+        <?php
+          if ($order_duty_working === true) {
+            echo '<div class="smallText">'.TEXT_ORDER_DUTY_WORKING_INFO.'</div>';
+          }
+        ?>
+        </div>
+        <?php
+      }
+    ?>
+    <!-- EOC ORDER DUTIES BLOCK -->
+
     <!-- BOC ORDER STATUS BLOCK -->
     <div id="order_status_block">
     <div class="heading"><?php echo TEXT_ORDER_STATUS; ?></div>
