@@ -126,8 +126,6 @@ class cleverreach {
     
   function install() {
     xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value,  configuration_group_id, sort_order, set_function, date_added) VALUES ('MODULE_CLEVERREACH_STATUS', 'false',  '6', '1', 'xtc_cfg_select_option(array(\'true\', \'false\'), ', now())");
-    xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value,  configuration_group_id, sort_order, use_function, date_added) VALUES ('MODULE_CLEVERREACH_CLIENT_ID', '',  '6', '1', '', now())");
-    xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value,  configuration_group_id, sort_order, use_function, date_added) VALUES ('MODULE_CLEVERREACH_SECRET', '',  '6', '1', '', now())");
     xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value,  configuration_group_id, sort_order, use_function, date_added) VALUES ('MODULE_CLEVERREACH_GROUP', '',  '6', '1', '', now())");
     xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value,  configuration_group_id, sort_order, use_function, date_added) VALUES ('MODULE_CLEVERREACH_WEBHOOK_VERIFY', '".md5(time() . xtc_rand(0, 99999))."',  '6', '1', '', now())");
     xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value,  configuration_group_id, sort_order, use_function, date_added) VALUES ('MODULE_CLEVERREACH_WEBHOOK_SECRET', '',  '6', '1', '', now())");
@@ -161,10 +159,61 @@ class cleverreach {
     $key = array(
       'MODULE_CLEVERREACH_STATUS',
       'MODULE_CLEVERREACH_GROUP',
-      'MODULE_CLEVERREACH_CLIENT_ID',
-      'MODULE_CLEVERREACH_SECRET',
     );
 
+    // deprecated: only a connection made before the app still has client ID and secret, connecting over the app clears both
+    if (defined('MODULE_CLEVERREACH_CLIENT_ID') && defined('MODULE_CLEVERREACH_SECRET') && $this->legacy_keys() === true) {
+      $key[] = 'MODULE_CLEVERREACH_CLIENT_ID';
+      $key[] = 'MODULE_CLEVERREACH_SECRET';
+    } elseif (!defined('MODULE_CLEVERREACH_CLIENT_ID') && !defined('MODULE_CLEVERREACH_SECRET') && $this->action() == 'backupconfirm') {
+      $this->backup_legacy_empty();
+    }
+
     return $key;
+  }
+
+  function action() {
+    return ((isset($_GET['action']) && is_string($_GET['action'])) ? $_GET['action'] : '');
+  }
+
+  function legacy_keys() {
+    // a restore keeps a connection made over the app, and both fields with it
+    if ($this->action() == 'restoreconfirm') {
+      return ($this->app_connected() === false);
+    }
+    // a backup takes both even when empty, so each backup records their state
+    return (MODULE_CLEVERREACH_CLIENT_ID != '' || MODULE_CLEVERREACH_SECRET != '' || $this->action() == 'backupconfirm');
+  }
+
+  // a module installed without the two rows: its backup records both empty, as with empty rows, so an older backup of them is no longer the latest
+  function backup_legacy_empty() {
+    xtc_db_query("INSERT INTO ".TABLE_MODULE_BACKUP." (configuration_key, configuration_value, last_modified)
+                       VALUES ('MODULE_CLEVERREACH_CLIENT_ID', '', NOW()),
+                              ('MODULE_CLEVERREACH_SECRET', '', NOW())
+                  ON DUPLICATE KEY UPDATE configuration_value = '', last_modified = NOW()");
+  }
+
+  function app_connected() {
+    require_once(DIR_FS_EXTERNAL.'CleverReach/classes/cleverreach_connection.php');
+
+    $cleverreach = new cleverreach_connection();
+    $token = $cleverreach->token();
+    return ($token['access_token'] != '' || $token['refresh_token'] != '');
+  }
+
+  function restore() {
+    global $messageStack;
+
+    // where both rows exist the keys took them, a newer installation has none and the restore creates none
+    if (defined('MODULE_CLEVERREACH_CLIENT_ID') || defined('MODULE_CLEVERREACH_SECRET') || $this->app_connected() === true) {
+      return;
+    }
+    $backup_query = xtc_db_query("SELECT configuration_key
+                                    FROM ".TABLE_MODULE_BACKUP."
+                                   WHERE configuration_key IN ('MODULE_CLEVERREACH_CLIENT_ID', 'MODULE_CLEVERREACH_SECRET')
+                                     AND configuration_value != ''");
+    if (xtc_db_num_rows($backup_query) > 0) {
+      $messageStack->add_session(MODULE_CLEVERREACH_TEXT_RESTORE_LEGACY, 'warning');
+    }
   }
 }
