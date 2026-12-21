@@ -134,7 +134,7 @@ $lang_array = array(
 
   // error
   'TEXT_PAYPAL_ERROR_AMOUNT' => 'Please enter a valid amount',
-  'TEXT_PAYPAL_ERROR_RESENT' => 'This form was already sent or is outdated. The action was not run again. Please check the transactions.',
+  'TEXT_PAYPAL_ERROR_RESENT' => 'This form is no longer valid, for example because it was already sent. Nothing was run. Please check the transactions before you try again.',
   'TEXT_PAYPAL_ERROR_ALREADY_PAID' => 'We have already received your payment. Thanks a lot!',
   'TEXT_PAYPAL_ERROR_NO_PLAN' => 'Please choose a plan.',
   'TEXT_PAYPAL_ERROR_MAX_PRODUCTS' => 'This product can only be purchased on its own.',

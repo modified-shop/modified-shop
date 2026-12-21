@@ -112,8 +112,8 @@ if (isset($oID) && $oID != '') {
       switch ($_POST['cmd']) {
         case 'refund':
           if (use_idempotency_key($idempotency_key) !== true) {
-            // a resent or outdated form, its first send went to PayPal already
-            $_SESSION['pp_error'] = TEXT_PAYPAL_ERROR_RESENT;
+            // a resent or outdated form; a message of its first send that was not shown yet stays
+            $_SESSION['pp_error'] = ((isset($_SESSION['pp_error']) && $_SESSION['pp_error'] != '') ? $_SESSION['pp_error'].'<br />' : '').TEXT_PAYPAL_ERROR_RESENT;
           } elseif ($_POST['refund_price'] > 0) {
             $response = $paypal->refundOrder($_POST['refund_id'], $_POST['refund_price'], $order->info['currency'], $_POST['refund_comment'], $idempotency_key);
             
@@ -138,8 +138,8 @@ if (isset($oID) && $oID != '') {
           break;
         case 'capture':
           if (use_idempotency_key($idempotency_key) !== true) {
-            // a resent or outdated form, its first send went to PayPal already
-            $_SESSION['pp_error'] = TEXT_PAYPAL_ERROR_RESENT;
+            // a resent or outdated form; a message of its first send that was not shown yet stays
+            $_SESSION['pp_error'] = ((isset($_SESSION['pp_error']) && $_SESSION['pp_error'] != '') ? $_SESSION['pp_error'].'<br />' : '').TEXT_PAYPAL_ERROR_RESENT;
           } elseif ($_POST['capture_price'] > 0) {
             $response = $paypal->CaptureAuthorizedOrder($_POST['authorize_id'], $_POST['capture_price'], $order->info['currency'], (isset($_POST['final_capture'])), $idempotency_key);
 

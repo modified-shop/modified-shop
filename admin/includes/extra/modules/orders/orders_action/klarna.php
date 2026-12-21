@@ -55,8 +55,8 @@ if (isset($_GET['subaction'])
   $idempotency_key = ((isset($_POST['idempotency_key']) && is_string($_POST['idempotency_key'])) ? $_POST['idempotency_key'] : '');
   
   if (use_idempotency_key($idempotency_key) !== true) {
-    // a resent or outdated form, its first send went to Klarna already
-    $_SESSION['klarna_error'] = TEXT_KLARNA_TRANSACTION_ERROR_RESENT;
+    // a resent or outdated form; a message of its first send that was not shown yet stays
+    $_SESSION['klarna_error'] = ((isset($_SESSION['klarna_error']) && $_SESSION['klarna_error'] != '') ? $_SESSION['klarna_error'].'<br />' : '').TEXT_KLARNA_TRANSACTION_ERROR_RESENT;
   } elseif (isset($_POST['cancel_submit'])) {
     $_SESSION['klarna_success'] = $klarna_payment->cancelOrder($order_id);
   } else {
