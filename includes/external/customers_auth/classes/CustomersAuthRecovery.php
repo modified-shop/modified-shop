@@ -215,13 +215,7 @@
             if ($query_info['affected_rows'] === 1) {
               CustomersAuthLimit::reset('recovery', 'account', $customers_id);
               // the last code is used: a required strong level asks for a new set with the next request (setup)
-              try {
-                if (self::left($customers_id) < 1) {
-                  CustomersAuthAccount::update($customers_id, array('recovery_confirmed' => 0));
-                }
-              } catch (Throwable $e) {
-                // the code is used all the same, the account page shows how many are left
-              }
+              self::reconcile($customers_id);
               return 'ok';
             }
             break;
@@ -250,6 +244,20 @@
         throw new RuntimeException('customers_auth: the recovery codes of the account '.(int)$customers_id.' could not be counted');
       }
       return (int)$left['total'];
+    }
+
+
+    // a confirmed set without an unused code counts as no set: after the last code and at every strong sign-in,
+    // so a set used up before the update or a failed write after the last code is caught later
+    public static function reconcile($customers_id) {
+      try {
+        $account = CustomersAuthAccount::get($customers_id);
+        if (!empty($account['recovery_confirmed']) && self::left($customers_id) < 1) {
+          CustomersAuthAccount::update($customers_id, array('recovery_confirmed' => 0));
+        }
+      } catch (Throwable $e) {
+        // the next strong sign-in tries again
+      }
     }
 
 

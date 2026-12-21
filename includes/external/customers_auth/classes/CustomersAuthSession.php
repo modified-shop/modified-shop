@@ -42,6 +42,9 @@
         'fresh_strong' => (($fresh && $strong) ? 1 : 0),
         'confirmed' => 0,
       );
+      if ($strong) {
+        CustomersAuthRecovery::reconcile($customers_id);
+      }
       if ($method == 'recovery') {
         $state = CustomersAuthRecovery::state();
         $_SESSION[self::KEY]['mode'] = 'recovery';

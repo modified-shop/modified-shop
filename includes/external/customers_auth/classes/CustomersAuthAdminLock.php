@@ -29,6 +29,10 @@
       if (!CustomersAuthSession::active() || !isset($_SESSION['customer_id'])) {
         // pages opened before the switch went off still ask; their script stops on this answer
         if (self::on_endpoint()) {
+          // the form of a lock page that stayed open goes back to the page
+          if (!self::xhr()) {
+            xtc_redirect(self::return_url());
+          }
           self::json(array('success' => false, 'customers_auth_off' => true));
         }
         return;
@@ -366,9 +370,6 @@
       echo '<meta charset="'.htmlspecialchars($charset, ENT_QUOTES, 'UTF-8').'">'.PHP_EOL;
       echo '<meta name="viewport" content="width=device-width, initial-scale=1">'.PHP_EOL;
       echo '<meta name="robots" content="noindex, nofollow">'.PHP_EOL;
-      // once the session has ended nothing is left to unlock: the page loads again and the admin answers with the login;
-      // the end counts from the last real request, not from this page
-      echo '<meta http-equiv="refresh" content="'.(max(0, self::session_life() - CustomersAuthSession::admin_idle()) + 5).';url='.htmlspecialchars(self::return_url(), ENT_QUOTES, 'UTF-8').'">'.PHP_EOL;
       echo '<title>'.CUSTOMERS_AUTH_LOCK_TITLE.'</title>'.PHP_EOL;
       echo '<style>'.self::css().'</style>'.PHP_EOL;
       echo '</head>'.PHP_EOL;
@@ -407,6 +408,11 @@
       echo '<p><a href="'.$logoff.'">'.CUSTOMERS_AUTH_LOCK_LOGOFF.'</a></p>'.PHP_EOL;
       echo '</div>'.PHP_EOL;
       echo '</div>'.PHP_EOL;
+      // once the session has ended nothing is left to unlock: the script leaves for the login. No timed reload,
+      // it would load a page of the admin while a restore in another tab keeps the session alive
+      echo '<script src="'.htmlspecialchars(DIR_WS_EXTERNAL.'customers_auth/javascript/customers_auth_lock_page.js', ENT_QUOTES, 'UTF-8').'"'
+          .' data-ca-lock-endpoint="'.$endpoint.'"'
+          .' data-ca-lock-login="'.htmlspecialchars(xtc_catalog_href_link(CustomersAuthSession::login_page(), '', 'SSL', false), ENT_QUOTES, 'UTF-8').'"></script>'.PHP_EOL;
       if ($ways['passkey']) {
         echo '<script src="'.htmlspecialchars(DIR_WS_EXTERNAL.'customers_auth/javascript/customers_auth_passkey.js', ENT_QUOTES, 'UTF-8').'"></script>'.PHP_EOL;
       }
