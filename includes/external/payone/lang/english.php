@@ -341,6 +341,9 @@ define('REFUND_BANKCHECKDIGIT', 'Check digit');
 define('REFUND_IBAN', 'IBAN');
 define('REFUND_BIC', 'BIC');
 define('AMOUNT_REFUNDED', 'Amount credited');
+define('PAYONE_ERROR_FORM_RESENT', 'This form is no longer valid, for example because it was already sent. Nothing was run. Please check the transactions before you try again.');
+define('PAYONE_ERROR_BUSY', 'Your session was busy with another request, for example the first send of this form. This request ran nothing. Please open the order again and check the transactions before you try once more.');
+define('PAYONE_RELOAD', 'Your session is busy with another request, so the payment actions are not available. Please reload the page.');
  
 // Log
 define('PAYONE_LOGS_TITLE', 'PAYONE API Log');

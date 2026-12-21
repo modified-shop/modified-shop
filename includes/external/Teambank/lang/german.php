@@ -49,6 +49,9 @@
     'TEXT_TEAMBANK_REFUND_SUCCESS' => 'R&uuml;ckzahlung erfolgreich best&auml;tigt.',
     'TEXT_TEAMBANK_REFUND_ERROR' => 'R&uuml;ckzahlung nicht erfolgreich.',
     'TEXT_TEAMBANK_ERROR_AMOUNT' => 'Bitte geben Sie einen g&uuml;ltigen Betrag ein.',
+    'TEXT_TEAMBANK_ERROR_RESENT' => 'Dieses Formular ist nicht mehr g&uuml;ltig, zum Beispiel weil es bereits gesendet wurde. Es wurde nichts ausgef&uuml;hrt. Bitte pr&uuml;fen Sie die Transaktionen, bevor Sie es erneut versuchen.',
+    'TEXT_TEAMBANK_ERROR_BUSY' => 'Ihre Sitzung war durch eine andere Anfrage belegt, zum Beispiel durch das erste Senden dieses Formulars. Diese Anfrage hat nichts ausgef&uuml;hrt. Bitte &ouml;ffnen Sie die Bestellung erneut und pr&uuml;fen Sie die Transaktionen, bevor Sie es noch einmal versuchen.',
+    'TEXT_TEAMBANK_RELOAD' => 'Ihre Sitzung ist gerade durch eine andere Anfrage belegt, deshalb stehen die Zahlungsaktionen nicht bereit. Bitte laden Sie die Seite neu.',
   );
   
   // define 
