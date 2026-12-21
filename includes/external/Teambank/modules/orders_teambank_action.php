@@ -50,6 +50,12 @@
             }
             if (use_idempotency_key($idempotency_key) !== true) {
               // a resent or outdated form, nothing goes to easyCredit
+              // this request read the messages of the first send, without them the redirect would show the refusal alone
+              foreach ($messageStack->errors as $type => $messages) {
+                foreach ($messages as $message) {
+                  $messageStack->add_session($message, $type);
+                }
+              }
               $messageStack->add_session(TEXT_TEAMBANK_ERROR_RESENT);
               break;
             }
@@ -68,6 +74,12 @@
               $teambank_action_busy = true;
             } elseif (use_idempotency_key($idempotency_key) !== true) {
               // a resent or outdated form, nothing goes to easyCredit
+              // this request read the messages of the first send, without them the redirect would show the refusal alone
+              foreach ($messageStack->errors as $type => $messages) {
+                foreach ($messages as $message) {
+                  $messageStack->add_session($message, $type);
+                }
+              }
               $messageStack->add_session(TEXT_TEAMBANK_ERROR_RESENT);
             } elseif ($_POST['refund_price'] > 0) {
               $TransactionInformation = $TeambankPayment->ecMerchant->getTransaction($_POST['transactionId']);
