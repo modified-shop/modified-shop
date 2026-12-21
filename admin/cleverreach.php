@@ -59,9 +59,9 @@ if (defined('MODULE_CLEVERREACH_STATUS')) {
         // a stored hook may belong to the connection before, CleverReach may have dropped it
         if (defined('MODULE_CLEVERREACH_WEBHOOK_TOKEN')) {
           $installed = $cleverreach->sync_webhook(true);
-          if ($cleverreach->group_kept != '') {
-            // saving the new group again moves the hook
-            $messageStack->add_session(sprintf(MODULE_CLEVERREACH_TEXT_WEBHOOK_MOVE_ERROR, (int)$cleverreach->group_kept), 'warning');
+          if ($cleverreach->hook_kept != '') {
+            // saving the settings again moves the hook
+            $messageStack->add_session(sprintf(MODULE_CLEVERREACH_TEXT_WEBHOOK_MOVE_ERROR, (int)$cleverreach->hook_kept), 'warning');
           } elseif ($installed !== null) {
             $messageStack->add_session($cleverreach->webhook_text($installed), (($installed === true) ? 'success' : 'warning'));
           }

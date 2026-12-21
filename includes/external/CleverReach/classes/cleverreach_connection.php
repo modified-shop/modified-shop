@@ -52,8 +52,11 @@
     // set by disconnect(): the webhook of the shop is still registered at CleverReach
     var $hook_left = false;
 
-    // set by sync_webhook(): the hook could not move, the group was set back to this one
-    var $group_kept = '';
+    // set by sync_webhook(): the hook could not move and stays registered for this group, the group saved waits for the next save
+    var $hook_kept = '';
+
+    // set by sync_webhook(): a later save or restore changed the group meanwhile, this one stays set
+    var $superseded = '';
 
     // set by sync_webhook(): the account before kept its hook, its credentials are replaced
     var $account_hook_left = false;
@@ -559,13 +562,15 @@
      * one of another group or another account moves, a missing one is registered
      *
      * @param boolean $renew  after a new connection: a stored hook may belong to the connection before, it is registered again
-     * @return boolean|null  null when there was nothing to do, otherwise the result of the registration (see $error, $group_kept and $account_hook_left)
+     * @param string|null $requested  the group the save of this request stored, null for the one stored now
+     * @return boolean|null  null when there was nothing to do, otherwise the result of the registration (see $error, $hook_kept, $superseded and $account_hook_left)
      */
-    function sync_webhook($renew = false) {
+    function sync_webhook($renew = false, $requested = null) {
       $this->error = '';
-      $this->group_kept = '';
+      $this->hook_kept = '';
+      $this->superseded = '';
       $this->account_hook_left = false;
-      $requested = $this->setting('MODULE_CLEVERREACH_GROUP');
+      $requested = (($requested !== null) ? (string)$requested : $this->setting('MODULE_CLEVERREACH_GROUP'));
 
       // before the status and the lock, both can end this request early
       $this->adopt_hook();
@@ -588,20 +593,19 @@
       // one request at a time, so the stored hook belongs to the group saved last; a lock of its own, a renewal inside takes the one of the connection
       if ($this->lock(false, '_webhook') !== true) {
         $this->error = 'busy';
-        return false;
-      }
-      try {
-        $synced = $this->sync_webhook_locked();
-      } finally {
-        $this->lock(true, '_webhook');
+        $synced = false;
+      } else {
+        try {
+          $synced = $this->sync_webhook_locked();
+        } finally {
+          $this->lock(true, '_webhook');
+        }
       }
 
-      // a request before could not move the hook and set its group back over the one of this request
-      if ($synced === null && $this->group_kept == '') {
-        $group = $this->setting('MODULE_CLEVERREACH_GROUP');
-        if ($group != $requested) {
-          $this->group_kept = $group;
-        }
+      // only saves and restores write the group, the hook followed the later one or waits for it
+      $group = $this->setting('MODULE_CLEVERREACH_GROUP');
+      if ($group != $requested) {
+        $this->superseded = $group;
       }
 
       return $synced;
@@ -651,16 +655,10 @@
 
           if ($removed !== true) {
             if ($switched !== true) {
-              if ($hook_group != '') {
-                // a hook that could not move keeps its group, also over one a later save set meanwhile: that save waits and reports it, or got the busy warning
-                xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
-                                 SET configuration_value = '".xtc_db_input($hook_group)."'
-                               WHERE configuration_key = 'MODULE_CLEVERREACH_GROUP'");
-                if (xtc_db_affected_rows() > 0) {
-                  $this->group_kept = $hook_group;
-                }
+              // the hook and the webhook receiver stay on its group, the group saved and the renewal wait for the next save
+              if ($hook_group != $group) {
+                $this->hook_kept = (string)$this->hook_group();
               }
-              // group and renewal stay, the next save tries again
               return false;
             }
 

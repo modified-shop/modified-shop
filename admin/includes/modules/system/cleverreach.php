@@ -47,6 +47,15 @@ class cleverreach {
         );
         $this->description .= '<div class="' . (($status == 'none') ? 'info_message' : 'error_message') . '">' . $status_text[$status] . '</div>';
       }
+
+      // a move CleverReach refused: the hook and the webhook receiver stay on the group before until a save moves it; without a usable connection the status above says what to do
+      if (defined('MODULE_CLEVERREACH_WEBHOOK_GROUP') && MODULE_CLEVERREACH_STATUS == 'true' && $status != 'reconnect' && $status != 'none'
+          && MODULE_CLEVERREACH_WEBHOOK_TOKEN != '' && MODULE_CLEVERREACH_WEBHOOK_GROUP != '' && MODULE_CLEVERREACH_GROUP != ''
+          && MODULE_CLEVERREACH_WEBHOOK_GROUP != MODULE_CLEVERREACH_GROUP
+          )
+      {
+        $this->description .= '<div class="error_message">' . sprintf(MODULE_CLEVERREACH_TEXT_WEBHOOK_PENDING, (int)MODULE_CLEVERREACH_WEBHOOK_GROUP, encode_htmlspecialchars(MODULE_CLEVERREACH_GROUP)) . '</div>';
+      }
     }
   }
 
@@ -55,17 +64,23 @@ class cleverreach {
     if (!isset($_POST['configuration']) || !defined('MODULE_CLEVERREACH_WEBHOOK_TOKEN')) {
       return;
     }
-    $this->update_webhook();
+    // the group of this save, another save may have stored its own meanwhile
+    $this->update_webhook((isset($_POST['configuration']['MODULE_CLEVERREACH_GROUP']) && is_string($_POST['configuration']['MODULE_CLEVERREACH_GROUP'])) ? $_POST['configuration']['MODULE_CLEVERREACH_GROUP'] : null);
   }
 
   function restore() {
     // the restored group may be another one than the group of the hook
     if (defined('MODULE_CLEVERREACH_WEBHOOK_TOKEN')) {
-      $this->update_webhook();
+      // the group of this restore, another save may have stored its own meanwhile
+      $backup_query = xtc_db_query("SELECT configuration_value
+                                      FROM ".TABLE_MODULE_BACKUP."
+                                     WHERE configuration_key = 'MODULE_CLEVERREACH_GROUP'");
+      $backup = xtc_db_fetch_array($backup_query);
+      $this->update_webhook((is_array($backup)) ? $backup['configuration_value'] : null);
     }
   }
 
-  function update_webhook() {
+  function update_webhook($requested = null) {
     global $messageStack, $LoggingManager;
 
     // include needed classes
@@ -73,7 +88,7 @@ class cleverreach {
 
     $cleverreach = new cleverreach_connection();
     try {
-      $synced = $cleverreach->sync_webhook();
+      $synced = $cleverreach->sync_webhook(false, $requested);
     } catch (Throwable $e) {
       // no exception object or message, they can hold the API credentials and the answer of CleverReach
       $LoggingManager->log('ERROR', 'CleverReach webhook update failed', array('type' => get_class($e), 'code' => $e->getCode(), 'file' => $e->getFile(), 'line' => $e->getLine()));
@@ -81,12 +96,17 @@ class cleverreach {
       return;
     }
 
-    if ($cleverreach->group_kept != '') {
-      // saving the new group again moves the hook
-      $messageStack->add_session(sprintf(MODULE_CLEVERREACH_TEXT_WEBHOOK_MOVE_ERROR, (int)$cleverreach->group_kept), 'warning');
+    if ($cleverreach->hook_kept != '') {
+      // saving the settings again moves the hook; a later save that overtook this one reports for itself, the module page names a group still waiting
+      if ($cleverreach->superseded == '') {
+        $messageStack->add_session(sprintf(MODULE_CLEVERREACH_TEXT_WEBHOOK_MOVE_ERROR, (int)$cleverreach->hook_kept), 'warning');
+      }
     } elseif ($synced === true || ($synced === false && $cleverreach->error != 'inactive')) {
       // a module saved as inactive gets its hook when it is activated
       $messageStack->add_session($cleverreach->webhook_text($synced), (($synced === true) ? 'success' : 'warning'));
+    }
+    if ($cleverreach->superseded != '') {
+      $messageStack->add_session(sprintf(MODULE_CLEVERREACH_TEXT_WEBHOOK_SUPERSEDED, encode_htmlspecialchars($cleverreach->superseded)), 'warning');
     }
     if ($cleverreach->account_hook_left === true) {
       $messageStack->add_session(MODULE_CLEVERREACH_TEXT_WEBHOOK_OLD_ACCOUNT, 'warning');
