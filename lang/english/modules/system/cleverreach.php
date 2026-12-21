@@ -60,6 +60,7 @@
   define('MODULE_CLEVERREACH_TEXT_WEBHOOK_SUPERSEDED', 'While this save ran, another save changed the group ID to %s. That group stays set.');
   define('MODULE_CLEVERREACH_TEXT_WEBHOOK_CLEAR_ERROR', 'The webhook could not be removed at CleverReach and still applies to group %s. Please save the settings again later and the shop removes the webhook.');
   define('MODULE_CLEVERREACH_TEXT_WEBHOOK_PENDING_REMOVAL', 'The webhook still applies to group %s while no group is set. Please save the settings again and the shop removes the webhook.');
+  define('MODULE_CLEVERREACH_TEXT_WEBHOOK_PENDING_ACCOUNT', 'The webhook still belongs to API client ID %s while API client ID %s is set. Please check API client ID, API secret and group ID and save the settings again, then the shop registers the webhook for the client ID set.');
   define('MODULE_CLEVERREACH_TEXT_WEBHOOK_SUPERSEDED_CLEARED', 'While this save ran, another save cleared the group ID. The group ID stays empty.');
   define('MODULE_CLEVERREACH_TEXT_WEBHOOK_INSTALLED', 'The webhook is registered at CleverReach. The shop now takes over unsubscriptions made at CleverReach automatically.');
   define('MODULE_CLEVERREACH_TEXT_WEBHOOK_INSTALL_ERROR', 'The webhook could not be registered at CleverReach (%s). Without it the shop does not learn of unsubscriptions made at CleverReach. For this, CleverReach has to reach the shop publicly over https. Save the module settings again later and the shop tries once more.');
