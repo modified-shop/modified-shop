@@ -60,8 +60,8 @@ if (defined('MODULE_CLEVERREACH_STATUS')) {
         if (defined('MODULE_CLEVERREACH_WEBHOOK_TOKEN')) {
           $installed = $cleverreach->sync_webhook(true);
           if ($cleverreach->hook_kept != '') {
-            // saving the settings again moves the hook
-            $messageStack->add_session(sprintf(MODULE_CLEVERREACH_TEXT_WEBHOOK_MOVE_ERROR, (int)$cleverreach->hook_kept), 'warning');
+            // saving the settings again moves or removes the hook
+            $messageStack->add_session($cleverreach->kept_text(), 'warning');
           } elseif ($installed !== null) {
             $messageStack->add_session($cleverreach->webhook_text($installed), (($installed === true) ? 'success' : 'warning'));
           }
