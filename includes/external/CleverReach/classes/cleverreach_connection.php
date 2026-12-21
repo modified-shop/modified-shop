@@ -55,8 +55,8 @@
     // set by sync_webhook(): the hook could not move and stays registered for this group, the group saved waits for the next save
     var $hook_kept = '';
 
-    // set by sync_webhook(): a later save or restore changed the group meanwhile, this one stays set
-    var $superseded = '';
+    // set by sync_webhook(): a later save or restore changed the group meanwhile, this one stays set; '' when it cleared the group, null when none did
+    var $superseded = null;
 
     // set by sync_webhook(): the account before kept its hook, its credentials are replaced
     var $account_hook_left = false;
@@ -505,10 +505,11 @@
      * for the admin: CleverReach checks the address by calling the shop, which answers only while the module is active,
      * a shop it cannot reach gets no hook
      *
+     * @param string|null $group  the group read together with the account this request uses, null for the one stored now
      * @return boolean  false when the module is inactive, no group is set, the shop is not connected or CleverReach did not register the hook
      */
-    function install_webhook() {
-      $group = $this->setting('MODULE_CLEVERREACH_GROUP');
+    function install_webhook($group = null) {
+      $group = (($group !== null) ? (string)$group : $this->setting('MODULE_CLEVERREACH_GROUP'));
       if ($this->setting('MODULE_CLEVERREACH_STATUS') != 'true') {
         $this->error = 'inactive';
         return false;
@@ -568,7 +569,7 @@
     function sync_webhook($renew = false, $requested = null) {
       $this->error = '';
       $this->hook_kept = '';
-      $this->superseded = '';
+      $this->superseded = null;
       $this->account_hook_left = false;
       $requested = (($requested !== null) ? (string)$requested : $this->setting('MODULE_CLEVERREACH_GROUP'));
 
@@ -655,6 +656,12 @@
 
           if ($removed !== true) {
             if ($switched !== true) {
+              // a restore of another account meanwhile: the next pass removes with the credentials of the hook, read above
+              if ($this->stored_account() !== $account) {
+                $installed = false;
+                continue;
+              }
+
               // the hook and the webhook receiver stay on its group, the group saved and the renewal wait for the next save
               if ($hook_group != $group) {
                 $this->hook_kept = (string)$this->hook_group();
@@ -668,12 +675,24 @@
           }
         }
 
+        // a save or a restore during the removal: the next pass takes what it stored, an account registers only its own group
+        if ($this->setting('MODULE_CLEVERREACH_GROUP') != $group || $this->stored_account() !== $account) {
+          $this->error = 'busy';
+          $installed = false;
+          continue;
+        }
+
         if ($account !== null) {
           $this->use_account($account);
         }
 
-        $installed = $this->install_webhook();
+        $this->error = '';
+        $installed = $this->install_webhook($group);
         if ($installed !== true) {
+          // a save or a restore during the registration, or one half written when this pass read it: the next pass takes the pair stored now
+          if ($this->setting('MODULE_CLEVERREACH_GROUP') != $group || $this->stored_account() !== $account) {
+            continue;
+          }
           return false;
         }
 
@@ -840,6 +859,19 @@
       }
 
       return sprintf(MODULE_CLEVERREACH_TEXT_WEBHOOK_INSTALL_ERROR, encode_htmlspecialchars($this->error_text()));
+    }
+
+
+    /**
+     * kept_text
+     *
+     * for the admin after sync_webhook() kept the hook on its group
+     *
+     * @return string
+     */
+    function kept_text() {
+      // without a group the hook is removed, not moved
+      return sprintf((($this->setting('MODULE_CLEVERREACH_GROUP') == '') ? MODULE_CLEVERREACH_TEXT_WEBHOOK_CLEAR_ERROR : MODULE_CLEVERREACH_TEXT_WEBHOOK_MOVE_ERROR), (int)$this->hook_kept);
     }
 
 

@@ -57,6 +57,9 @@
   define('MODULE_CLEVERREACH_TEXT_WEBHOOK_MOVE_ERROR', 'The webhook could not be moved to the new group at CleverReach and still applies to group %s. The new group ID stays saved. Please save the settings again later and the shop moves the webhook.');
   define('MODULE_CLEVERREACH_TEXT_WEBHOOK_PENDING', 'The webhook still applies to group %s while group %s is set. Please save the settings again and the shop moves the webhook.');
   define('MODULE_CLEVERREACH_TEXT_WEBHOOK_SUPERSEDED', 'While this save ran, another save changed the group ID to %s. That group stays set.');
+  define('MODULE_CLEVERREACH_TEXT_WEBHOOK_CLEAR_ERROR', 'The webhook could not be removed at CleverReach and still applies to group %s. Please save the settings again later and the shop removes the webhook.');
+  define('MODULE_CLEVERREACH_TEXT_WEBHOOK_PENDING_REMOVAL', 'The webhook still applies to group %s while no group is set. Please save the settings again and the shop removes the webhook.');
+  define('MODULE_CLEVERREACH_TEXT_WEBHOOK_SUPERSEDED_CLEARED', 'While this save ran, another save cleared the group ID. The group ID stays empty.');
   define('MODULE_CLEVERREACH_TEXT_WEBHOOK_INSTALLED', 'The webhook is registered at CleverReach. The shop now takes over unsubscriptions made at CleverReach automatically.');
   define('MODULE_CLEVERREACH_TEXT_WEBHOOK_INSTALL_ERROR', 'The webhook could not be registered at CleverReach (%s). Without it the shop does not learn of unsubscriptions made at CleverReach. For this, CleverReach has to reach the shop publicly over https. Save the module settings again later and the shop tries once more.');
   define('MODULE_CLEVERREACH_TEXT_WEBHOOK_NO_GROUP', 'No group is set, so no webhook is registered yet. The shop registers it as soon as you save the group ID in the module settings.');

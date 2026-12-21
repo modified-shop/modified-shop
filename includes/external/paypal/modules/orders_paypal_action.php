@@ -103,14 +103,24 @@ if (isset($oID) && $oID != '') {
 
   if (in_array($order->info['payment_method'], $orders_v2_array)) {
     require_once(DIR_FS_EXTERNAL.'paypal/classes/PayPalPaymentV2.php');
+    require_once(DIR_FS_INC.'use_idempotency_key.inc.php');
+    require_once(DIR_FS_INC.'xtc_session_holds_lock.inc.php');
     $paypal = new PayPalPaymentV2($order->info['payment_method']);
 
     // action
     if (isset($_POST['cmd'])) {
+      $idempotency_key = ((isset($_POST['idempotency_key']) && is_string($_POST['idempotency_key'])) ? $_POST['idempotency_key'] : '');
       switch ($_POST['cmd']) {
         case 'refund':
-          if ($_POST['refund_price'] > 0) {
-            $response = $paypal->refundOrder($_POST['refund_id'], $_POST['refund_price'], $order->info['currency'], $_POST['refund_comment']);
+          if (xtc_session_holds_lock() !== true) {
+            // the session of this request is not saved, so the message goes to this page and not through a redirect
+            $messageStack->add(TEXT_PAYPAL_ERROR_BUSY, 'error');
+            $paypal_action_busy = true;
+          } elseif (use_idempotency_key($idempotency_key) !== true) {
+            // a resent or outdated form; a message of its first send that was not shown yet stays
+            $_SESSION['pp_error'] = ((isset($_SESSION['pp_error']) && $_SESSION['pp_error'] != '') ? $_SESSION['pp_error'].'<br />' : '').TEXT_PAYPAL_ERROR_RESENT;
+          } elseif ($_POST['refund_price'] > 0) {
+            $response = $paypal->refundOrder($_POST['refund_id'], $_POST['refund_price'], $order->info['currency'], $_POST['refund_comment'], $idempotency_key);
             
             if (is_object($response)) {
               if ($response->status == 'COMPLETED') {
@@ -132,10 +142,18 @@ if (isset($oID) && $oID != '') {
           }
           break;
         case 'capture':
-          if ($_POST['capture_price'] > 0) {
-            $response = $paypal->CaptureAuthorizedOrder($_POST['authorize_id'], $_POST['capture_price'], $order->info['currency'], (isset($_POST['final_capture'])));
+          if (xtc_session_holds_lock() !== true) {
+            // the session of this request is not saved, so the message goes to this page and not through a redirect
+            $messageStack->add(TEXT_PAYPAL_ERROR_BUSY, 'error');
+            $paypal_action_busy = true;
+          } elseif (use_idempotency_key($idempotency_key) !== true) {
+            // a resent or outdated form; a message of its first send that was not shown yet stays
+            $_SESSION['pp_error'] = ((isset($_SESSION['pp_error']) && $_SESSION['pp_error'] != '') ? $_SESSION['pp_error'].'<br />' : '').TEXT_PAYPAL_ERROR_RESENT;
+          } elseif ($_POST['capture_price'] > 0) {
+            $response = $paypal->CaptureAuthorizedOrder($_POST['authorize_id'], $_POST['capture_price'], $order->info['currency'], (isset($_POST['final_capture'])), $idempotency_key);
 
-            if (method_exists($response, 'getMessage')) {
+            // without an answer from PayPal the capture returns nothing
+            if (is_object($response) && method_exists($response, 'getMessage')) {
               $messages = $response->getMessage();
               $messages = json_decode($messages, true);
               if (isset($messages['details'])) {

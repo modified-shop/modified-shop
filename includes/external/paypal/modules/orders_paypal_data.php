@@ -51,6 +51,7 @@ if (isset($order) && is_object($order)) {
   {
     // include needed functions
     require_once (DIR_FS_INC.'xtc_format_price_order.inc.php');
+    require_once (DIR_FS_INC.'create_idempotency_key.inc.php');
     if (!function_exists('xtc_date_short')) {
       require_once(DIR_FS_INC.'xtc_date_short.inc.php');
     }
@@ -501,13 +502,24 @@ if (isset($order) && is_object($order)) {
             if (!isset($count['captures'])) $count['captures'] = 0;
             if (!isset($count['refunds'])) $count['refunds'] = 0;
           
-            if ($admin_info_data->intent == 'AUTHORIZE' 
-                && $is_final_capture !== true
-                && (!isset($amount_array['captures'])
-                    || $admin_info_data->purchase_units[0]->amount->value > $amount_array['captures']
-                    )
-                )
-            {
+            // form keys of a session that is not saved would be refused, so the actions wait for a reload
+            $payment_actions_ready = xtc_session_holds_lock();
+            $paypal_capture_open = ($admin_info_data->intent == 'AUTHORIZE' 
+                                    && $is_final_capture !== true
+                                    && (!isset($amount_array['captures'])
+                                        || $admin_info_data->purchase_units[0]->amount->value > $amount_array['captures']
+                                        )
+                                    );
+            $paypal_refund_open = ((isset($status_array['captures']) && is_array($status_array['captures'])) 
+                                   && (!isset($amount_array['refunds'])
+                                       || $admin_info_data->purchase_units[0]->amount->value > $amount_array['refunds']
+                                       )
+                                   );
+            if ($payment_actions_ready !== true && ($paypal_capture_open || $paypal_refund_open)) {
+              echo '<div class="error_message">'.TEXT_PAYPAL_RELOAD.'</div>';
+            }
+
+            if ($payment_actions_ready === true && $paypal_capture_open) {
               ?>
               <div class="pp_capture pp_box">
                 <div class="pp_boxheading"><?php echo TEXT_PAYPAL_CAPTURE; ?></div>
@@ -517,6 +529,7 @@ if (isset($order) && is_object($order)) {
                     echo xtc_draw_hidden_field($_SESSION['CSRFName'], $_SESSION['CSRFToken']);
                   }
                   echo xtc_draw_hidden_field('cmd', 'capture');
+                  echo xtc_draw_hidden_field('idempotency_key', create_idempotency_key());
 
                   echo '<div class="refund_row">';
                   echo '<div class="'.(((10 - $count['captures']) > 0) ? 'info_message' : 'error_message').'">'.TEXT_PAYPAL_CAPTURE_LEFT . ' ' . (10 - $count['captures']).'</div>';
@@ -538,12 +551,7 @@ if (isset($order) && is_object($order)) {
               <?php 
             } 
 
-            if ((isset($status_array['captures']) && is_array($status_array['captures'])) 
-                && (!isset($amount_array['refunds'])
-                    || $admin_info_data->purchase_units[0]->amount->value > $amount_array['refunds']
-                    )
-                )
-            {
+            if ($payment_actions_ready === true && $paypal_refund_open) {
               ?>
               <div class="pp_capture pp_box">
                 <div class="pp_boxheading"><?php echo TEXT_PAYPAL_REFUND; ?></div>
@@ -553,6 +561,7 @@ if (isset($order) && is_object($order)) {
                     echo xtc_draw_hidden_field($_SESSION['CSRFName'], $_SESSION['CSRFToken']);
                   }
                   echo xtc_draw_hidden_field('cmd', 'refund');
+                  echo xtc_draw_hidden_field('idempotency_key', create_idempotency_key());
 
                   echo '<div class="refund_row">';
                   echo '<div class="'.(((10 - $count['refunds']) > 0) ? 'info_message' : 'error_message').'">'.TEXT_PAYPAL_REFUND_LEFT . ' ' . (10 - $count['refunds']).'</div>';

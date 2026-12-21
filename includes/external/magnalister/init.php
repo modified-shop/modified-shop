@@ -197,6 +197,11 @@ function mlGetCurrentClientVersion($localVersion = 'unknown') {
 }
 
 function mlGetUpdateErrorTexts() {
+	// Defined in MagnaUpdater.php. An older MagnaUpdater.php (e.g. if only init.php was downloaded again) lacks them,
+	// and an undefined constant is a fatal error in PHP 8.
+	defined('MagnaUpdaterManifestInvalid') or define('MagnaUpdaterManifestInvalid', 3010);
+	defined('MagnaUpdaterFileListNotSigned') or define('MagnaUpdaterFileListNotSigned', 3011);
+	defined('MagnaUpdaterFileSignatureMismatch') or define('MagnaUpdaterFileSignatureMismatch', 3012);
 	$magnaUpdateErrorText = array();
 	$magnaUpdateErrorText['german'] = array(
 		'headline' => 'Fehler bei automatischer Aktualisierung',
@@ -212,6 +217,9 @@ function mlGetUpdateErrorTexts() {
 		MagnaUpdaterSafeMode                => 'Ein Update ist durch die Safe Mode Beschr&auml;nkung nicht m&ouml;glich.',
 		MagnaUpdaterDirectoryNotWritable    => 'In das Verzeichnis kann nicht geschrieben werden.',
 		MagnaUpdaterFileNotWritable         => 'Die Datei ist nicht schreibbar.',
+		MagnaUpdaterManifestInvalid         => 'Die Signatur des Updates kann nicht gepr&uuml;ft werden. Das Update wird nicht installiert.',
+		MagnaUpdaterFileListNotSigned       => 'Die Datei-Liste passt nicht zur Signatur des Updates. Das Update wird nicht installiert.',
+		MagnaUpdaterFileSignatureMismatch   => 'Die Datei passt nicht zur Signatur des Updates. Das Update wird nicht installiert.',
 	);
 	$magnaUpdateErrorText['other'] = array(
 		'headline' => 'Error during automatic update process',
@@ -227,6 +235,9 @@ function mlGetUpdateErrorTexts() {
 		MagnaUpdaterSafeMode                => 'An update is not possible due to the safe mode restriction.',
 		MagnaUpdaterDirectoryNotWritable    => 'The directory is not writable.',
 		MagnaUpdaterFileNotWritable         => 'The file is not writable.',
+		MagnaUpdaterManifestInvalid         => 'The signature of the update cannot be verified. The update is not installed.',
+		MagnaUpdaterFileListNotSigned       => 'The file list does not match the signature of the update. The update is not installed.',
+		MagnaUpdaterFileSignatureMismatch   => 'The file does not match the signature of the update. The update is not installed.',
 	);
 	return $magnaUpdateErrorText;
 }

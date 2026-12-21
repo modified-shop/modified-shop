@@ -32,8 +32,8 @@
     'MODULE_PAYMENT_EASYINVOICE_SHOP_ID_DESC' => 'You will find your Webshop ID in the easyCredit merchant interface in the sub-item Shopadministration',
     'MODULE_PAYMENT_EASYINVOICE_SHOP_TOKEN_TITLE' => 'API Password',
     'MODULE_PAYMENT_EASYINVOICE_SHOP_TOKEN_DESC' => 'You can define your API password yourself in the easyCredit merchant interface in the sub-item Shop Administration',
-    'MODULE_PAYMENT_EASYINVOICE_SHOP_TOKEN_TITLE' => 'API Secret',
-    'MODULE_PAYMENT_EASYINVOICE_SHOP_TOKEN_DESC' => 'You can define your API secret yourself in the easyCredit merchant interface in the sub-item Shop Administration',
+    'MODULE_PAYMENT_EASYINVOICE_SHOP_SECRET_TITLE' => 'API Secret',
+    'MODULE_PAYMENT_EASYINVOICE_SHOP_SECRET_DESC' => 'You can define your API secret yourself in the easyCredit merchant interface in the sub-item Shop Administration',
     'MODULE_PAYMENT_EASYINVOICE_LOG_LEVEL_TITLE' => 'Loglevel',
     'MODULE_PAYMENT_EASYINVOICE_LOG_LEVEL_DESC' => 'Specify the log level. Default: "error"',
   
@@ -62,7 +62,7 @@
     'TEXT_EASYINVOICE_MONTHLY_PAYMENT' => 'monthly installments of each',
     'TEXT_EASYINVOICE_LAST_PAYMENT' => 'last installment',
 
-    'BUTTON_EASYCREDIT_CHECK' => 'API Daten pr&uuml;fen',  
+    'BUTTON_EASYCREDIT_CHECK' => 'Check API data',  
   );
   
   

@@ -147,6 +147,42 @@ input[type=text]:focus, input[type=password]:focus, input[type=email]:focus, inp
   text-decoration: none;
   opacity:0.8;
 }
+#layout_login .login_buttons {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin: 10px 0 0 0;
+}
+#layout_login .login_buttons .login {
+  margin: 0;
+}
+#layout_login a.cancel {
+  font-family: sans-serif, Tahoma;
+  text-align: center;
+  text-decoration: none;
+  font-size: 12px;
+  line-height:18px;
+  padding: 10px 25px;
+  border-radius: 4px;
+  color: #333;
+  border: solid 1px #333;
+  background: #fff;
+  font-weight:800;
+  text-transform:uppercase;
+}
+#layout_login a.cancel:hover {
+  opacity:0.8;
+}
+#layout_login .login_cancel a {
+  color:#555;
+  font-size:12px;
+  line-height:16px;
+  text-decoration:none;
+}
+#layout_login .login_cancel a:before {
+  content:"\2192";
+  margin:0 5px 0 0;
+}
 
 a.lost_password {
   display:block;
@@ -198,9 +234,12 @@ a.lost_password {
       {/if}
 
       {* <a class="lost_password" href="{$LINK_LOST_PASSWORD}">{#text_lost_password#}</a> *}
-      <input type="submit" class="login" name="Submit" value="{$smarty.const.IMAGE_BUTTON_LOGIN}" />
+      <div class="login_buttons">
+        {if !$MODULE_login_options}<a class="cancel" href="{$LINK_CANCEL}">{$smarty.const.IMAGE_BUTTON_CANCEL}</a>{/if}
+        <input type="submit" class="login" name="Submit" value="{$smarty.const.IMAGE_BUTTON_LOGIN}" />
+      </div>
       {if $MODULE_login_buttons}{$MODULE_login_buttons}{/if}
-      {if $MODULE_login_options}<div style="clear:both;">{$MODULE_login_options}</div>{/if}
+      {if $MODULE_login_options}<div style="clear:both;">{$MODULE_login_options}<p class="login_cancel"><a href="{$LINK_CANCEL}">{$smarty.const.IMAGE_BUTTON_CANCEL}</a></p></div>{/if}
     {$FORM_END}
   </div>
 

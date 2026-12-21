@@ -13,6 +13,8 @@
 
   // set all files to be deleted
   $unlink_file = array(
+    // the web installer is only needed for a new installation, older ones stay in the shop root
+    '_installer.php',
     '_installer/images/icons/error.gif',
     '_installer/banktransfer_blz.sql',
     '_installer/bugfixes_106beta.sql',

@@ -49,13 +49,13 @@ class cleverreach {
         $this->description .= '<div class="' . (($status == 'none') ? 'info_message' : 'error_message') . '">' . $status_text[$status] . '</div>';
       }
 
-      // a move CleverReach refused: the hook and the webhook receiver stay on the group before until a save moves it; without a usable connection the status above says what to do
+      // a move or removal CleverReach refused: the hook and the webhook receiver stay on the group before until a save moves or removes it; without a usable connection the status above says what to do
       if (defined('MODULE_CLEVERREACH_WEBHOOK_GROUP') && MODULE_CLEVERREACH_STATUS == 'true' && $status != 'reconnect' && $status != 'none'
-          && MODULE_CLEVERREACH_WEBHOOK_TOKEN != '' && MODULE_CLEVERREACH_WEBHOOK_GROUP != '' && MODULE_CLEVERREACH_GROUP != ''
+          && MODULE_CLEVERREACH_WEBHOOK_TOKEN != '' && MODULE_CLEVERREACH_WEBHOOK_GROUP != ''
           && MODULE_CLEVERREACH_WEBHOOK_GROUP != MODULE_CLEVERREACH_GROUP
           )
       {
-        $this->description .= '<div class="error_message">' . sprintf(MODULE_CLEVERREACH_TEXT_WEBHOOK_PENDING, (int)MODULE_CLEVERREACH_WEBHOOK_GROUP, encode_htmlspecialchars(MODULE_CLEVERREACH_GROUP)) . '</div>';
+        $this->description .= '<div class="error_message">' . ((MODULE_CLEVERREACH_GROUP == '') ? sprintf(MODULE_CLEVERREACH_TEXT_WEBHOOK_PENDING_REMOVAL, (int)MODULE_CLEVERREACH_WEBHOOK_GROUP) : sprintf(MODULE_CLEVERREACH_TEXT_WEBHOOK_PENDING, (int)MODULE_CLEVERREACH_WEBHOOK_GROUP, encode_htmlspecialchars(MODULE_CLEVERREACH_GROUP))) . '</div>';
       }
 
       if ($status == 'oauth' || $status == 'expired') {
@@ -121,8 +121,8 @@ class cleverreach {
           // a stored hook may belong to the connection before, CleverReach may have dropped it
           $installed = $cleverreach->sync_webhook(true);
           if ($cleverreach->hook_kept != '') {
-            // saving the settings again moves the hook
-            $messageStack->add_session(sprintf(MODULE_CLEVERREACH_TEXT_WEBHOOK_MOVE_ERROR, (int)$cleverreach->hook_kept), 'warning');
+            // saving the settings again moves or removes the hook
+            $messageStack->add_session($cleverreach->kept_text(), 'warning');
           } elseif ($installed !== null) {
             $messageStack->add_session($cleverreach->webhook_text($installed), (($installed === true) ? 'success' : 'warning'));
           }
@@ -195,16 +195,16 @@ class cleverreach {
     }
 
     if ($cleverreach->hook_kept != '') {
-      // saving the settings again moves the hook; a later save that overtook this one reports for itself, the module page names a group still waiting
-      if ($cleverreach->superseded == '') {
-        $messageStack->add_session(sprintf(MODULE_CLEVERREACH_TEXT_WEBHOOK_MOVE_ERROR, (int)$cleverreach->hook_kept), 'warning');
+      // saving the settings again moves or removes the hook; a later save that overtook this one reports for itself, the module page names a group still waiting
+      if ($cleverreach->superseded === null) {
+        $messageStack->add_session($cleverreach->kept_text(), 'warning');
       }
     } elseif ($synced === true || ($synced === false && $cleverreach->error != 'inactive')) {
       // a module saved as inactive gets its hook when it is activated
       $messageStack->add_session($cleverreach->webhook_text($synced), (($synced === true) ? 'success' : 'warning'));
     }
-    if ($cleverreach->superseded != '') {
-      $messageStack->add_session(sprintf(MODULE_CLEVERREACH_TEXT_WEBHOOK_SUPERSEDED, encode_htmlspecialchars($cleverreach->superseded)), 'warning');
+    if ($cleverreach->superseded !== null) {
+      $messageStack->add_session((($cleverreach->superseded == '') ? MODULE_CLEVERREACH_TEXT_WEBHOOK_SUPERSEDED_CLEARED : sprintf(MODULE_CLEVERREACH_TEXT_WEBHOOK_SUPERSEDED, encode_htmlspecialchars($cleverreach->superseded))), 'warning');
     }
     if ($cleverreach->account_hook_left === true) {
       $messageStack->add_session(MODULE_CLEVERREACH_TEXT_WEBHOOK_OLD_ACCOUNT, 'warning');

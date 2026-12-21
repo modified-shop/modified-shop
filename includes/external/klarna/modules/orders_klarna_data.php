@@ -15,6 +15,7 @@ require_once(DIR_FS_EXTERNAL.'klarna/functions/klarna_payment_code.php');
 if (isset($order) && is_object($order)) {
   if (in_array($order->info['payment_method'], klarna_payment_modules(), true)) {
     require_once (DIR_FS_INC.'xtc_format_price_order.inc.php');
+    require_once (DIR_FS_INC.'create_idempotency_key.inc.php');
 
     // the texts of the Klarna answer are UTF-8 and printed as text: signs beyond ASCII go as numeric references, which fit any charset of the panel
     $klarna_api_text = function ($text) {
@@ -134,10 +135,20 @@ if (isset($order) && is_object($order)) {
             <div style="clear:both;"></div>
 
             <?php
-            if ($admin_info_array['remaining_authorized_amount'] > 0
-                && strtolower($admin_info_array['status']) != 'cancelled'
-                )
-            {
+            // form keys of a session that is not saved would be refused, so the actions wait for a reload
+            $payment_actions_ready = xtc_session_holds_lock();
+            $klarna_capture_open = ($admin_info_array['remaining_authorized_amount'] > 0
+                                    && strtolower($admin_info_array['status']) != 'cancelled'
+                                    );
+            $klarna_refund_open = ($admin_info_array['captured_amount'] > 0
+                                   && $admin_info_array['refunded_amount'] < $admin_info_array['order_amount']
+                                   && strtolower($admin_info_array['status']) != 'cancelled'
+                                   );
+            if ($payment_actions_ready !== true && ($klarna_capture_open || $klarna_refund_open)) {
+              echo '<div class="error_message">'.TEXT_KLARNA_TRANSACTION_RELOAD.'</div>';
+            }
+
+            if ($payment_actions_ready === true && $klarna_capture_open) {
               ?>
               <div class="pp_capture pp_box">
                 <div class="pp_boxheading"><?php echo TEXT_KLARNA_CAPTURE; ?></div>
@@ -147,6 +158,7 @@ if (isset($order) && is_object($order)) {
                     echo xtc_draw_hidden_field($_SESSION['CSRFName'], $_SESSION['CSRFToken']);
                   }
                   echo xtc_draw_hidden_field('cmd', 'capture');
+                  echo xtc_draw_hidden_field('idempotency_key', create_idempotency_key());
                   ?>
                   <div class="refund_row">
                     <dl class="pp_transaction">
@@ -172,11 +184,7 @@ if (isset($order) && is_object($order)) {
               <?php 
             } 
 
-            if ($admin_info_array['captured_amount'] > 0
-                && $admin_info_array['refunded_amount'] < $admin_info_array['order_amount']
-                && strtolower($admin_info_array['status']) != 'cancelled'
-                )
-            {
+            if ($payment_actions_ready === true && $klarna_refund_open) {
               ?>
               <div class="pp_capture pp_box">
                 <div class="pp_boxheading"><?php echo TEXT_KLARNA_REFUND; ?></div>
@@ -186,6 +194,7 @@ if (isset($order) && is_object($order)) {
                     echo xtc_draw_hidden_field($_SESSION['CSRFName'], $_SESSION['CSRFToken']);
                   }
                   echo xtc_draw_hidden_field('cmd', 'refund');
+                  echo xtc_draw_hidden_field('idempotency_key', create_idempotency_key());
                   ?>
                   <div class="refund_row">
                     <dl class="pp_transaction">

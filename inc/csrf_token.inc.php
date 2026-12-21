@@ -28,6 +28,10 @@ $CSRFKeep = false;
 $CSRFOptional = false;
 if (defined('RUN_MODE_ADMIN')) {
   foreach(auto_include(DIR_FS_ADMIN.'includes/extra/csrf_exclusion/','php') as $file) require_once ($file);
+  // the lock of the admin area: its status call keeps the token of the page, its passkey calls carry their own
+  if (CustomersAuthAdminLock::csrf_exempt()) {
+    $module_exclusions[] = basename($PHP_SELF);
+  }
   
   $exclusions = array(
     'bill', 
