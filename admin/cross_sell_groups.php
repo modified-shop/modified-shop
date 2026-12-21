@@ -93,8 +93,7 @@
                                           FROM " . TABLE_PRODUCTS_XSELL . " 
                                          WHERE products_xsell_grp_name_id = '" . $cross_sell_id . "'");
       $cross_sell = xtc_db_fetch_array($cross_sell_query);
-      // 0 in products_xsell means no group
-      if ($cross_sell_id > 0 && $cross_sell['count'] > 0) {
+      if ($cross_sell['count'] > 0) {
         // the delete view shows the reason
         xtc_redirect(xtc_href_link(FILENAME_XSELL_GROUPS, 'page=' . $page . '&oID=' . $cross_sell_id . '&action=delete'));
       }
@@ -124,7 +123,7 @@
       $cross_sell = xtc_db_fetch_array($cross_sell_query);
 
       $remove_group = true;
-      if ($cross_sell_id > 0 && $cross_sell['count'] > 0) {
+      if ($cross_sell['count'] > 0) {
         $remove_group = false;
         $messageStack->add(ERROR_STATUS_USED_IN_CROSS_SELLS, 'error');
       }
