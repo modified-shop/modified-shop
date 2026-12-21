@@ -54,7 +54,9 @@
   define('MODULE_CLEVERREACH_TEXT_DISCONNECT_CHANGED', 'The connection to CleverReach changed in the meantime (renewal or new connection). The shop did not disconnect the new connection. Disconnect it again if needed or remove the access in your CleverReach account.');
   define('MODULE_CLEVERREACH_TEXT_REMOVE_CHANGED', 'The connection to CleverReach changed in the meantime (renewal or new connection). The module therefore stays installed. Remove it again if needed.');
   define('MODULE_CLEVERREACH_TEXT_REMOVE_BUSY', 'The stored connection was busy. The module therefore stays installed. Please remove it again.');
-  define('MODULE_CLEVERREACH_TEXT_WEBHOOK_MOVE_ERROR', 'The webhook could not be moved to the new group at CleverReach, so group %s stays set. Please save the new group ID again later.');
+  define('MODULE_CLEVERREACH_TEXT_WEBHOOK_MOVE_ERROR', 'The webhook could not be moved to the new group at CleverReach and still applies to group %s. The new group ID stays saved. Please save the settings again later and the shop moves the webhook.');
+  define('MODULE_CLEVERREACH_TEXT_WEBHOOK_PENDING', 'The webhook still applies to group %s while group %s is set. Please save the settings again and the shop moves the webhook.');
+  define('MODULE_CLEVERREACH_TEXT_WEBHOOK_SUPERSEDED', 'While this save ran, another save changed the group ID to %s. That group stays set.');
   define('MODULE_CLEVERREACH_TEXT_WEBHOOK_INSTALLED', 'The webhook is registered at CleverReach. The shop now takes over unsubscriptions made at CleverReach automatically.');
   define('MODULE_CLEVERREACH_TEXT_WEBHOOK_INSTALL_ERROR', 'The webhook could not be registered at CleverReach (%s). Without it the shop does not learn of unsubscriptions made at CleverReach. For this, CleverReach has to reach the shop publicly over https. Save the module settings again later and the shop tries once more.');
   define('MODULE_CLEVERREACH_TEXT_WEBHOOK_NO_GROUP', 'No group is set, so no webhook is registered yet. The shop registers it as soon as you save the group ID in the module settings.');
