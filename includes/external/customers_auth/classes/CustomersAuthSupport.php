@@ -710,6 +710,28 @@
 
 
     // stored and compared in lower case, like the other requests
+    // expiry of the stored link while link_valid() would take it with its token, 0 otherwise; $customer from
+    // CustomersAuthPolicy::customer(), the lock of the account is the caller's
+    public static function link_expires($customer) {
+      $row_query = xtc_db_query("SELECT token_hash, expires, target_email
+                                   FROM ".TABLE_CUSTOMERS_AUTH_REQUESTS."
+                                  WHERE customers_id = '".(int)$customer['customers_id']."'
+                                    AND request_type = '".self::TYPE_LINK."'");
+      // no row gives null, a failed read false
+      $row = xtc_db_fetch_array($row_query);
+      if ($row === false) {
+        throw new RuntimeException('customers_auth: the support link of the account '.(int)$customer['customers_id'].' could not be read');
+      }
+      if (!is_array($row) || $row['token_hash'] === ''
+          || !hash_equals(self::address_key($row['target_email']), self::address_key($customer['customers_email_address']))
+          ) {
+        return 0;
+      }
+      $expires = CustomersAuthTime::unix($row['expires']);
+      return (($expires >= time()) ? $expires : 0);
+    }
+
+
     private static function address_key($email_address) {
       return strtolower(trim((string)$email_address));
     }

@@ -799,7 +799,6 @@
 
 
     // prerequisites without the per-block setting
-    // available() without the passkey switch of a block; the settings page checks new switches against it
     public static function usable() {
       $server = self::server();
       return ($server['host'] !== ''
@@ -815,7 +814,7 @@
 
     // what the library and the check of a key call: its constructor stops without openssl_open or SHA-256, a signature
     // needs the key functions and openssl_verify; a host can switch off single functions of a loaded extension
-    private static function openssl_ready() {
+    public static function openssl_ready() {
       foreach (array('openssl_open', 'openssl_get_md_methods', 'openssl_get_curve_names', 'openssl_pkey_get_public', 'openssl_pkey_get_details', 'openssl_verify') as $function) {
         if (!function_exists($function)) {
           return false;

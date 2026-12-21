@@ -41,7 +41,7 @@ define('TEXT_LABEL_TOTP', 'Authenticator-App');
 define('TEXT_LABEL_CODES', 'Wiederherstellungscodes (unbenutzt)');
 define('TEXT_LABEL_LINK', 'Support-Link');
 define('TEXT_LINK_VALID', 'G&uuml;ltig bis %s');
-define('TEXT_LINK_NONE', 'Kein g&uuml;ltiger Link (benutzt, abgelaufen oder ersetzt)');
+define('TEXT_LINK_NONE', 'Kein g&uuml;ltiger Link (benutzt, abgelaufen, ersetzt oder an eine fr&uuml;here Adresse gesendet)');
 define('TEXT_YES', 'Ja');
 define('TEXT_NO', 'Nein');
 define('TEXT_ADMIN_ACCOUNT', 'Admin-Konto');

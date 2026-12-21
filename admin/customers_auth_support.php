@@ -213,17 +213,9 @@
                                            AND language_id = '".(int)$_SESSION['languages_id']."'");
         $ca_group = xtc_db_fetch_array($ca_group_query);
 
-        $ca_link_query = xtc_db_query("SELECT token_hash, expires
-                                         FROM ".TABLE_CUSTOMERS_AUTH_REQUESTS."
-                                        WHERE customers_id = '".$ca_customers_id."'
-                                          AND request_type = '".CustomersAuthSupport::TYPE_LINK."'");
-        // no row gives null, a failed read false
-        $ca_link = xtc_db_fetch_array($ca_link_query);
-        if ($ca_link === false) {
-          throw new RuntimeException('customers_auth: the support link of the account '.$ca_customers_id.' could not be read');
-        }
-        $ca_link_expires = (is_array($ca_link) ? CustomersAuthTime::unix($ca_link['expires']) : 0);
-        $ca_link_ok = (is_array($ca_link) && $ca_link['token_hash'] !== '' && $ca_link_expires >= time());
+        // the conditions of link_valid(): the account is locked, the link not used or expired and sent to its address
+        $ca_link_expires = ($ca_locked ? CustomersAuthSupport::link_expires($ca_customer) : 0);
+        $ca_link_ok = ($ca_link_expires > 0);
 
         $ca_is_admin = CustomersAuthPolicy::is_admin($ca_customer);
         $ca_view = true;

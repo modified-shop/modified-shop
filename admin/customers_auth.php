@@ -67,7 +67,8 @@
   }
 
   // true when the account has a passkey of any domain, like CustomersAuthPasskey::count_all(); $local counts only
-  // the passkeys that sign in here, like count_usable(): domain of the shop and handle of the account (customers_auth as a)
+  // the passkeys of this address: domain of the shop and handle of the account (customers_auth as a), without the key
+  // that count_usable() also reads
   function customers_auth_passkey_sql($local = false) {
     if ($local !== true) {
       return 'EXISTS (SELECT 1 FROM '.TABLE_CUSTOMERS_AUTH_PASSKEYS.' p WHERE p.customers_id = c.customers_id)';
@@ -108,7 +109,7 @@
             );
   }
 
-  // a duty needs a strong method that works: the app needs the key, a passkey the key, HTTPS and openssl
+  // a duty needs a strong method that works: the app needs the key, a passkey the key, HTTPS and the functions of openssl
   function customers_auth_strong_available($totp, $passkey) {
     if (!CustomersAuthCrypto::available()) {
       return false;
@@ -116,7 +117,7 @@
     if ($totp) {
       return true;
     }
-    return ($passkey && customers_auth_https() && extension_loaded('openssl') && CustomersAuthPasskey::rp_id() !== '');
+    return ($passkey && customers_auth_https() && CustomersAuthPasskey::openssl_ready() && CustomersAuthPasskey::rp_id() !== '');
   }
 
   // regular accounts of one block; $join is none, inner or left (customers_auth as a)
@@ -202,10 +203,11 @@
   // CustomersAuthPolicy::keeps_ways() as SQL for the switches in $flags (customers as c, customers_auth as a left joined):
   // an account with a strong method keeps a way to sign in and to confirm, one without a way to sign in; a passkey
   // of another domain makes the level strong but is no way at the address of the shop
-  function customers_auth_ways_sql($flags) {
+  // $local false: without the passkeys of this address, they still make the level strong
+  function customers_auth_ways_sql($flags, $local = true) {
     $mail = (defined('SEND_EMAILS') && SEND_EMAILS == 'true');
     $password = ($flags['PASSWORD'] ? 'COALESCE(a.password_removed, 0) = 0' : '1 = 0');
-    $passkey = ($flags['PASSKEY'] ? customers_auth_passkey_sql(true) : '1 = 0');
+    $passkey = (($flags['PASSKEY'] && $local) ? customers_auth_passkey_sql(true) : '1 = 0');
     $passkey_any = ($flags['PASSKEY'] ? customers_auth_passkey_sql() : '1 = 0');
     $email = array();
     if ($mail && $flags['EMAIL_LINK']) {
@@ -224,8 +226,9 @@
   }
 
   // the SQL cannot read an app secret, the mail package or a passkey key and may find accounts that have no way already;
-  // keeps_ways() checks them under the stored settings. The number that keep their ways now, false when a read fails
-  function customers_auth_recheck_ways($admin, $where) {
+  // keeps_ways() checks them under the stored settings. The number that keep their ways now, false when a read fails.
+  // $unusable: only accounts without a passkey the login can use here (count_usable())
+  function customers_auth_recheck_ways($admin, $where, $unusable = false) {
     $query = xtc_db_query("SELECT c.customers_id
                              FROM ".TABLE_CUSTOMERS." c
                         LEFT JOIN ".TABLE_CUSTOMERS_AUTH." a ON a.customers_id = c.customers_id
@@ -243,6 +246,9 @@
     $count = 0;
     try {
       foreach ($ids as $customers_id) {
+        if ($unusable && CustomersAuthPasskey::count_usable($customers_id) > 0) {
+          continue;
+        }
         $customer = CustomersAuthPolicy::customer($customers_id);
         if (is_array($customer) && CustomersAuthPolicy::keeps_ways($customer, CustomersAuthAccount::get($customers_id))) {
           $count++;
@@ -349,6 +355,21 @@
         $errors[] = sprintf(ERROR_WAYS_IN_USE, $block, $count).' '.sprintf(TEXT_WAYS_NOT_RECHECKED, $ca_recheck_limit);
       } elseif ($count > 0) {
         $checked = customers_auth_recheck_ways($admin, $where);
+        if ($checked === false) {
+          $errors[] = sprintf(ERROR_WAYS_IN_USE, $block, $count).' '.TEXT_WAYS_RECHECK_FAILED;
+        } elseif ($checked > 0) {
+          $errors[] = sprintf(ERROR_WAYS_IN_USE, $block, $checked);
+        }
+      }
+    }
+
+    // the SQL takes a passkey of this address without reading its key: an account that keeps its way after the change
+    // only through such passkeys loses it when the login can use none of them
+    if (count($errors) == $errors_before && $on['PASSKEY']) {
+      $where = customers_auth_ways_sql($was, false).' AND NOT '.customers_auth_ways_sql($on, false).' AND '.customers_auth_ways_sql($on);
+      $count = customers_auth_count($admin, 'left', $where);
+      if ($count > 0) {
+        $checked = customers_auth_recheck_ways($admin, $where, true);
         if ($checked === false) {
           $errors[] = sprintf(ERROR_WAYS_IN_USE, $block, $count).' '.TEXT_WAYS_RECHECK_FAILED;
         } elseif ($checked > 0) {
