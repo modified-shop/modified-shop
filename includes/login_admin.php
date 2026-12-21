@@ -35,8 +35,15 @@ if (file_exists(dirname(__FILE__).'/local/configure.php')) {
   require(dirname(__FILE__).'/configure.php');
 }
 
+// default time zone
+defined('DEFAULT_TIMEZONE') OR define('DEFAULT_TIMEZONE', 'Europe/Berlin');
+date_default_timezone_set(DEFAULT_TIMEZONE);
+
 @ini_set('display_errors', false);
 error_reporting(0);
+
+// the form takes the password and the second factor, no other site shows it in a frame
+header('X-Frame-Options: SAMEORIGIN');
 
 // loading only necessary functions
 require_once(DIR_FS_INC . 'xtc_not_null.inc.php');
@@ -137,6 +144,12 @@ if(isset($_POST['repair'])  || isset($_POST['show_error'])) {
     die('Zugriff verweigert. E-Mail und/oder Passwort falsch!');
   } else {
     foreach(auto_include(DIR_FS_CATALOG.'includes/extra/login_admin/login_admin_check_data/','php') as $file) require ($file);
+
+    // the customer sign-in asks for the second factor of the admin account when the account needs it
+    require_once(DIR_FS_EXTERNAL.'customers_auth/autoload.php');
+    if (!CustomersAuthRepair::check($check_customer)) {
+      die('Zugriff verweigert. E-Mail und/oder Passwort falsch!');
+    }
 
     if (isset($_POST['repair']) && xtc_not_null($_POST['repair'])) {
       // reset login
@@ -382,10 +395,15 @@ input[type=text]:focus, input[type=password]:focus, input[type=email]:focus {
       <div class="field_item_1"><label><span class="field_text">E-Mail</span><input type="email" name="email_address" maxlength="50" /></label></div>
       <div class="field_item_1"><label><span class="field_text">Passwort</span><?php echo xtc_draw_password_field('password'); ?></label></div>
       <?php foreach(auto_include(DIR_FS_CATALOG.'includes/extra/login_admin/login_admin_form/','php') as $file) require ($file); ?>
+      <?php
+      require_once(DIR_FS_EXTERNAL.'customers_auth/autoload.php');
+      echo CustomersAuthRepair::form();
+      ?>
       <div class="login_buttons">
         <a class="cancel" href="<?php echo HTTP_SERVER . DIR_WS_CATALOG; ?>">Abbrechen</a>
         <input type="submit" class="login" name="Submit" value="Anmelden" />
       </div>
+      <?php echo CustomersAuthRepair::form_passkey(); ?>
       <?php
       if (isset($_GET['repair']) && $_GET['repair']!='') {
         echo '<input type="hidden" name="repair" value="'. $_GET['repair'] .'" />';

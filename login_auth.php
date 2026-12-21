@@ -50,6 +50,11 @@ if (isset($_GET['action']) && is_string($_GET['action'])) {
   $customers_auth_action = $_POST['action'];
 }
 
+// the repair access login_admin.php confirms its second factor with a passkey; nobody is signed in
+if (isset($_POST['mode']) && $_POST['mode'] === 'repair' && in_array($customers_auth_action, array('passkey_token', 'passkey_options', 'passkey_verify'), true)) {
+  CustomersAuthRepair::passkey($customers_auth_action, $session_started);
+}
+
 // passkey login, with or without the password before: the script asks for the options and the verification,
 // then the browser posts once to passkey_complete
 if (in_array($customers_auth_action, array('passkey_options', 'passkey_verify', 'passkey_complete'), true)) {
