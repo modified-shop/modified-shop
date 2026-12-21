@@ -356,6 +356,9 @@ CREATE TABLE IF NOT EXISTS `orders_duties` (
   KEY `idx_state` (`state`)
 );
 
+#GTB - 2026-12-21 - unix time of the last failed login, the repair access of login_admin.php counts only tries of the last 15 minutes
+ALTER TABLE `customers_login` ADD `last_try` INT(11) NOT NULL DEFAULT 0 AFTER `last_modified`;
+
 #GTB - 2026-12-09 - record the version only after all statements above, a second run adds no row
 INSERT INTO `database_version` (`version`, `date_added`)
 SELECT 'MOD_3.4.0', NOW() FROM DUAL

@@ -106,8 +106,9 @@ if(isset($_POST['repair'])  || isset($_POST['show_error'])) {
   
   $ip_address = xtc_get_ip_address();
   
-  // brute force, only tries of the last 15 minutes count
-  $check_login_window = "(date_added > DATE_SUB(NOW(), INTERVAL 15 MINUTE) OR last_modified > DATE_SUB(NOW(), INTERVAL 15 MINUTE))";
+  // brute force, only tries of the last 15 minutes count; unix time, so a daylight saving change does not shift the window
+  $check_login_time = time();
+  $check_login_window = "last_try > '".($check_login_time - 900)."'";
   $check_login_query = xtc_db_query("SELECT MAX(customers_login_tries) as login_tries
                                        FROM ".TABLE_CUSTOMERS_LOGIN."
                                       WHERE (customers_email_address = '".xtc_db_input($_POST['email_address'])."'
@@ -124,7 +125,8 @@ if(isset($_POST['repair'])  || isset($_POST['show_error'])) {
     // update login tries
     xtc_db_query("UPDATE ".TABLE_CUSTOMERS_LOGIN." 
                      SET customers_login_tries = '".($check_login['login_tries'] + 1)."',
-                         last_modified = NOW()
+                         last_modified = NOW(),
+                         last_try = '".$check_login_time."'
                    WHERE (customers_email_address = '".xtc_db_input($_POST['email_address'])."'
                           OR customers_ip = '".xtc_db_input($ip_address)."')
                      AND ".$check_login_window);
@@ -134,6 +136,7 @@ if(isset($_POST['repair'])  || isset($_POST['show_error'])) {
       'customers_email_address' => $_POST['email_address'],
       'customers_login_tries' => ($check_login['login_tries'] + 1),
       'date_added' => 'now()',
+      'last_try' => $check_login_time,
     );
     xtc_db_perform(TABLE_CUSTOMERS_LOGIN, $sql_data_array);
   }
