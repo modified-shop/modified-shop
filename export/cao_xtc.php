@@ -127,6 +127,8 @@ define ('_VALID_XTC',false);
 
 require('../includes/application_top_export.php');
 require_once(dirname(__FILE__).'/cao_xtc_compat.php');
+// CAO imports texts under the configured ID even when the shop uses a fallback language.
+$cao_import_language_id = (int)$LangID;
 $cao_language = cao_find_language($LangID, $Lang_folder);
 if (is_array($cao_language)) {
   $LangID = (int)$cao_language['languages_id'];
