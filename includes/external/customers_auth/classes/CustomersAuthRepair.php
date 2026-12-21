@@ -77,36 +77,37 @@
     }
 
 
-    // the field for the second factor and the passkey button inside the form of login_admin.php
+    // the field for the second factor in the form of login_admin.php, before its buttons
     public static function form() {
       if (self::state() != 'ready') {
         return '';
       }
 
       // whether the account needs the second factor is not known before the password check, so the field is always there
-      $html = '<table>
-        <tr>
-          <td><label class="fieldtext" for="customers_auth_code">'.CUSTOMERS_AUTH_REPAIR_CODE_LABEL.'</label><input type="text" name="customers_auth_code" id="customers_auth_code" aria-describedby="customers_auth_code_hint" maxlength="32" autocomplete="one-time-code" autocapitalize="characters" autocorrect="off" spellcheck="false" /><span id="customers_auth_code_hint" style="display:block;font-size:11px;line-height:15px;color:#777;">'.CUSTOMERS_AUTH_REPAIR_CODE_HINT.'</span></td>
-        </tr>
-      </table>
+      return '<div class="field_item_1"><label for="customers_auth_code"><span class="field_text">'.CUSTOMERS_AUTH_REPAIR_CODE_LABEL.'</span><input type="text" name="customers_auth_code" id="customers_auth_code" aria-describedby="customers_auth_code_hint" maxlength="32" autocomplete="one-time-code" autocapitalize="characters" autocorrect="off" spellcheck="false" /></label><span id="customers_auth_code_hint" style="display:block;padding:2px 1px 0 1px;font-size:11px;line-height:15px;color:#777;">'.CUSTOMERS_AUTH_REPAIR_CODE_HINT.'</span></div>
 ';
+    }
 
-      // the button needs the domain of the passkeys; the token comes from login_auth.php, this page has no session.
-      // Same order as on the login pages: the button of the form, "or", the passkey. The form prints its button
-      // after this markup, so the order comes from the style
+
+    // the passkey button in the form of login_admin.php, after its buttons: same order as on the login pages,
+    // the button of the form, "or", the passkey
+    public static function form_passkey() {
+      if (self::state() != 'ready') {
+        return '';
+      }
+
+      // the button needs the domain of the passkeys; the token comes from login_auth.php, this page has no session
+      $html = '';
       if (CustomersAuthPasskey::show_ui(true)) {
         $html .= '<style type="text/css">
-        #layout_adminlogin form { display:flex; flex-direction:column; }
-        #layout_adminlogin form .login { order:1; float:none; align-self:flex-start; box-sizing:border-box; width:240px; max-width:100%; }
-        #layout_adminlogin .customers_auth_repair_passkey { order:2; margin:0; width:240px; max-width:100%; }
         #layout_adminlogin .customers_auth_repair_passkey[hidden] { display:none; }
         #layout_adminlogin .customers_auth_repair_passkey p { margin:6px 0; font-size:11px; line-height:15px; }
-        #layout_adminlogin .customers_auth_repair_passkey p.customers_auth_or { display:flex; align-items:center; font-size:10px; color:#666; text-transform:uppercase; }
+        #layout_adminlogin .customers_auth_repair_passkey p.customers_auth_or { display:flex; align-items:center; margin-top:12px; font-size:10px; color:#666; text-transform:uppercase; }
         #layout_adminlogin .customers_auth_repair_passkey p.customers_auth_or:before, #layout_adminlogin .customers_auth_repair_passkey p.customers_auth_or:after { content:""; flex:1; border-top:1px solid #d9d9d9; }
         #layout_adminlogin .customers_auth_repair_passkey p.customers_auth_or:before { margin:0 10px 0 10%; }
         #layout_adminlogin .customers_auth_repair_passkey p.customers_auth_or:after { margin:0 10% 0 10px; }
-        #layout_adminlogin .customers_auth_passkey_button { display:block; box-sizing:border-box; width:100%; font-family:Tahoma,sans-serif; font-size:16px; padding:2px 20px; color:#fff; background:#43c875; border:solid 1px #35a862; -webkit-border-radius:2px; border-radius:2px; cursor:pointer; }
-        #layout_adminlogin .customers_auth_passkey_button:hover { background:#35a862; }
+        #layout_adminlogin .customers_auth_passkey_button { display:block; width:100%; font-family:sans-serif,Tahoma; font-size:12px; line-height:18px; font-weight:800; text-transform:uppercase; padding:10px 25px; color:#fff; background:#43c875; border:solid 1px #35a862; border-radius:4px; cursor:pointer; }
+        #layout_adminlogin .customers_auth_passkey_button:hover { opacity:0.8; }
         #layout_adminlogin .customers_auth_passkey_button[hidden] { display:none; }
       </style>
       <div class="customers_auth_repair_passkey" data-ca-with-passkey="1" hidden="hidden">

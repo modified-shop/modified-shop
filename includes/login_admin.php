@@ -403,6 +403,7 @@ input[type=text]:focus, input[type=password]:focus, input[type=email]:focus {
         <a class="cancel" href="<?php echo HTTP_SERVER . DIR_WS_CATALOG; ?>">Abbrechen</a>
         <input type="submit" class="login" name="Submit" value="Anmelden" />
       </div>
+      <?php echo CustomersAuthRepair::form_passkey(); ?>
       <?php
       if (isset($_GET['repair']) && $_GET['repair']!='') {
         echo '<input type="hidden" name="repair" value="'. $_GET['repair'] .'" />';
