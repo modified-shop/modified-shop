@@ -25,6 +25,9 @@
     var $date_completed = null;
     var $last_modified = null;
 
+    // the markers of the last mail handed over, sorted
+    var $markers = array();
+
     // false for a row older than its order, left by a deleted order whose number came back
     var $current = false;
 
@@ -44,6 +47,9 @@
       }
       if (isset($row['class'])) {
         $this->class = (string)$row['class'];
+      }
+      if (isset($row['markers'])) {
+        $this->markers = order_duties::markers((string)$row['markers'], false);
       }
       $this->current = (isset($row['current']) && (int)$row['current'] === 1);
     }

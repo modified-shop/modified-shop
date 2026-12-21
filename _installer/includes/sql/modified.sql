@@ -1056,6 +1056,7 @@ CREATE TABLE orders_duties (
   class VARCHAR(32) NOT NULL,
   reference_id INT(11) NOT NULL DEFAULT 0,
   value DECIMAL(15,4) NOT NULL DEFAULT 0,
+  markers TEXT NULL,
   state INT(3) NOT NULL,
   attempts INT(11) NOT NULL DEFAULT 0,
   completed INT(11) NOT NULL DEFAULT 0,

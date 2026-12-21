@@ -356,6 +356,9 @@ CREATE TABLE IF NOT EXISTS `orders_duties` (
   KEY `idx_state` (`state`)
 );
 
+#GTB - 2026-12-21 - the markers of the data the last mail carried, a table created before gets the column here
+ALTER TABLE `orders_duties` ADD `markers` TEXT NULL AFTER `value`;
+
 #GTB - 2026-12-09 - record the version only after all statements above, a second run adds no row
 INSERT INTO `database_version` (`version`, `date_added`)
 SELECT 'MOD_3.4.0', NOW() FROM DUAL

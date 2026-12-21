@@ -86,12 +86,14 @@
     }
 
 
-    // only a row done of this order stops a mail, and the administration always sends
-    static function locks($duty, $forced) {
+    // only a row done of this order stops a mail, unless the mail carries a marker the last one handed over lacked;
+    // the administration always sends
+    static function locks($duty, $forced, $markers = array()) {
       return ($forced !== true
               && $duty instanceof order_duty
               && $duty->state === order_duties::DONE
               && $duty->current === true
+              && count(array_diff((is_array($markers) ? $markers : array()), $duty->markers)) == 0
               );
     }
 
