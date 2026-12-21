@@ -135,6 +135,8 @@ $lang_array = array(
   // error
   'TEXT_PAYPAL_ERROR_AMOUNT' => 'Please enter a valid amount',
   'TEXT_PAYPAL_ERROR_RESENT' => 'This form is no longer valid, for example because it was already sent. Nothing was run. Please check the transactions before you try again.',
+  'TEXT_PAYPAL_ERROR_BUSY' => 'Your session was busy with another request, for example the first send of this form. This request ran nothing. Please open the order again and check the transactions before you try once more.',
+  'TEXT_PAYPAL_RELOAD' => 'Your session is busy with another request, so the payment actions are not available. Please reload the page.',
   'TEXT_PAYPAL_ERROR_ALREADY_PAID' => 'We have already received your payment. Thanks a lot!',
   'TEXT_PAYPAL_ERROR_NO_PLAN' => 'Please choose a plan.',
   'TEXT_PAYPAL_ERROR_MAX_PRODUCTS' => 'This product can only be purchased on its own.',

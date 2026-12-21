@@ -10,8 +10,15 @@
    Released under the GNU General Public License
    ---------------------------------------------------------------------------------------*/
 
+  require_once (DIR_FS_INC.'xtc_session_holds_lock.inc.php');
+
   // one key per rendered form of a payment action, it goes to the provider as idempotency key
   function create_idempotency_key() {
+    // a key of a session that is not saved would be refused, so there is none
+    if (xtc_session_holds_lock() !== true) {
+      return '';
+    }
+
     // UUID version 4, the format Klarna recommends
     $bytes = random_bytes(16);
     $bytes[6] = chr((ord($bytes[6]) & 0x0f) | 0x40);

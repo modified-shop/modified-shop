@@ -29,7 +29,10 @@ if (isset($_REQUEST['speed'])) {
 function get_klarna_data() {
   require_once (DIR_WS_CLASSES.'order.php');
 
-  xtc_db_connect() or die('Unable to connect to database server!');
+  // the full bootstrap is connected already, a second link would end the session lock of the first
+  if (isset($_REQUEST['speed'])) {
+    xtc_db_connect() or die('Unable to connect to database server!');
+  }
 
   require_once (DIR_FS_INC.'check_installed_modules.inc.php');
   $configuration_query = xtc_db_query('select configuration_key as cfgKey, configuration_value as cfgValue from ' . TABLE_CONFIGURATION . '');

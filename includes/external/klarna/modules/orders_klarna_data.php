@@ -135,10 +135,20 @@ if (isset($order) && is_object($order)) {
             <div style="clear:both;"></div>
 
             <?php
-            if ($admin_info_array['remaining_authorized_amount'] > 0
-                && strtolower($admin_info_array['status']) != 'cancelled'
-                )
-            {
+            // form keys of a session that is not saved would be refused, so the actions wait for a reload
+            $payment_actions_ready = xtc_session_holds_lock();
+            $klarna_capture_open = ($admin_info_array['remaining_authorized_amount'] > 0
+                                    && strtolower($admin_info_array['status']) != 'cancelled'
+                                    );
+            $klarna_refund_open = ($admin_info_array['captured_amount'] > 0
+                                   && $admin_info_array['refunded_amount'] < $admin_info_array['order_amount']
+                                   && strtolower($admin_info_array['status']) != 'cancelled'
+                                   );
+            if ($payment_actions_ready !== true && ($klarna_capture_open || $klarna_refund_open)) {
+              echo '<div class="error_message">'.TEXT_KLARNA_TRANSACTION_RELOAD.'</div>';
+            }
+
+            if ($payment_actions_ready === true && $klarna_capture_open) {
               ?>
               <div class="pp_capture pp_box">
                 <div class="pp_boxheading"><?php echo TEXT_KLARNA_CAPTURE; ?></div>
@@ -174,11 +184,7 @@ if (isset($order) && is_object($order)) {
               <?php 
             } 
 
-            if ($admin_info_array['captured_amount'] > 0
-                && $admin_info_array['refunded_amount'] < $admin_info_array['order_amount']
-                && strtolower($admin_info_array['status']) != 'cancelled'
-                )
-            {
+            if ($payment_actions_ready === true && $klarna_refund_open) {
               ?>
               <div class="pp_capture pp_box">
                 <div class="pp_boxheading"><?php echo TEXT_KLARNA_REFUND; ?></div>

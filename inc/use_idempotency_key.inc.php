@@ -10,12 +10,12 @@
    Released under the GNU General Public License
    ---------------------------------------------------------------------------------------*/
 
+  require_once (DIR_FS_INC.'xtc_session_holds_lock.inc.php');
+
   // a key from create_idempotency_key() counts once, a resent form finds it used
   function use_idempotency_key($key) {
-    global $modified_session_handler;
-
     // a session read without its lock may still hold a key that a running request used up
-    if (isset($modified_session_handler) && is_object($modified_session_handler) && $modified_session_handler->holds_lock() === false) {
+    if (xtc_session_holds_lock() !== true) {
       return false;
     }
 
