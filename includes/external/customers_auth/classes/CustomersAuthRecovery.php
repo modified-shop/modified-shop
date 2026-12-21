@@ -248,13 +248,20 @@
 
 
     // a confirmed set without an unused code counts as no set: after the last code and at every strong sign-in,
-    // so a set used up before the update or a failed write after the last code is caught later
+    // so a set used up before the update or a failed write after the last code is caught later.
+    // Check and write are one statement: a new set another session saves meanwhile has unused codes and stays confirmed
     public static function reconcile($customers_id) {
+      $customers_id = (int)$customers_id;
       try {
-        $account = CustomersAuthAccount::get($customers_id);
-        if (!empty($account['recovery_confirmed']) && self::left($customers_id) < 1) {
-          CustomersAuthAccount::update($customers_id, array('recovery_confirmed' => 0));
-        }
+        xtc_db_query("UPDATE ".TABLE_CUSTOMERS_AUTH."
+                         SET recovery_confirmed = 0,
+                             date_modified = ".CustomersAuthTime::sql(time())."
+                       WHERE customers_id = '".$customers_id."'
+                         AND recovery_confirmed > 0
+                         AND NOT EXISTS (SELECT 1
+                                           FROM ".TABLE_CUSTOMERS_AUTH_RECOVERY_CODES."
+                                          WHERE customers_id = '".$customers_id."'
+                                            AND used_time IS NULL)", 'db_link', $query_info);
       } catch (Throwable $e) {
         // the next strong sign-in tries again
       }
