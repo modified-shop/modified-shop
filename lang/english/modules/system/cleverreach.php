@@ -58,4 +58,5 @@
   define('MODULE_CLEVERREACH_TEXT_WEBHOOK_INSTALLED', 'The webhook is registered at CleverReach. The shop now takes over unsubscriptions made at CleverReach automatically.');
   define('MODULE_CLEVERREACH_TEXT_WEBHOOK_INSTALL_ERROR', 'The webhook could not be registered at CleverReach (%s). Without it the shop does not learn of unsubscriptions made at CleverReach. For this, CleverReach has to reach the shop publicly over https. Save the module settings again later and the shop tries once more.');
   define('MODULE_CLEVERREACH_TEXT_WEBHOOK_NO_GROUP', 'No group is set, so no webhook is registered yet. The shop registers it as soon as you save the group ID in the module settings.');
+  define('MODULE_CLEVERREACH_TEXT_WEBHOOK_OLD_ACCOUNT', 'The shop could not remove its webhook from the previous CleverReach account. As the API Client ID and Secret are replaced, it does not try again. Please remove the webhook there yourself.');
   define('MODULE_CLEVERREACH_TEXT_WEBHOOK_INACTIVE', 'The module is not active, so no webhook is registered yet. The shop registers it as soon as you activate the module in the module settings.');
