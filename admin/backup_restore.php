@@ -108,6 +108,9 @@
     die('Direct Access to this location is not allowed.');
   }
   
+  // this page boots without the admin extensions, a check of the request hooks in here
+  foreach(auto_include(DIR_FS_ADMIN.'includes/extra/backup_restore/','php') as $file) require ($file);
+
   // set the language
   if (!isset($_SESSION['language']) || isset($_GET['language']) || (isset($_SESSION['language']) && !isset($_SESSION['language_charset']))) {
     require_once (DIR_WS_CLASSES.'language.php');
