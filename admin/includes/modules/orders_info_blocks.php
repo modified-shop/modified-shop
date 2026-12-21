@@ -730,18 +730,19 @@
               foreach (array($order_duty->date_added, $order_duty->date_completed, $order_duty->last_modified) as $order_duty_date) {
                 echo '            <td class="smallText'.$class.'" align="center">'.(($order_duty_date !== null) ? xtc_datetime_short($order_duty_date) : '&nbsp;').'</td>'.PHP_EOL;
               }
-              // the data the last mail handed over carried, the links as their number
+              // the data the last mail handed over carried, markers with an id as their number per name
               $order_duty_data = array();
-              $order_duty_downloads = 0;
+              $order_duty_counts = array();
               foreach ($order_duty->markers as $order_duty_marker) {
-                if (strpos($order_duty_marker, 'download:') === 0) {
-                  $order_duty_downloads ++;
+                if (strpos($order_duty_marker, ':') !== false) {
+                  $order_duty_name = substr($order_duty_marker, 0, strpos($order_duty_marker, ':'));
+                  $order_duty_counts[$order_duty_name] = ((isset($order_duty_counts[$order_duty_name])) ? $order_duty_counts[$order_duty_name] : 0) + 1;
                 } else {
                   $order_duty_data[] = ((isset($order_duty_markers[$order_duty_marker])) ? $order_duty_markers[$order_duty_marker] : xtc_db_output($order_duty_marker));
                 }
               }
-              if ($order_duty_downloads > 0) {
-                $order_duty_data[] = sprintf(TEXT_ORDER_DUTY_MARKER_DOWNLOAD, $order_duty_downloads);
+              foreach ($order_duty_counts as $order_duty_name => $order_duty_count) {
+                $order_duty_data[] = (($order_duty_name == 'download') ? sprintf(TEXT_ORDER_DUTY_MARKER_DOWNLOAD, $order_duty_count) : xtc_db_output($order_duty_name).': '.$order_duty_count);
               }
               echo '            <td class="smallText'.$class.'">'.((count($order_duty_data) > 0) ? implode('<br />', $order_duty_data) : '&nbsp;').'</td>'.PHP_EOL;
               echo '          </tr>'.PHP_EOL;

@@ -246,7 +246,7 @@ define('TEXT_ORDER_DUTY_MARKER_PAYPAL_INSTRUCTIONS', 'Bank details from PayPal')
 define('TEXT_ORDER_DUTY_MARKER_PAYONE_CLEARING', 'Bank details from PAYONE');
 define('TEXT_ORDER_DUTY_MARKER_PAYONE_MANDATE', 'SEPA mandate from PAYONE as PDF');
 define('TEXT_ORDER_DUTY_MARKER_BANKTRANSFER_SEPA', 'SEPA data of the direct debit');
-define('TEXT_ORDER_DUTY_MARKER_DOWNLOAD', 'Download links: %s');
+define('TEXT_ORDER_DUTY_MARKER_DOWNLOAD', 'Released download links: %s');
 define('TEXT_ORDER_DUTY_STATE_10', 'open');
 define('TEXT_ORDER_DUTY_STATE_20', 'in progress');
 define('TEXT_ORDER_DUTY_STATE_30', 'done');
