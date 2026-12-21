@@ -554,6 +554,18 @@
     }
 
 
+    // a step of a restore the admin started: the session lasts to the end of the restore, a lock that is due stays set
+    public static function admin_restore_step() {
+      if (!self::admin_lock_applies()) {
+        return;
+      }
+      if (self::admin_locked_now()) {
+        $_SESSION[self::KEY]['admin_locked'] = 1;
+      }
+      $_SESSION[self::KEY]['admin_activity'] = time();
+    }
+
+
     // seconds until the lock sets in, 0 when it is set
     public static function admin_lock_remaining() {
       if (!self::admin_lock_applies() || !empty($_SESSION[self::KEY]['admin_locked'])) {

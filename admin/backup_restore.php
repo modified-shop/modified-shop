@@ -189,10 +189,10 @@
     die('Direct Access to this location is not allowed.');
   }
 
-  // the steps of a restore are activity of the admin, a long restore does not run into the admin lock or its sign-out
+  // the steps of a restore are activity of the admin, also after a delay: the restore does not run into the sign-out of the admin lock
   if ($action == 'restoredb') {
     require_once(DIR_FS_EXTERNAL.'customers_auth/autoload.php');
-    CustomersAuthSession::admin_lock_check(false);
+    CustomersAuthSession::admin_restore_step();
   }
 
   //Animierte Gif-Datei und Hinweistext

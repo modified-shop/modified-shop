@@ -67,18 +67,28 @@
 
 
     // admin/includes/application_top.php before the checks of the account: the status call of the overlay reads the
-    // session only. A tab in the background must not end the session, e.g. while a restore rewrites the account
+    // session only. A tab in the background must not end the session, e.g. while a restore rewrites the account or the settings
     public static function check_status() {
-      if (self::action() == 'lock_status'
-          && !self::post()
-          && self::xhr()
-          && CustomersAuthSession::active()
-          && isset($_SESSION['customer_id'])
-          && CustomersAuthSession::admin_lock_applies()
+      if (self::action() != 'lock_status'
+          || self::post()
+          || !self::xhr()
+          || !isset($_SESSION['customer_id'])
           )
       {
+        return;
+      }
+      if (CustomersAuthSession::active() && CustomersAuthSession::admin_lock_applies()) {
         self::check();
       }
+      // other sessions get the checks of the bootstrap
+      if (!isset($_SESSION['customers_status']['customers_status_id']) || (string)$_SESSION['customers_status']['customers_status_id'] !== '0') {
+        return;
+      }
+      // the switch is off or the lock no longer applies: the script stops, the next page of the admin checks the account
+      if (session_status() === PHP_SESSION_ACTIVE) {
+        session_abort();
+      }
+      self::json(array('success' => false, 'customers_auth_off' => true));
     }
 
 

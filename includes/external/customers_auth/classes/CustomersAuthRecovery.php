@@ -214,6 +214,14 @@
             }
             if ($query_info['affected_rows'] === 1) {
               CustomersAuthLimit::reset('recovery', 'account', $customers_id);
+              // the last code is used: a required strong level asks for a new set with the next request (setup)
+              try {
+                if (self::left($customers_id) < 1) {
+                  CustomersAuthAccount::update($customers_id, array('recovery_confirmed' => 0));
+                }
+              } catch (Throwable $e) {
+                // the code is used all the same, the account page shows how many are left
+              }
               return 'ok';
             }
             break;
