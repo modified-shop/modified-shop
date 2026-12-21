@@ -84,8 +84,8 @@
       if (CustomersAuthSession::active() && CustomersAuthSession::admin_lock_applies()) {
         self::check();
       }
-      // other sessions get the checks of the bootstrap
-      if (!isset($_SESSION['customers_status']['customers_status_id']) || (string)$_SESSION['customers_status']['customers_status_id'] !== '0') {
+      // other sessions get the checks of the bootstrap; the real status, after a page of the shop customers_status_id holds DEFAULT_CUSTOMERS_STATUS_ID_ADMIN
+      if (!isset($_SESSION['customers_status']['customers_status']) || (string)$_SESSION['customers_status']['customers_status'] !== '0') {
         return;
       }
       // the switch is off or the lock no longer applies: the script stops, the next page of the admin checks the account
