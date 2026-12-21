@@ -540,17 +540,17 @@
         return false;
       }
 
-      // group and client first: a stored token without them marks a hook from before they were stored
-      $this->store_setting(self::WEBHOOK_GROUP_KEY, $group);
-      $this->store_setting(self::WEBHOOK_CLIENT_KEY, $this->hook_client());
-
+      // one statement: a request ending midway must not leave the token of one hook with the group or client of another
+      $this->setting_row(self::WEBHOOK_GROUP_KEY);
+      $this->setting_row(self::WEBHOOK_CLIENT_KEY);
       xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
-                       SET configuration_value = '".xtc_db_input($data['call_token'])."'
-                     WHERE configuration_key = 'MODULE_CLEVERREACH_WEBHOOK_TOKEN'");
-
-      xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
-                       SET configuration_value = '".xtc_db_input($data['secret'])."'
-                     WHERE configuration_key = 'MODULE_CLEVERREACH_WEBHOOK_SECRET'");
+                       SET configuration_value = CASE configuration_key
+                                                   WHEN '".self::WEBHOOK_GROUP_KEY."' THEN '".xtc_db_input($group)."'
+                                                   WHEN '".self::WEBHOOK_CLIENT_KEY."' THEN '".xtc_db_input($this->hook_client())."'
+                                                   WHEN 'MODULE_CLEVERREACH_WEBHOOK_TOKEN' THEN '".xtc_db_input($data['call_token'])."'
+                                                   ELSE '".xtc_db_input($data['secret'])."'
+                                                 END
+                     WHERE configuration_key IN ('".self::WEBHOOK_GROUP_KEY."', '".self::WEBHOOK_CLIENT_KEY."', 'MODULE_CLEVERREACH_WEBHOOK_TOKEN', 'MODULE_CLEVERREACH_WEBHOOK_SECRET')");
 
       return true;
     }
@@ -623,6 +623,7 @@
 
       // a request that waited in vain for the lock left its group or renewal in the database, the one holding the lock follows them
       for ($pass = 0; $pass < 3; $pass++) {
+        $left = false;
         $group = $this->setting('MODULE_CLEVERREACH_GROUP');
         $renew = $this->setting(self::WEBHOOK_RENEW_KEY);
         $account = $this->stored_account();
@@ -670,8 +671,14 @@
             }
 
             // the shop keeps no replaced secret, the account before cannot be asked again
-            $this->account_hook_left = true;
-            $this->forget_webhook();
+            if ($account['client_id'] == '' || $account['client_secret'] == '') {
+              // without client ID and secret no hook follows the one before
+              $this->account_hook_left = true;
+              $this->forget_webhook();
+            } else {
+              // its hook stays stored until the stored account has one, settings mixed from two saves must not lose the reference to a working hook
+              $left = true;
+            }
           }
         }
 
@@ -694,6 +701,10 @@
             continue;
           }
           return false;
+        }
+
+        if ($left === true) {
+          $this->account_hook_left = true;
         }
 
         // only the renewal read above, one stored meanwhile is done by the next pass

@@ -49,12 +49,18 @@ class cleverreach {
         $this->description .= '<div class="' . (($status == 'none') ? 'info_message' : 'error_message') . '">' . $status_text[$status] . '</div>';
       }
 
-      // a move or removal CleverReach refused: the hook and the webhook receiver stay on the group before until a save moves or removes it; without a usable connection the status above says what to do
-      if (defined('MODULE_CLEVERREACH_WEBHOOK_GROUP') && MODULE_CLEVERREACH_STATUS == 'true' && $status != 'reconnect' && $status != 'none'
+      // a hook of another client ID than the one set, as left by two saves that mixed their settings: it stays until the client ID set registers one
+      if (defined('MODULE_CLEVERREACH_WEBHOOK_CLIENT') && defined('MODULE_CLEVERREACH_CLIENT_ID') && MODULE_CLEVERREACH_STATUS == 'true' && $status == 'legacy'
+          && MODULE_CLEVERREACH_WEBHOOK_TOKEN != '' && MODULE_CLEVERREACH_WEBHOOK_CLIENT != '' && MODULE_CLEVERREACH_WEBHOOK_CLIENT !== MODULE_CLEVERREACH_CLIENT_ID
+          )
+      {
+        $this->description .= '<div class="error_message">' . sprintf(MODULE_CLEVERREACH_TEXT_WEBHOOK_PENDING_ACCOUNT, encode_htmlspecialchars(MODULE_CLEVERREACH_WEBHOOK_CLIENT), encode_htmlspecialchars(MODULE_CLEVERREACH_CLIENT_ID)) . '</div>';
+      } elseif (defined('MODULE_CLEVERREACH_WEBHOOK_GROUP') && MODULE_CLEVERREACH_STATUS == 'true' && $status != 'reconnect' && $status != 'none'
           && MODULE_CLEVERREACH_WEBHOOK_TOKEN != '' && MODULE_CLEVERREACH_WEBHOOK_GROUP != ''
           && MODULE_CLEVERREACH_WEBHOOK_GROUP != MODULE_CLEVERREACH_GROUP
           )
       {
+        // a move or removal CleverReach refused: the hook and the webhook receiver stay on the group before until a save moves or removes it; without a usable connection the status above says what to do
         $this->description .= '<div class="error_message">' . ((MODULE_CLEVERREACH_GROUP == '') ? sprintf(MODULE_CLEVERREACH_TEXT_WEBHOOK_PENDING_REMOVAL, (int)MODULE_CLEVERREACH_WEBHOOK_GROUP) : sprintf(MODULE_CLEVERREACH_TEXT_WEBHOOK_PENDING, (int)MODULE_CLEVERREACH_WEBHOOK_GROUP, encode_htmlspecialchars(MODULE_CLEVERREACH_GROUP))) . '</div>';
       }
 
