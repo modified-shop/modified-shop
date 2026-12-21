@@ -103,14 +103,19 @@ if (isset($oID) && $oID != '') {
 
   if (in_array($order->info['payment_method'], $orders_v2_array)) {
     require_once(DIR_FS_EXTERNAL.'paypal/classes/PayPalPaymentV2.php');
+    require_once(DIR_FS_INC.'use_idempotency_key.inc.php');
     $paypal = new PayPalPaymentV2($order->info['payment_method']);
 
     // action
     if (isset($_POST['cmd'])) {
+      $idempotency_key = ((isset($_POST['idempotency_key']) && is_string($_POST['idempotency_key'])) ? $_POST['idempotency_key'] : '');
       switch ($_POST['cmd']) {
         case 'refund':
-          if ($_POST['refund_price'] > 0) {
-            $response = $paypal->refundOrder($_POST['refund_id'], $_POST['refund_price'], $order->info['currency'], $_POST['refund_comment']);
+          if (use_idempotency_key($idempotency_key) !== true) {
+            // a resent or outdated form, its first send went to PayPal already
+            $_SESSION['pp_error'] = TEXT_PAYPAL_ERROR_RESENT;
+          } elseif ($_POST['refund_price'] > 0) {
+            $response = $paypal->refundOrder($_POST['refund_id'], $_POST['refund_price'], $order->info['currency'], $_POST['refund_comment'], $idempotency_key);
             
             if (is_object($response)) {
               if ($response->status == 'COMPLETED') {
@@ -132,8 +137,11 @@ if (isset($oID) && $oID != '') {
           }
           break;
         case 'capture':
-          if ($_POST['capture_price'] > 0) {
-            $response = $paypal->CaptureAuthorizedOrder($_POST['authorize_id'], $_POST['capture_price'], $order->info['currency'], (isset($_POST['final_capture'])));
+          if (use_idempotency_key($idempotency_key) !== true) {
+            // a resent or outdated form, its first send went to PayPal already
+            $_SESSION['pp_error'] = TEXT_PAYPAL_ERROR_RESENT;
+          } elseif ($_POST['capture_price'] > 0) {
+            $response = $paypal->CaptureAuthorizedOrder($_POST['authorize_id'], $_POST['capture_price'], $order->info['currency'], (isset($_POST['final_capture'])), $idempotency_key);
 
             if (method_exists($response, 'getMessage')) {
               $messages = $response->getMessage();

@@ -134,6 +134,7 @@ $lang_array = array(
 
   // error
   'TEXT_PAYPAL_ERROR_AMOUNT' => 'Bitte geben Sie einen Betrag ein.',
+  'TEXT_PAYPAL_ERROR_RESENT' => 'Dieses Formular wurde bereits gesendet oder ist veraltet. Die Aktion wurde nicht erneut ausgef&uuml;hrt. Bitte pr&uuml;fen Sie die Transaktionen.',
   'TEXT_PAYPAL_ERROR_ALREADY_PAID' => 'Wir haben Ihre Zahlung bereits erhalten. Vielen Dank!',
   'TEXT_PAYPAL_ERROR_NO_PLAN' => 'Bitte w&auml;hlen Sie einen Plan.',
   'TEXT_PAYPAL_ERROR_MAX_PRODUCTS' => 'Dieser Artikel kann nur alleine gekauft werden.',

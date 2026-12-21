@@ -51,6 +51,7 @@ if (isset($order) && is_object($order)) {
   {
     // include needed functions
     require_once (DIR_FS_INC.'xtc_format_price_order.inc.php');
+    require_once (DIR_FS_INC.'create_idempotency_key.inc.php');
     if (!function_exists('xtc_date_short')) {
       require_once(DIR_FS_INC.'xtc_date_short.inc.php');
     }
@@ -517,6 +518,7 @@ if (isset($order) && is_object($order)) {
                     echo xtc_draw_hidden_field($_SESSION['CSRFName'], $_SESSION['CSRFToken']);
                   }
                   echo xtc_draw_hidden_field('cmd', 'capture');
+                  echo xtc_draw_hidden_field('idempotency_key', create_idempotency_key());
 
                   echo '<div class="refund_row">';
                   echo '<div class="'.(((10 - $count['captures']) > 0) ? 'info_message' : 'error_message').'">'.TEXT_PAYPAL_CAPTURE_LEFT . ' ' . (10 - $count['captures']).'</div>';
@@ -553,6 +555,7 @@ if (isset($order) && is_object($order)) {
                     echo xtc_draw_hidden_field($_SESSION['CSRFName'], $_SESSION['CSRFToken']);
                   }
                   echo xtc_draw_hidden_field('cmd', 'refund');
+                  echo xtc_draw_hidden_field('idempotency_key', create_idempotency_key());
 
                   echo '<div class="refund_row">';
                   echo '<div class="'.(((10 - $count['refunds']) > 0) ? 'info_message' : 'error_message').'">'.TEXT_PAYPAL_REFUND_LEFT . ' ' . (10 - $count['refunds']).'</div>';

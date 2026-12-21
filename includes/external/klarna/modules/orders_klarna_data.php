@@ -15,6 +15,7 @@ require_once(DIR_FS_EXTERNAL.'klarna/functions/klarna_payment_code.php');
 if (isset($order) && is_object($order)) {
   if (in_array($order->info['payment_method'], klarna_payment_modules(), true)) {
     require_once (DIR_FS_INC.'xtc_format_price_order.inc.php');
+    require_once (DIR_FS_INC.'create_idempotency_key.inc.php');
 
     // the texts of the Klarna answer are UTF-8 and printed as text: signs beyond ASCII go as numeric references, which fit any charset of the panel
     $klarna_api_text = function ($text) {
@@ -147,6 +148,7 @@ if (isset($order) && is_object($order)) {
                     echo xtc_draw_hidden_field($_SESSION['CSRFName'], $_SESSION['CSRFToken']);
                   }
                   echo xtc_draw_hidden_field('cmd', 'capture');
+                  echo xtc_draw_hidden_field('idempotency_key', create_idempotency_key());
                   ?>
                   <div class="refund_row">
                     <dl class="pp_transaction">
@@ -186,6 +188,7 @@ if (isset($order) && is_object($order)) {
                     echo xtc_draw_hidden_field($_SESSION['CSRFName'], $_SESSION['CSRFToken']);
                   }
                   echo xtc_draw_hidden_field('cmd', 'refund');
+                  echo xtc_draw_hidden_field('idempotency_key', create_idempotency_key());
                   ?>
                   <div class="refund_row">
                     <dl class="pp_transaction">

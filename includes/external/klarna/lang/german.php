@@ -30,6 +30,7 @@ $lang_array = array(
   'TEXT_KLARNA_TRANSACTION_TOTAL' => 'Betrag:',
   'TEXT_KLARNA_TRANSACTION_REFERENCE' => 'Referenz:',
   'TEXT_KLARNA_TRANSACTION_ERROR_AMOUNT' => 'Bitte geben Sie einen g&uuml;ltigen Betrag ein.',
+  'TEXT_KLARNA_TRANSACTION_ERROR_RESENT' => 'Dieses Formular wurde bereits gesendet oder ist veraltet. Die Aktion wurde nicht erneut ausgef&uuml;hrt. Bitte pr&uuml;fen Sie die Transaktionen.',
 
   'TEXT_KLARNA_TRANSACTION_CAPTURE' => 'Der Betrag wurde erfolgreich aktiviert.',
   'TEXT_KLARNA_TRANSACTION_REFUND' => 'Der Betrag wurde erfolgreich erstattet.',

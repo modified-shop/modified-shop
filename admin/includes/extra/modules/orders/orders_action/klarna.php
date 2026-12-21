@@ -18,6 +18,7 @@ if (isset($_GET['subaction'])
 {
   require_once (DIR_WS_CLASSES.'order.php');
   require_once(DIR_FS_EXTERNAL.'klarna/classes/KlarnaPayment.php');
+  require_once(DIR_FS_INC.'use_idempotency_key.inc.php');
 
   $order = new order((int)$_GET['oID']);
   $klarna_payment = new KlarnaPayment($order->info['payment_method']);
@@ -51,18 +52,22 @@ if (isset($_GET['subaction'])
     $amount = str_replace(',', '', $amount);
   }
   $amount = ((is_numeric($amount)) ? (float)$amount : 0);
+  $idempotency_key = ((isset($_POST['idempotency_key']) && is_string($_POST['idempotency_key'])) ? $_POST['idempotency_key'] : '');
   
-  if (isset($_POST['cancel_submit'])) {
+  if (use_idempotency_key($idempotency_key) !== true) {
+    // a resent or outdated form, its first send went to Klarna already
+    $_SESSION['klarna_error'] = TEXT_KLARNA_TRANSACTION_ERROR_RESENT;
+  } elseif (isset($_POST['cancel_submit'])) {
     $_SESSION['klarna_success'] = $klarna_payment->cancelOrder($order_id);
   } else {
     if ($amount > 0) {
       switch ($_POST['cmd']) {
         case 'refund':
-          $_SESSION['klarna_success'] = $klarna_payment->refundOrder($amount, $order_id, xtc_db_prepare_input($_POST['description']));
+          $_SESSION['klarna_success'] = $klarna_payment->refundOrder($amount, $order_id, xtc_db_prepare_input($_POST['description']), $idempotency_key);
           break;
 
         case 'capture':
-          $_SESSION['klarna_success'] = $klarna_payment->captureOrder($amount, $order_id);
+          $_SESSION['klarna_success'] = $klarna_payment->captureOrder($amount, $order_id, $idempotency_key);
           break;
       }
     } else {
