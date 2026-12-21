@@ -29,6 +29,17 @@
     case 'save':
       $oID = ((isset($_GET['oID'])) ? (int)$_GET['oID'] : 0);
 
+      if ($action == 'save') {
+        // an array would be cast to 1, an empty id would match status 0 in SQL
+        $shipping_status_query = xtc_db_query("SELECT shipping_status_id
+                                                 FROM " . TABLE_SHIPPING_STATUS . "
+                                                WHERE shipping_status_id = '" . $oID . "'
+                                                LIMIT 1");
+        if (!isset($_GET['oID']) || !is_string($_GET['oID']) || $_GET['oID'] == '' || xtc_db_num_rows($shipping_status_query) < 1) {
+          xtc_redirect(xtc_href_link(FILENAME_SHIPPING_STATUS, 'page=' . $page));
+        }
+      }
+
       $languages = xtc_get_languages();
       for ($i = 0, $n = sizeof($languages); $i < $n; $i++) {
         $shipping_status_name_array = $_POST['shipping_status_name'];
@@ -158,6 +169,20 @@
         $remove_status = false;
         $messageStack->add(ERROR_STATUS_USED_IN_PRODUCTS, 'error');
       } 
+      break;
+
+    case 'edit':
+      $oID = (isset($_GET['oID']) ? (int)$_GET['oID'] : 0);
+
+      // like the list: a row in the admin language; an array would be cast to 1, an empty id would match status 0 in SQL
+      $shipping_status_query = xtc_db_query("SELECT shipping_status_id
+                                               FROM " . TABLE_SHIPPING_STATUS . "
+                                              WHERE shipping_status_id = '" . $oID . "'
+                                                AND language_id = '" . (int)$_SESSION['languages_id'] . "'
+                                              LIMIT 1");
+      if (!isset($_GET['oID']) || !is_string($_GET['oID']) || $_GET['oID'] == '' || xtc_db_num_rows($shipping_status_query) < 1) {
+        xtc_redirect(xtc_href_link(FILENAME_SHIPPING_STATUS, 'page=' . $page));
+      }
       break;
   }
   require (DIR_WS_INCLUDES.'head.php');

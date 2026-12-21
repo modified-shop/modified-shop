@@ -35,6 +35,17 @@
       case 'save':
         $products_vpe_id = ((isset($_GET['oID'])) ? (int)$_GET['oID'] : 0);
 
+        if ($action == 'save') {
+          // an array would be cast to 1, an empty id would match unit 0 in SQL
+          $products_vpe_query = xtc_db_query("SELECT products_vpe_id
+                                                FROM " . TABLE_PRODUCTS_VPE . "
+                                               WHERE products_vpe_id = '" . $products_vpe_id . "'
+                                               LIMIT 1");
+          if (!isset($_GET['oID']) || !is_string($_GET['oID']) || $_GET['oID'] == '' || xtc_db_num_rows($products_vpe_query) < 1) {
+            xtc_redirect(xtc_href_link(FILENAME_PRODUCTS_VPE, 'page=' . $page));
+          }
+        }
+
         $languages = xtc_get_languages();
         for ($i = 0, $n = sizeof($languages); $i < $n; $i++) {
           $products_vpe_name_array = $_POST['products_vpe_name'];
@@ -124,6 +135,18 @@
         } elseif ($oID > 0 && ($products['count'] > 0 || $attributes['count'] > 0)) {
           $remove_status = false;
           $messageStack->add(ERROR_VPE_USED_IN_PRODUCTS, 'error');
+        }
+        break;
+      case 'edit':
+        $oID = (isset($_GET['oID']) ? (int)$_GET['oID'] : 0);
+        // like the list: a row in the admin language; an array would be cast to 1, an empty id would match unit 0 in SQL
+        $products_vpe_query = xtc_db_query("SELECT products_vpe_id
+                                              FROM " . TABLE_PRODUCTS_VPE . "
+                                             WHERE products_vpe_id = '" . $oID . "'
+                                               AND language_id = '" . (int)$_SESSION['languages_id'] . "'
+                                             LIMIT 1");
+        if (!isset($_GET['oID']) || !is_string($_GET['oID']) || $_GET['oID'] == '' || xtc_db_num_rows($products_vpe_query) < 1) {
+          xtc_redirect(xtc_href_link(FILENAME_PRODUCTS_VPE, 'page=' . $page));
         }
         break;
     }
