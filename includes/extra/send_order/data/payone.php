@@ -26,7 +26,7 @@
         $mandate_file = $payone->retrieveSepaMandate($_SESSION['payone_elv']['sepa_mandate_id']);
         if ($mandate_file !== false) {
           // the mandate is known only in the checkout session, a confirmation sent elsewhere lacks it
-          $send_order_duty_resend = true;
+          $send_order_duty_markers[] = 'payone_mandate';
           if ($email_attachments != '') {
             $email_attachments .= ',';
           }
@@ -38,7 +38,7 @@
     $clearing_data = $payone->getClearingData($order->info['order_id']);
     if ($clearing_data['bankaccountholder'] != '') {
       // the bank details come after the order, a confirmation sent before them lacks them
-      $send_order_duty_resend = true;
+      $send_order_duty_markers[] = 'payone_clearing';
       $payment_info_array = array(CLEARING_INTRO,
                                   '',
                                   CLEARING_ACCOUNTHOLDER . $clearing_data['bankaccountholder'],
