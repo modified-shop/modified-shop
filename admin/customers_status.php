@@ -46,6 +46,26 @@
     }
   }
 
+  // these modules read the group stored in an order, deleting it would change old orders
+  function get_customers_status_order_settings($customers_status_id) {
+    $settings = array();
+    $orders_query = xtc_db_query("SELECT orders_id FROM " . TABLE_ORDERS . " WHERE customers_status = '" . (int)$customers_status_id . "' LIMIT 1");
+    if (xtc_db_num_rows($orders_query) > 0) {
+      $settings_query = xtc_db_query("SELECT configuration_key, configuration_value
+                                        FROM " . TABLE_CONFIGURATION . "
+                                       WHERE configuration_key IN ('MODULE_WITHDRAW_B2B_CUSTOMERS_STATUS', 'MODULE_AFTERBUY_DEALERS', 'MODULE_AFTERBUY_IGNORE_GROUPS', 'MODULE_GUARANTEE_LABELS_B2B_CUSTOMERS_STATUS')");
+      while ($settings_row = xtc_db_fetch_array($settings_query)) {
+        foreach (array_map('trim', explode(',', $settings_row['configuration_value'])) as $group_id) {
+          if (ctype_digit($group_id) && (int)$group_id == (int)$customers_status_id) {
+            $settings[] = $settings_row['configuration_key'];
+            break;
+          }
+        }
+      }
+    }
+    return $settings;
+  }
+
   //display per page
   $cfg_max_display_results_key = 'MAX_DISPLAY_CUSTOMERS_STATUS_RESULTS';
   $page_max_display_results = xtc_cfg_save_max_display_results($cfg_max_display_results_key);
@@ -210,6 +230,7 @@
             || $cID == DEFAULT_CUSTOMERS_STATUS_ID_ADMIN
             || (defined('MODULE_SITEMAPORG_CUSTOMERS_STATUS') && $cID == MODULE_SITEMAPORG_CUSTOMERS_STATUS)
             || (defined('MODULE_CATEGORIES_ZETTLE_CATEGORIES_CUSTOMERS_STATUS') && $cID == MODULE_CATEGORIES_ZETTLE_CATEGORIES_CUSTOMERS_STATUS)
+            || count(get_customers_status_order_settings($cID)) > 0
             ) {
           // the delete view shows the reason
           xtc_redirect(xtc_href_link(FILENAME_CUSTOMERS_STATUS, 'page=' . $page . '&cID=' . $cID . '&action=delete'));
@@ -291,6 +312,20 @@
         } elseif (defined('MODULE_CATEGORIES_ZETTLE_CATEGORIES_CUSTOMERS_STATUS') && $cID == MODULE_CATEGORIES_ZETTLE_CATEGORIES_CUSTOMERS_STATUS) {
           $remove_status = false;
           $messageStack->add(ERROR_REMOVE_ZETTLE_CUSTOMERS_STATUS, 'error');
+        } else {
+          $order_settings = get_customers_status_order_settings($cID);
+          if (in_array('MODULE_WITHDRAW_B2B_CUSTOMERS_STATUS', $order_settings)) {
+            $remove_status = false;
+            $messageStack->add(ERROR_REMOVE_WITHDRAW_CUSTOMERS_STATUS, 'error');
+          }
+          if (in_array('MODULE_AFTERBUY_DEALERS', $order_settings) || in_array('MODULE_AFTERBUY_IGNORE_GROUPS', $order_settings)) {
+            $remove_status = false;
+            $messageStack->add(ERROR_REMOVE_AFTERBUY_CUSTOMERS_STATUS, 'error');
+          }
+          if (in_array('MODULE_GUARANTEE_LABELS_B2B_CUSTOMERS_STATUS', $order_settings)) {
+            $remove_status = false;
+            $messageStack->add(ERROR_REMOVE_GUARANTEE_LABELS_CUSTOMERS_STATUS, 'error');
+          }
         }
         break;
 
