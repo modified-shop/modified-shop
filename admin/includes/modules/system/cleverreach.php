@@ -111,7 +111,10 @@ class cleverreach {
           // without the webhook the shop misses unsubscriptions made at CleverReach, a failure keeps the connection;
           // a stored hook may belong to the connection before, CleverReach may have dropped it
           $installed = $cleverreach->sync_webhook(true);
-          if ($installed !== null) {
+          if ($cleverreach->group_kept != '') {
+            // saving the new group again moves the hook
+            $messageStack->add_session(sprintf(MODULE_CLEVERREACH_TEXT_WEBHOOK_MOVE_ERROR, (int)$cleverreach->group_kept), 'warning');
+          } elseif ($installed !== null) {
             $messageStack->add_session($cleverreach->webhook_text($installed), (($installed === true) ? 'success' : 'warning'));
           }
         } else {
@@ -183,6 +186,9 @@ class cleverreach {
       // a module saved as inactive gets its hook when it is activated
       $messageStack->add_session($cleverreach->webhook_text($synced), (($synced === true) ? 'success' : 'warning'));
     }
+    if ($cleverreach->account_hook_left === true) {
+      $messageStack->add_session(MODULE_CLEVERREACH_TEXT_WEBHOOK_OLD_ACCOUNT, 'warning');
+    }
   }
 
   function display() {
@@ -210,7 +216,11 @@ class cleverreach {
     xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value,  configuration_group_id, sort_order, use_function, date_added) VALUES ('MODULE_CLEVERREACH_WEBHOOK_VERIFY', '".md5(time() . xtc_rand(0, 99999))."',  '6', '1', '', now())");
     xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value,  configuration_group_id, sort_order, use_function, date_added) VALUES ('MODULE_CLEVERREACH_WEBHOOK_SECRET', '',  '6', '1', '', now())");
     xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value,  configuration_group_id, sort_order, use_function, date_added) VALUES ('MODULE_CLEVERREACH_WEBHOOK_TOKEN', '',  '6', '1', '', now())");
-    xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value,  configuration_group_id, sort_order, use_function, date_added) VALUES ('MODULE_CLEVERREACH_WEBHOOK_GROUP', '',  '6', '1', '', now())");
+    // a request still registering the hook may have stored these after the module was removed
+    foreach (array('MODULE_CLEVERREACH_WEBHOOK_GROUP', 'MODULE_CLEVERREACH_WEBHOOK_RENEW', 'MODULE_CLEVERREACH_WEBHOOK_CLIENT') as $key) {
+      xtc_db_query("INSERT INTO " . TABLE_CONFIGURATION . " (configuration_key, configuration_value,  configuration_group_id, sort_order, use_function, date_added) VALUES ('" . $key . "', '',  '6', '1', '', now())
+                    ON DUPLICATE KEY UPDATE configuration_value = ''");
+    }
   }
 
   function remove() {
