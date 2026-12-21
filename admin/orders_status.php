@@ -31,6 +31,17 @@
       case 'save':
         $orders_status_id = ((isset($_GET['oID'])) ? (int)$_GET['oID'] : 0);
 
+        if ($action == 'save') {
+          // an array would be cast to 1, an empty id would match status 0 in SQL
+          $orders_status_query = xtc_db_query("SELECT orders_status_id 
+                                                 FROM " . TABLE_ORDERS_STATUS . " 
+                                                WHERE orders_status_id = '" . $orders_status_id . "' 
+                                                LIMIT 1");
+          if (!isset($_GET['oID']) || !is_string($_GET['oID']) || $_GET['oID'] == '' || xtc_db_num_rows($orders_status_query) < 1) {
+            xtc_redirect(xtc_href_link(FILENAME_ORDERS_STATUS, 'page=' . $page));
+          }
+        }
+
         $languages = xtc_get_languages();
         for ($i = 0, $n = sizeof($languages); $i < $n; $i++) {
           $orders_status_name_array = $_POST['orders_status_name'];
@@ -155,6 +166,20 @@
             $remove_status = false;
             $messageStack->add(ERROR_STATUS_USED_IN_HISTORY, 'error');
           }
+        }
+        break;
+
+      case 'edit':
+        $oID = (isset($_GET['oID']) ? (int)$_GET['oID'] : 0);
+
+        // like the list: a row in the admin language; an array would be cast to 1, an empty id would match status 0 in SQL
+        $orders_status_query = xtc_db_query("SELECT orders_status_id 
+                                               FROM " . TABLE_ORDERS_STATUS . " 
+                                              WHERE orders_status_id = '" . $oID . "' 
+                                                AND language_id = '" . (int)$_SESSION['languages_id'] . "' 
+                                              LIMIT 1");
+        if (!isset($_GET['oID']) || !is_string($_GET['oID']) || $_GET['oID'] == '' || xtc_db_num_rows($orders_status_query) < 1) {
+          xtc_redirect(xtc_href_link(FILENAME_ORDERS_STATUS, 'page=' . $page));
         }
         break;
     }

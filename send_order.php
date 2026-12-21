@@ -20,7 +20,7 @@ if(preg_match('#' . basename(__FILE__) . '#', $_SERVER['PHP_SELF'])) {
   die('Direct Access to this location is not allowed.');
 }
 
-// for the caller: true sent, null left out on purpose, false failed or never tried
+// for the caller: true sent or handed over before, null left out on purpose, false failed or never tried
 $send_order_customer_mail = false;
 
 // check if customer is allowed to send this order!
@@ -157,6 +157,16 @@ if ((isset($send_order_customer_id)
   //email attachments
   $email_attachments = defined('EMAIL_BILLING_ATTACHMENTS') ? EMAIL_BILLING_ATTACHMENTS : '';
 
+  // a hook names the duty of a mail it sends in place of the confirmation (never sepa_mail or *_copy), or resends one whose data came later
+  require_once(DIR_FS_CATALOG.'includes/classes/order_duties.php');
+  $send_order_duty_class = order_duties::ORDER_MAIL;
+  $send_order_duty_resend = false;
+
+  // download links come with a status reached after the order, a mail sent before them lacks them
+  if (isset($dl) && is_array($dl) && in_array(true, array_column($dl, 'allowed'), true)) {
+    $send_order_duty_resend = true;
+  }
+
   foreach(auto_include(DIR_FS_CATALOG.'includes/extra/send_order/data/','php') as $file) require ($file);
   
   $smarty->caching = 0;
@@ -190,12 +200,19 @@ if ((isset($send_order_customer_id)
     }
   }
 
+  // an automatic retry skips a mail handed over before, the administration always sends
+  $send_order_duties = new order_duties($insert_id);
+  $send_order_duty_forced = ((isset($send_by_admin) && $send_by_admin == true) || $send_order_duty_resend == true);
+  $send_order_duty_copy = order_duties::copy_class($send_order_duty_class);
+
   // send mail to admin, a retry of a failed confirmation sent it the first time already
   if (ORDER_EMAIL_SEND_COPY_TO_ADMIN == 'true'
       && !(isset($send_order_customer_only) && $send_order_customer_only === true)
+      && $send_order_duties->locked($send_order_duty_copy, $send_order_duty_forced) === false
       )
   {
-    xtc_php_mail(EMAIL_BILLING_ADDRESS,
+    $send_order_duties->start($send_order_duty_copy);
+    $send_order_duty_sent = xtc_php_mail(EMAIL_BILLING_ADDRESS,
                  EMAIL_BILLING_NAME,
                  EMAIL_BILLING_ADDRESS,
                  STORE_NAME,
@@ -209,6 +226,7 @@ if ((isset($send_order_customer_id)
                  $txt_mail,
                  4
                  );
+    $send_order_duties->finish($send_order_duty_copy, $send_order_duty_sent);
   }
   
   // send mail to customer
@@ -222,7 +240,14 @@ if ((isset($send_order_customer_id)
                         && !defined('RUN_MODE_ADMIN')
                         );
 
-    if ($skip_order_mail === false) {
+    // a confirmation handed over before counts as sent, so the markers of the caller follow
+    $send_order_duty_locked = ($skip_order_mail === false && $send_order_duties->locked($send_order_duty_class, $send_order_duty_forced) === true);
+    if ($send_order_duty_locked === true) {
+      $send_order_customer_mail = true;
+    }
+
+    if ($skip_order_mail === false && $send_order_duty_locked === false) {
+      $send_order_duties->start($send_order_duty_class);
       $send_order_customer_mail = xtc_php_mail(EMAIL_BILLING_ADDRESS,
                    EMAIL_BILLING_NAME,
                    $order->customer['email_address'],
@@ -237,10 +262,15 @@ if ((isset($send_order_customer_id)
                    $txt_mail,
                    2
                    );
+      $send_order_duties->finish($send_order_duty_class, $send_order_customer_mail);
     }
 
-    if (isset($sepa_html_mail)) {
-      xtc_php_mail(EMAIL_BILLING_ADDRESS,
+    if (isset($sepa_html_mail)
+        && $send_order_duties->locked(order_duties::SEPA_MAIL, $send_order_duty_forced) === false
+        )
+    {
+      $send_order_duties->start(order_duties::SEPA_MAIL);
+      $send_order_duty_sent = xtc_php_mail(EMAIL_BILLING_ADDRESS,
                    EMAIL_BILLING_NAME,
                    $banktransfer_owner_email,
                    $banktransfer_owner,
@@ -254,8 +284,10 @@ if ((isset($send_order_customer_id)
                    $sepa_txt_mail,
                    2
                  );
+      $send_order_duties->finish(order_duties::SEPA_MAIL, $send_order_duty_sent);
     }
   }
+  unset($send_order_duties, $send_order_duty_class, $send_order_duty_copy, $send_order_duty_forced, $send_order_duty_locked, $send_order_duty_resend, $send_order_duty_sent);
 
 } else {
   $smarty->assign('language', $_SESSION['language']);

@@ -81,5 +81,4 @@
   defined('CUSTOMERS_AUTH_REPAIR_CODE_HINT') OR define('CUSTOMERS_AUTH_REPAIR_CODE_HINT', 'Only needed if your account requires a second factor: the 6-digit code from the authenticator app. Without the app, one of the recovery codes you saved during the setup works as well. No code is sent by e-mail.');
   defined('CUSTOMERS_AUTH_REPAIR_PASSKEY_BUTTON') OR define('CUSTOMERS_AUTH_REPAIR_PASSKEY_BUTTON', 'Sign in with a passkey');
   defined('CUSTOMERS_AUTH_REPAIR_PASSKEY_OK') OR define('CUSTOMERS_AUTH_REPAIR_PASSKEY_OK', 'Passkey confirmed. Enter your e-mail and password and click &quot;Anmelden&quot;.');
-  defined('CUSTOMERS_AUTH_REPAIR_ERROR_DENIED') OR define('CUSTOMERS_AUTH_REPAIR_ERROR_DENIED', 'Zugriff verweigert. E-Mail und/oder Passwort falsch!');
 ?>

@@ -8,3 +8,9 @@ qrcode.js
 
 customers_auth_totp.js
   Part of the customers_auth module. Draws the QR code of the TOTP setup as SVG.
+
+customers_auth_admin.js
+  Part of the customers_auth module. Lock of the admin area after inactivity: overlay, unlock and status calls.
+
+customers_auth_lock_page.js
+  Part of the customers_auth module. Lock page of the admin area: status calls, the way to the login once the session has ended.

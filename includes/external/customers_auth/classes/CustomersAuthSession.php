@@ -42,6 +42,9 @@
         'fresh_strong' => (($fresh && $strong) ? 1 : 0),
         'confirmed' => 0,
       );
+      if ($strong) {
+        CustomersAuthRecovery::reconcile($customers_id);
+      }
       if ($method == 'recovery') {
         $state = CustomersAuthRecovery::state();
         $_SESSION[self::KEY]['mode'] = 'recovery';
@@ -534,7 +537,7 @@
 
 
     // runs once per admin request; true when the session is locked
-    // a request without the Ajax header counts as activity, a locked session never gets activity from a request
+    // $is_xhr true: the request does not count as activity (an Ajax call in the background); a locked session never gets activity from a request
     public static function admin_lock_check($is_xhr) {
       if (!self::admin_lock_applies()) {
         return false;
@@ -551,6 +554,18 @@
         $_SESSION[self::KEY]['admin_activity'] = time();
       }
       return false;
+    }
+
+
+    // a step of a restore the admin started: the session lasts to the end of the restore, a lock that is due stays set
+    public static function admin_restore_step() {
+      if (!self::admin_lock_applies()) {
+        return;
+      }
+      if (self::admin_locked_now()) {
+        $_SESSION[self::KEY]['admin_locked'] = 1;
+      }
+      $_SESSION[self::KEY]['admin_activity'] = time();
     }
 
 

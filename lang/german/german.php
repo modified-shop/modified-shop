@@ -204,6 +204,7 @@ define('PREVNEXT_BUTTON_NEXT', '&raquo;');
 
 define('IMAGE_BUTTON_ADD_ADDRESS', 'Neue Adresse');
 define('IMAGE_BUTTON_BACK', 'Zur&uuml;ck');
+define('IMAGE_BUTTON_CANCEL', 'Abbrechen');
 define('IMAGE_BUTTON_CHANGE_ADDRESS', 'Adresse &auml;ndern');
 define('IMAGE_BUTTON_CHECKOUT', 'Kasse');
 define('IMAGE_BUTTON_CONFIRM_ORDER', 'Kaufen');

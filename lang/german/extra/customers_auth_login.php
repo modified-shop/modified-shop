@@ -81,5 +81,4 @@
   defined('CUSTOMERS_AUTH_REPAIR_CODE_HINT') OR define('CUSTOMERS_AUTH_REPAIR_CODE_HINT', 'Nur n&ouml;tig, wenn Ihr Konto einen zweiten Faktor verlangt: der 6-stellige Code aus der Authenticator-App. Ohne App geht auch einer der Wiederherstellungscodes, die Sie beim Einrichten gesichert haben. Per E-Mail kommt kein Code.');
   defined('CUSTOMERS_AUTH_REPAIR_PASSKEY_BUTTON') OR define('CUSTOMERS_AUTH_REPAIR_PASSKEY_BUTTON', 'Mit Passkey anmelden');
   defined('CUSTOMERS_AUTH_REPAIR_PASSKEY_OK') OR define('CUSTOMERS_AUTH_REPAIR_PASSKEY_OK', 'Passkey best&auml;tigt. Geben Sie E-Mail und Passwort ein und klicken Sie auf &bdquo;Anmelden&ldquo;.');
-  defined('CUSTOMERS_AUTH_REPAIR_ERROR_DENIED') OR define('CUSTOMERS_AUTH_REPAIR_ERROR_DENIED', 'Zugriff verweigert. E-Mail und/oder Passwort falsch!');
 ?>

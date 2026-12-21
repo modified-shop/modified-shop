@@ -241,6 +241,10 @@ if (isset($_SESSION['country'])) {
   unset($_SESSION['country']);
 }
 
+// the status call of the admin lock of the customer sign-in answers from the session, before the checks of the account
+require_once(DIR_FS_EXTERNAL.'customers_auth/autoload.php');
+CustomersAuthAdminLock::check_status();
+
 // write customers status in session
 require(DIR_FS_CATALOG.DIR_WS_INCLUDES.'write_customers_status.php');
 
@@ -249,7 +253,11 @@ require_once(DIR_FS_EXTERNAL.'customers_auth/autoload.php');
 CustomersAuthSession::check(true);
 
 // call from filemanager
-if (defined('_IS_FILEMANAGER')) return;
+if (defined('_IS_FILEMANAGER')) {
+  // it leaves before the lock of the admin area at the end of this file
+  CustomersAuthAdminLock::check_filemanager();
+  return;
+}
 
 // check permission
 if (is_file(DIR_FS_ADMIN.$current_page) == false || $_SESSION['customers_status']['customers_status_id'] !== '0') {
@@ -325,6 +333,9 @@ if (!isset($_SESSION['customer_id'])) {
 }
 
 xtc_check_permission($pagename);
+
+// lock of the admin area after inactivity, after the token and the permission check
+CustomersAuthAdminLock::check();
 
 // set which precautions should be checked
 defined('WARN_CONFIG_WRITEABLE') OR define('WARN_CONFIG_WRITEABLE', 'true');
