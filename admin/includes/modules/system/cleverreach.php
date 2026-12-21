@@ -253,22 +253,35 @@ class cleverreach {
     );
 
     // deprecated: only a connection made before the app still has client ID and secret, connecting over the app clears both
-    if (defined('MODULE_CLEVERREACH_CLIENT_ID') && defined('MODULE_CLEVERREACH_SECRET')
-        && (MODULE_CLEVERREACH_CLIENT_ID != '' || MODULE_CLEVERREACH_SECRET != '' || $this->backup_legacy() === true)
-        )
-    {
+    if (defined('MODULE_CLEVERREACH_CLIENT_ID') && defined('MODULE_CLEVERREACH_SECRET') && $this->legacy_keys() === true) {
       $key[] = 'MODULE_CLEVERREACH_CLIENT_ID';
       $key[] = 'MODULE_CLEVERREACH_SECRET';
+    } elseif (!defined('MODULE_CLEVERREACH_CLIENT_ID') && !defined('MODULE_CLEVERREACH_SECRET') && $this->action() == 'backupconfirm') {
+      $this->backup_legacy_empty();
     }
 
     return $key;
   }
 
-  // backup and restore of admin/module_export.php take both even when empty, so each backup records their state
-  function backup_legacy() {
-    $action = ((isset($_GET['action'])) ? $_GET['action'] : '');
-    // a connection over the app cleared them, it stays
-    return ($action == 'backupconfirm' || ($action == 'restoreconfirm' && $this->app_connected() === false));
+  function action() {
+    return ((isset($_GET['action']) && is_string($_GET['action'])) ? $_GET['action'] : '');
+  }
+
+  function legacy_keys() {
+    // a restore keeps a connection made over the app, and both fields with it
+    if ($this->action() == 'restoreconfirm') {
+      return ($this->app_connected() === false);
+    }
+    // a backup takes both even when empty, so each backup records their state
+    return (MODULE_CLEVERREACH_CLIENT_ID != '' || MODULE_CLEVERREACH_SECRET != '' || $this->action() == 'backupconfirm');
+  }
+
+  // a module installed without the two rows: its backup records both empty, as with empty rows, so an older backup of them is no longer the latest
+  function backup_legacy_empty() {
+    xtc_db_query("INSERT INTO ".TABLE_MODULE_BACKUP." (configuration_key, configuration_value, last_modified)
+                       VALUES ('MODULE_CLEVERREACH_CLIENT_ID', '', NOW()),
+                              ('MODULE_CLEVERREACH_SECRET', '', NOW())
+                  ON DUPLICATE KEY UPDATE configuration_value = '', last_modified = NOW()");
   }
 
   function app_connected() {
