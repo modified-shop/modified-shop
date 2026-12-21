@@ -47,6 +47,8 @@
   function installer_paypal_preflight() {
     if (is_file(DIR_FS_INC.'security_module_schema.inc.php')) {
       require_once(DIR_FS_INC.'security_module_schema.inc.php');
+    }
+    if (function_exists('security_update_module_states') && function_exists('security_update_module_shop_version')) {
       try {
         $modules = security_update_module_states(security_update_module_shop_version());
       } catch (Exception $e) {
