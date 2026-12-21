@@ -71,6 +71,7 @@ define('ERROR_SETTING_MISSING', 'Es fehlen Einstellungen in der Datenbank: %s. F
 define('ERROR_STRONG_WITHOUT_METHOD', '%s: Die Schutzpflicht braucht TOTP oder Passkeys. Schalten Sie eines der beiden Verfahren ein oder die Pflicht aus.');
 define('ERROR_STRONG_UNAVAILABLE', '%s: Die Schutzpflicht braucht ein Verfahren, das im Shop funktioniert. TOTP braucht den Schl&uuml;ssel der Kunden-Anmeldung, Passkeys brauchen dazu HTTPS und openssl. Der Reiter &bdquo;Pr&uuml;fung&ldquo; zeigt, was fehlt.');
 define('ERROR_NO_LOGIN_METHOD', '%s: Es muss mindestens ein Anmeldeweg bleiben: Passwort, Magic Link, E-Mail-Code oder Passkeys.');
+define('ERROR_NO_LOGIN_METHOD_MAIL', '%s: Der E-Mail-Versand ist ausgeschaltet (E-Mail Optionen, &bdquo;Senden von E-Mails&ldquo;). Ohne Passwort und Passkeys bliebe kein Anmeldeweg, denn Magic Link und E-Mail-Code brauchen den Versand.');
 define('ERROR_TOTP_IN_USE', '%s: TOTP l&auml;sst sich nicht ausschalten. %d Konten haben TOTP eingerichtet.');
 define('ERROR_PASSKEY_IN_USE', '%s: Passkeys lassen sich nicht ausschalten. %d Konten ohne Passwort melden sich mit Passkeys an.');
 define('ERROR_EMAIL_IN_USE', '%s: Magic Link und E-Mail-Code lassen sich nicht beide ausschalten. %d Konten ohne Passwort und ohne Passkey melden sich per E-Mail an.');
@@ -200,3 +201,5 @@ define('BUTTON_KEY_CREATE', 'Schl&uuml;ssel anlegen');
 define('SUCCESS_KEY_CREATED', 'Der Schl&uuml;ssel ist angelegt.');
 define('ERROR_KEY_CREATE_BLOCKED', 'Ein Schl&uuml;ssel l&auml;sst sich hier nur anlegen, wenn es keinen Schl&uuml;ssel und keine gespeicherten TOTP-Secrets gibt. Es wurde nichts ge&auml;ndert.');
 define('ERROR_KEY_CREATE_FAILED', 'Der Schl&uuml;ssel lie&szlig; sich nicht anlegen. Pr&uuml;fen Sie die Rechte von includes/external/customers_auth/secret/ und das Fehlerprotokoll.');
+define('ERROR_KEY_RIGHT', 'Den Schl&uuml;ssel k&ouml;nnen nur Administratoren mit dem Recht f&uuml;r die Admin-Rechte anlegen, erneuern oder ersetzen. Es wurde nichts ge&auml;ndert.');
+define('TEXT_KEY_RIGHT', 'Nur Administratoren mit dem Recht f&uuml;r die Admin-Rechte k&ouml;nnen den Schl&uuml;ssel anlegen, erneuern oder ersetzen.');

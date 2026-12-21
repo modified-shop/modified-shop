@@ -88,6 +88,7 @@ define('ERROR_READ', 'Die Daten des Kontos konnten nicht gelesen werden. Es wurd
 define('ERROR_LOG_READ', 'Das Protokoll des Kontos konnte nicht gelesen werden. Die angezeigte Liste ist unvollst&auml;ndig oder leer.');
 
 define('TEXT_LOG_EMPTY', 'Zu diesem Konto gibt es keine Eintr&auml;ge.');
+define('TEXT_LOG_LIMIT', 'Die Liste zeigt nur die neuesten %d Eintr&auml;ge. &Auml;ltere Eintr&auml;ge bleiben bis zum Ende der Aufbewahrungsfrist in der Datenbank.');
 define('TABLE_HEADING_TIME', 'Zeit');
 define('TABLE_HEADING_ACTION', 'Aktion');
 define('TABLE_HEADING_ADMIN', 'Mitarbeiter');

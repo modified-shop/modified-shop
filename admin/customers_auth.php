@@ -34,8 +34,9 @@
   }
 
 
-  function customers_auth_h($string) {
-    return htmlspecialchars((string)$string, ENT_QUOTES, 'UTF-8');
+  // in the charset of the shop, a fixed UTF-8 returns an empty string for ISO-8859-15 text
+  function customers_auth_h($string, $double_encode = true) {
+    return htmlspecialchars((string)$string, ENT_QUOTES, get_default_encoding(''), $double_encode);
   }
 
   // a row missing in the configuration shows empty, saving names it
@@ -59,10 +60,10 @@
     return customers_auth_setting($prefix.$name);
   }
 
-  // passkeys sign in at this address for one of the blocks; the switch of the block comes with the settings to check.
-  // With passkeys off for both blocks available() cannot tell, then they count as no way, which can only block a save
+  // passkeys can sign in at this address; the switch of the block comes with the settings to check, so passkeys
+  // that are off in both blocks still count when a save switches them on again
   function customers_auth_passkey_ready() {
-    return (CustomersAuthPasskey::available(false) || CustomersAuthPasskey::available(true));
+    return CustomersAuthPasskey::usable();
   }
 
   // true when the account has a passkey of any domain, like CustomersAuthPasskey::count_all(); $local counts only
@@ -279,6 +280,9 @@
 
     if (!$on['PASSWORD'] && !$on['EMAIL_LINK'] && !$on['EMAIL_CODE'] && !$on['PASSKEY']) {
       $errors[] = sprintf(ERROR_NO_LOGIN_METHOD, $block);
+    } elseif (!$on['PASSWORD'] && !$on['PASSKEY'] && !(defined('SEND_EMAILS') && SEND_EMAILS == 'true')) {
+      // magic link and code need the mail, also when the switch goes on with stored settings
+      $errors[] = sprintf(ERROR_NO_LOGIN_METHOD_MAIL, $block);
     } elseif (!$on['PASSWORD'] && !$on['PASSKEY'] && $on['TOTP']) {
       // only password plus code or a passkey confirm a change; the e-mail login sets up the first method but removes nothing
       $errors[] = sprintf(ERROR_NO_CONFIRM_WAY, $block);
@@ -442,7 +446,7 @@
   function customers_auth_post_button($parameters, $label) {
     return xtc_draw_form('customers_auth_action', FILENAME_CUSTOMERS_AUTH, $parameters, 'post', 'style="display:inline;"')
            .xtc_draw_hidden_field('confirmed', '1')
-           .'<input type="submit" class="button" onclick="this.blur();" value="'.htmlspecialchars((string)$label, ENT_QUOTES, 'UTF-8', false).'" />'
+           .'<input type="submit" class="button" onclick="this.blur();" value="'.customers_auth_h($label, false).'" />'
            .'</form>';
   }
 
@@ -526,7 +530,7 @@
 
   // why passkeys do not sign in here, empty when CustomersAuthPasskey::available() holds for a block
   function customers_auth_passkey_reasons() {
-    if (customers_auth_passkey_ready()) {
+    if (CustomersAuthPasskey::available(false) || CustomersAuthPasskey::available(true)) {
       return array();
     }
     $reasons = array();
@@ -557,6 +561,12 @@
   $ca_actions = array('status_on', 'status_off', 'save_customers', 'save_admins', 'save_data', 'key_create', 'key_new_version', 'key_reencrypt', 'key_replace');
   if (in_array($action, $ca_actions) && ($_SERVER['REQUEST_METHOD'] !== 'POST' || !is_array($_POST) || count($_POST) == 0)) {
     $action = '';
+  }
+
+  // the key also protects the second factor of the admin accounts
+  if (in_array($action, array('key_create', 'key_new_version', 'key_reencrypt', 'key_replace')) && !customers_auth_manage_admins()) {
+    $messageStack->add_session(ERROR_KEY_RIGHT, 'error');
+    xtc_redirect(xtc_href_link(FILENAME_CUSTOMERS_AUTH, 'set=data'));
   }
 
   if (xtc_not_null($action)) {
@@ -814,7 +824,7 @@
         if ((int)$status['id'] == 0) {
           continue;
         }
-        $groups .= '<label>'.xtc_draw_checkbox_field('auth[STRONG_GROUPS][]', (int)$status['id'], in_array((string)$status['id'], $selected, true)).' '.htmlspecialchars((string)$status['text'], ENT_QUOTES, 'UTF-8', false).'</label><br />';
+        $groups .= '<label>'.xtc_draw_checkbox_field('auth[STRONG_GROUPS][]', (int)$status['id'], in_array((string)$status['id'], $selected, true)).' '.customers_auth_h($status['text'], false).'</label><br />';
       }
       $html .= customers_auth_row(TEXT_LABEL_STRONG_GROUPS, $groups, TEXT_STRONG_GROUPS_INFO);
     }
@@ -1070,7 +1080,10 @@
         echo '<tr class="dataTableRow"><td class="dataTableContent">'.TEXT_KEY_ERROR.'</td><td class="dataTableContent">'.customers_auth_h($key_status['error']).'</td></tr>';
       }
       $key_buttons = '';
-      if (CustomersAuthCrypto::available()) {
+      $key_right = customers_auth_manage_admins();
+      if (!$key_right) {
+        $key_buttons = TEXT_KEY_RIGHT;
+      } elseif (CustomersAuthCrypto::available()) {
         if ($key_status['source'] == 'file') {
           $key_buttons .= customers_auth_post_button('set=data&action=key_new_version', BUTTON_KEY_NEW_VERSION).' ';
         }
@@ -1086,7 +1099,7 @@
           echo '<tr class="dataTableRow"><td class="dataTableContent" colspan="2">'.TEXT_KEY_REPLACE_CONSTANT.'</td></tr>';
         } elseif ($replace_blocked == 'not_writable') {
           echo '<tr class="dataTableRow"><td class="dataTableContent" colspan="2">'.TEXT_KEY_REPLACE_NOT_WRITABLE.'</td></tr>';
-        } elseif ($replace_blocked == '') {
+        } elseif ($replace_blocked == '' && $key_right) {
           $key_replace = xtc_draw_form('customers_auth_key_replace', FILENAME_CUSTOMERS_AUTH, 'set=data&action=key_replace')
                          .'<p class="main">'.TEXT_KEY_REPLACE_INFO.'</p>'
                          .'<p class="main"><label>'.xtc_draw_checkbox_field('confirm_key_replace', '1', false).' '.TEXT_KEY_REPLACE_CONFIRM.'</label></p>'
@@ -1095,7 +1108,7 @@
         }
       } elseif ($key_status['source'] == 'none') {
         // a new shop, or the repeat after a replacement that failed
-        echo '<tr class="dataTableRow"><td class="dataTableContent" colspan="2">'.TEXT_KEY_CREATE_INFO.'<br /><br />'.customers_auth_post_button('set=data&action=key_create', BUTTON_KEY_CREATE).'</td></tr>';
+        echo '<tr class="dataTableRow"><td class="dataTableContent" colspan="2">'.TEXT_KEY_CREATE_INFO.($key_right ? '<br /><br />'.customers_auth_post_button('set=data&action=key_create', BUTTON_KEY_CREATE) : '').'</td></tr>';
       }
       echo '<tr class="dataTableRow"><td class="dataTableContent" colspan="2">'.(($key_status['source'] == 'constant') ? TEXT_KEY_CONSTANT_INFO : TEXT_KEY_FILE_INFO).'<br /><br />'.$key_buttons.'</td></tr>';
       echo '</table>';

@@ -88,6 +88,7 @@ define('ERROR_READ', 'The data of the account could not be read. Nothing was cha
 define('ERROR_LOG_READ', 'The log of the account could not be read. The list shown is incomplete or empty.');
 
 define('TEXT_LOG_EMPTY', 'There are no entries for this account.');
+define('TEXT_LOG_LIMIT', 'The list shows only the newest %d entries. Older entries stay in the database until the end of the retention period.');
 define('TABLE_HEADING_TIME', 'Time');
 define('TABLE_HEADING_ACTION', 'Action');
 define('TABLE_HEADING_ADMIN', 'Staff member');

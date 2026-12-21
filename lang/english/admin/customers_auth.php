@@ -71,6 +71,7 @@ define('ERROR_SETTING_MISSING', 'Settings are missing in the database: %s. Run t
 define('ERROR_STRONG_WITHOUT_METHOD', '%s: Mandatory protection needs TOTP or passkeys. Switch one of them on or switch the requirement off.');
 define('ERROR_STRONG_UNAVAILABLE', '%s: Mandatory protection needs a method that works in this shop. TOTP needs the key of the customer sign-in, passkeys need HTTPS and openssl as well. The tab &quot;Check&quot; shows what is missing.');
 define('ERROR_NO_LOGIN_METHOD', '%s: At least one sign-in method must stay on: password, magic link, e-mail code or passkeys.');
+define('ERROR_NO_LOGIN_METHOD_MAIL', '%s: Sending e-mails is switched off (E-Mail Options, &quot;Send E-Mails&quot;). Without password and passkeys no sign-in method would remain, because magic link and e-mail code need the mail.');
 define('ERROR_TOTP_IN_USE', '%s: TOTP cannot be switched off. %d accounts have set up TOTP.');
 define('ERROR_PASSKEY_IN_USE', '%s: Passkeys cannot be switched off. %d accounts without a password sign in with passkeys.');
 define('ERROR_EMAIL_IN_USE', '%s: Magic link and e-mail code cannot both be switched off. %d accounts without a password and without a passkey sign in by e-mail.');
@@ -200,3 +201,5 @@ define('BUTTON_KEY_CREATE', 'Create key');
 define('SUCCESS_KEY_CREATED', 'The key is created.');
 define('ERROR_KEY_CREATE_BLOCKED', 'A key can only be created here when there is no key and no stored TOTP secret. Nothing was changed.');
 define('ERROR_KEY_CREATE_FAILED', 'The key could not be created. Check the permissions of includes/external/customers_auth/secret/ and the error log.');
+define('ERROR_KEY_RIGHT', 'Only administrators with the right for the admin rights can create, renew or replace the key. Nothing was changed.');
+define('TEXT_KEY_RIGHT', 'Only administrators with the right for the admin rights can create, renew or replace the key.');

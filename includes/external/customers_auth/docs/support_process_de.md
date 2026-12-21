@@ -54,7 +54,7 @@ Die Seite schreibt zu jeder Freigabe, jedem neuen Link, jedem Abschluss und jede
 
 Die Begründung hat mindestens 20 Zeichen. Schreiben Sie sie so, dass ein Dritter in einem Jahr nachvollziehen kann, warum Sie freigegeben haben. Speichern Sie keine Ausweiskopien und keine Zugangsdaten im Protokoll.
 
-Die Aufbewahrung des Protokolls stellen Sie auf der Seite „Kunden-Anmeldung“ im Tab „Daten“ ein (Standard 24 Monate). Stimmen Sie die Frist mit Ihrer Datenschutzdokumentation ab.
+Die Aufbewahrung des Protokolls stellen Sie auf der Seite „Kunden-Anmeldung“ im Reiter „Daten“ ein (Standard 24 Monate). Stimmen Sie die Frist mit Ihrer Datenschutzdokumentation ab.
 
 ## Nach der Freigabe
 

@@ -799,7 +799,8 @@
 
 
     // prerequisites without the per-block setting
-    private static function usable() {
+    // available() without the passkey switch of a block; the settings page checks new switches against it
+    public static function usable() {
       $server = self::server();
       return ($server['host'] !== ''
               && $server['https'] === true

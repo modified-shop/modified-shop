@@ -16,8 +16,9 @@
 
   $action = (isset($_GET['action']) && is_string($_GET['action'])) ? $_GET['action'] : '';
 
+  // in the charset of the shop, a fixed UTF-8 returns an empty string for ISO-8859-15 text
   function customers_auth_support_h($string) {
-    return htmlspecialchars((string)$string, ENT_QUOTES, 'UTF-8');
+    return htmlspecialchars((string)$string, ENT_QUOTES, get_default_encoding(''));
   }
 
   function customers_auth_support_time($time) {
@@ -240,7 +241,7 @@
   // a history that cannot be read must not look short
   if ($ca_view) {
     try {
-      $ca_entries = CustomersAuthSupport::entries($ca_customers_id);
+      $ca_entries = CustomersAuthSupport::entries($ca_customers_id, 50);
     } catch (RuntimeException $e) {
       $ca_entries = false;
       $messageStack->add(ERROR_LOG_READ, 'error');
@@ -291,7 +292,7 @@
   echo customers_auth_support_row(TABLE_HEADING_PROCESS,
     TEXT_PROCESS_INFO
     .'<details class="customers_auth_process" style="margin:6px 0 0 0;"><summary style="cursor:pointer;"><b>'.TEXT_PROCESS_SHOW.'</b></summary>'
-    .'<div style="max-width:800px;">'.CustomersAuthSupport::process_html(isset($_SESSION['language_code']) ? $_SESSION['language_code'] : '').'</div>'
+    .'<div style="max-width:800px;">'.decode_utf8(CustomersAuthSupport::process_html(isset($_SESSION['language_code']) ? $_SESSION['language_code'] : '')).'</div>'
     .'</details>');
   echo '</table>';
   echo '</form>';
@@ -377,6 +378,9 @@
                 <td class="dataTableContent" style="vertical-align:top;">'.nl2br(customers_auth_support_h($ca_entry['reason'])).'</td>
                 <td class="dataTableContent" style="vertical-align:top;">'.customers_auth_support_h($ca_entry['target_email']).'</td>
               </tr>';
+      }
+      if (count($ca_entries) >= 50) {
+        echo '<tr class="dataTableRow"><td class="dataTableContent" colspan="5">'.sprintf(TEXT_LOG_LIMIT, 50).'</td></tr>';
       }
     }
     echo '</table>';
