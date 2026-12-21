@@ -176,7 +176,11 @@
         return {success: false};
       }).then(function (data) {
         // 403: this session cannot sign in here, e.g. it signed in meanwhile in another tab
-        if (response.status === 403 && data && typeof data === 'object') {
+        if (response.status === 403) {
+          // a proxy may answer with any body
+          if (!data || typeof data !== 'object') {
+            data = {success: false};
+          }
           data.caRefused = true;
         }
         return data;
@@ -362,14 +366,14 @@
         if (aborted || state.leaving) {
           return;
         }
+        // the answer stays the same until the page loads again; the customer did nothing, so no text
+        if (error && error.caRefused) {
+          state.refused = true;
+          return;
+        }
         failure(button, error, true);
         // another request took over, e.g. of a password manager; a new one would only compete with it
         if (error && error.name === 'AbortError') {
-          return;
-        }
-        // the answer stays the same until the page loads again
-        if (error && error.caRefused) {
-          state.refused = true;
           return;
         }
         // no endless loop when the server keeps refusing
