@@ -41,6 +41,9 @@ define('ENTRY_YES','Ja');
 
 define('ERROR_REMOVE_DEFAULT_CUSTOMERS_STATUS', 'Fehler: Die Standard-Kundengruppe kann nicht gel&ouml;scht werden. Bitte legen Sie zuerst eine andere Standard-Kundengruppe fest und versuchen Sie es erneut.');
 define('ERROR_REMOVE_VAT_CUSTOMERS_STATUS', 'Fehler: Diese Kundengruppe ist als Kundenstatus f&uuml;r USt-IdNr. gepr&uuml;fte Kunden eingestellt. Bitte legen Sie unter "Erw. Konfiguration" -> "USt-IdNr." zuerst eine andere Kundengruppe fest und versuchen Sie es erneut.');
+define('ERROR_REMOVE_ADMIN_CUSTOMERS_STATUS', 'Fehler: Diese Kundengruppe ist als Kundengruppe f&uuml;r Administratoren im Frontend eingestellt. Bitte legen Sie unter "Konfiguration" -> "Mein Shop" zuerst eine andere Kundengruppe fest und versuchen Sie es erneut.');
+define('ERROR_REMOVE_SITEMAPORG_CUSTOMERS_STATUS', 'Fehler: Diese Kundengruppe ist im Modul "XML Sitemap.org" eingestellt. Bitte legen Sie unter "Module" -> "Google Sitemap" zuerst eine andere Kundengruppe fest und versuchen Sie es erneut.');
+define('ERROR_REMOVE_ZETTLE_CUSTOMERS_STATUS', 'Fehler: Diese Kundengruppe ist im Modul "Zettle by PayPal" eingestellt. Bitte legen Sie unter "Module" -> "Klassenerweiterungen" -> "Kategorien" zuerst eine andere Kundengruppe fest und versuchen Sie es erneut.');
 define('ERROR_STATUS_USED_IN_CUSTOMERS', 'Fehler: Diese Kundengruppe ist zur Zeit bei Kunden in Verwendung.');
 define('ERROR_STATUS_USED_IN_HISTORY', 'Fehler: Diese Kundengruppe wird zur Zeit in der Bestell&uuml;bersicht verwendet.');
 

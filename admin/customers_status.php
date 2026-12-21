@@ -206,7 +206,11 @@
 
         $status_query = xtc_db_query("SELECT COUNT(*) AS count FROM " . TABLE_CUSTOMERS . " WHERE customers_status = '" . $cID . "'");
         $status = xtc_db_fetch_array($status_query);
-        if ($cID == DEFAULT_CUSTOMERS_STATUS_ID || $cID == DEFAULT_CUSTOMERS_STATUS_ID_GUEST || $cID == DEFAULT_CUSTOMERS_VAT_STATUS_ID || $cID == DEFAULT_CUSTOMERS_VAT_STATUS_ID_LOCAL || $status['count'] > 0) {
+        if ($cID == DEFAULT_CUSTOMERS_STATUS_ID || $cID == DEFAULT_CUSTOMERS_STATUS_ID_GUEST || $cID == DEFAULT_CUSTOMERS_VAT_STATUS_ID || $cID == DEFAULT_CUSTOMERS_VAT_STATUS_ID_LOCAL || $status['count'] > 0
+            || $cID == DEFAULT_CUSTOMERS_STATUS_ID_ADMIN
+            || (defined('MODULE_SITEMAPORG_CUSTOMERS_STATUS') && $cID == MODULE_SITEMAPORG_CUSTOMERS_STATUS)
+            || (defined('MODULE_CATEGORIES_ZETTLE_CATEGORIES_CUSTOMERS_STATUS') && $cID == MODULE_CATEGORIES_ZETTLE_CATEGORIES_CUSTOMERS_STATUS)
+            ) {
           // the delete view shows the reason
           xtc_redirect(xtc_href_link(FILENAME_CUSTOMERS_STATUS, 'page=' . $page . '&cID=' . $cID . '&action=delete'));
         }
@@ -220,6 +224,22 @@
         xtc_db_query("ALTER TABLE `categories` DROP `group_permission_" . (int)$cID . "`");
         xtc_db_query("UPDATE content_manager SET group_ids = REPLACE(group_ids, 'c_".(int)$cID."_group', '')");
         xtc_db_query("UPDATE content_manager SET group_ids = REPLACE(group_ids, ',,', ',')");
+
+        // the next new group gets the same id and would inherit it from these lists
+        $settings_query = xtc_db_query("SELECT configuration_key, configuration_value
+                                          FROM " . TABLE_CONFIGURATION . "
+                                         WHERE configuration_key IN ('MODULE_GUARANTEE_LABELS_B2B_CUSTOMERS_STATUS', 'MODULE_WITHDRAW_B2B_CUSTOMERS_STATUS', 'MODULE_AFTERBUY_DEALERS', 'MODULE_AFTERBUY_IGNORE_GROUPS', 'MODULE_CUSTOMERS_AUTH_STRONG_GROUPS')");
+        while ($settings = xtc_db_fetch_array($settings_query)) {
+          $group_ids = array_map('trim', explode(',', $settings['configuration_value']));
+          $keep_ids = array_diff($group_ids, array((string)$cID));
+          if (count($keep_ids) < count($group_ids)) {
+            xtc_db_query("UPDATE " . TABLE_CONFIGURATION . "
+                             SET configuration_value = '" . xtc_db_input(implode(',', $keep_ids)) . "',
+                                 last_modified = now()
+                           WHERE configuration_key = '" . xtc_db_input($settings['configuration_key']) . "'");
+          }
+        }
+        xtc_db_query("UPDATE shop_configuration SET configuration_value = REPLACE(configuration_value, 'c_" . $cID . "_group ,', '') WHERE configuration_key = 'SHOP_OFFLINE_ALLOWED_CUSTOMERS_GROUPS'");
         
         xtc_redirect(xtc_href_link(FILENAME_CUSTOMERS_STATUS, 'page=' . $page));
         break;
@@ -243,6 +263,15 @@
         } elseif ($cID == DEFAULT_CUSTOMERS_VAT_STATUS_ID || $cID == DEFAULT_CUSTOMERS_VAT_STATUS_ID_LOCAL) {
           $remove_status = false;
           $messageStack->add(ERROR_REMOVE_VAT_CUSTOMERS_STATUS, 'error');
+        } elseif ($cID == DEFAULT_CUSTOMERS_STATUS_ID_ADMIN) {
+          $remove_status = false;
+          $messageStack->add(ERROR_REMOVE_ADMIN_CUSTOMERS_STATUS, 'error');
+        } elseif (defined('MODULE_SITEMAPORG_CUSTOMERS_STATUS') && $cID == MODULE_SITEMAPORG_CUSTOMERS_STATUS) {
+          $remove_status = false;
+          $messageStack->add(ERROR_REMOVE_SITEMAPORG_CUSTOMERS_STATUS, 'error');
+        } elseif (defined('MODULE_CATEGORIES_ZETTLE_CATEGORIES_CUSTOMERS_STATUS') && $cID == MODULE_CATEGORIES_ZETTLE_CATEGORIES_CUSTOMERS_STATUS) {
+          $remove_status = false;
+          $messageStack->add(ERROR_REMOVE_ZETTLE_CUSTOMERS_STATUS, 'error');
         } elseif ($status['count'] > 0) {
           $remove_status = false;
           $messageStack->add(ERROR_STATUS_USED_IN_CUSTOMERS, 'error');
