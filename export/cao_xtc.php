@@ -127,7 +127,6 @@ define ('_VALID_XTC',false);
 
 require('../includes/application_top_export.php');
 require_once(dirname(__FILE__).'/cao_xtc_compat.php');
-$cao_previous_language = (int)$LangID;
 $cao_language = cao_find_language($LangID, $Lang_folder);
 if (is_array($cao_language)) {
   $LangID = (int)$cao_language['languages_id'];
@@ -163,13 +162,6 @@ require_once(DIR_FS_DOCUMENT_ROOT.(defined('DIR_ADMIN') ? DIR_ADMIN : 'admin/').
 require_once (DIR_FS_INC.'get_image_manipulator_file.inc.php');
 include(DIR_FS_DOCUMENT_ROOT.(defined('DIR_ADMIN') ? DIR_ADMIN : 'admin/').'includes/classes/'.get_image_manipulator_file(defined('IMAGE_MANIPULATOR') ? IMAGE_MANIPULATOR : ''));
 
-if ($LangID !== $cao_previous_language) {
-  foreach ($_POST as $key => $value) {
-    if (is_array($value) && isset($value[$cao_previous_language]) && !isset($value[$LangID])) {
-      $_POST[$key][$LangID] = $value[$cao_previous_language];
-    }
-  }
-}
 $cao_method = isset($_SERVER['REQUEST_METHOD']) ? $_SERVER['REQUEST_METHOD'] : '';
 if ($cao_method !== 'POST' && $cao_method !== 'GET') {
   exit;
