@@ -676,6 +676,7 @@ CREATE TABLE customers_login (
   customers_login_tries INT(11) NOT NULL,
   date_added DATETIME DEFAULT '0000-00-00 00:00:00',
   last_modified DATETIME DEFAULT '0000-00-00 00:00:00',
+  last_try INT(11) NOT NULL DEFAULT 0,
   PRIMARY KEY (customers_login_id),
   KEY idx_customers_ip (customers_ip),
   KEY idx_customers_email_address (customers_email_address)
