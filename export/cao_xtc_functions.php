@@ -2552,11 +2552,8 @@ function CustomersUpdate ()
   {
     $sec_query=xtc_db_query("SELECT customers_status FROM ".TABLE_CUSTOMERS." where customers_id='".$customers_id."'");
     $sec_data=xtc_db_fetch_array($sec_query);
-    if (!is_array($sec_data)) {
-  print_xml_status(99, $_POST['action'], 'PARAMETER ERROR', '', '', '');
-  return;
-}
-if ($sec_data['customers_status']==0)
+    // Keep the legacy CAO response for unknown customer IDs.
+    if (!is_array($sec_data) || $sec_data['customers_status'] == 0)
     {
       print_xml_status (120, $_POST['action'], 'CAN NOT CHANGE ADMIN USER!', '', '', '');
       return;
