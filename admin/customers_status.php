@@ -231,7 +231,13 @@
                                          WHERE configuration_key IN ('MODULE_GUARANTEE_LABELS_B2B_CUSTOMERS_STATUS', 'MODULE_WITHDRAW_B2B_CUSTOMERS_STATUS', 'MODULE_AFTERBUY_DEALERS', 'MODULE_AFTERBUY_IGNORE_GROUPS', 'MODULE_CUSTOMERS_AUTH_STRONG_GROUPS')");
         while ($settings = xtc_db_fetch_array($settings_query)) {
           $group_ids = array_map('trim', explode(',', $settings['configuration_value']));
-          $keep_ids = array_diff($group_ids, array((string)$cID));
+          $keep_ids = array();
+          foreach ($group_ids as $group_id) {
+            // the modules read 05 as 5
+            if (!ctype_digit($group_id) || (int)$group_id != $cID) {
+              $keep_ids[] = $group_id;
+            }
+          }
           if (count($keep_ids) < count($group_ids)) {
             xtc_db_query("UPDATE " . TABLE_CONFIGURATION . "
                              SET configuration_value = '" . xtc_db_input(implode(',', $keep_ids)) . "',
@@ -240,6 +246,16 @@
           }
         }
         xtc_db_query("UPDATE shop_configuration SET configuration_value = REPLACE(configuration_value, 'c_" . $cID . "_group ,', '') WHERE configuration_key = 'SHOP_OFFLINE_ALLOWED_CUSTOMERS_GROUPS'");
+        if (defined('MODULE_CAO_FAKTURA_PRICES')) {
+          $cao_prices = json_decode(MODULE_CAO_FAKTURA_PRICES, true);
+          if (is_array($cao_prices) && isset($cao_prices[$cID])) {
+            unset($cao_prices[$cID]);
+            xtc_db_query("UPDATE " . TABLE_CONFIGURATION . "
+                             SET configuration_value = '" . xtc_db_input(json_encode($cao_prices, JSON_FORCE_OBJECT)) . "',
+                                 last_modified = now()
+                           WHERE configuration_key = 'MODULE_CAO_FAKTURA_PRICES'");
+          }
+        }
         
         xtc_redirect(xtc_href_link(FILENAME_CUSTOMERS_STATUS, 'page=' . $page));
         break;
@@ -263,6 +279,9 @@
         } elseif ($cID == DEFAULT_CUSTOMERS_VAT_STATUS_ID || $cID == DEFAULT_CUSTOMERS_VAT_STATUS_ID_LOCAL) {
           $remove_status = false;
           $messageStack->add(ERROR_REMOVE_VAT_CUSTOMERS_STATUS, 'error');
+        } elseif ($status['count'] > 0) {
+          $remove_status = false;
+          $messageStack->add(ERROR_STATUS_USED_IN_CUSTOMERS, 'error');
         } elseif ($cID == DEFAULT_CUSTOMERS_STATUS_ID_ADMIN) {
           $remove_status = false;
           $messageStack->add(ERROR_REMOVE_ADMIN_CUSTOMERS_STATUS, 'error');
@@ -272,9 +291,6 @@
         } elseif (defined('MODULE_CATEGORIES_ZETTLE_CATEGORIES_CUSTOMERS_STATUS') && $cID == MODULE_CATEGORIES_ZETTLE_CATEGORIES_CUSTOMERS_STATUS) {
           $remove_status = false;
           $messageStack->add(ERROR_REMOVE_ZETTLE_CUSTOMERS_STATUS, 'error');
-        } elseif ($status['count'] > 0) {
-          $remove_status = false;
-          $messageStack->add(ERROR_STATUS_USED_IN_CUSTOMERS, 'error');
         }
         break;
 
