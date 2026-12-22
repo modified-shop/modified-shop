@@ -10,7 +10,13 @@
    Released under the GNU General Public License
    ---------------------------------------------------------------------------------------*/
 
-  defined('_VALID_XTC') or die('Direct Access to this location is not allowed.');
+  // The scheduler includes this file only to start a database backup.
+  if (!defined('_VALID_XTC')
+      && !(defined('RUN_MODE_TASKS') && RUN_MODE_TASKS === true && isset($action) && $action === 'backupnow')
+      )
+  {
+    die('Direct Access to this location is not allowed.');
+  }
 
 
   // DB Backup / Restore
