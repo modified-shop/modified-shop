@@ -1564,7 +1564,7 @@
                               WHERE paypal_id = '".(int)$mapping['paypal_id']."'
                                 AND orders_id = '".(int)$order_id."'
                                 AND BINARY payment_id = '".xtc_db_input($OrderID)."'
-                                AND transaction_id = '' AND send_order < 2", 'db_link', $unlink_info);
+                                AND (transaction_id IS NULL OR transaction_id = '') AND send_order < 2", 'db_link', $unlink_info);
 
       return $result !== false && @$this->get_paypal_mapping($OrderID) === null;
     }

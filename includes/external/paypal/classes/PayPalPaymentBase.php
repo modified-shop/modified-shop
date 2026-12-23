@@ -1175,6 +1175,13 @@ class PayPalPaymentBase extends PayPalCommon {
       return null;
     }
 
+    // Older tables can contain SQL NULL until the corresponding ID is known.
+    foreach (array('payer_id', 'transaction_id') as $field) {
+      if (array_key_exists($field, $mapping) && $mapping[$field] === null) {
+        $mapping[$field] = '';
+      }
+    }
+
     return (isset($mapping['bound_order_id']) && $mapping['payment_id'] === $payment_id) ? $mapping : false;
   }
 
@@ -1244,7 +1251,7 @@ class PayPalPaymentBase extends PayPalCommon {
       }
       $escaped = xtc_db_input($value);
       $updates[] = $field." = '".$escaped."'";
-      $conditions[] = "(".$field." = '' OR BINARY ".$field." = '".$escaped."')";
+      $conditions[] = "(".$field." IS NULL OR ".$field." = '' OR BINARY ".$field." = '".$escaped."')";
     }
     if (count($updates) > 0) {
       $result = xtc_db_query("UPDATE ".TABLE_PAYPAL_PAYMENT."
