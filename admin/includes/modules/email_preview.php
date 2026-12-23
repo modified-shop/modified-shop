@@ -63,6 +63,8 @@
       #email_preview_html {
         display: block;
         width: 100%;
+        height: calc(100vh - 60px);
+        border: 0;
       }
     </style>'. PHP_EOL;
   
