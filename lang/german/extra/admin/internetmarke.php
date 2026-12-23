@@ -20,7 +20,7 @@
   define('TEXT_IM_FORMAT', 'Papier');
   define('TEXT_IM_LABEL', 'Label erstellen');
   define('TEXT_INTERNETMARKE_PORTO', 'Bitte aktualisieren Sie die Preisdaten und w&auml;hlen im Modul die gew&uuml;nschten Sendungsformate.');
-  define('TEXT_IM_LABEL_FORMAT_INVALID', '&Ouml;ffnen Sie unter System Module das Modul Deutsche Post Internetmarke zum Bearbeiten. W&auml;hlen Sie mindestens ein Papierformat und best&auml;tigen Sie mit OK.');
+  define('TEXT_IM_LABEL_FORMAT_INVALID', 'Das gew&auml;hlte Papierformat oder die Etikettenposition ist nicht verf&uuml;gbar. Pr&uuml;fen Sie die Papierformate im Modul Deutsche Post Internetmarke unter System Module.');
 
   define('TEXT_IM_LABEL_CREATED', 'Label erstellt');
   define('TEXT_IM_LABEL_DELETED', 'Label gel&ouml;scht. <b>Achtung:</b> das Label wurde nur gel&ouml;scht, nicht aber storniert!');

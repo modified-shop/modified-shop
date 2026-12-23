@@ -64,7 +64,11 @@
       }
 
       $format = $this->getPositiveInteger($data['format'] ?? null);
-      if ($format === false || !in_array($format, $this->getConfiguredPageFormatIds(), true)) {
+      if ($format === false
+          || ((!defined('MODULE_INTERNETMARKE_PAGEFORMATS') || MODULE_INTERNETMARKE_PAGEFORMATS !== '')
+              && !in_array($format, $this->getConfiguredPageFormatIds(), true))
+          )
+      {
         $messageStack->add_session(TEXT_IM_LABEL_FORMAT_INVALID, 'warning');
         return false;
       }
@@ -157,6 +161,10 @@
 
 
     function getConfiguredPageFormats() {
+      if (defined('MODULE_INTERNETMARKE_PAGEFORMATS') && MODULE_INTERNETMARKE_PAGEFORMATS === '') {
+        return $this->getPageFormats();
+      }
+
       $formats = array();
       $configured_ids = $this->getConfiguredPageFormatIds();
       if (count($configured_ids) > 0) {
