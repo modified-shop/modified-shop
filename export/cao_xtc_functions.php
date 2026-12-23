@@ -2025,6 +2025,7 @@ function ProductsSpecialPriceUpdate ()
 
   $Price = (isset($_POST['price']) && is_string($_POST['price'])) ? xtc_db_prepare_input($_POST['price']) : '';
   $Expire = (isset($_POST['expired']) && is_string($_POST['expired'])) ? xtc_db_prepare_input($_POST['expired']) : '';
+  $Status = (isset($_POST['status']) && is_string($_POST['status'])) ? xtc_db_prepare_input($_POST['status']) : '';
 
   if (isset($ProdID))
   {
@@ -2043,10 +2044,11 @@ function ProductsSpecialPriceUpdate ()
 
       xtc_db_query(
               "update " . TABLE_SPECIALS .
-              " set specials_new_products_price = '" . xtc_db_input($Price) . "'," .
-              " specials_last_modified = now()," .
-              " expires_date = '" . xtc_db_input($Expire) .
-              "' where specials_id = '" . (int)$SpecialID. "'");
+              " set specials_last_modified = now()" .
+              ((isset($_POST['price'])) ? ", specials_new_products_price = '" . xtc_db_input($Price) . "'" : "") .
+              ((isset($_POST['expired'])) ? ", expires_date = '" . xtc_db_input($Expire) . "'" : "") .
+              (($Status === '0' || $Status === '1') ? ", status = '" . $Status . "', specials_sold_out = '0'" : "") .
+              " where specials_id = '" . (int)$SpecialID. "'");
 
 
       print_xml_status (0, $_POST['action'], 'OK', 'UPDATE', '', '');
@@ -2057,7 +2059,7 @@ function ProductsSpecialPriceUpdate ()
       xtc_db_query(
               "insert into " . TABLE_SPECIALS .
               " (products_id, specials_new_products_price, specials_date_added, expires_date, status) " .
-              " values ('" . (int)$ProdID . "', '" . xtc_db_input($Price) . "', now(), '" . xtc_db_input($Expire) . "', '1')");
+              " values ('" . (int)$ProdID . "', '" . xtc_db_input($Price) . "', now(), '" . xtc_db_input($Expire) . "', '" . (($Status === '0') ? '0' : '1') . "')");
 
       print_xml_status (0, $_POST['action'], 'OK', 'APPEND', '', '');
     }
