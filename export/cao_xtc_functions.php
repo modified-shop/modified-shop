@@ -1605,7 +1605,7 @@ function ManufacturersErase ()
 
 function ProductsUpdate ()
 {
-  global $_POST, $LangID;
+  global $_POST, $LangID, $cao_import_language_id;
 
   $languages_query = xtc_db_query("select languages_id, name, code, image, directory from " . TABLE_LANGUAGES . " order by sort_order");
   while ($languages = xtc_db_fetch_array($languages_query))
@@ -1882,17 +1882,17 @@ function ProductsUpdate ()
     }
 
     // uebergebene Daten einsetzen
-    if (isset($_POST['products_name'][$LangID]))              $products_name              = xtc_db_prepare_input($_POST['products_name'][$LangID]);
-    if (isset($_POST['products_description'][$LangID]))       $products_description       = xtc_db_prepare_input($_POST['products_description'][$LangID]);
-    if (isset($_POST['products_short_description'][$LangID])) $products_short_description = xtc_db_prepare_input($_POST['products_short_description'][$LangID]);
-    if (isset($_POST['products_meta_title'][$LangID]))        $products_meta_title        = xtc_db_prepare_input($_POST['products_meta_title'][$LangID]);
-    if (isset($_POST['products_meta_description'][$LangID]))  $products_meta_description  = xtc_db_prepare_input($_POST['products_meta_description'][$LangID]);
-    if (isset($_POST['products_meta_keywords'][$LangID]))     $products_meta_keywords     = xtc_db_prepare_input($_POST['products_meta_keywords'][$LangID]);
-    if (isset($_POST['products_url'][$LangID]))               $products_url               = xtc_db_prepare_input($_POST['products_url'][$LangID]);
+    if (isset($_POST['products_name'][$cao_import_language_id]))              $products_name              = xtc_db_prepare_input($_POST['products_name'][$cao_import_language_id]);
+    if (isset($_POST['products_description'][$cao_import_language_id]))       $products_description       = xtc_db_prepare_input($_POST['products_description'][$cao_import_language_id]);
+    if (isset($_POST['products_short_description'][$cao_import_language_id])) $products_short_description = xtc_db_prepare_input($_POST['products_short_description'][$cao_import_language_id]);
+    if (isset($_POST['products_meta_title'][$cao_import_language_id]))        $products_meta_title        = xtc_db_prepare_input($_POST['products_meta_title'][$cao_import_language_id]);
+    if (isset($_POST['products_meta_description'][$cao_import_language_id]))  $products_meta_description  = xtc_db_prepare_input($_POST['products_meta_description'][$cao_import_language_id]);
+    if (isset($_POST['products_meta_keywords'][$cao_import_language_id]))     $products_meta_keywords     = xtc_db_prepare_input($_POST['products_meta_keywords'][$cao_import_language_id]);
+    if (isset($_POST['products_url'][$cao_import_language_id]))               $products_url               = xtc_db_prepare_input($_POST['products_url'][$cao_import_language_id]);
 
     //NEU 20051004 JP
-    if (isset($_POST['products_shop_long_description'][$LangID]))  $products_description       = xtc_db_prepare_input($_POST['products_shop_long_description'][$LangID]);
-    if (isset($_POST['products_shop_short_description'][$LangID])) $products_short_description = xtc_db_prepare_input($_POST['products_shop_short_description'][$LangID]);
+    if (isset($_POST['products_shop_long_description'][$cao_import_language_id]))  $products_description       = xtc_db_prepare_input($_POST['products_shop_long_description'][$cao_import_language_id]);
+    if (isset($_POST['products_shop_short_description'][$cao_import_language_id])) $products_short_description = xtc_db_prepare_input($_POST['products_shop_short_description'][$cao_import_language_id]);
 
     $sql_data_array = array('products_name' => $products_name,
                             'products_description' => $products_description,
@@ -1912,7 +1912,7 @@ function ProductsUpdate ()
       $sql_data_array = array_merge($sql_data_array, $insert_sql_data);
       xtc_db_perform(TABLE_PRODUCTS_DESCRIPTION, $sql_data_array);
     }
-    elseif (($exists==1)and($language_id==$LangID)) // Update
+    elseif (($exists==1)and($language_id==$cao_import_language_id)) // Update
     {
       // Nur die Daten in der akt. Sprache aendern !
       xtc_db_perform(TABLE_PRODUCTS_DESCRIPTION, $sql_data_array, 'update', 'products_id = \'' . xtc_db_input($products_id) . '\' and language_id = \'' . $language_id . '\'');
@@ -2096,7 +2096,7 @@ function ProductsSpecialPriceErase ()
 
 function CategoriesUpdate ()
 {
-  global $_POST, $LangID;
+  global $_POST, $LangID, $cao_import_language_id;
 
   $CatID = cao_post_id('catid', 0);
   $ParentID = cao_post_id('parentid', 0);
@@ -2251,7 +2251,7 @@ function CategoriesUpdate ()
         $sql_data_array = /*xtc_*/array_merge($sql_data_array, $insert_sql_data);
         xtc_db_perform(TABLE_CATEGORIES_DESCRIPTION, $sql_data_array);
       }
-      elseif (($exists==1)and($language_id==$LangID)) // Update
+      elseif (($exists==1)and($language_id==$cao_import_language_id)) // Update
       {
         // Nur 1 Sprache aktualisieren
         xtc_db_perform(TABLE_CATEGORIES_DESCRIPTION, $sql_data_array, 'update', 'categories_id = \'' . xtc_db_input($CatID) . '\' and language_id = \'' . $language_id . '\'');
