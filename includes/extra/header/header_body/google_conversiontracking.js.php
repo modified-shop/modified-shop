@@ -10,16 +10,14 @@
    Released under the GNU General Public License
    ---------------------------------------------------------------------------------------*/
 
-// Only send the legacy tag when the shop offers Google Conversion and OIL
-// has recorded affirmative visitor consent for that purpose.
+// OIL activates these inert tags only after consent for the conversion purpose.
+// Its optional readable cookie is not required for this client-side check.
 if (!defined('MODULE_COOKIE_CONSENT_STATUS')
     || MODULE_COOKIE_CONSENT_STATUS !== 'true'
     || defined('COOKIE_CONSENT_NO_TRACKING')
-    || !isset($_SESSION['tracking']['allowed'], $_SESSION['tracking']['allow'][8])
+    || !isset($_SESSION['tracking']['allowed'])
     || !is_array($_SESSION['tracking']['allowed'])
-    || !is_array($_SESSION['tracking']['allow'])
     || (!in_array(8, $_SESSION['tracking']['allowed'], true) && !in_array('8', $_SESSION['tracking']['allowed'], true))
-    || $_SESSION['tracking']['allow'][8] !== true
     )
 {
   return;
