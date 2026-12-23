@@ -83,12 +83,30 @@ function paypal_webhook_event($paypal, $request, $mapping) {
     $time = date_create();
   }
   $created = $time->format('U').$time->format('u');
-  $lookup = "SELECT event_id, orders_id, orders_status_history_id, create_time, last_entry, write_after, orders_status, notified, summary
-               FROM ".TABLE_PAYPAL_WEBHOOK_EVENT." WHERE event_id = '".$key."'";
-  $query = @xtc_db_query($lookup, 'db_link', $info);
-  if ($query === false && $paypal->webhook_event_table()) {
-    $query = xtc_db_query($lookup, 'db_link', $info);
+  // Check the schema first. A failed lookup can send an SQL error email before the table is created.
+  $columns = xtc_db_query("SELECT COLUMN_NAME AS column_name
+                             FROM information_schema.COLUMNS
+                            WHERE TABLE_SCHEMA = DATABASE()
+                              AND TABLE_NAME = '".xtc_db_input(TABLE_PAYPAL_WEBHOOK_EVENT)."'", 'db_link', $info);
+  if ($columns === false) {
+    return false;
   }
+  $fields = array('event_id', 'orders_id', 'orders_status_history_id', 'create_time',
+                  'last_entry', 'write_after', 'orders_status', 'notified', 'summary');
+  $available = array();
+  while ($column = xtc_db_fetch_array($columns)) {
+    $available[] = strtolower($column['column_name']);
+  }
+  // Inserts also need date_added. Leave complete tables untouched.
+  if (array_diff($fields, $available) || !in_array('date_added', $available, true)) {
+    if (!is_callable(array($paypal, 'webhook_event_table')) || !$paypal->webhook_event_table()) {
+      return false;
+    }
+  }
+
+  $lookup = "SELECT ".implode(', ', $fields)."
+               FROM ".TABLE_PAYPAL_WEBHOOK_EVENT." WHERE event_id = '".$key."'";
+  $query = xtc_db_query($lookup, 'db_link', $info);
   if ($query === false) {
     return false;
   }
