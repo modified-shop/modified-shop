@@ -189,9 +189,9 @@ function installer_update_paypal_link_timestamp() {
 
 function installer_check_security_files() {
   global $messageStack, $request_type;
-  if (!is_file(DIR_FS_INC.'security_module_schema.inc.php') || get_shop_version() !== '3.3.1') {
+  if (!is_file(DIR_FS_INC.'security_module_schema.inc.php') || get_shop_version() !== '3.3.2') {
     unset($_SESSION['visited']['system_updates'], $_SESSION['visited']['updatenow']);
-    $messageStack->add_session('update', sprintf(TEXT_UPDATE_SECURITY_DATA_ERROR, 'Shop 3.3.1'), 'error');
+    $messageStack->add_session('update', sprintf(TEXT_UPDATE_SECURITY_DATA_ERROR, 'Shop 3.3.2'), 'error');
     xtc_redirect(xtc_href_link(DIR_WS_INSTALLER.'update.php', '', $request_type));
   }
   require_once(DIR_FS_INC.'security_module_schema.inc.php');
