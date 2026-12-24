@@ -116,6 +116,7 @@ if (xtc_db_num_rows($downloads_query) > 0) {
     $dl[$jj]['download_link_plain'] = $downloads['products_name'].': '.$dl[$jj]['pic_link'];
     $dl[$jj]['date'] = xtc_date_long($downloads['download_expiry']);
     $dl[$jj]['count'] = $downloads['download_count'];
+    $dl[$jj]['id'] = (int)$downloads['orders_products_download_id'];
     $jj ++;
   }
   $module_smarty->assign('dl', (isset($dl) ? $dl : array()));

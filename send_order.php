@@ -157,14 +157,19 @@ if ((isset($send_order_customer_id)
   //email attachments
   $email_attachments = defined('EMAIL_BILLING_ATTACHMENTS') ? EMAIL_BILLING_ATTACHMENTS : '';
 
-  // a hook names the duty of a mail it sends in place of the confirmation (never sepa_mail or *_copy), or resends one whose data came later
+  // a hook names the duty of a mail it sends in place of the confirmation (never sepa_mail or *_copy),
+  // and adds a marker for data the mail carries that came after the order, held in stored data of the order
   require_once(DIR_FS_CATALOG.'includes/classes/order_duties.php');
   $send_order_duty_class = order_duties::ORDER_MAIL;
-  $send_order_duty_resend = false;
+  $send_order_duty_markers = array();
 
-  // download links come with a status reached after the order, a mail sent before them lacks them
-  if (isset($dl) && is_array($dl) && in_array(true, array_column($dl, 'allowed'), true)) {
-    $send_order_duty_resend = true;
+  // a link is released by a status reached after the order, one marker per link
+  if (isset($dl) && is_array($dl)) {
+    foreach ($dl as $send_order_duty_download) {
+      if (isset($send_order_duty_download['allowed'], $send_order_duty_download['id']) && $send_order_duty_download['allowed'] === true) {
+        $send_order_duty_markers[] = 'download:'.$send_order_duty_download['id'];
+      }
+    }
   }
 
   foreach(auto_include(DIR_FS_CATALOG.'includes/extra/send_order/data/','php') as $file) require ($file);
@@ -200,15 +205,15 @@ if ((isset($send_order_customer_id)
     }
   }
 
-  // an automatic retry skips a mail handed over before, the administration always sends
+  // an automatic retry skips a mail handed over before unless it now carries a new marker, the administration always sends
   $send_order_duties = new order_duties($insert_id);
-  $send_order_duty_forced = ((isset($send_by_admin) && $send_by_admin == true) || $send_order_duty_resend == true);
+  $send_order_duty_forced = (isset($send_by_admin) && $send_by_admin == true);
   $send_order_duty_copy = order_duties::copy_class($send_order_duty_class);
 
   // send mail to admin, a retry of a failed confirmation sent it the first time already
   if (ORDER_EMAIL_SEND_COPY_TO_ADMIN == 'true'
       && !(isset($send_order_customer_only) && $send_order_customer_only === true)
-      && $send_order_duties->locked($send_order_duty_copy, $send_order_duty_forced) === false
+      && $send_order_duties->locked($send_order_duty_copy, $send_order_duty_forced, 0, 0, $send_order_duty_markers) === false
       )
   {
     $send_order_duties->start($send_order_duty_copy);
@@ -226,7 +231,7 @@ if ((isset($send_order_customer_id)
                  $txt_mail,
                  4
                  );
-    $send_order_duties->finish($send_order_duty_copy, $send_order_duty_sent);
+    $send_order_duties->finish($send_order_duty_copy, $send_order_duty_sent, 0, 0, $send_order_duty_markers);
   }
   
   // send mail to customer
@@ -240,8 +245,8 @@ if ((isset($send_order_customer_id)
                         && !defined('RUN_MODE_ADMIN')
                         );
 
-    // a confirmation handed over before counts as sent, so the markers of the caller follow
-    $send_order_duty_locked = ($skip_order_mail === false && $send_order_duties->locked($send_order_duty_class, $send_order_duty_forced) === true);
+    // a confirmation handed over before counts as sent, so what the caller records for a sent mail follows
+    $send_order_duty_locked = ($skip_order_mail === false && $send_order_duties->locked($send_order_duty_class, $send_order_duty_forced, 0, 0, $send_order_duty_markers) === true);
     if ($send_order_duty_locked === true) {
       $send_order_customer_mail = true;
     }
@@ -262,7 +267,7 @@ if ((isset($send_order_customer_id)
                    $txt_mail,
                    2
                    );
-      $send_order_duties->finish($send_order_duty_class, $send_order_customer_mail);
+      $send_order_duties->finish($send_order_duty_class, $send_order_customer_mail, 0, 0, $send_order_duty_markers);
     }
 
     if (isset($sepa_html_mail)
@@ -287,7 +292,7 @@ if ((isset($send_order_customer_id)
       $send_order_duties->finish(order_duties::SEPA_MAIL, $send_order_duty_sent);
     }
   }
-  unset($send_order_duties, $send_order_duty_class, $send_order_duty_copy, $send_order_duty_forced, $send_order_duty_locked, $send_order_duty_resend, $send_order_duty_sent);
+  unset($send_order_duties, $send_order_duty_class, $send_order_duty_copy, $send_order_duty_download, $send_order_duty_forced, $send_order_duty_locked, $send_order_duty_markers, $send_order_duty_sent);
 
 } else {
   $smarty->assign('language', $_SESSION['language']);

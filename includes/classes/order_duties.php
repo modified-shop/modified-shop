@@ -27,7 +27,10 @@
     const ORDER_RECEIPT = 'order_receipt';
     const SEPA_MAIL = 'sepa_mail';
 
-    const COLUMNS = array('orders_id', 'orders_products_id', 'class', 'reference_id', 'state', 'attempts', 'completed', 'failed', 'date_added', 'date_completed', 'last_modified');
+    const COLUMNS = array('orders_id', 'orders_products_id', 'class', 'reference_id', 'markers', 'state', 'attempts', 'completed', 'failed', 'date_added', 'date_completed', 'last_modified');
+
+    // bytes of the stored list, below the 65535 of the column
+    const MARKERS_LENGTH = 60000;
 
     var $orders_id;
 
@@ -73,6 +76,43 @@
     }
 
 
+    // a marker names data a mail carries that came after the order, as module_data or module_data:id;
+    // sorted, without doubles and cut to whole markers, so the compared list is the stored one
+    static function markers($list, $report = true) {
+      static $invalid = array();
+
+      if (is_string($list)) {
+        $list = (($list != '') ? explode(',', $list) : array());
+      }
+      $markers = array();
+      if (is_array($list)) {
+        foreach ($list as $marker) {
+          if (is_string($marker) && preg_match('/^[a-z][a-z0-9_]{0,31}(:[a-z0-9_]{1,32})?$/D', $marker) === 1) {
+            $markers[$marker] = $marker;
+          } elseif ($report === true) {
+            // a hook named a marker the list cannot hold, its data count as not there
+            $name = (is_string($marker) ? $marker : gettype($marker));
+            if (!isset($invalid[$name])) {
+              $invalid[$name] = true;
+              trigger_error('order_duties: invalid marker '.$name, E_USER_WARNING);
+            }
+          }
+        }
+      }
+      sort($markers, SORT_STRING);
+
+      $length = -1;
+      foreach ($markers as $key => $marker) {
+        $length += strlen($marker) + 1;
+        if ($length > self::MARKERS_LENGTH) {
+          $markers = array_slice($markers, 0, $key);
+          break;
+        }
+      }
+      return $markers;
+    }
+
+
     // all rows of the order for the administration; a failed check still asks, a missing table shows nothing
     function rows() {
       if ($this->orders_id < 1 || self::available() === false) {
@@ -83,7 +123,7 @@
 
 
     // read right before the mail; no row, no table or a failed read sends as before
-    function locked($class, $forced = false, $orders_products_id = 0, $reference_id = 0) {
+    function locked($class, $forced = false, $orders_products_id = 0, $reference_id = 0, $markers = array()) {
       if ($this->orders_id < 1 || !self::valid_class($class) || self::available() !== true) {
         return false;
       }
@@ -109,7 +149,7 @@
                       WHERE od.orders_id = '".$this->orders_id."'
                         AND (o.date_purchased IS NULL OR od.date_added IS NULL OR od.date_added < o.date_purchased)");
       }
-      return order_duty_rules::locks($duty, ($forced === true));
+      return order_duty_rules::locks($duty, ($forced === true), self::markers($markers));
     }
 
 
@@ -118,9 +158,9 @@
     }
 
 
-    // true only for a mail handed to the mailer
-    function finish($class, $sent, $orders_products_id = 0, $reference_id = 0) {
-      return $this->apply($class, (($sent === true) ? order_duty_rules::SENT : order_duty_rules::FAILED), $orders_products_id, $reference_id);
+    // true only for a mail handed to the mailer, which stores the markers it carried in place of those before
+    function finish($class, $sent, $orders_products_id = 0, $reference_id = 0, $markers = array()) {
+      return $this->apply($class, (($sent === true) ? order_duty_rules::SENT : order_duty_rules::FAILED), $orders_products_id, $reference_id, $markers);
     }
 
 
@@ -133,7 +173,7 @@
 
 
     // one upsert per step, addressed by the key; only the state expression reads state
-    private function apply($class, $event, $orders_products_id, $reference_id) {
+    private function apply($class, $event, $orders_products_id, $reference_id, $markers = array()) {
       static $invalid = array();
 
       if ($this->orders_id < 1 || !order_duty_rules::known($event)) {
@@ -154,17 +194,26 @@
       $counter = order_duty_rules::counter($event);
       $date = order_duty_rules::date($event);
 
-      return (self::query("INSERT INTO ".TABLE_ORDERS_DUTIES." (orders_id, class, orders_products_id, reference_id, state, ".$counter.", date_added, ".(($date != '') ? $date.', ' : '')."last_modified)
+      // a start or a failure leaves the markers of the last mail handed over
+      $markers_sql = '';
+      if ($event === order_duty_rules::SENT) {
+        $markers = implode(',', self::markers($markers));
+        $markers_sql = (($markers != '') ? "'".xtc_db_input($markers)."'" : 'NULL');
+      }
+
+      return (self::query("INSERT INTO ".TABLE_ORDERS_DUTIES." (orders_id, class, orders_products_id, reference_id, ".(($markers_sql != '') ? 'markers, ' : '')."state, ".$counter.", date_added, ".(($date != '') ? $date.', ' : '')."last_modified)
                                 VALUES ('".$this->orders_id."',
                                         '".xtc_db_input($class)."',
                                         '".(int)$orders_products_id."',
                                         '".(int)$reference_id."',
+                                        ".(($markers_sql != '') ? $markers_sql.', ' : '')."
                                         '".(int)order_duty_rules::next(null, $event)."',
                                         1,
                                         now(),
                                         ".(($date != '') ? 'now(), ' : '')."now())
                ON DUPLICATE KEY UPDATE state = ".order_duty_rules::sql($event).",
                                        ".$counter." = ".$counter." + 1,
+                                       ".(($markers_sql != '') ? 'markers = '.$markers_sql.', ' : '')."
                                        ".(($date != '') ? $date.' = now(), ' : '')."last_modified = now()") !== false);
     }
 

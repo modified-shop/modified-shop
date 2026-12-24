@@ -62,7 +62,7 @@ if (is_object($order) && in_array($order->info['payment_method'], $paypal_paymen
   
     if (is_array($paypal_payment_info)) {
       // the bank details come after the order, a confirmation sent before them lacks them
-      $send_order_duty_resend = true;
+      $send_order_duty_markers[] = 'paypal_instructions';
 
       $paypal_smarty = new Smarty();
       if (defined('RUN_MODE_ADMIN')) {
