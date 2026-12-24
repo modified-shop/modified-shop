@@ -270,11 +270,11 @@ if ((isset($send_order_customer_id)
                    $txt_mail,
                    2
                    );
-      $send_order_duties->finish($send_order_duty_class, $send_order_customer_mail, 0, 0, $send_order_duty_markers);
-
+      // before finish(), a request ending in between leaves the duty open, so the next call sends a new link
       if ($send_order_customer_mail === true && $send_order_password_request_key != '') {
         xtc_db_perform(TABLE_CUSTOMERS, array('password_request_key' => $send_order_password_request_key), 'update', "customers_id = '".(int)$order->customer['ID']."'");
       }
+      $send_order_duties->finish($send_order_duty_class, $send_order_customer_mail, 0, 0, $send_order_duty_markers);
     }
 
     if (isset($sepa_html_mail)
