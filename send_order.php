@@ -163,6 +163,9 @@ if ((isset($send_order_customer_id)
   $send_order_duty_class = order_duties::ORDER_MAIL;
   $send_order_duty_markers = array();
 
+  // a hook hands the hash of the key behind a link in the customer mail, stored only when that mail goes out
+  $send_order_password_request_key = '';
+
   // a link is released by a status reached after the order, one marker per link
   if (isset($dl) && is_array($dl)) {
     foreach ($dl as $send_order_duty_download) {
@@ -268,6 +271,10 @@ if ((isset($send_order_customer_id)
                    2
                    );
       $send_order_duties->finish($send_order_duty_class, $send_order_customer_mail, 0, 0, $send_order_duty_markers);
+
+      if ($send_order_customer_mail === true && $send_order_password_request_key != '') {
+        xtc_db_perform(TABLE_CUSTOMERS, array('password_request_key' => $send_order_password_request_key), 'update', "customers_id = '".(int)$order->customer['ID']."'");
+      }
     }
 
     if (isset($sepa_html_mail)
@@ -292,7 +299,7 @@ if ((isset($send_order_customer_id)
       $send_order_duties->finish(order_duties::SEPA_MAIL, $send_order_duty_sent);
     }
   }
-  unset($send_order_duties, $send_order_duty_class, $send_order_duty_copy, $send_order_duty_download, $send_order_duty_forced, $send_order_duty_locked, $send_order_duty_markers, $send_order_duty_sent);
+  unset($send_order_duties, $send_order_duty_class, $send_order_duty_copy, $send_order_duty_download, $send_order_duty_forced, $send_order_duty_locked, $send_order_duty_markers, $send_order_duty_sent, $send_order_password_request_key);
 
 } else {
   $smarty->assign('language', $_SESSION['language']);

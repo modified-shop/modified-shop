@@ -94,8 +94,13 @@ if (isset($_SESSION['paypal_express_new_customer'])
   $vlcode = xtc_random_charcode(32);
   $link = xtc_href_link(FILENAME_PASSWORD_DOUBLE_OPT, 'action=verified&customers_id='.$order->customer['ID'].'&key='.$vlcode, 'SSL', false);
 
-  $sql_data_array = array('password_request_key' => hash('sha256', $vlcode));
-  xtc_db_perform(TABLE_CUSTOMERS, $sql_data_array, 'update', "customers_id = '" . $order->customer['ID'] . "'");
+  // send_order.php stores the key once the mail went out, a skipped mail keeps the link of the last one
+  if (isset($send_order_password_request_key)) {
+    $send_order_password_request_key = hash('sha256', $vlcode);
+  } else {
+    $sql_data_array = array('password_request_key' => hash('sha256', $vlcode));
+    xtc_db_perform(TABLE_CUSTOMERS, $sql_data_array, 'update', "customers_id = '" . $order->customer['ID'] . "'");
+  }
   
   $smarty->assign('NEW_PASSWORD', $link);
 }
