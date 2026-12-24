@@ -138,7 +138,7 @@ if (isset($_GET['action'])
           $html_mail = $smarty->fetch(CURRENT_TEMPLATE.'/mail/'.$_SESSION['language'].'/new_password_mail.html');
           $txt_mail = $smarty->fetch(CURRENT_TEMPLATE.'/mail/'.$_SESSION['language'].'/new_password_mail.txt');
 
-          // send email
+          // the link sets the password, no archive copy and no SMTP transcript may keep it
           xtc_php_mail(EMAIL_SUPPORT_ADDRESS,
                        EMAIL_SUPPORT_NAME,
                        $check_customer['customers_email_address'],
@@ -151,7 +151,10 @@ if (isset($_GET['action'])
                        TEXT_EMAIL_PASSWORD_FORGOTTEN,
                        $html_mail,
                        $txt_mail,
-                       1
+                       1,
+                       null,
+                       false,
+                       array('confidential' => true)
                        );
         }
       }
