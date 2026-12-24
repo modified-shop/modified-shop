@@ -110,7 +110,8 @@ if (xtc_db_num_rows($downloads_query) > 0) {
       require_once(DIR_FS_INC.'xtc_href_link_from_admin.inc.php');
       $dl[$jj]['pic_link'] = xtc_href_link_from_admin(FILENAME_DOWNLOAD, 'order='.$last_order.'&id='.$downloads['orders_products_download_id'].'&key='.$downloads['download_key'], 'NONSSL', false);    
     } else {
-      $dl[$jj]['pic_link'] = xtc_href_link(FILENAME_DOWNLOAD, 'order='.$last_order.'&id='.$downloads['orders_products_download_id'].'&key='.$downloads['download_key']);
+      // a mail must not carry the session of the request that sent it
+      $dl[$jj]['pic_link'] = xtc_href_link(FILENAME_DOWNLOAD, 'order='.$last_order.'&id='.$downloads['orders_products_download_id'].'&key='.$downloads['download_key'], 'NONSSL', !isset($send_order));
     }
     $dl[$jj]['download_link'] = '<a href="'.$dl[$jj]['pic_link'].'">'.$downloads['products_name'].'</a>';
     $dl[$jj]['download_link_plain'] = $downloads['products_name'].': '.$dl[$jj]['pic_link'];
