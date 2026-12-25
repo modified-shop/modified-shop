@@ -2762,9 +2762,6 @@ function CustomersUpdate ()
       // generate PW if empty
       $pw=xtc_RandomString(8);
       $sql_customers_data_array['customers_password']=xtc_create_password($pw);
-    } else
-    {
-      $pw=$_POST['customers_password'];
     }
     xtc_db_perform(TABLE_CUSTOMERS, $sql_customers_data_array);
     $customers_id = xtc_db_insert_id();
