@@ -2762,9 +2762,6 @@ function CustomersUpdate ()
       // generate PW if empty
       $pw=xtc_RandomString(8);
       $sql_customers_data_array['customers_password']=xtc_create_password($pw);
-    } else
-    {
-      $pw=$_POST['customers_password'];
     }
     xtc_db_perform(TABLE_CUSTOMERS, $sql_customers_data_array);
     $customers_id = xtc_db_insert_id();
@@ -2803,7 +2800,8 @@ function CustomersUpdate ()
     $smarty->assign('logo_path', HTTP_SERVER.DIR_WS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/img/');
     $smarty->assign('NAME',encode_htmlspecialchars($sql_customers_data_array['customers_lastname'] . ' ' . $sql_customers_data_array['customers_firstname'], ENT_NOQUOTES));
     $smarty->assign('EMAIL',$sql_customers_data_array['customers_email_address']);
-    $smarty->assign('PASSWORD',$pw);
+    // no password in the mail, archive and forwarding copies must not open the account
+    $smarty->assign('PASSWORD_LINK', xtc_href_link(FILENAME_PASSWORD_DOUBLE_OPT, '', 'SSL', false));
     //$smarty->assign('language', $Lang_folder);
     $smarty->assign('content', $module_content);
 
