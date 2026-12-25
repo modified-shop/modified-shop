@@ -161,6 +161,11 @@
           }
         }
         xtc_db_query("update " . TABLE_LANGUAGES . " set status = '" . xtc_db_input($status) . "' WHERE languages_id = '" . xtc_db_input($lID) . "'");
+        if ($status == 1) {
+          // customers of every group may use the language now, each group needs its row
+          require_once(DIR_FS_INC.'xtc_add_customers_status_language_rows.inc.php');
+          xtc_add_customers_status_language_rows($lID);
+        }
         xtc_redirect(xtc_href_link(FILENAME_LANGUAGES, 'page=' . $page . '&lID=' . $lID));
         break;
        case 'setladminflag':
@@ -180,6 +185,11 @@
           }
         }
         xtc_db_query("update " . TABLE_LANGUAGES . " set status_admin = '" . xtc_db_input($status_admin) . "' WHERE languages_id = '" . xtc_db_input($lID) . "'");
+        if ($status_admin == 1) {
+          // the customer groups page lists the groups by their row in the admin language
+          require_once(DIR_FS_INC.'xtc_add_customers_status_language_rows.inc.php');
+          xtc_add_customers_status_language_rows($lID);
+        }
         xtc_redirect(xtc_href_link(FILENAME_LANGUAGES, 'page=' . $page . '&lID=' . $lID));
         break;
       case 'insert':
