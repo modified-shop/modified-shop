@@ -19,10 +19,6 @@ Ihre E-Mail-Adresse: {$EMAIL}
 
 vielen Dank für Ihre Bestellung.
 
-{if isset($NEW_PASSWORD) && $NEW_PASSWORD != ''}
-Ihr Account wurde mit einem Passwort geschützt.
-Sie können das Passwort unter folgendem Link ändern: {$NEW_PASSWORD}
-{/if}
 
 {if $COMMENTS}
 Ihre Anmerkungen:

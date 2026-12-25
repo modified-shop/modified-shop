@@ -536,7 +536,6 @@ class PayPalCommon extends PayPalAuth {
     // include needed function
     require_once (DIR_FS_INC.'xtc_encrypt_password.inc.php');
     require_once (DIR_FS_INC.'xtc_create_password.inc.php');
-    require_once (DIR_FS_INC.'generate_customers_cid.inc.php');
 
     $password = xtc_create_password(8);
     
@@ -554,16 +553,6 @@ class PayPalCommon extends PayPalAuth {
       'customers_last_modified' => 'now()',
       'account_type' => '1',
     );
-
-    if (ACCOUNT_OPTIONS == 'account' && $force_guest !== true) {
-      $sql_data_array['account_type'] = '0';
-      $sql_data_array['customers_cid'] = generate_customers_cid(true);
-      $sql_data_array['customers_status'] = (((int)DEFAULT_CUSTOMERS_STATUS_ID > 0) ? (int)DEFAULT_CUSTOMERS_STATUS_ID : 2);
-      $sql_data_array['password_request_time'] = 'now()';
-      
-      // send password with order mail
-      $_SESSION['paypal_express_new_customer'] = 'true';
-    }
 
     if (is_file(DIR_FS_INC.'get_database_version.inc.php')) {
       require_once (DIR_FS_INC.'get_database_version.inc.php');
