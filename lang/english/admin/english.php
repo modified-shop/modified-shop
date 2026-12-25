@@ -293,7 +293,7 @@ define('ENTRY_PASSWORD_ERROR','&nbsp;<span class="errorText">' . (defined('ENTRY
 define('ENTRY_PASSWORD_ERROR_BCRYPT_LENGTH','&nbsp;<span class="errorText">The password exceeds the 72-byte limit of the active encryption method.</span>');
 define('ENTRY_MAIL_COMMENTS','additional e-mail text:');
 
-define('ENTRY_MAIL','Send e-mail with a link to set the password to customer?');
+define('ENTRY_MAIL','Send the customer an e-mail with a link to set the password?');
 define('YES','yes');
 define('NO','no');
 define('SAVE_ENTRY','Save changes?');
