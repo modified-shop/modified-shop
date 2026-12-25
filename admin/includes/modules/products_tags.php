@@ -241,7 +241,8 @@ require (DIR_WS_INCLUDES.'head.php');
                     }
                   }
                 }
-                echo (isset($_GET['options_id']) && is_string($_GET['options_id'])) ? '<input type="hidden" name="get_options_id" value="'.encode_htmlspecialchars($_GET['options_id']).'">'. PHP_EOL : '';
+                // a cached jquery.new_attributes.js uses the entries unchecked
+                echo (isset($_GET['options_id']) && is_string($_GET['options_id']) && preg_match('/^oid-[1-9][0-9]*(,oid-[1-9][0-9]*)*\z/', $_GET['options_id'])) ? '<input type="hidden" name="get_options_id" value="'.encode_htmlspecialchars($_GET['options_id']).'">'. PHP_EOL : '';
                 
                 echo '<div class="pdg2"><small>Options: ' . $countOptions . ' | Values: ' . $countValues . '</small></div>';
               ?>
