@@ -49,7 +49,7 @@ $(document).ready(function($) {
          $.each(optionsArray, function(index, value) {
               if (debug) console.log(index + ': ' + value);
               // jQuery 1.8 builds HTML from a selector that contains a tag
-              if (/^oid-[0-9]+$/.test(value)) unfold(value);
+              if (/^oid-[1-9][0-9]*$/.test(value)) unfold(value);
          });
     }
 
