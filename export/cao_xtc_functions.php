@@ -2570,6 +2570,7 @@ function OrderUpdate ()
           $order_subject = str_replace($order_subject_search, $order_subject_replace, EMAIL_BILLING_SUBJECT);
 
           // send mail with html/txt template
+          // subject and signature in the language of the order, there is no session or loaded order here
           xtc_php_mail(EMAIL_BILLING_ADDRESS,
                        EMAIL_BILLING_NAME ,
                        $check_status['customers_email_address'],
@@ -2581,7 +2582,11 @@ function OrderUpdate ()
                        '',
                        $order_subject,
                        $html_mail ,
-                       $txt_mail);
+                       $txt_mail,
+                       5,
+                       null,
+                       false,
+                       array('language' => $order_lang['directory']));
 
           $customer_notified = '1';
         }
