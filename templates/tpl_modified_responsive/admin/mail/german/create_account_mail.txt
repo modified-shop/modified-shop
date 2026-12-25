@@ -9,6 +9,6 @@ Ihre Logindaten für unseren Shop:
 
 E-Mail: {$EMAIL}
 
-Ihr Passwort: {$PASSWORD}
+Ihr Passwort: Aus Sicherheitsgründen senden wir Passwörter nicht per E-Mail. Unter folgendem Link können Sie ein eigenes Passwort festlegen: {$PASSWORD_LINK}
 
 [SIGNATUR]

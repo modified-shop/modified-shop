@@ -9,6 +9,6 @@ You can login our store with your e-mail-address and password:
 
 e-mail-address:{$EMAIL}
 
-Password: {$PASSWORD}
+Password: For security reasons we do not send passwords by e-mail. You can set your own password with this link: {$PASSWORD_LINK}
 
 [SIGNATUR]
