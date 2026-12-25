@@ -32,8 +32,6 @@ $lang_array = array(
 
   'MODULE_PAYMENT_PAYPALEXPRESS_TEXT_ERROR_HEADING' => 'Note',
   'MODULE_PAYMENT_PAYPALEXPRESS_TEXT_ERROR_MESSAGE' => 'PayPal payment has been cancelled',
-
-  'TEXT_PAYPAL_CART_ACCOUNT_CREATED' => 'We have created a customer account with your PayPal E-Mail address. You can request the password for your new customer account later using the "Forgotten Password" function.',
 );
 
 
