@@ -176,6 +176,7 @@ require (DIR_WS_INCLUDES.'head.php');
               <?php echo xtc_draw_form('SUBMIT_ATTRIBUTES', FILENAME_PRODUCTS_ATTRIBUTES . str_replace('&','?',$iframe), '', 'post', 'id="SUBMIT_ATTRIBUTES" enctype="multipart/form-data"'); ?>
               <input type="hidden" name="current_product_id" value="<?php echo (int)$_POST['current_product_id']; ?>">
               <input type="hidden" name="action" value="change">
+              <input type="hidden" name="values_languages_id" value="<?php echo (int)$_SESSION['languages_id']; ?>">
               <?php
               echo '<input type="hidden" name="products_options_id" value="' . (isset($products_options_id) ? $products_options_id : '')  . '">';
               echo xtc_draw_hidden_field('option_order_by', $option_order_by);

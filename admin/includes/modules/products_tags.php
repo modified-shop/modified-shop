@@ -175,6 +175,7 @@ require (DIR_WS_INCLUDES.'head.php');
               echo xtc_draw_form('SUBMIT_ATTRIBUTES', FILENAME_PRODUCTS_TAGS . str_replace('&','?',$iframe), '', 'post', 'id="SUBMIT_ATTRIBUTES"'); ?>
               <input type="hidden" name="current_product_id" value="<?php echo (int)$_POST['current_product_id']; ?>">
               <input type="hidden" name="action" value="change">
+              <input type="hidden" name="values_languages_id" value="<?php echo (int)$_SESSION['languages_id']; ?>">
               <?php
                 echo xtc_draw_hidden_field('option_order_by', $option_order_by);
                 $_POST['cpath'] = isset($_GET['cpath']) ? $_GET['cpath'] : (isset($_POST['cpath']) ? $_POST['cpath']: '') ;
