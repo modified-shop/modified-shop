@@ -288,7 +288,8 @@
           'customers_password' => $customers_password,
           'customers_date_added' => 'now()',
           'customers_last_modified' => 'now()',
-          'password_request_time' => 'now()'
+          // a request time of now would hold back the first password link for 60 seconds
+          'password_request_time' => 'null'
         );
 
       if (ACCOUNT_GENDER == 'true')
@@ -349,7 +350,8 @@
         $smarty->assign('NAME', encode_htmlspecialchars($customers_firstname.' '.$customers_lastname, ENT_NOQUOTES));
         $smarty->assign('EMAIL', $customers_email_address);
         $smarty->assign('COMMENTS', $customers_mail_comments);
-        $smarty->assign('PASSWORD', $customers_password_encrypted);
+        // no password in the mail, archive and forwarding copies must not open the account
+        $smarty->assign('PASSWORD_LINK', xtc_catalog_href_link('password_double_opt.php', '', 'SSL'));
 
         $smarty->caching = 0;
         $smarty->assign('language', $_SESSION['language']);

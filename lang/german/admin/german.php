@@ -293,7 +293,7 @@ define('ENTRY_PASSWORD_ERROR','&nbsp;<span class="errorText">Ihr Passwort muss z
 define('ENTRY_PASSWORD_ERROR_BCRYPT_LENGTH','&nbsp;<span class="errorText">Das Passwort &uuml;berschreitet die 72-Byte-Grenze der aktiven Verschl&uuml;sselungsmethode.</span>');
 define('ENTRY_MAIL_COMMENTS','Zus&auml;tzlicher E-Mail-Text:');
 
-define('ENTRY_MAIL','E-Mail mit Passwort an Kunden versenden?');
+define('ENTRY_MAIL','E-Mail mit Link zum Festlegen des Passworts an Kunden versenden?');
 define('YES','ja');
 define('NO','nein');
 define('SAVE_ENTRY','&Auml;nderungen Speichern?');
