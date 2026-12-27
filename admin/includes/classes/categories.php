@@ -1738,6 +1738,21 @@ class categories {
   
   function save_products_tags($products_data,$products_id)
   {
+      // a tag imported from an attribute keeps its link, the cleanup of the import finds it by that
+      $tags_link_array = array();
+      $tags_query = xtc_db_query("SELECT options_id,
+                                         values_id,
+                                         products_options_id,
+                                         products_options_values_id
+                                    FROM ".TABLE_PRODUCTS_TAGS."
+                                   WHERE products_id = '".(int)$products_id."'");
+      while ($tags = xtc_db_fetch_array($tags_query)) {
+        $tags_link_array[$tags['options_id']][$tags['values_id']] = array(
+          'products_options_id' => $tags['products_options_id'],
+          'products_options_values_id' => $tags['products_options_values_id'],
+        );
+      }
+
       if (isset($products_data['options_id']) && is_array($products_data['options_id'])) {
         foreach ($products_data['options_id'] as $options_id) {
           $options_id = str_replace('oid-','',$options_id);
@@ -1759,6 +1774,9 @@ class categories {
                 'values_id' => (int)$values_id,
                 'sort_order' => $products_data['product_tags_sort'][(int)$options_id][(int)$values_id],
               );
+              if (isset($tags_link_array[(int)$options_id][(int)$values_id])) {
+                $sql_data_array = array_merge($sql_data_array, $tags_link_array[(int)$options_id][(int)$values_id]);
+              }
               xtc_db_perform(TABLE_PRODUCTS_TAGS, $sql_data_array);                    
             }
           }
