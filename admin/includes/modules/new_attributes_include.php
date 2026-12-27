@@ -333,10 +333,16 @@ require (DIR_WS_INCLUDES.'head.php');
                         $output .= '</tr>'. PHP_EOL;
           
                         // Download function 
-                        if (strtoupper($current_product_option_name) == 'DOWNLOADS') {
+                        $download_file = isset($attr_dl_array['products_attributes_filename']) ? $attr_dl_array['products_attributes_filename'] : '';
+                        if (strtoupper($current_product_option_name) == 'DOWNLOADS' || $download_file != '') {
+                          $downloads_array = xtc_getDownloads();
+                          // without an entry for the stored state the browser sends the first file of the list
+                          if ($isSelected && !in_array($download_file, array_column($downloads_array, 'id'), true)) {
+                            array_unshift($downloads_array, array('id' => $download_file, 'text' => $download_file));
+                          }
                           $output .= '<tr class="downloads ' . $rowClass . '">'. PHP_EOL;
                           $output .= '<td class="main">&nbsp;</td>';
-                          $output .= '<td class="main" colspan="'.(int)($colspan - 1) .'" style="white-space: nowrap; background: #ccc; padding: 4px;">'.xtc_draw_pull_down_menu($current_value_id . '_download_file', xtc_getDownloads(), (isset($attr_dl_array['products_attributes_filename'])?$attr_dl_array['products_attributes_filename']:''), $noStylingClass . $disable). PHP_EOL;
+                          $output .= '<td class="main" colspan="'.(int)($colspan - 1) .'" style="white-space: nowrap; background: #ccc; padding: 4px;">'.xtc_draw_pull_down_menu($current_value_id . '_download_file', $downloads_array, $download_file, $noStylingClass . $disable). PHP_EOL;
                           $output .= '&nbsp;&nbsp;&nbsp;'.DL_COUNT.' <input'.$disable.'type="text" name="' . $current_value_id . '_download_count" value="' . (isset($attr_dl_array['products_attributes_maxcount'])?$attr_dl_array['products_attributes_maxcount']:'') . '" size="6">'. PHP_EOL;
                           $output .= '&nbsp;&nbsp;&nbsp;'.DL_EXPIRE.' <input'.$disable.'type="text" name="' . $current_value_id . '_download_expire" value="' . (isset($attr_dl_array['products_attributes_maxdays'])?$attr_dl_array['products_attributes_maxdays']:'') . '" size="6"></td>'. PHP_EOL;
                           $output .= '</tr>'. PHP_EOL;
