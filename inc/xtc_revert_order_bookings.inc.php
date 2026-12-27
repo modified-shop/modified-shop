@@ -35,47 +35,86 @@
       $pending_bookings[] = $booking;
     }
     foreach ($pending_bookings as $bookings) {
-      $wallet_condition = '';
       if ($bookings['class'] === 'ot_gv') {
-        $gv_credit = number_format((float)$bookings['value'], 4, '.', '');
-        $wallet_condition = " WHERE customer_id = '".(int)$bookings['reference_id']."'
-                                AND amount + ".$gv_credit." BETWEEN -99999999999.9999 AND 99999999999.9999";
-        // A non-transactional wallet may already contain the credit after a write error.
-        $wallet_query = xtc_db_query("SELECT amount, CONNECTION_ID() AS connection_id
-                                        FROM ".TABLE_COUPON_GV_CUSTOMER.$wallet_condition, 'db_link', $balance_info);
-        if ($wallet_query === false || xtc_db_num_rows($wallet_query) != 1) {
+        // For ot_gv, a dated open booking needs reconciliation before another attempt.
+        if (isset($bookings['reference_date'])) {
           return false;
         }
-        $wallet = xtc_db_fetch_array($wallet_query);
-        $wallet_condition .= " AND amount = '".xtc_db_input($wallet['amount'])."'";
+        $gv_credit = number_format((float)$bookings['value'], 4, '.', '');
+        // Both rows must roll back together if the credit fails.
+        $engine_query = xtc_db_query("SHOW TABLE STATUS
+                                       WHERE Name IN ('".xtc_db_input(TABLE_ORDERS_BOOKINGS)."', '".xtc_db_input(TABLE_COUPON_GV_CUSTOMER)."')", 'db_link', $engine_info);
+        if ($engine_query === false || xtc_db_num_rows($engine_query) != 2) {
+          return false;
+        }
+        $transactional = true;
+        while ($table = xtc_db_fetch_array($engine_query)) {
+          if (!isset($table['Engine']) || strcasecmp($table['Engine'], 'InnoDB') != 0) {
+            $transactional = false;
+          }
+        }
+        if ($transactional) {
+          $reverted = xtc_db_query("UPDATE ".TABLE_ORDERS_BOOKINGS." ob
+                                      JOIN ".TABLE_COUPON_GV_CUSTOMER." gv
+                                        ON gv.customer_id = ob.reference_id
+                                       SET gv.amount = gv.amount + ".$gv_credit.",
+                                           ob.value = 0
+                                     WHERE ob.orders_bookings_id = '".(int)$bookings['orders_bookings_id']."'
+                                       AND ob.reference_id = '".(int)$bookings['reference_id']."'
+                                       AND ob.class = 'ot_gv'
+                                       AND ob.reference_date IS NULL
+                                       AND ob.value = ".$gv_credit."
+                                       AND gv.amount + ".$gv_credit." BETWEEN -99999999999.9999 AND 99999999999.9999", 'db_link', $revert_info);
+          if ($reverted === false) {
+            return false;
+          }
+          continue;
+        }
+        // Without a shared transaction, keep the amount until the credit is confirmed.
+        $wallet_where = " WHERE customer_id = '".(int)$bookings['reference_id']."'
+                           AND amount + ".$gv_credit." BETWEEN -99999999999.9999 AND 99999999999.9999";
+        $booking_where = " WHERE orders_bookings_id = '".(int)$bookings['orders_bookings_id']."'
+                            AND class = 'ot_gv'
+                            AND reference_id = '".(int)$bookings['reference_id']."'
+                            AND value = ".$gv_credit;
+        $claimed = xtc_db_query("UPDATE ".TABLE_ORDERS_BOOKINGS."
+                                    SET reference_date = now()".$booking_where."
+                                    AND reference_date IS NULL
+                                    AND EXISTS (SELECT 1 FROM ".TABLE_COUPON_GV_CUSTOMER.$wallet_where.")", 'db_link', $claim_info);
+        if ($claimed === false || !is_array($claim_info) || $claim_info['affected_rows'] != 1) {
+          return false;
+        }
+
+        $refunded = xtc_db_query("UPDATE ".TABLE_COUPON_GV_CUSTOMER."
+                                     SET amount = amount + ".$gv_credit.$wallet_where, 'db_link', $refund_info);
+        if ($refunded === false || !is_array($refund_info) || $refund_info['success'] !== true) {
+          // A non-transactional write can take effect despite an error. Never infer it from the balance.
+          return false;
+        }
+        if ($refund_info['affected_rows'] == 0) {
+          // Only a confirmed no-op is safe to retry automatically.
+          xtc_db_query("UPDATE ".TABLE_ORDERS_BOOKINGS."
+                           SET reference_date = NULL".$booking_where, 'db_link', $release_info);
+          return false;
+        }
+        $settled = xtc_db_query("UPDATE ".TABLE_ORDERS_BOOKINGS."
+                                    SET value = 0, reference_date = NULL".$booking_where, 'db_link', $settle_info);
+        if ($settled === false || !is_array($settle_info) || $settle_info['affected_rows'] != 1) {
+          return false;
+        }
+        continue;
       }
-      // a record booked back keeps value 0, so neither a second run nor the order editor gives it twice
+
+      // Claim each special once.
       xtc_db_query("UPDATE ".TABLE_ORDERS_BOOKINGS."
                        SET value = 0
                      WHERE orders_bookings_id = '".(int)$bookings['orders_bookings_id']."'
-                       AND value != 0".
-                     (($wallet_condition !== '') ? " AND EXISTS (SELECT 1 FROM ".TABLE_COUPON_GV_CUSTOMER.$wallet_condition.")" : ''),
-                     'db_link', $claim_info);
+                       AND value != 0", 'db_link', $claim_info);
       if (!is_array($claim_info) || $claim_info['affected_rows'] != 1) {
         continue;
       }
 
       switch ($bookings['class']) {
-        case 'ot_gv':
-          $refunded = xtc_db_query("UPDATE ".TABLE_COUPON_GV_CUSTOMER."
-                                       SET amount = amount + ".$gv_credit.$wallet_condition, 'db_link', $wallet_info);
-          if ($refunded === false || (is_array($wallet_info) && $wallet_info['success'] === true && $wallet_info['affected_rows'] == 0)) {
-            // Only reopen a failed write on the same connection with the original balance.
-            $unchanged = ($refunded === false) ? " AND CONNECTION_ID() = '".(int)$wallet['connection_id']."'
-                                                    AND EXISTS (SELECT 1 FROM ".TABLE_COUPON_GV_CUSTOMER.$wallet_condition.")" : '';
-            xtc_db_query("UPDATE ".TABLE_ORDERS_BOOKINGS."
-                             SET value = ".$gv_credit."
-                           WHERE orders_bookings_id = '".(int)$bookings['orders_bookings_id']."'
-                             AND value = 0".$unchanged, 'db_link', $unclaim_info);
-            return false;
-          }
-          break;
-
         case 'specials':
           // the creation date stored at checkout tells the special from a later one that got its id again
           $reference_date = ((isset($bookings['reference_date']) && xtc_not_null($bookings['reference_date'])) ? "'".xtc_db_input($bookings['reference_date'])."'" : 'NULL');
