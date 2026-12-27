@@ -208,6 +208,7 @@ require (DIR_WS_INCLUDES.'head.php');
   
                 $products_tax_rate = xtc_get_tax_rate(xtc_get_tax_class_id($_POST['current_product_id']));
                 $countOptions = $countValues = 0;
+                $rows_options_id = array();
 
                 if ($options_num_rows > 0) {
                   while ($options = xtc_db_fetch_array($options_query)) {
@@ -221,6 +222,7 @@ require (DIR_WS_INCLUDES.'head.php');
                     $output .= '<table id="attrtable-'.$current_product_option_id.'" class="attributes collapse">'. PHP_EOL;
                     $output .= '<thead>'. PHP_EOL;
                     $output .= '<tr id="oid-' . $current_product_option_id . '" class="dataTableHeadingRow">'. PHP_EOL;
+                    $rows_options_id[] = 'oid-' . $current_product_option_id;
                     $output .= '<th class="dataTableHeadingContent txta-l nobr" style="width:150px;">'.xtc_draw_checkbox_field('set_'.$current_product_option_id, $current_product_option_id, false, '', 'class="select_all'.$noStyling.'"' .' disabled="disabled"').'&nbsp;&nbsp;<strong style="padding-right:10px;">' . $current_product_option_name . '</strong></th>'. PHP_EOL;
                     $output .= '<th class="dataTableHeadingContent" style="width:95px"><strong>'.SORT_ORDER.'</strong></th>'. PHP_EOL;
                     $output .= '<th class="dataTableHeadingContent" style="width:135px"><strong>'.ATTR_MODEL.'</strong></th>'. PHP_EOL;
@@ -348,7 +350,9 @@ require (DIR_WS_INCLUDES.'head.php');
                 <a class="button button_save" style="display:none;"><?php echo ATTR_SAVE_ACTIVE;?></a>
                 <?php
                   echo xtc_button(BUTTON_SAVE,'submit','name="button_submit"');
-                  echo (isset($_GET['options_id']) && is_string($_GET['options_id'])) ? '<input type="hidden" name="get_options_id" value="'.encode_htmlspecialchars($_GET['options_id'], ENT_QUOTES).'">'. PHP_EOL : '';
+                  // an entry without a row would make saving delete the attributes of that option
+                  $get_options_id = (isset($_GET['options_id']) && is_string($_GET['options_id'])) ? array_intersect(explode(',', $_GET['options_id']), $rows_options_id) : array();
+                  echo (count($get_options_id) > 0) ? '<input type="hidden" name="get_options_id" value="'.encode_htmlspecialchars(implode(',', $get_options_id), ENT_QUOTES).'">'. PHP_EOL : '';
                   if (!isset($_GET['iframe'])) {
                     echo '&emsp;'. xtc_button_link(BUTTON_BACK, xtc_href_link(FILENAME_CATEGORIES, $param));
                   }
