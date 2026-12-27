@@ -28,6 +28,14 @@
 
   function delete_attributes($options_id = '') {
     $options_id = $options_id != '' ? " AND options_id = '". (int)$options_id . "'" : '';
+    // the screen does not show a value that has a name only in other languages, so it has to stay
+    $options_id .= " AND (EXISTS (SELECT 1
+                                    FROM ".TABLE_PRODUCTS_OPTIONS_VALUES." pov
+                                   WHERE pov.products_options_values_id = options_values_id
+                                     AND pov.language_id = '".(int)$_SESSION['languages_id']."')
+                          OR NOT EXISTS (SELECT 1
+                                           FROM ".TABLE_PRODUCTS_OPTIONS_VALUES." pov
+                                          WHERE pov.products_options_values_id = options_values_id))";
     $delete_sql = xtc_db_query("SELECT products_attributes_id
                                   FROM ".TABLE_PRODUCTS_ATTRIBUTES."
                                  WHERE products_id = '" . (int)$_POST['current_product_id'] . "'
