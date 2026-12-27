@@ -28,6 +28,17 @@
 
   function delete_attributes($options_id = '') {
     $options_id = $options_id != '' ? " AND options_id = '". (int)$options_id . "'" : '';
+    $values_id = isset($_POST['optionValues']) && is_array($_POST['optionValues']) ? array_map('intval', $_POST['optionValues']) : array();
+    $languages_id = isset($_POST['values_languages_id']) ? $_POST['values_languages_id'] : $_SESSION['languages_id'];
+    // the page did not show a value that has a name only in other languages, so it has to stay unless it was sent
+    $options_id .= " AND (".(count($values_id) > 0 ? "options_values_id IN (".implode(',', $values_id).") OR " : '')."
+                          EXISTS (SELECT 1
+                                    FROM ".TABLE_PRODUCTS_OPTIONS_VALUES." pov
+                                   WHERE pov.products_options_values_id = ".TABLE_PRODUCTS_ATTRIBUTES.".options_values_id
+                                     AND pov.language_id = '".(int)$languages_id."')
+                          OR NOT EXISTS (SELECT 1
+                                           FROM ".TABLE_PRODUCTS_OPTIONS_VALUES." pov
+                                          WHERE pov.products_options_values_id = ".TABLE_PRODUCTS_ATTRIBUTES.".options_values_id))";
     $delete_sql = xtc_db_query("SELECT products_attributes_id
                                   FROM ".TABLE_PRODUCTS_ATTRIBUTES."
                                  WHERE products_id = '" . (int)$_POST['current_product_id'] . "'
