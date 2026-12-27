@@ -159,7 +159,7 @@ if(isset($_POST['repair'])  || isset($_POST['show_error'])) {
 
     // the customer sign-in asks for the second factor of the admin account when the account needs it
     require_once(DIR_FS_EXTERNAL.'customers_auth/autoload.php');
-    if (!CustomersAuthRepair::check($check_customer)) {
+    if (!CustomersAuthRepair::check($check_customer, $password)) {
       die('Zugriff verweigert. E-Mail und/oder Passwort falsch!');
     }
 
