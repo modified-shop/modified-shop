@@ -303,6 +303,7 @@
       
     case 'import_confirm':
       $javascript = '<script language="javascript" type="text/javascript">setTimeout("document.import.submit()", 10);</script>';
+      $delete_error = false;
       
       if (isset($_POST['attributes_option']) && $_POST['attributes_option'] == '1') {
         $attributes_option_query = xtc_db_query("SELECT po.products_options_id,
@@ -413,25 +414,31 @@
           $_POST['attributes'] = '0';
         }                                                                       
       } elseif (isset($_POST['attributes_delete']) && $_POST['attributes_delete'] == '1') {
-        $delete_query = xtc_db_query("SELECT pt.* 
+        $delete_query = xtc_db_query("SELECT pt.products_tags_id
                                         FROM ".TABLE_PRODUCTS_TAGS." pt
                                        WHERE pt.products_options_values_id != '0'
                                          AND pt.products_options_id != '0'
                                          AND NOT EXISTS (SELECT 1
                                                            FROM ".TABLE_PRODUCTS_ATTRIBUTES." pa
-                                                          WHERE pt.products_options_values_id = pa.options_values_id
-                                                            AND pt.products_options_id = pa.options_id)");
-        if (xtc_db_num_rows($delete_query) > 0) {
+                                                          WHERE pt.products_id = pa.products_id
+                                                            AND pt.products_options_values_id = pa.options_values_id
+                                                            AND pt.products_options_id = pa.options_id)
+                                       LIMIT ".IMPORT_LIMIT);
+        if ($delete_query === false) {
+          $delete_error = true;
+        } elseif (xtc_db_num_rows($delete_query) > 0) {
           while ($delete = xtc_db_fetch_array($delete_query)) {
-            xtc_db_query("DELETE FROM ".TABLE_PRODUCTS_TAGS." 
-                                WHERE products_id = '".$delete['products_id']."'
-                                  AND options_id = '".$delete['options_id']."'
-                                  AND values_id = '".$delete['values_id']."'
-                                  AND products_options_id = '".$delete['products_options_id']."'
-                                  AND products_options_values_id = '".$delete['products_options_values_id']."'");
+            if (xtc_db_query("DELETE FROM ".TABLE_PRODUCTS_TAGS." WHERE products_tags_id = '".$delete['products_tags_id']."'") === false) {
+              $delete_error = true;
+              break;
+            }
           }
         } else {
           $_POST['attributes_delete'] = '0';
+        }
+        // the next request would find the same row again and never end
+        if ($delete_error === true) {
+          $javascript = '';
         }
       } else {
         $javascript = '';
@@ -440,6 +447,7 @@
       $hidden_fields  = xtc_draw_hidden_field('attributes_option', $_POST['attributes_option']);
       $hidden_fields .= xtc_draw_hidden_field('attributes_value', $_POST['attributes_value']);
       $hidden_fields .= xtc_draw_hidden_field('attributes', $_POST['attributes']);
+      $hidden_fields .= xtc_draw_hidden_field('attributes_delete', $_POST['attributes_delete']);
       break;
   }
   
@@ -777,7 +785,7 @@ require (DIR_WS_INCLUDES.'head.php');
 
                     $contents = array('form' => xtc_draw_form('import', FILENAME_PRODUCTS_TAGS, 'page=' . $page . '&action=import_confirm').$hidden_fields);
                     if ($javascript == '') {
-                      $contents[] = array('text' => TEXT_INFO_IMPORT_FINISHED);
+                      $contents[] = array('text' => (($delete_error === true) ? '<div class="messageStackError">' . TEXT_INFO_ATTRIBUTES_DELETE_ERROR . '</div>' : TEXT_INFO_IMPORT_FINISHED));
                       $contents[] = array('align' => 'center', 'text' => '<br /><a class="button" onclick="this.blur();" href="' . xtc_href_link(FILENAME_PRODUCTS_TAGS, 'page=' . $page) . '">' . BUTTON_BACK . '</a>');
                     } else {
                       $contents[] = array('text' => TEXT_INFO_IMPORT_WAIT);
