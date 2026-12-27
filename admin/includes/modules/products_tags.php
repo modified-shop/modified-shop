@@ -35,6 +35,7 @@
 
   $countOptions = $countValues = 0;
   $module_content = array();
+  $rows_options_id = array();
   $options_query = xtc_db_query("SELECT *
                                    FROM " . TABLE_PRODUCTS_TAGS_OPTIONS . "
                                   WHERE languages_id = '".(int)$_SESSION['languages_id']."'
@@ -190,6 +191,7 @@ require (DIR_WS_INCLUDES.'head.php');
                       $output .= '<table id="attrtable-'.$module_content[$i]['id'].'" class="attributes collapse">'. PHP_EOL;
                       $output .= '<thead>'. PHP_EOL;
                       $output .= '<tr id="oid-' . $module_content[$i]['id'] . '" class="dataTableHeadingRow">'. PHP_EOL;
+                      $rows_options_id[] = 'oid-' . $module_content[$i]['id'];
                       $output .= '<th class="dataTableHeadingContent txta-l nobr" style="width:150px;">'.xtc_draw_checkbox_field('set_'.$module_content[$i]['id'], $module_content[$i]['id'], false, '', 'class="select_all'.$noStyling.'"' .' disabled="disabled"').'&nbsp;&nbsp;<strong style="padding-right:10px;">' . $module_content[$i]['text'] . '</strong></th>'. PHP_EOL;
                       $output .= '<th class="dataTableHeadingContent" style="width:95px"><strong>'.SORT_ORDER.'</strong></th>'. PHP_EOL;
                       $output .= '</tr>'. PHP_EOL;
@@ -223,7 +225,9 @@ require (DIR_WS_INCLUDES.'head.php');
                     }
                   }
                 }
-                echo (isset($_GET['options_id']) && is_string($_GET['options_id'])) ? '<input type="hidden" name="get_options_id" value="'.encode_htmlspecialchars($_GET['options_id'], ENT_QUOTES).'">'. PHP_EOL : '';
+                // an entry without a row would make saving delete the tags of that option
+                $get_options_id = (isset($_GET['options_id']) && is_string($_GET['options_id'])) ? array_intersect(explode(',', $_GET['options_id']), $rows_options_id) : array();
+                echo (count($get_options_id) > 0) ? '<input type="hidden" name="get_options_id" value="'.encode_htmlspecialchars(implode(',', $get_options_id), ENT_QUOTES).'">'. PHP_EOL : '';
                 
                 echo '<div class="pdg2"><small>Options: ' . $countOptions . ' | Values: ' . $countValues . '</small></div>';
               ?>
