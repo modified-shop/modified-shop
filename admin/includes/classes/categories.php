@@ -1740,15 +1740,17 @@ class categories {
   {
       if (isset($products_data['options_id']) && is_array($products_data['options_id'])) {
         foreach ($products_data['options_id'] as $options_id) {
-          $options_id = str_replace('oid-','',$options_id);
-          // the screen does not show a value that has a name only in other languages, so it has to stay
+          $options_id = (int)str_replace('oid-','',$options_id);
+          $values_id = isset($products_data['product_tags'][$options_id]) && is_array($products_data['product_tags'][$options_id]) ? array_map('intval', array_keys($products_data['product_tags'][$options_id])) : array();
+          // the screen does not show a value that has a name only in other languages, so it has to stay unless it was sent
           xtc_db_query("DELETE FROM ".TABLE_PRODUCTS_TAGS."
                               WHERE products_id = '".(int)$products_id."'
                                 AND options_id = '".(int)$options_id."'
-                                AND (EXISTS (SELECT 1
-                                               FROM ".TABLE_PRODUCTS_TAGS_VALUES." ptv
-                                              WHERE ptv.values_id = ".TABLE_PRODUCTS_TAGS.".values_id
-                                                AND ptv.languages_id = '".(int)$_SESSION['languages_id']."')
+                                AND (values_id IN (".implode(',', array_merge(array(0), $values_id)).")
+                                     OR EXISTS (SELECT 1
+                                                  FROM ".TABLE_PRODUCTS_TAGS_VALUES." ptv
+                                                 WHERE ptv.values_id = ".TABLE_PRODUCTS_TAGS.".values_id
+                                                   AND ptv.languages_id = '".(int)$_SESSION['languages_id']."')
                                      OR NOT EXISTS (SELECT 1
                                                       FROM ".TABLE_PRODUCTS_TAGS_VALUES." ptv
                                                      WHERE ptv.values_id = ".TABLE_PRODUCTS_TAGS.".values_id))");

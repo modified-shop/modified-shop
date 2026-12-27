@@ -28,11 +28,13 @@
 
   function delete_attributes($options_id = '') {
     $options_id = $options_id != '' ? " AND options_id = '". (int)$options_id . "'" : '';
-    // the screen does not show a value that has a name only in other languages, so it has to stay
-    $options_id .= " AND (EXISTS (SELECT 1
-                                    FROM ".TABLE_PRODUCTS_OPTIONS_VALUES." pov
-                                   WHERE pov.products_options_values_id = options_values_id
-                                     AND pov.language_id = '".(int)$_SESSION['languages_id']."')
+    $values_id = isset($_POST['optionValues']) && is_array($_POST['optionValues']) ? array_map('intval', $_POST['optionValues']) : array();
+    // the screen does not show a value that has a name only in other languages, so it has to stay unless it was sent
+    $options_id .= " AND (options_values_id IN (".implode(',', array_merge(array(0), $values_id)).")
+                          OR EXISTS (SELECT 1
+                                       FROM ".TABLE_PRODUCTS_OPTIONS_VALUES." pov
+                                      WHERE pov.products_options_values_id = options_values_id
+                                        AND pov.language_id = '".(int)$_SESSION['languages_id']."')
                           OR NOT EXISTS (SELECT 1
                                            FROM ".TABLE_PRODUCTS_OPTIONS_VALUES." pov
                                           WHERE pov.products_options_values_id = options_values_id))";
