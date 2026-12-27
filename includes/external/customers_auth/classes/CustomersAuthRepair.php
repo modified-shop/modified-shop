@@ -24,13 +24,13 @@
     private static $state;
 
 
-    // after the password check of login_admin.php; false closes the access
-    public static function check($check_customer) {
+    // after the password check of login_admin.php, $password as checked there; false closes the access
+    public static function check($check_customer, $password) {
       $state = self::state();
       if ($state == 'off') {
         return true;
       }
-      if ($state != 'ready' || !is_array($check_customer) || !isset($check_customer['customers_id'], $_POST['password'])) {
+      if ($state != 'ready' || !is_array($check_customer) || !isset($check_customer['customers_id'])) {
         return false;
       }
 
@@ -40,7 +40,7 @@
         // login_admin.php checked (that check may have renewed the hash, so the input is checked again)
         $customer = (CustomersAuthLock::account($customers_id) ? CustomersAuthPolicy::customer($customers_id) : false);
         if (!CustomersAuthPolicy::is_admin($customer)
-            || !xtc_validate_password(xtc_db_input($_POST['password']), $customer['customers_password'])
+            || !xtc_validate_password($password, $customer['customers_password'])
             )
         {
           return false;
