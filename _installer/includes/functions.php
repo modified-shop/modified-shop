@@ -627,11 +627,9 @@
       return array();
     }
 
-    if ($database_version === '3.3.0' && $shop_version === '3.3.1') {
-      $names = array('update_3.3.0_to_3.3.1.sql');
-    } else {
-      $names = installer_api_request('modified/version/update/'.$database_version);
-    }
+    $names = version_compare($database_version, '3.3.0', '<')
+      ? installer_api_request('modified/version/update/'.$database_version)
+      : array();
 
     if (!is_array($names)) {
       return array();
@@ -645,10 +643,9 @@
         $updates[$match[1]] = $match[2];
       }
     }
-    if ($shop_version === '3.3.1' && !isset($updates['3.3.0'])) {
-      // The bundled maintenance step is also used after a complete API chain to 3.3.0.
-      $updates['3.3.0'] = '3.3.1';
-    }
+    // Use the bundled 3.3 maintenance steps after any earlier API-provided updates.
+    $updates['3.3.0'] = '3.3.1';
+    $updates['3.3.1'] = '3.3.2';
 
     $files = array();
     while (isset($updates[$database_version])) {
