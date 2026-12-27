@@ -174,10 +174,10 @@
       xtc_db_query("UPDATE ".TABLE_CUSTOMERS."
                        SET customers_default_address_id = '".(int)$new_address_book_id."'
                      WHERE customers_id = '".(int)$_SESSION['customer_id']."'");
-
-      // write customers session
-      write_customers_session((int)$_SESSION['customer_id']);
     }
+
+    // the edited entry may be the default address, which has no primary checkbox
+    write_customers_session((int)$_SESSION['customer_id']);
 
     //SWITCH shipping/payment
     switch ($checkout_page) {
