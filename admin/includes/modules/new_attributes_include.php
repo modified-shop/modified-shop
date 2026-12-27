@@ -103,7 +103,9 @@
                                                 products_attributes_maxcount
                                            FROM ".TABLE_PRODUCTS_ATTRIBUTES_DOWNLOAD."
                                           WHERE products_attributes_id = '" . $attributes['products_attributes_id'] . "'");
-        $attr_dl_array = xtc_db_fetch_array($downloads_query);
+        if (xtc_db_num_rows($downloads_query) > 0) {
+          $attr_dl_array = xtc_db_fetch_array($downloads_query);
+        }
       }
       return true;
     } else {      
