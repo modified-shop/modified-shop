@@ -149,7 +149,10 @@ if(isset($_POST['repair'])  || isset($_POST['show_error'])) {
                                            AND customers_status = '0'");
 
   $check_customer = xtc_db_fetch_array($check_customer_query);
-  if (!xtc_validate_password(xtc_db_input($_POST['password']), $check_customer['customers_password'], $check_customer['customers_id'])) {
+
+  // read as in login.php, escaped for SQL the password would not match its hash
+  $password = ((isset($_POST['password']) && is_string($_POST['password'])) ? xtc_db_prepare_input($_POST['password']) : '');
+  if (!xtc_validate_password($password, $check_customer['customers_password'], $check_customer['customers_id'])) {
     die('Zugriff verweigert. E-Mail und/oder Passwort falsch!');
   } else {
     foreach(auto_include(DIR_FS_CATALOG.'includes/extra/login_admin/login_admin_check_data/','php') as $file) require ($file);
