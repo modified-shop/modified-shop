@@ -202,7 +202,8 @@ require (DIR_WS_INCLUDES.'head.php');
               <div id="attributes">
               <?php
                 if ($countOptions > 0) {
-                  for ($i = 0; $i < $countOptions; $i++) {
+                  // $countOptions also counts the options without values, they have no entry
+                  for ($i = 0, $n = count($module_content); $i < $n; $i++) {
                     if (is_array($module_content[$i]['content'])) {
                       $output = '<div style="margin-bottom:20px;clear:both;">';
                       $output .= '<table id="attrtable-'.$module_content[$i]['id'].'" class="attributes collapse">'. PHP_EOL;
