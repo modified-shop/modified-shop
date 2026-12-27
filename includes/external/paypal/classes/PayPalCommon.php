@@ -430,26 +430,23 @@ class PayPalCommon extends PayPalAuth {
   function login_customer($customer, $customer_id = '', $force_guest = false) {
     global $messageStack;
     
+    // only a known id signs in, an e-mail address does not prove who the visitor is
+    $customer_id = (int)$customer_id;
+    if ($customer_id < 1) {
+      return false;
+    }
+    
     // include needed function
     require_once (DIR_FS_INC.'xtc_write_user_info.inc.php');
     require_once (DIR_FS_INC.'write_customers_session.inc.php');
     require_once (DIR_FS_INC.'xtc_password_time_update.inc.php');
     
-    $where = " WHERE customers_email_address = '".xtc_db_input($customer['info']['email_address'])."' AND account_type = '0' ";
-    if ($customer_id != '') {
-      $where = " WHERE customers_id = '".(int)$customer_id."' ";
-    }
-    
     // check if customer exists
     $check_customer_query = xtc_db_query("SELECT *
                                             FROM ".TABLE_CUSTOMERS." 
-                                                 ".$where);
+                                           WHERE customers_id = '".(int)$customer_id."'");
     if (xtc_db_num_rows($check_customer_query) < 1) {
-      // a known customer id means the row was just written, creating the account again would add a second one
-      if ($customer_id != '') {
-        return false;
-      }
-      return $this->create_account($customer, $force_guest);
+      return false;
     } else {
       // the login always goes on under a new session id, without one it does not take place
       if ($this->session_renewed !== true && xtc_session_renew() !== true) {
@@ -457,10 +454,9 @@ class PayPalCommon extends PayPalAuth {
         xtc_redirect(xtc_href_link(FILENAME_SHOPPING_CART, ''), 'NONSSL');
       }
       $check_customer = xtc_db_fetch_array($check_customer_query);
-      // the session only takes a row that was read, and for a known id only that customer
+      // the session only takes a row that was read, and only that customer
       if (!is_array($check_customer)
-          || (int)$check_customer['customers_id'] < 1
-          || ($customer_id != '' && (int)$check_customer['customers_id'] !== (int)$customer_id)
+          || (int)$check_customer['customers_id'] !== $customer_id
           )
       {
         return false;
