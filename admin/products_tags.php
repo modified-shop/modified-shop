@@ -441,6 +441,7 @@
       $hidden_fields  = xtc_draw_hidden_field('attributes_option', $_POST['attributes_option']);
       $hidden_fields .= xtc_draw_hidden_field('attributes_value', $_POST['attributes_value']);
       $hidden_fields .= xtc_draw_hidden_field('attributes', $_POST['attributes']);
+      $hidden_fields .= xtc_draw_hidden_field('attributes_delete', $_POST['attributes_delete']);
       break;
   }
   
