@@ -40,6 +40,14 @@
         $gv_credit = number_format((float)$bookings['value'], 4, '.', '');
         $wallet_condition = " WHERE customer_id = '".(int)$bookings['reference_id']."'
                                 AND amount + ".$gv_credit." BETWEEN -99999999999.9999 AND 99999999999.9999";
+        // A non-transactional wallet may already contain the credit after a write error.
+        $wallet_query = xtc_db_query("SELECT amount, CONNECTION_ID() AS connection_id
+                                        FROM ".TABLE_COUPON_GV_CUSTOMER.$wallet_condition, 'db_link', $balance_info);
+        if ($wallet_query === false || xtc_db_num_rows($wallet_query) != 1) {
+          return false;
+        }
+        $wallet = xtc_db_fetch_array($wallet_query);
+        $wallet_condition .= " AND amount = '".xtc_db_input($wallet['amount'])."'";
       }
       // a record booked back keeps value 0, so neither a second run nor the order editor gives it twice
       xtc_db_query("UPDATE ".TABLE_ORDERS_BOOKINGS."
@@ -54,14 +62,17 @@
 
       switch ($bookings['class']) {
         case 'ot_gv':
-          xtc_db_query("UPDATE ".TABLE_COUPON_GV_CUSTOMER."
-                           SET amount = amount + ".$gv_credit.$wallet_condition, 'db_link', $wallet_info);
-          if (is_array($wallet_info) && $wallet_info['success'] === true && $wallet_info['affected_rows'] == 0) {
-            // Another operation changed the balance after the claim. A no-op can be retried safely.
+          $refunded = xtc_db_query("UPDATE ".TABLE_COUPON_GV_CUSTOMER."
+                                       SET amount = amount + ".$gv_credit.$wallet_condition, 'db_link', $wallet_info);
+          if ($refunded === false || (is_array($wallet_info) && $wallet_info['success'] === true && $wallet_info['affected_rows'] == 0)) {
+            // Only reopen a failed write on the same connection with the original balance.
+            $unchanged = ($refunded === false) ? " AND CONNECTION_ID() = '".(int)$wallet['connection_id']."'
+                                                    AND EXISTS (SELECT 1 FROM ".TABLE_COUPON_GV_CUSTOMER.$wallet_condition.")" : '';
             xtc_db_query("UPDATE ".TABLE_ORDERS_BOOKINGS."
                              SET value = ".$gv_credit."
                            WHERE orders_bookings_id = '".(int)$bookings['orders_bookings_id']."'
-                             AND value = 0");
+                             AND value = 0".$unchanged, 'db_link', $unclaim_info);
+            return false;
           }
           break;
 
