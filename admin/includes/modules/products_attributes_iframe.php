@@ -26,11 +26,10 @@ if (defined('USE_ATTRIBUTES_IFRAME') && USE_ATTRIBUTES_IFRAME == 'true') {
   {
     global $icon_padding;
 
-    $sid = xtc_session_name() . '=' . xtc_session_id();
     if ($icon) {
-      $link = '<a href="javascript:iframeBox_show('. $pID .', \''.BUTTON_EDIT_ATTRIBUTES.'\' , \''.FILENAME_PRODUCTS_ATTRIBUTES.'\',\'&action=edit'.$sid.'\');">' . xtc_image(DIR_WS_ICONS . 'icon_edit_attr.gif', BUTTON_EDIT_ATTRIBUTES,'', '', $icon_padding). '</a>';
+      $link = '<a href="javascript:iframeBox_show('. $pID .', \''.BUTTON_EDIT_ATTRIBUTES.'\' , \''.FILENAME_PRODUCTS_ATTRIBUTES.'\',\'&action=edit\');">' . xtc_image(DIR_WS_ICONS . 'icon_edit_attr.gif', BUTTON_EDIT_ATTRIBUTES,'', '', $icon_padding). '</a>';
     } else {
-      $link = '<a href="javascript:iframeBox_show('. $pID .', \''.BUTTON_EDIT_ATTRIBUTES.'\' , \''.FILENAME_PRODUCTS_ATTRIBUTES.'\',\'&action=edit'.$sid.'\');" class="button">'. BUTTON_EDIT_ATTRIBUTES.'</a>';
+      $link = '<a href="javascript:iframeBox_show('. $pID .', \''.BUTTON_EDIT_ATTRIBUTES.'\' , \''.FILENAME_PRODUCTS_ATTRIBUTES.'\',\'&action=edit\');" class="button">'. BUTTON_EDIT_ATTRIBUTES.'</a>';
     }
     return $link;
   }
