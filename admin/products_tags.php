@@ -421,7 +421,8 @@
                                                            FROM ".TABLE_PRODUCTS_ATTRIBUTES." pa
                                                           WHERE pt.products_id = pa.products_id
                                                             AND pt.products_options_values_id = pa.options_values_id
-                                                            AND pt.products_options_id = pa.options_id)");
+                                                            AND pt.products_options_id = pa.options_id)
+                                       LIMIT ".IMPORT_LIMIT);
         if (xtc_db_num_rows($delete_query) > 0) {
           while ($delete = xtc_db_fetch_array($delete_query)) {
             xtc_db_query("DELETE FROM ".TABLE_PRODUCTS_TAGS." 
