@@ -60,9 +60,9 @@
     );
 
     // prepare variables
-    foreach ($_POST as $key => $value) {
+    foreach (installer_read_input($_POST) as $key => $value) {
       if ((!isset(${$key}) || !is_object(${$key})) && in_array($key , $valid_params)) {
-        ${$key} = addslashes($value);
+        ${$key} = $value;
       }
     }
     

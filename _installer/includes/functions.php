@@ -1409,6 +1409,22 @@
 
 
   /**
+   * installer_read_input()
+   *
+   * a password read in another way than in the shop does not match in login.php
+   *
+   * @param array $fields posted fields
+   * @return array the fields as the shop reads them
+   */
+  function installer_read_input($fields) {
+    require_once(DIR_WS_CLASSES.'class.inputfilter.php');
+    $InputFilter = new InputFilter();
+
+    return xtc_db_prepare_input($InputFilter->safeSQL($InputFilter->process($fields)));
+  }
+
+
+  /**
    * get_installer_session_name()
    *
    * the installer of an update can run next to the files of an older shop, which lack the helper
