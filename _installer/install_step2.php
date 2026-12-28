@@ -53,17 +53,19 @@
       'postcode',
       'city',
       'country',
-      'password',
-      'confirm_password',
       'email_address',
       'confirm_email_address',
     );
 
     // prepare variables
-    foreach (installer_read_input($_POST) as $key => $value) {
+    foreach ($_POST as $key => $value) {
       if ((!isset(${$key}) || !is_object(${$key})) && in_array($key , $valid_params)) {
-        ${$key} = $value;
+        ${$key} = ((is_string($value)) ? xtc_db_prepare_input($value) : '');
       }
+    }
+    foreach (array('password', 'confirm_password') as $key) {
+      // the installer is utf-8, the login page of a latin1 shop is not
+      ${$key} = installer_read_password((isset($_POST[$key]) && is_string($_POST[$key])) ? decode_utf8($_POST[$key]) : '');
     }
     
     $error = false;

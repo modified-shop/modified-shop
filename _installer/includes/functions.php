@@ -1409,18 +1409,30 @@
 
 
   /**
-   * installer_read_input()
+   * installer_read_password()
    *
-   * a password read in another way than in the shop does not match in login.php
+   * a password hashed or checked in another form does not match in login.php
    *
-   * @param array $fields posted fields
-   * @return array the fields as the shop reads them
+   * @param mixed $password posted password
+   * @return string the password as login.php reads it
    */
-  function installer_read_input($fields) {
+  function installer_read_password($password) {
+    if (!is_string($password)) {
+      return '';
+    }
+
     require_once(DIR_WS_CLASSES.'class.inputfilter.php');
     $InputFilter = new InputFilter();
 
-    return xtc_db_prepare_input($InputFilter->safeSQL($InputFilter->process($fields)));
+    // the shop filters before its session starts, so without the charset of the session
+    $language_charset = ((isset($_SESSION['language_charset'])) ? $_SESSION['language_charset'] : null);
+    unset($_SESSION['language_charset']);
+    $password = xtc_db_prepare_input($InputFilter->safeSQL($InputFilter->process($password)));
+    if ($language_charset !== null) {
+      $_SESSION['language_charset'] = $language_charset;
+    }
+
+    return $password;
   }
 
 
