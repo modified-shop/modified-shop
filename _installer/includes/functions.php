@@ -1427,7 +1427,12 @@
     // the shop filters before its session starts, so without the charset of the session
     $language_charset = ((isset($_SESSION['language_charset'])) ? $_SESSION['language_charset'] : null);
     unset($_SESSION['language_charset']);
-    $password = xtc_db_prepare_input($InputFilter->safeSQL($InputFilter->process($password)));
+    try {
+      $password = xtc_db_prepare_input($InputFilter->safeSQL($InputFilter->process($password)));
+    } catch (Throwable $e) {
+      // the filter fails in login.php as well
+      $password = '';
+    }
     if ($language_charset !== null) {
       $_SESSION['language_charset'] = $language_charset;
     }

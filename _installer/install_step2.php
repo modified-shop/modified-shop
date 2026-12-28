@@ -63,10 +63,8 @@
         ${$key} = ((is_string($value)) ? xtc_db_prepare_input($value) : '');
       }
     }
-    foreach (array('password', 'confirm_password') as $key) {
-      // the installer is utf-8, the login page of a latin1 shop is not
-      ${$key} = installer_read_password((isset($_POST[$key]) && is_string($_POST[$key])) ? decode_utf8($_POST[$key]) : '');
-    }
+    $password = installer_read_password($_POST['password'] ?? '');
+    $confirm_password = installer_read_password($_POST['confirm_password'] ?? '');
     
     $error = false;
     
