@@ -18,7 +18,7 @@
 
 <script>
   var debug = false;
-  var ajax_url = "backup_db.php?ajax=1&action=readdb&<?php echo xtc_session_name() . '=' . xtc_session_id(); ?>";
+  var ajax_url = "backup_db.php?ajax=1&action=readdb";
   var ajax_type = 'POST';
   var dataStr = '';
   
@@ -80,7 +80,7 @@
       if ("dir" in response) {
         file = response.dir;
       }
-      var button_back = '<a href="backup.php?file=' + file + '&<?php echo xtc_session_name() . "=" . xtc_session_id(); ?>" class="button"><?php echo BUTTON_BACK;?></a>';
+      var button_back = '<a href="backup.php?file=' + file + '" class="button"><?php echo BUTTON_BACK;?></a>';
       $('#button_back').html(button_back);
       
     }

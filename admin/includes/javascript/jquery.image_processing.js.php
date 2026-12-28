@@ -29,7 +29,6 @@
         $('.ajax_count').html('0');
         updateProgressBar(1,'image',0);
         var ajax_url = form.attr("action");
-        ajax_url += "&<?php echo xtc_session_name() . '=' . xtc_session_id(); ?>";
         var dataStr = form.serialize();
         ajaxCall(ajax_url, dataStr);
     }
