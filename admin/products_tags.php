@@ -77,11 +77,17 @@
     return $options[$db_field];
   }
 
-  // the id that already belongs to the attribute, else the next free one, false on a database error
-  function xtc_get_import_id($table, $id_field, $link_field, $link_id) {
-    $id_query = xtc_db_query("SELECT ".$id_field."
-                                FROM ".$table."
-                               WHERE ".$link_field." = '".(int)$link_id."'
+  // the id of the attribute unless its row of this language belongs to another one, else the next free id, false on a database error
+  function xtc_get_import_id($table, $id_field, $link_field, $link_id, $languages_id) {
+    $id_query = xtc_db_query("SELECT t.".$id_field."
+                                FROM ".$table." t
+                           LEFT JOIN ".$table." tl
+                                     ON tl.".$id_field." = t.".$id_field."
+                                        AND tl.languages_id = '".(int)$languages_id."'
+                               WHERE t.".$link_field." = '".(int)$link_id."'
+                                 AND (tl.".$id_field." IS NULL
+                                      OR tl.".$link_field." IN ('0', '".(int)$link_id."'))
+                            ORDER BY t.".$id_field."
                                LIMIT 1");
     if ($id_query !== false && xtc_db_num_rows($id_query) == 0) {
       $id_query = xtc_db_query("SELECT IFNULL(MAX(".$id_field."), 0) + 1 as ".$id_field." FROM ".$table);
@@ -357,7 +363,7 @@
           $error_text = TEXT_INFO_IMPORT_ERROR;
         } elseif (xtc_db_num_rows($attributes_option_query) > 0) {
           while ($attributes_option = xtc_db_fetch_array($attributes_option_query)) {
-            $options_id = xtc_get_import_id(TABLE_PRODUCTS_TAGS_OPTIONS, 'options_id', 'products_options_id', $attributes_option['products_options_id']);
+            $options_id = xtc_get_import_id(TABLE_PRODUCTS_TAGS_OPTIONS, 'options_id', 'products_options_id', $attributes_option['products_options_id'], $attributes_option['language_id']);
             $sql_data_array = array('options_id' => $options_id,
                                     'options_name' => $attributes_option['products_options_name'],
                                     'languages_id' => $attributes_option['language_id'],
@@ -393,7 +399,7 @@
           $error_text = TEXT_INFO_IMPORT_ERROR;
         } elseif (xtc_db_num_rows($attributes_values_query) > 0) {
           while ($attributes_values = xtc_db_fetch_array($attributes_values_query)) {
-            $values_id = xtc_get_import_id(TABLE_PRODUCTS_TAGS_VALUES, 'values_id', 'products_options_values_id', $attributes_values['products_options_values_id']);
+            $values_id = xtc_get_import_id(TABLE_PRODUCTS_TAGS_VALUES, 'values_id', 'products_options_values_id', $attributes_values['products_options_values_id'], $attributes_values['language_id']);
             $sql_data_array = array('values_id' => $values_id,
                                     'options_id' => $attributes_values['options_id'],
                                     'values_name' => $attributes_values['products_options_values_name'],
