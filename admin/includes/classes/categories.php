@@ -1126,6 +1126,11 @@ class categories {
         $sql_data_array = $tags_copy_data;
         unset($sql_data_array['products_tags_id']);
         $sql_data_array['products_id'] = $this->dup_products_id;
+        // with a link to an attribute the copy does not have, the cleanup of the tag import would delete the tag
+        if (!isset($_POST['attr_copy']) || $_POST['attr_copy'] != 'attr_copy') {
+          $sql_data_array['products_options_id'] = '0';
+          $sql_data_array['products_options_values_id'] = '0';
+        }
         //write tags data to DB
         xtc_db_perform(TABLE_PRODUCTS_TAGS, $sql_data_array);
       }
