@@ -18,14 +18,6 @@
 
   require('includes/application_top.php');
 
-  // an own admin translation may not have the texts yet
-  defined('ERROR_LANGUAGE_CODE') or define('ERROR_LANGUAGE_CODE', 'Error: The code may only contain letters, dash and underscore and be at most %s characters long.');
-  defined('ERROR_LANGUAGE_CODE_EXISTS') or define('ERROR_LANGUAGE_CODE_EXISTS', 'Error: Another language already uses this code.');
-  defined('ERROR_LANGUAGE_DIRECTORY') or define('ERROR_LANGUAGE_DIRECTORY', 'Error: The directory needs a plain name of at most %s characters and must hold the language file of the same name, e.g. lang/english/english.php.');
-  defined('ERROR_LANGUAGE_ADMIN_FILES') or define('ERROR_LANGUAGE_ADMIN_FILES', 'Error: As default language the language directory needs the admin language files, e.g. lang/english/admin/english.php and lang/english/admin/buttons.php.');
-  defined('ERROR_LANGUAGE_IMAGE') or define('ERROR_LANGUAGE_IMAGE', 'Error: The image must not contain quotes, angle brackets, backslashes, #, ? or .. and may be at most %s characters long.');
-  defined('ERROR_LANGUAGE_NOT_SAVED') or define('ERROR_LANGUAGE_NOT_SAVED', 'Error: The language was not saved.');
-
   //display per page
   $cfg_max_display_results_key = 'MAX_DISPLAY_LANGUAGES_RESULTS';
   $page_max_display_results = xtc_cfg_save_max_display_results($cfg_max_display_results_key);

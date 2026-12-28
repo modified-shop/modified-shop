@@ -327,7 +327,7 @@ class xtcImport {
         fclose($fp);
 
         if ($this->contentUnfiltered === true) {
-            $this->errorLog[] = (defined('ERROR_ACTIVE_CONTENT_LIBRARY_MISSING') ? ERROR_ACTIVE_CONTENT_LIBRARY_MISSING : 'Error: includes/external/htmlpurifier/ is missing, the texts were saved unfiltered.');
+            $this->errorLog[] = ERROR_ACTIVE_CONTENT_LIBRARY_MISSING;
         }
 
         return array ($this->counter, $this->errorLog, $this->calcElapsedTime($this->time_start));

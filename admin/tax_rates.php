@@ -21,8 +21,6 @@
   require_once(DIR_FS_INC.'parse_multi_language_value.inc.php');
   require_once(DIR_FS_INC.'parse_multi_language_html.inc.php');
 
-  defined('ERROR_TAX_DESCRIPTION_LENGTH') or define('ERROR_TAX_DESCRIPTION_LENGTH', 'Error: The descriptions of all languages together may be at most %s characters long, HTML and language codes included. Nothing was saved.');
-
   // the descriptions of all languages share one column, which would cut a longer value
   function tax_rates_description_max_length() {
     $column_query = xtc_db_query("SHOW COLUMNS FROM ".TABLE_TAX_RATES." LIKE 'tax_description'");
