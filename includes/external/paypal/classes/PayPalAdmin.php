@@ -560,10 +560,26 @@ class PayPalAdmin extends PayPalPayment {
   }
   
   
+  // stays the same for the session, the links of both modes and a second try use it
+  function get_onboarding_state() {
+    if (!isset($_SESSION['paypal_onboarding_state'])) {
+      $_SESSION['paypal_onboarding_state'] = bin2hex(random_bytes(16));
+    }
+    return $_SESSION['paypal_onboarding_state'];
+  }
+  
+  
+  function is_onboarding_state($state) {
+    return (isset($_SESSION['paypal_onboarding_state'])
+            && is_string($state)
+            && hash_equals($_SESSION['paypal_onboarding_state'], $state));
+  }
+  
+  
   function getOnboardingLink($mode = 'live') {
     $partner = $this->get_partner_details($mode);
     if (is_array($partner)) {      
-      return sprintf($partner['requestURLv5'], $partner['partnerID'], $partner['clientID'], $this->get_seller_nonce(), urlencode(xtc_href_link('paypal_config.php', 'action=callback&mode='.$mode)));    
+      return sprintf($partner['requestURLv5'], $partner['partnerID'], $partner['clientID'], $this->get_seller_nonce(), urlencode(xtc_href_link('paypal_config.php', 'action=callback&mode='.$mode.'&state='.$this->get_onboarding_state())));    
     }
   }
   

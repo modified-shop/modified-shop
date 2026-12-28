@@ -20,7 +20,7 @@
   var debug = false;
   var ajax_url = "backup_db.php?ajax=1&action=readdb";
   var ajax_type = 'POST';
-  var dataStr = '';
+  var dataStr = <?php echo json_encode((isset($_SESSION['CSRFName'], $_SESSION['CSRFToken'])) ? http_build_query(array($_SESSION['CSRFName'] => $_SESSION['CSRFToken'])) : ''); ?>;
   
   var maxReloads = <?php echo MAX_RELOADS;?>;
   

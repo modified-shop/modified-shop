@@ -684,9 +684,9 @@ require (DIR_WS_INCLUDES.'head.php');
                             <?php
                               if ($module->_check == 1) {
                                 echo '<a class="button" href="'.xtc_href_link(basename($PHP_SELF), 'action=edit&module='.$module->code).'">'.BUTTON_EDIT.'</a>';
-                                echo '<a class="button" href="'.xtc_href_link(basename($PHP_SELF), 'action=remove&module='.$module->code).'">'.BUTTON_MODULE_REMOVE.'</a>';
+                                echo '<a class="button" onclick="return postLink(this, event);" href="'.xtc_href_link(basename($PHP_SELF), 'action=remove&module='.$module->code).'">'.BUTTON_MODULE_REMOVE.'</a>';
                               } else {
-                                echo '<a class="button" href="'.xtc_href_link(basename($PHP_SELF), 'action=install&module='.$module->code).'">'.BUTTON_MODULE_INSTALL.'</a>';                            
+                                echo '<a class="button" onclick="return postLink(this, event);" href="'.xtc_href_link(basename($PHP_SELF), 'action=install&module='.$module->code).'">'.BUTTON_MODULE_INSTALL.'</a>';                            
                               }
                             ?>
                           </td>

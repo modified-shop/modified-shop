@@ -41,6 +41,11 @@
   if (!in_array($action, array('backupnow', 'readdb'), true)) {
     die('Direct Access to this location is not allowed.');
   }
+  // the form of the backup page and each step of this page send the token
+  require_once(DIR_FS_INC.'admin_form_posted.inc.php');
+  if (!admin_form_posted()) {
+    die('Direct Access to this location is not allowed.');
+  }
 
   //Animierte Gif-Datei und Hinweistext
   $info_wait = '<img src="images/loading.gif"> '. TEXT_INFO_WAIT ;
