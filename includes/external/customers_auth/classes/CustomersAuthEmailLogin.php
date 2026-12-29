@@ -302,6 +302,7 @@
                   'CODE' => ($code_ok ? $code : ''),
                 ));
       } catch (Throwable $e) {
+        CustomersAuthMail::log_failure($e);
         $sent = false;
       }
       if (!$sent) {
@@ -363,6 +364,7 @@
                   'CODE' => $code,
                 ));
       } catch (Throwable $e) {
+        CustomersAuthMail::log_failure($e);
         $sent = false;
       }
       if (!$sent) {
@@ -751,17 +753,6 @@
     }
 
 
-    // the sign-in mail can be built in the language of the session, which send_mail() takes: its texts and both templates.
-    // Without them an e-mail login is no way to sign in
-    public static function mail_ready() {
-      $language = self::mail_language();
-      return (self::mail_texts('EMAIL_LOGIN', $language) !== false
-              && CustomersAuthTemplate::mail('customers_auth_email_login', $language, 'html') !== ''
-              && CustomersAuthTemplate::mail('customers_auth_email_login', $language, 'txt') !== ''
-              );
-    }
-
-
     // a code needs the key of the module for its HMAC; without it a request sends the link alone
     public static function code_ready() {
       return (CustomersAuthCrypto::subkey('email_code') !== false);
@@ -772,9 +763,6 @@
     private static function send_mail($name, $constant, $customer, $vars) {
       $language = self::mail_language();
       $texts = self::mail_texts($constant, $language);
-      if ($texts === false) {
-        return false;
-      }
 
       $name_text = trim($customer['customers_firstname'].' '.$customer['customers_lastname']);
       return CustomersAuthMail::send($customer['customers_email_address'],
@@ -796,17 +784,15 @@
     }
 
 
-    // subject and text of a mail or false; the shop has loaded the extra language files already, the admin has not
+    // subject and text of a mail; the shop has loaded the extra language files already, the admin has not
     private static function mail_texts($constant, $language) {
-      $subject = 'CUSTOMERS_AUTH_MAIL_SUBJECT_'.$constant;
-      $text = 'CUSTOMERS_AUTH_MAIL_TEXT_'.$constant;
-      if (!defined($text)) {
+      if (!defined('CUSTOMERS_AUTH_MAIL_TEXT_'.$constant)) {
         self::load_language($language);
       }
-      if (!defined($subject) || !defined($text)) {
-        return false;
-      }
-      return array('subject' => constant($subject), 'text' => constant($text));
+      return array(
+        'subject' => constant('CUSTOMERS_AUTH_MAIL_SUBJECT_'.$constant),
+        'text' => constant('CUSTOMERS_AUTH_MAIL_TEXT_'.$constant),
+      );
     }
 
 
@@ -814,11 +800,7 @@
       if (!CustomersAuthTemplate::valid_language($language) || !defined('DIR_FS_CATALOG')) {
         return;
       }
-      $file = DIR_FS_CATALOG.'lang/'.$language.'/extra/customers_auth_mail.php';
-      // require_once of a file PHP cannot read ends the request
-      if (is_file($file) && is_readable($file)) {
-        require_once($file);
-      }
+      require_once(DIR_FS_CATALOG.'lang/'.$language.'/extra/customers_auth_mail.php');
     }
 
   }

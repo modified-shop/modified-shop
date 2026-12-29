@@ -763,8 +763,8 @@
 
     /**
      * The four parts a language needs for the notice: the graphic, the mail text, the link text
-     * and the country specific Your Europe address. Missing one of them means the notice cannot
-     * be shown in that language; the language neutral GARAN label is not affected.
+     * and the country specific Your Europe address. Without one of them the pages that show the
+     * notice end with an error in that language.
      *
      * @param string $directory the language directory
      * @return array names of the missing parts
@@ -787,8 +787,6 @@
 
       require_once(DIR_FS_CATALOG.'inc/guarantee_labels_output.inc.php');
 
-      // the same list the checkout and the snapshot use, otherwise the diagnosis would call a
-      // language complete that the storefront then refuses
       foreach (guarantee_labels_notice_constants() as $constant) {
         if (!preg_match("/define\\s*\\(\\s*'".$constant."'\\s*,\\s*'[^']+'/", $content)) {
           $missing[] = $constant;

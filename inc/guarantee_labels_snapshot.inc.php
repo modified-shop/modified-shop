@@ -72,13 +72,7 @@
       return $answered;
     }
 
-    $file = DIR_FS_CATALOG.'lang/'.$language.'/extra/guarantee_labels.php';
-
-    if (!is_file($file)) {
-      return false;
-    }
-
-    require_once($file);
+    require_once(DIR_FS_CATALOG.'lang/'.$language.'/extra/guarantee_labels.php');
     $loaded = $language;
 
     return true;
@@ -113,22 +107,13 @@
    * The administration loads only lang/<language>/extra/admin/, so the storefront texts are
    * pulled in here when they are missing. Constants live for the whole request, therefore a
    * second language in the same request gets no snapshot instead of the wrong texts.
-   *
-   * Completeness is decided by guarantee_labels_notice_constants(), the same list the checkout
-   * and the module diagnosis use. All four returned values are archived and hashed.
+   * All four returned values are archived and hashed.
    *
    * @param string $language the language directory of the order
-   * @return mixed array of text, link, url and title, false when the language is not fully kept
+   * @return mixed array of text, link, url and title, false when another language is loaded
    */
   function guarantee_labels_notice_texts($language) {
     if (!guarantee_labels_language($language)) {
-      return false;
-    }
-
-    require_once(DIR_FS_INC.'guarantee_labels_output.inc.php');
-
-    // the same completeness the checkout demands, so a snapshot cannot outlive a silent checkout
-    if (!guarantee_labels_texts_ready(guarantee_labels_notice_constants())) {
       return false;
     }
 
@@ -666,7 +651,7 @@
    * follows from the values.
    *
    * @param array $values manufacturers_name, manufacturers_model, garan_duration
-   * @param string $language the language of the order, for the texts around the graphic
+   * @param string $language the language of the texts around the graphic
    * @return string markup, empty when the values do not produce a label
    */
   function guarantee_labels_preview_label($values, $language) {

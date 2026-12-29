@@ -439,14 +439,7 @@
   }
 
   /**
-   * The constants a language needs before the notice may be shown or archived.
-   *
-   * Diagnosis, checkout and snapshot all ask here. Asked separately they drifted apart: the
-   * diagnosis called a language complete that the checkout then refused, and the checkout could
-   * stay silent while the order still got a snapshot.
-   *
-   * The label constants are not part of it. The label is language neutral and falls back to its
-   * own wording, so a missing one must not decide anything.
+   * The constants of the notice, the diagnosis of the module checks every language for them.
    *
    * @return array
    */
@@ -462,46 +455,6 @@
       // a mixed cart is not a special case of the language, it is one of the shop
       'TEXT_GUARANTEE_NOTICE_MIXED',
     );
-  }
-
-  /**
-   * guarantee_labels_texts_ready()
-   *
-   * Whether every text an output needs is really defined.
-   *
-   * A language package can be installed without the file of this module, or with an older one.
-   * Reading an undefined constant is a fatal error in PHP 8, so a shop would answer with a
-   * broken page instead of a page without the notice. Every output asks here first.
-   *
-   * @param array $constants
-   * @return bool
-   */
-  function guarantee_labels_texts_ready($constants) {
-    foreach ($constants as $constant) {
-      if (guarantee_labels_text($constant) === '') {
-        return false;
-      }
-    }
-
-    return true;
-  }
-
-  /**
-   * One language constant with a fallback. A missing or empty constant must not reach sprintf()
-   * or the output, so every read of a module text goes through here.
-   *
-   * @param string $constant
-   * @param string $fallback
-   * @return string
-   */
-  function guarantee_labels_text($constant, $fallback = '') {
-    if (!defined($constant)) {
-      return $fallback;
-    }
-
-    $value = trim((string)constant($constant));
-
-    return ($value === '') ? $fallback : $value;
   }
 
   /**
@@ -534,23 +487,7 @@
       return '';
     }
 
-    // The label itself is language neutral. A shop language without the module texts still gets
-    // the graphic; only the wording around it falls back. GARAN is the official name of the
-    // label and needs no translation.
-    $title = guarantee_labels_text('TEXT_GUARANTEE_LABEL_TITLE', 'GARAN');
-    $open = guarantee_labels_text('TEXT_GUARANTEE_LABEL_OPEN', $title);
-    $close = guarantee_labels_text('TEXT_GUARANTEE_LABEL_CLOSE', '&times;');
-    $reload = guarantee_labels_text('TEXT_GUARANTEE_LABEL_RELOAD', '');
-
-    $link = '';
-
-    // both parts are needed, a link without a text would be invisible
-    if (guarantee_labels_text('TEXT_GUARANTEE_LABEL_URL') !== ''
-        && guarantee_labels_text('TEXT_GUARANTEE_LABEL_LINK') !== ''
-        )
-    {
-      $link = '<a class="guarantee-label__link" href="'.guarantee_labels_attribute(TEXT_GUARANTEE_LABEL_URL).'" target="_blank" rel="noopener">'.TEXT_GUARANTEE_LABEL_LINK.'</a>';
-    }
+    $link = '<a class="guarantee-label__link" href="'.guarantee_labels_attribute(TEXT_GUARANTEE_LABEL_URL).'" target="_blank" rel="noopener">'.TEXT_GUARANTEE_LABEL_LINK.'</a>';
 
     // The full label carries the GARAN title in every EU language as outlined paths and weighs
     // around 290 kB. Only the compact one goes into the page; the full one is fetched from the
@@ -576,25 +513,21 @@
     $manufacturer = isset($label['manufacturer']) ? $label['manufacturer'] : '';
     $model = isset($label['model']) ? $label['model'] : '';
 
-    $alt_compact = (guarantee_labels_text('TEXT_GUARANTEE_LABEL_ALT_COMPACT') !== '')
-                 ? sprintf(TEXT_GUARANTEE_LABEL_ALT_COMPACT, $duration)
-                 : trim($title.' '.$duration);
-    $alt_full = (guarantee_labels_text('TEXT_GUARANTEE_LABEL_ALT') !== '')
-              ? sprintf(TEXT_GUARANTEE_LABEL_ALT, $duration, $manufacturer, $model)
-              : trim($title.' '.$duration.' '.$manufacturer.' '.$model);
+    $alt_compact = sprintf(TEXT_GUARANTEE_LABEL_ALT_COMPACT, $duration);
+    $alt_full = sprintf(TEXT_GUARANTEE_LABEL_ALT, $duration, $manufacturer, $model);
 
     return '<div class="guarantee-label">'.
-             '<button type="button" class="guarantee-label__compact" data-guarantee-label-content="'.$id.'" data-guarantee-label-title="'.guarantee_labels_attribute($title).'" title="'.guarantee_labels_attribute($open).'" aria-label="'.guarantee_labels_attribute($alt_compact.' '.$open).'">'.
+             '<button type="button" class="guarantee-label__compact" data-guarantee-label-content="'.$id.'" data-guarantee-label-title="'.guarantee_labels_attribute(TEXT_GUARANTEE_LABEL_TITLE).'" title="'.guarantee_labels_attribute(TEXT_GUARANTEE_LABEL_OPEN).'" aria-label="'.guarantee_labels_attribute($alt_compact.' '.TEXT_GUARANTEE_LABEL_OPEN).'">'.
                guarantee_labels_inline_svg($label['nested.svg']).
              '</button>'.
-             '<dialog class="guarantee-label__dialog" aria-label="'.guarantee_labels_attribute($title).'">'.
+             '<dialog class="guarantee-label__dialog" aria-label="'.guarantee_labels_attribute(TEXT_GUARANTEE_LABEL_TITLE).'">'.
                '<div class="guarantee-label__content" id="'.$id.'">'.
-                 '<div class="guarantee-label__full"'.($source !== '' ? ' data-guarantee-label-src="'.encode_htmlspecialchars($source).'"'.(($reload !== '') ? ' data-guarantee-label-error="'.guarantee_labels_attribute($reload).'"' : '') : '').'>'.
+                 '<div class="guarantee-label__full"'.($source !== '' ? ' data-guarantee-label-src="'.encode_htmlspecialchars($source).'" data-guarantee-label-error="'.guarantee_labels_attribute(TEXT_GUARANTEE_LABEL_RELOAD).'"' : '').'>'.
                    '<div class="guarantee-label__graphic" role="img" aria-label="'.guarantee_labels_attribute($alt_full).'">'.$full.'</div>'.
                    $link.
                  '</div>'.
                '</div>'.
-               '<button type="button" class="guarantee-label__close">'.$close.'</button>'.
+               '<button type="button" class="guarantee-label__close">'.TEXT_GUARANTEE_LABEL_CLOSE.'</button>'.
              '</dialog>'.
            '</div>';
   }
@@ -728,26 +661,9 @@
       return false;
     }
 
-    $language = isset($_SESSION['language']) ? $_SESSION['language'] : '';
-    $file = 'lang/'.$language.'/notice.svg';
-
-    // a language package brings its own graphic and its own texts, without either there is
-    // nothing to show; a missing constant would end the request instead of the notice
-    if ($language === '' || !guarantee_labels_texts_ready(guarantee_labels_notice_constants())) {
-      return false;
-    }
-
-    // a missing graphic costs the illustration, never the notice itself
-    $source = is_file(DIR_FS_CATALOG.$file)
-            ? encode_htmlspecialchars((defined('DIR_WS_CATALOG') ? DIR_WS_CATALOG : '').$file)
-            : '';
+    $source = encode_htmlspecialchars((defined('DIR_WS_CATALOG') ? DIR_WS_CATALOG : '').'lang/'.$_SESSION['language'].'/notice.svg');
     $alt = guarantee_labels_attribute(TEXT_GUARANTEE_NOTICE_ALT);
-
-    $link = '';
-
-    if (defined('TEXT_GUARANTEE_NOTICE_URL') && trim(TEXT_GUARANTEE_NOTICE_URL) !== '') {
-      $link = '<a class="guarantee-notice__link" href="'.guarantee_labels_attribute(TEXT_GUARANTEE_NOTICE_URL).'" target="_blank" rel="noopener">'.TEXT_GUARANTEE_NOTICE_LINK.'</a>';
-    }
+    $link = '<a class="guarantee-notice__link" href="'.guarantee_labels_attribute(TEXT_GUARANTEE_NOTICE_URL).'" target="_blank" rel="noopener">'.TEXT_GUARANTEE_NOTICE_LINK.'</a>';
 
     $mixed = ($content_type === 'mixed') ? '<p class="guarantee-notice__mixed">'.TEXT_GUARANTEE_NOTICE_MIXED.'</p>' : '';
 
@@ -772,26 +688,21 @@
     static $counter = 0;
     $id = 'guarantee-notice-content-'.(++$counter);
 
-    // the chrome around the archived text must not cost the notice its output
-    $open = guarantee_labels_text('TEXT_GUARANTEE_NOTICE_OPEN', 'GARAN');
-    $close = guarantee_labels_text('TEXT_GUARANTEE_LABEL_CLOSE', '&times;');
-    $reload = guarantee_labels_text('TEXT_GUARANTEE_LABEL_RELOAD', '');
-
     // The notice is the statement, the graphic only illustrates it. Without a usable source the
     // text and the link still go out; an unwritable cache directory must not take a legally
     // required notice off the page. The button would open an empty dialogue, so it stays away.
     $graphic = ($source === '')
              ? ''
              : '<button type="button" class="guarantee-label__compact guarantee-notice__open" data-guarantee-label-content="'.$id.'" data-guarantee-label-title="'.guarantee_labels_attribute($title).'">'.
-                 $open.
+                 TEXT_GUARANTEE_NOTICE_OPEN.
                '</button>'.
                '<dialog class="guarantee-label__dialog" aria-label="'.guarantee_labels_attribute($title).'">'.
                  '<div class="guarantee-label__content" id="'.$id.'">'.
-                   '<div class="guarantee-label__full guarantee-notice__full" data-guarantee-label-img="'.$source.'" data-guarantee-label-alt="'.$alt.'"'.(($reload !== '') ? ' data-guarantee-label-error="'.guarantee_labels_attribute($reload).'"' : '').'>'.
+                   '<div class="guarantee-label__full guarantee-notice__full" data-guarantee-label-img="'.$source.'" data-guarantee-label-alt="'.$alt.'" data-guarantee-label-error="'.guarantee_labels_attribute(TEXT_GUARANTEE_LABEL_RELOAD).'">'.
                      '<div class="guarantee-label__graphic"></div>'.
                    '</div>'.
                  '</div>'.
-                 '<button type="button" class="guarantee-label__close">'.$close.'</button>'.
+                 '<button type="button" class="guarantee-label__close">'.TEXT_GUARANTEE_LABEL_CLOSE.'</button>'.
                '</dialog>';
 
     return array(

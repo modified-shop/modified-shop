@@ -12,7 +12,6 @@
 
   if (defined('MODULE_COOKIE_CONSENT_STATUS')
       && strtolower(MODULE_COOKIE_CONSENT_STATUS) == 'true'
-      && defined('TEXT_COOKIE_CONSENT_LABEL_CPC_HEADING')
       )
   {
     echo '<p><a href="javascript:;" class="button" data-trigger-cookie-consent-panel="">'.TEXT_COOKIE_CONSENT_LABEL_CPC_HEADING.'</a></p>';
