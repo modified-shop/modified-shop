@@ -62,8 +62,8 @@
      *
      * The parts sit in different places: two class extensions of the shop, one of the
      * administration, columns added to the select lists, the official templates and fonts, and
-     * one graphic per language. A missing piece stays silent in the storefront, which is why it
-     * is listed here.
+     * one graphic per language. Most missing pieces stay silent in the storefront, which is why
+     * they are listed here.
      *
      * @return string
      */
@@ -762,9 +762,8 @@
     }
 
     /**
-     * The four parts a language needs for the notice: the graphic, the mail text, the link text
-     * and the country specific Your Europe address. Without one of them the pages that show the
-     * notice end with an error in that language.
+     * The parts a language needs: the graphic of the notice and the texts of the module. A missing
+     * text ends the pages that show it with an error, a missing graphic leaves an empty image.
      *
      * @param string $directory the language directory
      * @return array names of the missing parts
@@ -787,7 +786,7 @@
 
       require_once(DIR_FS_CATALOG.'inc/guarantee_labels_output.inc.php');
 
-      foreach (guarantee_labels_notice_constants() as $constant) {
+      foreach (guarantee_labels_constants() as $constant) {
         if (!preg_match("/define\\s*\\(\\s*'".$constant."'\\s*,\\s*'[^']+'/", $content)) {
           $missing[] = $constant;
         }

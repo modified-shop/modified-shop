@@ -439,12 +439,21 @@
   }
 
   /**
-   * The constants of the notice, the diagnosis of the module checks every language for them.
+   * The constants of the label, the notice and the order, the diagnosis of the module checks
+   * every language for them.
    *
    * @return array
    */
-  function guarantee_labels_notice_constants() {
+  function guarantee_labels_constants() {
     return array(
+      'TEXT_GUARANTEE_LABEL_TITLE',
+      'TEXT_GUARANTEE_LABEL_OPEN',
+      'TEXT_GUARANTEE_LABEL_CLOSE',
+      'TEXT_GUARANTEE_LABEL_LINK',
+      'TEXT_GUARANTEE_LABEL_RELOAD',
+      'TEXT_GUARANTEE_LABEL_URL',
+      'TEXT_GUARANTEE_LABEL_ALT',
+      'TEXT_GUARANTEE_LABEL_ALT_COMPACT',
       'TEXT_GUARANTEE_NOTICE_TITLE',
       'TEXT_GUARANTEE_NOTICE_TEXT',
       'TEXT_GUARANTEE_NOTICE_MAIL',
@@ -454,6 +463,8 @@
       'TEXT_GUARANTEE_NOTICE_ALT',
       // a mixed cart is not a special case of the language, it is one of the shop
       'TEXT_GUARANTEE_NOTICE_MIXED',
+      'TEXT_GUARANTEE_ORDER_LABEL',
+      'TEXT_GUARANTEE_ORDER_TERMS',
     );
   }
 

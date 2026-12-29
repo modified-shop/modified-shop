@@ -195,7 +195,7 @@
    * @param int $orders_id
    * @param string $language the language directory of the order
    * @param mixed $customers_status the group of the customer, null uses the session
-   * @return bool false when the module is off, the language is incomplete or the archive fails
+   * @return bool false when the module is off, there is no notice to archive or the archive fails
    */
   function guarantee_labels_notice_snapshot($orders_id, $language, $customers_status = null) {
     require_once(DIR_FS_INC.'guarantee_labels_output.inc.php');

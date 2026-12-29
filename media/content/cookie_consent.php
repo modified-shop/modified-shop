@@ -10,7 +10,9 @@
    Released under the GNU General Public License
    ---------------------------------------------------------------------------------------*/
 
-  if (defined('MODULE_COOKIE_CONSENT_STATUS')
+  // the preview in the administration has no consent panel and does not load its texts
+  if (!defined('RUN_MODE_ADMIN')
+      && defined('MODULE_COOKIE_CONSENT_STATUS')
       && strtolower(MODULE_COOKIE_CONSENT_STATUS) == 'true'
       )
   {
