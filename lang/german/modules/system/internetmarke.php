@@ -56,7 +56,7 @@
   define('MODULE_INTERNETMARKE_CITY_DESC', 'Bitte geben Sie die Stadt an.');
 
   define('MODULE_INTERNETMARKE_PAGEFORMAT_TITLE', '<hr><br><b>Papierformat</b><br>');
-  define('MODULE_INTERNETMARKE_PAGEFORMAT_DESC', 'Bitte w&auml;hlen Sie das Papierformat aus.<br>');
+  define('MODULE_INTERNETMARKE_PAGEFORMAT_DESC', 'Bei leerer Einstellung stehen alle verf&uuml;gbaren Papierformate zur Auswahl.<br>');
 
   define('MODULE_INTERNETMARKE_PRICE_TITLE', '<hr><br><b>Sendungsformat</b><br>');
   define('MODULE_INTERNETMARKE_PRICE_DESC', 'Bitte w&auml;hlen Sie das Sendungsformat aus.<br>');
