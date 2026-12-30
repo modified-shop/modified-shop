@@ -328,8 +328,6 @@ switch ($action) {
       <?php      
       if ($action == 'edit' && ($order_exists)) {
         include (DIR_WS_MODULES.'orders_info_blocks.php');
-      } elseif ($action == 'custom_action') {
-        include ('orders_actions.php');
       } else {
         include (DIR_WS_MODULES.'orders_listing.php');
       }
