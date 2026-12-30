@@ -28,8 +28,9 @@
         // make a connection to the database... now
         xtc_db_connect() or die('Unable to connect to database server!');
   
-        $email_address = $_POST['email_address'];
-        $password = $_POST['password'];
+        $email_address = ((isset($_POST['email_address']) && is_string($_POST['email_address'])) ? xtc_db_prepare_input($_POST['email_address']) : '');
+        $password = installer_read_password($_POST['password'] ?? '');
+        $password_typed = ((isset($_POST['password']) && is_string($_POST['password'])) ? $_POST['password'] : '');
       
         // check if email exists
         $check_customer_query = xtc_db_query("SELECT customers_id, 
@@ -45,7 +46,11 @@
 
           // Check that password is good
           $check_customer = xtc_db_fetch_array($check_customer_query);      
-          if (xtc_validate_password($password, $check_customer['customers_password'], false) !== true) {
+          // step 2 of earlier versions stored the password as typed
+          if (xtc_validate_password($password, $check_customer['customers_password'], false) !== true
+              && xtc_validate_password($password_typed, $check_customer['customers_password'], false) !== true
+              )
+          {
             return false;
           }
         } else {
