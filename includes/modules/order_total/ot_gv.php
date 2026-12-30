@@ -97,7 +97,7 @@ class ot_gv {
       $this->deduction = $od_amount * (-1);
 
       // with net prices the tax carries its share of the voucher itself
-      $total_deduction = $this->deduction + (($this->tax_on_top() === true) ? $tax_deduction : 0);
+      $total_deduction = $this->deduction + (($this->calculate_tax == 'Standard' && $this->tax_on_top() === true) ? $tax_deduction : 0);
       $order->info['subtotal'] = $order->info['subtotal'] + $total_deduction;
       $order->info['total'] = $order->info['total'] + $total_deduction;
 
@@ -539,8 +539,7 @@ class ot_gv {
       $order_total = $order_total - $order->info['shipping_cost'];
     }
     
-    // a coupon may have paid the part the voucher leaves out, a base below zero would raise the total;
-    // a rest below the four decimals the order stores is nothing to pay
+    // a base below zero would raise the total, a rest below the four stored decimals is nothing to pay
     return ((round($order_total, 4) > 0) ? $order_total : min(0, $payable_total));
   }
 
