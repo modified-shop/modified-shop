@@ -43,10 +43,15 @@ $email_change_verify = (defined('ACCOUNT_EMAIL_CHANGE_VERIFY') && ACCOUNT_EMAIL_
 function account_edit_mail_fetch($mail_smarty, $name) {
   $mail_path = CURRENT_TEMPLATE.'/mail/'.$_SESSION['language'].'/'.$name;
   try {
-    return array(
-      'html' => $mail_smarty->fetch($mail_path.'.html'),
-      'txt' => $mail_smarty->fetch($mail_path.'.txt'),
-    );
+    $mail = array();
+    foreach (array('html', 'txt') as $type) {
+      // Smarty 2 returns an empty text for a missing file
+      if (!is_file(DIR_FS_CATALOG.'templates/'.$mail_path.'.'.$type)) {
+        throw new RuntimeException('the mail template '.$mail_path.'.'.$type.' is missing');
+      }
+      $mail[$type] = $mail_smarty->fetch($mail_path.'.'.$type);
+    }
+    return $mail;
   } catch (Throwable $e) {
     mod_log_exception_handler($e);
     return false;
