@@ -72,6 +72,7 @@
 
         return self::mark_take($customers_id);
       } catch (Throwable $e) {
+        CustomersAuthMail::log_failure($e);
         return false;
       }
     }
@@ -166,6 +167,11 @@
         'password_time' => (int)$customer['customers_password_time'],
         'time' => time(),
       );
+      // the updater shows the same form, but it cannot read this session
+      if (is_dir(DIR_FS_CATALOG.DIR_MODIFIED_INSTALLER)) {
+        require_once(DIR_FS_INC.'installer_proof.inc.php');
+        installer_proof_set('passkey', (int)$customer['customers_id'].'|'.(int)$customer['customers_password_time']);
+      }
       CustomersAuthLogin::json(array('success' => true));
     }
 
@@ -175,7 +181,10 @@
       if (!isset(self::$state)) {
         try {
           require_once(DIR_WS_INCLUDES.'database_tables.php');
-          require_once(DIR_FS_INC.'db_functions_'.DB_MYSQL_TYPE.'.inc.php');
+          // the updater has loaded its functions, DB_MYSQL_TYPE of an old configure.php may still be mysql
+          if (!function_exists('xtc_db_connect')) {
+            require_once(DIR_FS_INC.'db_functions_'.DB_MYSQL_TYPE.'.inc.php');
+          }
           require_once(DIR_FS_INC.'db_functions.inc.php');
           require_once(DIR_FS_INC.'xtc_not_null.inc.php');
           require_once(DIR_FS_INC.'xtc_get_ip_address.inc.php');
@@ -207,6 +216,7 @@
             self::$state = 'ready';
           }
         } catch (Throwable $e) {
+          CustomersAuthMail::log_failure($e);
           self::$state = 'failed';
         }
       }
@@ -219,6 +229,15 @@
     private static function mark_take($customers_id) {
       // sessions.php sets the lifetime for its save handler in the global scope
       global $SESS_LIFE;
+
+      // the updater runs in a session of its own, there the confirmation comes from the database
+      if (defined('RUN_MODE_INSTALLER')) {
+        require_once(DIR_FS_INC.'installer_proof.inc.php');
+        $customer = CustomersAuthPolicy::customer((int)$customers_id);
+        return (is_array($customer)
+                && installer_proof_take('passkey', self::MARK_LIFETIME) === (int)$customers_id.'|'.(int)$customer['customers_password_time']
+                );
+      }
 
       require_once(DIR_FS_INC.'get_session_name.inc.php');
       $name = get_session_name();

@@ -54,12 +54,20 @@
 
           // Check that password is good
           $check_customer = xtc_db_fetch_array($check_customer_query);      
-          // step 2 of earlier versions stored the password as typed
-          if (xtc_validate_password($password, $check_customer['customers_password'], false) !== true
-              && xtc_validate_password($password_typed, $check_customer['customers_password'], false) !== true
-              )
-          {
-            return false;
+          if (xtc_validate_password($password, $check_customer['customers_password'], false) !== true) {
+            // step 2 of earlier versions stored the password as typed
+            $password = $password_typed;
+            if (xtc_validate_password($password, $check_customer['customers_password'], false) !== true) {
+              return false;
+            }
+          }
+
+          // the second factor as in login_admin.php, shops before 3.4.0 do not have it
+          if (is_file(DIR_FS_EXTERNAL.'customers_auth/autoload.php')) {
+            require_once(DIR_FS_EXTERNAL.'customers_auth/autoload.php');
+            if (!CustomersAuthRepair::check($check_customer, $password)) {
+              return false;
+            }
           }
         } else {
           return false;
