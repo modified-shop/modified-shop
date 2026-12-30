@@ -130,17 +130,7 @@
 
   define('DIR_WS_BASE', xtc_href_link(DIR_WS_INSTALLER, '', $request_type, false, false));
 
-  // auth
-  require ('includes/auth.php');
-  $upgrade = check_db();
-  if ($upgrade === true && check_auth() === false) {
-    show_auth();
-  }
-  $_SESSION['auth'] = true;
-
-  // a request only does something with the token of this session, also before the first account exists
-  installer_check_token();
-  
+  // language, the sign-in shows a message
   if (!isset($_SESSION['language']) || isset($_GET['language'])) {
     $_SESSION['language_charset'] = 'utf-8';
 
@@ -156,3 +146,14 @@
         break;
     }
   }
+
+  // auth
+  require ('includes/auth.php');
+  $upgrade = check_db();
+  if ($upgrade === true && check_auth() === false) {
+    show_auth();
+  }
+  $_SESSION['auth'] = true;
+
+  // a request only does something with the token of this session, also before the first account exists
+  installer_check_token();

@@ -67,6 +67,15 @@
     global $PHP_SELF;
     
     define('_MODIFIED_SHOP_LOGIN', true);
+
+    // the form is a file of the shop before the update, so the message is added to its output
+    if (isset($_POST['email_address']) && isset($_POST['password'])) {
+      require_once(DIR_FS_INSTALLER.'lang/'.$_SESSION['language'].'.php');
+      ob_start(function ($page) {
+        return preg_replace('/<form\b/', '<div role="alert" style="margin:0 0 10px 0; padding:10px; color:#a94442; background:#f2dede; border:solid 1px #ebccd1; border-radius:4px;">'.ERROR_ADMIN_LOGIN.'</div>$0', $page, 1);
+      });
+    }
+
     include(DIR_FS_CATALOG.'includes/login_admin.php');
     exit();
   }
