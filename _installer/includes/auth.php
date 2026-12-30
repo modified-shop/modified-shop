@@ -67,6 +67,15 @@
     global $PHP_SELF;
     
     define('_MODIFIED_SHOP_LOGIN', true);
+
+    // the form is a german file of the old shop, so the message goes into its output; other installer forms send a token
+    if (isset($_POST['email_address']) && isset($_POST['password']) && !isset($_POST['installer_token'])) {
+      require_once(DIR_FS_INSTALLER.'lang/german.php');
+      ob_start(function ($page) {
+        return preg_replace('/<\/h1>/', '$0<div role="alert" style="margin:0 0 10px 0; padding:10px; color:#a94442; background:#f2dede; border:solid 1px #ebccd1; border-radius:4px;">'.ERROR_ADMIN_LOGIN.'</div>', $page, 1);
+      });
+    }
+
     include(DIR_FS_CATALOG.'includes/login_admin.php');
     exit();
   }

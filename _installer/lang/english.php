@@ -252,6 +252,7 @@
   define('ERROR_UPDATE_COPY_FILE', 'The file %s could not be copied into the shop. '.TEXT_UPDATE_FILES_INCOMPLETE);
   define('ERROR_UPDATE_COPY_LINK', 'The file %s is a link, the update does not replace links. The update stopped before old files were deleted and the database was updated. Some shop files may already have been replaced. Replace the link with a regular file and start the update again, or restore your backup of the shop files. '.TEXT_UPDATE_REOPEN_SHOP);
   define('ERROR_WRITE_CONFIGURE', 'The configure.php file could not be written.');
+  define('ERROR_ADMIN_LOGIN', 'The sign-in failed. Please check the e-mail address and the password of the administrator.');
   define('ERROR_CREATE_ADMIN_ACCOUNT', 'The administrator account could not be created. Please check the error log in the log directory and submit the form again.');
 
   // warning
