@@ -280,6 +280,7 @@ define('WARNING_GIT_DIRECTORY_EXISTS', 'Warning: A .git directory was found in: 
 define('WARNING_INSTALLER_FILE_EXISTS', 'Warning: The file %s is still available. Please delete this file for security reasons!');
 
 define('SUCCESS_ACCOUNT_UPDATED', 'Your account has been updated successfully.');
+define('ERROR_ACCOUNT_UPDATE_FAILED', 'Your data could not be saved. Please try again.');
 define('SUCCESS_PASSWORD_UPDATED', 'Your password has been changed successfully!');
 define('ERROR_CURRENT_PASSWORD_NOT_MATCHING', 'The entered password does not match with the stored password. Please try again.');
 define('SUCCESS_EMAIL_CHANGE_REQUESTED', 'We have sent a confirmation link to the new e-mail address. The link is valid for %s minutes. Until you confirm it, your current e-mail address stays active.');
