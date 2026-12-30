@@ -388,10 +388,10 @@
 
 
     // account_edit.php and account_password.php: false adds the message what the account has to do first
-    public static function change_allowed($stack, $text, $return) {
+    public static function change_allowed($stack, $text, $return, $password_text = '') {
       global $messageStack;
 
-      $note = self::change_note($text, $return);
+      $note = self::change_note($text, $return, $password_text);
       if ($note == '') {
         return true;
       }
@@ -400,9 +400,8 @@
     }
 
 
-    // an account with the strong level changes the address or the password only after a fresh confirmation, one without
-    // a password sets a password first; an empty string when the current password is enough
-    public static function change_note($text, $return) {
+    // the strong level needs a fresh confirmation, with $password_text an account without a password sets one first
+    public static function change_note($text, $return, $password_text = '') {
       if (!self::regular() || CustomersAuthSession::fresh()) {
         return '';
       }
@@ -419,7 +418,7 @@
       } catch (RuntimeException $e) {
         return CUSTOMERS_AUTH_ACCOUNT_ERROR_READ;
       }
-      return (!empty($account['password_removed']) ? CUSTOMERS_AUTH_ACCOUNT_PASSWORD_REMOVED_MENU : '');
+      return (($password_text != '' && !empty($account['password_removed'])) ? sprintf($password_text, self::url('action=password')) : '');
     }
 
 

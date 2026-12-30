@@ -374,10 +374,13 @@ if (isset ($_POST['action']) && ($_POST['action'] == 'process')) {
   // customer sign-in: a fresh confirmation replaces the password, an account that cannot confirm with it needs one
   $email_change_password = false;
   if ($email_changed === true) {
-    if (!CustomersAuthAccountPage::change_allowed('account_edit', CUSTOMERS_AUTH_CONFIRM_REQUIRED_ACCOUNT_EDIT, 'account_edit')) {
+    $email_change_password = !CustomersAuthAccountPage::email_change_fresh();
+    if ($email_change_password === true
+        && !CustomersAuthAccountPage::change_allowed('account_edit', CUSTOMERS_AUTH_CONFIRM_REQUIRED_ACCOUNT_EDIT, 'account_edit', CUSTOMERS_AUTH_PASSWORD_REQUIRED_ACCOUNT_EDIT)
+        )
+    {
       $error = true;
-    } else {
-      $email_change_password = !CustomersAuthAccountPage::email_change_fresh();
+      $email_change_password = false;
     }
   }
 
@@ -663,7 +666,7 @@ if (ACCOUNT_FAX == 'true') {
 // the current password for a new address belongs to the address field, so every template shows it
 $email_change_field = '';
 if ($_SESSION['account_type'] == '0' && !CustomersAuthAccountPage::email_change_fresh()) {
-  $email_change_note = CustomersAuthAccountPage::change_note(CUSTOMERS_AUTH_CONFIRM_REQUIRED_ACCOUNT_EDIT, 'account_edit');
+  $email_change_note = CustomersAuthAccountPage::change_note(CUSTOMERS_AUTH_CONFIRM_REQUIRED_ACCOUNT_EDIT, 'account_edit', CUSTOMERS_AUTH_PASSWORD_REQUIRED_ACCOUNT_EDIT);
   if ($email_change_note != '') {
     $email_change_field = '<span class="inputNote">'.$email_change_note.'</span>';
   } else {
