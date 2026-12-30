@@ -37,17 +37,20 @@
       return false;
     }
 
-    $key = installer_proof_key($action, $_COOKIE[$name]);
-    $proof_query = xtc_db_query("SELECT configuration_value
+    $valid = "date_added >= UTC_TIMESTAMP() - INTERVAL ".(int)$lifetime." SECOND";
+    $proof_query = xtc_db_query("SELECT configuration_id,
+                                        configuration_value
                                    FROM ".TABLE_CONFIGURATION."
-                                  WHERE configuration_key = '".$key."'
-                                    AND date_added >= UTC_TIMESTAMP() - INTERVAL ".(int)$lifetime." SECOND");
+                                  WHERE configuration_key = '".installer_proof_key($action, $_COOKIE[$name])."'
+                                    AND ".$valid);
     if (xtc_db_num_rows($proof_query) < 1) {
       return false;
     }
     $proof = xtc_db_fetch_array($proof_query);
 
-    // of two requests at the same time only the one that removes it may use it
-    xtc_db_query("DELETE FROM ".TABLE_CONFIGURATION." WHERE configuration_key = '".$key."'");
+    // only the request that removes this very row may use it: it may be used, replaced or too old by now
+    xtc_db_query("DELETE FROM ".TABLE_CONFIGURATION."
+                        WHERE configuration_id = '".(int)$proof['configuration_id']."'
+                          AND ".$valid);
     return ((xtc_db_affected_rows() > 0) ? $proof['configuration_value'] : false);
   }
