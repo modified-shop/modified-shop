@@ -280,6 +280,7 @@ define('WARNING_GIT_DIRECTORY_EXISTS', 'Warnung: Ein .git-Verzeichnis wurde gefu
 define('WARNING_INSTALLER_FILE_EXISTS', 'Warnung: Die Datei %s ist noch vorhanden. Bitte l&ouml;schen Sie diese Datei aus Gr&uuml;nden der Sicherheit!');
 
 define('SUCCESS_ACCOUNT_UPDATED', 'Ihr Konto wurde erfolgreich aktualisiert.');
+define('ERROR_ACCOUNT_UPDATE_FAILED', 'Ihre Daten konnten nicht gespeichert werden. Bitte versuchen Sie es erneut.');
 define('SUCCESS_PASSWORD_UPDATED', 'Ihr Passwort wurde erfolgreich ge&auml;ndert!');
 define('ERROR_CURRENT_PASSWORD_NOT_MATCHING', 'Das eingegebene Passwort stimmt nicht mit dem gespeicherten Passwort &uuml;berein. Bitte versuchen Sie es noch einmal.');
 define('SUCCESS_EMAIL_CHANGE_REQUESTED', 'Wir haben einen Best&auml;tigungslink an die neue E-Mail-Adresse geschickt. Der Link ist %s Minuten g&uuml;ltig. Bis zur Best&auml;tigung gilt Ihre bisherige E-Mail-Adresse.');
