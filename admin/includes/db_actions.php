@@ -243,10 +243,6 @@
         if (isset($dump['single_files']) && $dump['single_files'] == 'yes') {
           $json_output['dir'] = basename($dump['dir']);
         }
-        
-        if (isset($_SESSION['CSRFName']) && isset($_SESSION['CSRFToken'])) {
-          $json_output[$_SESSION['CSRFName']] = $_SESSION['CSRFToken'];
-        }
     
         $json_output = json_encode($json_output);
         echo $json_output;

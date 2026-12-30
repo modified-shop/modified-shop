@@ -18,6 +18,9 @@
   // max email package  -> should be in admin area!
   define('NEWSLETTER_EXECUTE_LIMIT', '10'); // on each reload sending
 
+  // read before the check of the form token, that clears the post when a page of another tab has renewed the token
+  $send_token = ((isset($_POST['send_token']) && is_string($_POST['send_token'])) ? $_POST['send_token'] : '');
+
   require('includes/application_top.php');
 
   require_once (DIR_FS_INC.'xtc_php_mail.inc.php');
@@ -141,16 +144,17 @@
       break;
 
     case 'send':
-      // the form token changes with every page of another tab, so all steps carry a token of this mailing
-      $_SESSION['newsletter_send'][(int)$_GET['ID']] = bin2hex(random_bytes(16));
-      xtc_redirect(xtc_href_link(FILENAME_MODULE_NEWSLETTER,'send=0&ID='.(int)$_GET['ID'].'&send_token='.$_SESSION['newsletter_send'][(int)$_GET['ID']]));
+      // the first mails go out with this request, every further step posts the token of this mailing
+      $send_token = bin2hex(random_bytes(16));
+      $_SESSION['newsletter_send'][(int)$_GET['ID']] = $send_token;
+      $_GET['send'] = 0;
+      $action = '';
       break;
   }
 
   if (isset($_GET['send'])
-      && (!isset($_GET['ID'], $_GET['send_token'], $_SESSION['newsletter_send'][(int)$_GET['ID']])
-          || !is_string($_GET['send_token'])
-          || !hash_equals($_SESSION['newsletter_send'][(int)$_GET['ID']], $_GET['send_token'])
+      && (!isset($_GET['ID'], $_SESSION['newsletter_send'][(int)$_GET['ID']])
+          || !hash_equals($_SESSION['newsletter_send'][(int)$_GET['ID']], $send_token)
           )
       )
   {
@@ -258,7 +262,10 @@
   require(DIR_WS_INCLUDES . 'header.php');
   
   if (isset($_GET['ID'])) {
-    echo xtc_draw_form('newsletter_send', FILENAME_MODULE_NEWSLETTER, 'send='.($limits + NEWSLETTER_EXECUTE_LIMIT).'&ID='.(int)$_GET['ID'].(isset($_GET['send']) ? '&send_token='.$_GET['send_token'] : ''), 'post');
+    echo xtc_draw_form('newsletter_send', FILENAME_MODULE_NEWSLETTER, 'send='.($limits + NEWSLETTER_EXECUTE_LIMIT).'&ID='.(int)$_GET['ID'], 'post');
+    if (isset($_GET['send'])) {
+      echo xtc_draw_hidden_field('send_token', $send_token);
+    }
     echo '</form>';
   }
 ?>
