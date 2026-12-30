@@ -29,26 +29,18 @@
     }
 
 
-    // absolute path of a mail template ($type html or txt), english as fallback language, or ''
+    // absolute path of a mail template ($type html or txt) or '' when there is none
     public static function mail($name, $language, $type) {
       if (!self::valid_name($name) || ($type !== 'html' && $type !== 'txt') || !defined('DIR_FS_CATALOG') || !defined('DIR_FS_EXTERNAL')) {
         return '';
       }
 
-      $languages = array();
-      if (self::valid_language($language)) {
-        $languages[] = $language;
-      }
-      if ($language !== 'english') {
-        $languages[] = 'english';
-      }
-
       $files = array();
-      foreach ($languages as $lang) {
+      if (self::valid_language($language)) {
         if (defined('CURRENT_TEMPLATE') && self::valid_template(CURRENT_TEMPLATE)) {
-          $files[] = DIR_FS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/mail/'.$lang.'/'.$name.'.'.$type;
+          $files[] = DIR_FS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/mail/'.$language.'/'.$name.'.'.$type;
         }
-        $files[] = DIR_FS_EXTERNAL.'customers_auth/mail/'.$lang.'/'.$name.'.'.$type;
+        $files[] = DIR_FS_EXTERNAL.'customers_auth/mail/'.$language.'/'.$name.'.'.$type;
       }
 
       return self::first_file($files);
