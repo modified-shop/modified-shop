@@ -539,8 +539,9 @@ class ot_gv {
       $order_total = $order_total - $order->info['shipping_cost'];
     }
     
-    // a coupon may have paid the part the voucher leaves out, a base below zero would raise the total
-    return max($order_total, min(0, $payable_total));
+    // a coupon may have paid the part the voucher leaves out, a base below zero would raise the total;
+    // a rest below the four decimals the order stores is nothing to pay
+    return ((round($order_total, 4) > 0) ? $order_total : min(0, $payable_total));
   }
 
   function check() {
