@@ -20,14 +20,12 @@
   include(DIR_FS_LANGUAGES . $_SESSION['language'] . '/admin/customers.php');
 
   // the central token check refused the form and removed the POST
-  $memo_retry_message = (defined('ERROR_ADMIN_ACTION_TOKEN') ? ERROR_ADMIN_ACTION_TOKEN : 'The form has expired. Reload the page and try again.');
   if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] == 'POST' && !isset($_POST)) {
-    $messageStack->add($memo_retry_message, 'warning');
+    $messageStack->add(ERROR_ADMIN_ACTION_TOKEN, 'warning');
   }
 
   // the memos of an account with admin status are shown and written with the right for it, like the account
   $memo_account_locked = (isset($_GET['cID']) && customers_account_locked($_GET['cID']));
-  $memo_account_message = (defined('ERROR_CUSTOMERS_ADMIN_ACCOUNT') ? ERROR_CUSTOMERS_ADMIN_ACCOUNT : 'Accounts with admin status can only be changed by administrators with the right to manage admin rights.');
 
   if (isset($_GET['action'])) {
     switch ($_GET['action']) {
@@ -59,7 +57,7 @@
           if ($memo_account_locked !== true && admin_form_posted()) {
             xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS_MEMO." where memo_id='".(int)$_GET['mID']."' AND customers_id = '".(isset($_GET['cID']) ? (int)$_GET['cID'] : 0)."'");
           } elseif ($memo_account_locked !== true) {
-            $messageStack->add_session($memo_retry_message, 'warning');
+            $messageStack->add_session(ERROR_ADMIN_ACTION_TOKEN, 'warning');
           }
         }
         xtc_redirect(xtc_href_link('popup_memo.php', xtc_get_all_get_params(array('action','special','mID'))));
@@ -84,7 +82,7 @@
     ?>
     <?php if ($memo_account_locked === true) { ?>
     <div class="clear"></div>
-    <div class="main pdg2"><?php echo $memo_account_message; ?></div>
+    <div class="main pdg2"><?php echo ERROR_CUSTOMERS_ADMIN_ACCOUNT; ?></div>
     <?php } else { ?>
     <?php echo xtc_draw_form('customers_memo', 'popup_memo.php', 'action=save&cID='.(int)$_GET['cID'], 'post'); ?>  
       <table class="tableConfig borderall">

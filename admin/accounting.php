@@ -27,7 +27,7 @@
       case 'save':
         // the rights are reset first, so only the form of this page may start it
         if (!isset($_POST['admin_action_token']) || !admin_action_token($_POST['admin_action_token'])) {
-          $messageStack->add_session((defined('ERROR_ADMIN_ACTION_TOKEN') ? ERROR_ADMIN_ACTION_TOKEN : 'The form has expired. Reload the page and try again.'), 'warning');
+          $messageStack->add_session(ERROR_ADMIN_ACTION_TOKEN, 'warning');
           xtc_redirect(xtc_href_link(FILENAME_ACCOUNTING, xtc_get_all_get_params(array('action')), 'NONSSL'));
         }
 

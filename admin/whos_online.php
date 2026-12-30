@@ -84,9 +84,7 @@
         <div class="main pdg2 flt-l">Tools</div>
         <div class="smallText flt-l" style="margin: -15px 0 0 120px;">&nbsp;&nbsp;
           <?php
-          if (defined('WHOS_ONLINE_TIME_LAST_CLICK_INFO')) {
-            echo sprintf(WHOS_ONLINE_TIME_LAST_CLICK_INFO ,$time_last_click);
-          }
+          echo sprintf(WHOS_ONLINE_TIME_LAST_CLICK_INFO ,$time_last_click);
           ?>
         </div>
         <div class="main pdg2 flt-l" style="margin:5px 0 0 128px;">

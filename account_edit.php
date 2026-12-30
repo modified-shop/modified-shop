@@ -489,12 +489,29 @@ if (isset ($_POST['action']) && ($_POST['action'] == 'process')) {
       $email_change_time = xtc_password_time_update($_SESSION['customer_id'], $sql_data_array, "customers_password_time = '".(int)$_SESSION['customer_time']."'");
       $customers_updated = ($email_change_time !== false);
     } else {
-      xtc_db_perform(TABLE_CUSTOMERS, $sql_data_array, 'update', "customers_id = '".(int)$_SESSION['customer_id']."' AND customers_password_time = '".(int)$_SESSION['customer_time']."'");
-      $customers_updated = (xtc_db_affected_rows() == 1);
+      xtc_db_perform(TABLE_CUSTOMERS, $sql_data_array, 'update', "customers_id = '".(int)$_SESSION['customer_id']."' AND customers_password_time = '".(int)$_SESSION['customer_time']."'", 'db_link', $update_query_info);
+      $customers_updated = ($update_query_info['affected_rows'] == 1);
     }
 
     if ($email_locked === true) {
       xtc_email_address_lock('', true);
+    }
+
+    // no changed row: the account changed in the meantime, the statement failed or the stored values are the same
+    if ($customers_updated === false) {
+      $session_check_query = xtc_db_query("SELECT customers_id
+                                             FROM ".TABLE_CUSTOMERS."
+                                            WHERE customers_id = '".(int)$_SESSION['customer_id']."'
+                                              AND customers_password_time = '".(int)$_SESSION['customer_time']."'");
+      if ($session_check_query !== false && xtc_db_num_rows($session_check_query) != 1) {
+        xtc_session_destroy();
+        xtc_redirect(xtc_href_link(FILENAME_LOGIN, 'action=relogin', 'SSL'));
+      }
+      if ($session_check_query === false || $email_change_now === true || $update_query_info['success'] !== true) {
+        $messageStack->add_session('account_edit', ERROR_ACCOUNT_UPDATE_FAILED);
+        xtc_redirect(xtc_href_link(FILENAME_ACCOUNT_EDIT, '', 'SSL'));
+      }
+      $customers_updated = true;
     }
 
     if ($email_change_time > 0 && $customers_updated === true) {

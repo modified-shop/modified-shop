@@ -76,6 +76,7 @@ define('TEXT_INFO_ATTRIBUTES_DELETE', 'Attributes - Delete mappings from deleted
 define('TEXT_INFO_ATTRIBUTES_DELETE_ERROR', 'Error: Not all mappings from deleted attributes were removed because the database reported an error. Please try again.');
 define('TEXT_INFO_IMPORT_WAIT', 'Please wait...');
 define('TEXT_INFO_IMPORT_FINISHED', 'Import finished.');
+define('TEXT_INFO_IMPORT_ERROR', 'Error: The import was stopped because the database reported an error. Please try again.');
 
 define('SORT_ORDER','Sort order');
 define('TEXT_SORTORDER', 'Sorting');

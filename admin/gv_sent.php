@@ -48,7 +48,7 @@
     case 'deleteconfirm':
       // deleting needs the posted link with the token, a plain link is not enough
       if (!admin_form_posted()) {
-        $messageStack->add_session((defined('ERROR_ADMIN_ACTION_TOKEN') ? ERROR_ADMIN_ACTION_TOKEN : 'The form has expired. Reload the page and try again.'), 'warning');
+        $messageStack->add_session(ERROR_ADMIN_ACTION_TOKEN, 'warning');
         xtc_redirect(xtc_href_link(FILENAME_GV_SENT, xtc_get_all_get_params(array('action', 'gid'))));
       }
       // delete coupon from DB

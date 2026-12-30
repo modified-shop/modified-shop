@@ -90,7 +90,7 @@ if (isset($_GET['action']) && $_GET['action'] == 'send') {
   if (isset($modified_session_handler) && $modified_session_handler->holds_lock() === false) {
     // without the lock the token of the confirmation would not be saved
     $error = true;
-    $messageStack->add('gv_send', (defined('TEXT_GV_SEND_ALREADY_RUNNING') ? TEXT_GV_SEND_ALREADY_RUNNING : ENTRY_TOKEN_ERROR));
+    $messageStack->add('gv_send', TEXT_GV_SEND_ALREADY_RUNNING);
   }
 }
 
@@ -98,7 +98,7 @@ if (isset($_GET['action']) && $_GET['action'] == 'process') {
   $process_error = ENTRY_TOKEN_ERROR;
   if (isset($modified_session_handler) && $modified_session_handler->holds_lock() === false) {
     // a session read without its lock may still hold a token that a running transfer used up
-    $process_error = (defined('TEXT_GV_SEND_ALREADY_RUNNING') ? TEXT_GV_SEND_ALREADY_RUNNING : ENTRY_TOKEN_ERROR);
+    $process_error = TEXT_GV_SEND_ALREADY_RUNNING;
   } elseif (isset($_SESSION['gv_send_tokens'])
             && isset($_POST['gv_send_token'])
             && is_string($_POST['gv_send_token'])
@@ -130,7 +130,6 @@ if (isset($_GET['action']) && $_GET['action'] == 'process') {
   // one statement takes the amount only while the balance covers it, so two transfers at the same time cannot both spend it
   $gv_debited = false;
   $gv_debit_failed = false;
-  $gv_booking_error = (defined('ERROR_GV_SEND_BOOKING') ? ERROR_GV_SEND_BOOKING : 'The voucher could not be booked. Please try again later.');
   if ((float)$gv_debit > 0) {
     // success and count of this statement decide, a query of the query log or of its hooks after it changes neither
     xtc_db_query("UPDATE ".TABLE_COUPON_GV_CUSTOMER."
@@ -158,7 +157,7 @@ if (isset($_GET['action']) && $_GET['action'] == 'process') {
   if ($gv_debited !== true) {
     $error = true;
     // a refused statement is no matter of the amount, the balance is unchanged
-    $messageStack->add('gv_send', (($gv_debit_failed === true) ? $gv_booking_error : ERROR_ENTRY_AMOUNT_CHECK));
+    $messageStack->add('gv_send', (($gv_debit_failed === true) ? ERROR_GV_SEND_BOOKING : ERROR_ENTRY_AMOUNT_CHECK));
     $_GET['action'] = 'send';
   } else {
     $sql_data_array = array(

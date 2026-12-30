@@ -329,7 +329,7 @@
   }
 
   function xtc_session_renew_error() {
-    return (defined('TEXT_SESSION_RENEW_ERROR') ? TEXT_SESSION_RENEW_ERROR : 'The request could not be completed. Please try again.');
+    return TEXT_SESSION_RENEW_ERROR;
   }
 
   // the database keeps only this hash, a session id read from it cannot be used
