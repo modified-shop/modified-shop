@@ -142,16 +142,15 @@
 
     case 'send':
       // the form token changes with every page of another tab, so all steps carry a token of this mailing
-      $_SESSION['newsletter_send'] = array('ID' => (int)$_GET['ID'], 'token' => bin2hex(random_bytes(16)));
-      xtc_redirect(xtc_href_link(FILENAME_MODULE_NEWSLETTER,'send=0&ID='.(int)$_GET['ID'].'&send_token='.$_SESSION['newsletter_send']['token']));
+      $_SESSION['newsletter_send'][(int)$_GET['ID']] = bin2hex(random_bytes(16));
+      xtc_redirect(xtc_href_link(FILENAME_MODULE_NEWSLETTER,'send=0&ID='.(int)$_GET['ID'].'&send_token='.$_SESSION['newsletter_send'][(int)$_GET['ID']]));
       break;
   }
 
   if (isset($_GET['send'])
-      && (!isset($_GET['ID'], $_GET['send_token'], $_SESSION['newsletter_send']['ID'], $_SESSION['newsletter_send']['token'])
+      && (!isset($_GET['ID'], $_GET['send_token'], $_SESSION['newsletter_send'][(int)$_GET['ID']])
           || !is_string($_GET['send_token'])
-          || (int)$_GET['ID'] !== $_SESSION['newsletter_send']['ID']
-          || !hash_equals($_SESSION['newsletter_send']['token'], $_GET['send_token'])
+          || !hash_equals($_SESSION['newsletter_send'][(int)$_GET['ID']], $_GET['send_token'])
           )
       )
   {
@@ -234,7 +233,7 @@
         xtc_db_query("UPDATE ".TABLE_MODULE_NEWSLETTER." 
                          SET status='1'
                        WHERE newsletter_id = '".(int)$_GET['ID']."'");
-        unset($_SESSION['newsletter_send']);
+        unset($_SESSION['newsletter_send'][(int)$_GET['ID']]);
         xtc_redirect(xtc_href_link(FILENAME_MODULE_NEWSLETTER));
       } else {
         echo '<b>'.$limit1_data['count'].'<b> emails send<br />';

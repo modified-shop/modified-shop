@@ -10,6 +10,8 @@
    Released under the GNU General Public License
    ---------------------------------------------------------------------------------------*/
 
+defined('_VALID_XTC') or die('Direct Access to this location is not allowed.');
+
 $module_link_pages = array_intersect_key(admin_action_rule_pages(), array('modules' => true, 'module_export' => true));
 ?>
 <script>
@@ -18,16 +20,24 @@ $module_link_pages = array_intersect_key(admin_action_rule_pages(), array('modul
     var pages = <?php echo json_encode($module_link_pages); ?>;
     var pos = this.pathname.lastIndexOf('/') + 1;
     var page = this.pathname.substring(pos).replace(/\.php$/, '');
-    var action = /[?&]action=([^&]+)/.exec(this.search);
+    var search = this.search;
+    var write = false;
 
     if (!e.isDefaultPrevented()
-        && action
         && pages.hasOwnProperty(page)
         && this.pathname.substring(0, pos) == window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
-        && $.inArray(decodeURIComponent(action[1]), pages[page].action) < 0
         )
     {
-      return postLink(this, e);
+      $.each(pages[page], function(key, values) {
+        var value = new RegExp('[?&]' + key + '=([^&]+)').exec(search);
+        // save belongs to the settings form, without its fields it would clear the multi checkboxes
+        if (value && value[1] != 'save' && $.inArray(decodeURIComponent(value[1]), values) < 0) {
+          write = true;
+        }
+      });
+      if (write) {
+        return postLink(this, e);
+      }
     }
   });
 </script>

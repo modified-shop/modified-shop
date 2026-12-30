@@ -216,6 +216,7 @@
           $messageStack->add_session(ERROR_ADMIN_ACTION_TOKEN, 'error');
           xtc_redirect(xtc_href_link(FILENAME_MODULE_EXPORT, 'set=' . $set . '&module=' . $module_class));
         }
+        unset($_GET['oauth_action']);
         $action = 'custom';
         // no break
       case 'install':
