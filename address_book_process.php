@@ -77,8 +77,6 @@ if (isset ($_POST['action']) && ($_POST['action'] == 'deleteconfirm') && isset (
   }
 
   if ($delete_failed === true) {
-    // a language pack without this text gets the English one
-    defined('ERROR_ADDRESS_BOOK_ENTRY_DELETE_FAILED') OR define('ERROR_ADDRESS_BOOK_ENTRY_DELETE_FAILED', 'The entry could not be deleted. Please try again.');
     $messageStack->add_session('addressbook', ERROR_ADDRESS_BOOK_ENTRY_DELETE_FAILED);
   }
 

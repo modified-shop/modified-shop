@@ -19,6 +19,7 @@ define('TEXT_INFO_DO_BACKUP', 'The database is being backed up!');
 define('TEXT_INFO_DO_BACKUP_OK', 'The database has been backed up successfully!');
 define('TEXT_INFO_DO_GZIP', 'The backup file is packed!');
 define('TEXT_INFO_WAIT', 'Please wait!');
+define('TEXT_MAX_RELOADS', 'The maximum number of page reloads was reached: ');
 
 define('TEXT_INFO_DO_RESTORE', 'The database is being restored!');
 define('TEXT_INFO_DO_RESTORE_OK', 'The database has been restored successfully!');

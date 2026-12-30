@@ -62,7 +62,7 @@
     var maxReloadsText = '';
     if (response.aufruf > maxReloads) {
       response.nr = response.num_tables;
-      maxReloadsText = '<span>' + "<?php echo (defined('TEXT_MAX_RELOADS') ? TEXT_MAX_RELOADS : 'Maximale Seitenreloads wurden erreicht: ');?>" + maxReloads + '</span>';
+      maxReloadsText = '<span>' + "<?php echo TEXT_MAX_RELOADS;?>" + maxReloads + '</span>';
     }
 
     if (response.nr < response.num_tables) {

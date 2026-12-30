@@ -273,10 +273,10 @@ require(DIR_WS_CLASSES . 'message_stack.php');
 $messageStack = new messageStack();
 
 if ($inputfilter->activeContentRemoved()) {
-  $messageStack->add_session((defined('WARNING_ACTIVE_CONTENT_REMOVED') ? WARNING_ACTIVE_CONTENT_REMOVED : 'Warning: Active content was removed from the saved texts.'), 'warning');
+  $messageStack->add_session(WARNING_ACTIVE_CONTENT_REMOVED, 'warning');
 }
 if ($inputfilter->activeContentUnfiltered()) {
-  $messageStack->add_session((defined('ERROR_ACTIVE_CONTENT_LIBRARY_MISSING') ? ERROR_ACTIVE_CONTENT_LIBRARY_MISSING : 'Error: includes/external/htmlpurifier/ is missing, the texts were saved unfiltered.'), 'error');
+  $messageStack->add_session(ERROR_ACTIVE_CONTENT_LIBRARY_MISSING, 'error');
 }
 
 // verfiy CSRF Token
@@ -287,7 +287,7 @@ if (CSRF_TOKEN_SYSTEM == 'true') {
 // an action that changes data needs its posted form on the pages named in the rule
 require_once(DIR_FS_INC . 'admin_action_rule.inc.php');
 if (admin_action_rule($PHP_SELF) !== true) {
-  $messageStack->add((defined('ERROR_ADMIN_ACTION_TOKEN') ? ERROR_ADMIN_ACTION_TOKEN : 'The form has expired. Reload the page and try again.'), 'error');
+  $messageStack->add(ERROR_ADMIN_ACTION_TOKEN, 'error');
 }
 
 // split-page-results

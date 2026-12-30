@@ -21,19 +21,6 @@
 
   $action = (isset($_GET['action']) ? $_GET['action'] : '');
 
-  // a language pack without these texts gets the English ones
-  defined('CSV_EXPORT_FILENAME_TYPE_TITLE') OR define('CSV_EXPORT_FILENAME_TYPE_TITLE', 'File name of the export');
-  defined('CSV_EXPORT_FILENAME_TYPE_DESC') OR define('CSV_EXPORT_FILENAME_TYPE_DESC', '<b>random</b>: Each export writes a file with a random name (export_ plus 32 characters, .csv) and deletes the previous random export after it. The name is shown on this page after the export.<br /><b>fixed</b>: The export uses the name from the next field.<br /><span style="color:#c00;">The export contains all products with stock and group prices and lies in the public /export directory. A fixed name can be guessed. Delete the file after you have fetched it.</span>');
-  defined('CSV_EXPORT_FILENAME_TITLE') OR define('CSV_EXPORT_FILENAME_TITLE', 'Own file name');
-  defined('CSV_EXPORT_FILENAME_DESC') OR define('CSV_EXPORT_FILENAME_DESC', 'Only with file name of the export <b>fixed</b>. A plain name with the extension .csv, e.g. export.csv. Names like export_ plus 32 characters (0-9, a-f) are reserved for the random export.');
-  defined('TEXT_EXPORT_FILE') OR define('TEXT_EXPORT_FILE', 'The file is saved as');
-  defined('ERROR_EXPORT_FILENAME') OR define('ERROR_EXPORT_FILENAME', 'The file name for the export is invalid. Allowed is a plain name with the extension .csv. Names like export_ plus 32 characters (0-9, a-f) are reserved for the random export.');
-  defined('ERROR_EXPORT_SAVE_NAME') OR define('ERROR_EXPORT_SAVE_NAME', 'The name of the export file could not be saved. The export failed, the previous one is kept.');
-  defined('ERROR_EXPORT_FILENAME_MODULE') OR define('ERROR_EXPORT_FILENAME_MODULE', 'The file name %s is the file of an export module in the export/ directory. Choose another own name. Nothing was written.');
-  defined('WARNING_EXPORT_NEW_FILE') OR define('WARNING_EXPORT_NEW_FILE', 'The export file %s could not be deleted and could not be remembered. Delete it from the export/ directory.');
-  defined('WARNING_EXPORT_OLD_FILES') OR define('WARNING_EXPORT_OLD_FILES', 'The earlier export files could not be deleted and stay in the export/ directory: %s. They are tried again with the next export.');
-  defined('ERROR_EXPORT_FILE_TYPE') OR define('ERROR_EXPORT_FILE_TYPE', 'A link or folder with this name exists in the export/ directory. It is not overwritten.');
-
   // deletes a new random export file, a file that stays is added to the list the next export cleans up
   function csv_export_discard_file($filename) {
     global $messageStack;
@@ -84,7 +71,7 @@
           $import = $handler->import($mapping);
           // the bootstrap only checks the request, not the lines of the file
           if ($handler->contentRemoved === true) {
-            $messageStack->add((defined('WARNING_ACTIVE_CONTENT_REMOVED') ? WARNING_ACTIVE_CONTENT_REMOVED : 'Warning: Active content was removed from the saved texts.'), 'warning');
+            $messageStack->add(WARNING_ACTIVE_CONTENT_REMOVED, 'warning');
           }
         } else {
           $import = array(array(), array('<b>ERROR:</b> could not read file: '.htmlspecialchars($select_file)), '');

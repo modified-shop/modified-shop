@@ -83,7 +83,7 @@
       && !admin_form_posted()
       )
   {
-    $messageStack->add_session((defined('ERROR_ADMIN_ACTION_TOKEN') ? ERROR_ADMIN_ACTION_TOKEN : 'The form has expired. Reload the page and try again.'), 'warning');
+    $messageStack->add_session(ERROR_ADMIN_ACTION_TOKEN, 'warning');
     xtc_redirect(xtc_href_link(FILENAME_CUSTOMERS, xtc_get_all_get_params(array('action', 'address_book_id', 'default'))));
   }
 
@@ -103,7 +103,7 @@
       && customers_account_locked($customers_id)
       )
   {
-    $messageStack->add_session((defined('ERROR_CUSTOMERS_ADMIN_ACCOUNT') ? ERROR_CUSTOMERS_ADMIN_ACCOUNT : 'Accounts with admin status can only be changed by administrators with the right to manage admin rights.'), 'warning');
+    $messageStack->add_session(ERROR_CUSTOMERS_ADMIN_ACCOUNT, 'warning');
     xtc_redirect(xtc_href_link(FILENAME_CUSTOMERS, xtc_get_all_get_params(array('action', 'saction', 'edit', 'address_book_id', 'default'))));
   }
 
@@ -437,7 +437,7 @@
             $messageStack->add_session(WARNING_CUSTOMERS_STATUS_BUSY, 'warning');
           }
           if ($locked === true) {
-            $messageStack->add_session((defined('ERROR_CUSTOMERS_ADMIN_ACCOUNT') ? ERROR_CUSTOMERS_ADMIN_ACCOUNT : 'Accounts with admin status can only be changed by administrators with the right to manage admin rights.'), 'warning');
+            $messageStack->add_session(ERROR_CUSTOMERS_ADMIN_ACCOUNT, 'warning');
           }
         }
         xtc_redirect(xtc_href_link(FILENAME_CUSTOMERS, xtc_get_all_get_params(array('cID', 'action')).'cID='.$customers_id));
@@ -820,7 +820,7 @@
           if (isset($own_session_unconfirmed) && $own_session_unconfirmed === true) {
             // the session ends with the next request and takes a session message along, so the notice is shown on this page;
             // without $cInfo the edit view loads the saved record, the posted form holds arrays the view cannot show
-            $messageStack->add((defined('WARNING_CUSTOMERS_OWN_SESSION_VERSION') ? WARNING_CUSTOMERS_OWN_SESSION_VERSION : 'The change was saved, but the new session version could not be confirmed. You may have to sign in again.'), 'warning');
+            $messageStack->add(WARNING_CUSTOMERS_OWN_SESSION_VERSION, 'warning');
           } else {
             xtc_redirect(xtc_href_link(FILENAME_CUSTOMERS, xtc_get_all_get_params(array ('cID', 'action', 'saction', 'edit')).'cID='.$customers_id.(($saction) ? '&action=address_book' : '')));
           }
@@ -891,7 +891,7 @@
             }
           }
           if ($locked === true) {
-            $messageStack->add_session((defined('ERROR_CUSTOMERS_ADMIN_ACCOUNT') ? ERROR_CUSTOMERS_ADMIN_ACCOUNT : 'Accounts with admin status can only be changed by administrators with the right to manage admin rights.'), 'warning');
+            $messageStack->add_session(ERROR_CUSTOMERS_ADMIN_ACCOUNT, 'warning');
           }
           if (count($newsletter_failed) > 0) {
             $messageStack->add_session(sprintf(ERROR_CUSTOMERS_DELETE_NEWSLETTER_FAILED, implode(', ', $newsletter_failed)), 'error');
