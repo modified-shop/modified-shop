@@ -39,10 +39,40 @@ define('EMAIL_CHANGE_REQUEST_GAP', 60);
 $email_change_password = (defined('ACCOUNT_EMAIL_CHANGE_PASSWORD') && ACCOUNT_EMAIL_CHANGE_PASSWORD == 'true');
 $email_change_verify = (defined('ACCOUNT_EMAIL_CHANGE_VERIFY') && ACCOUNT_EMAIL_CHANGE_VERIFY == 'true');
 
-// a template or language without the mail must not break the change after it is stored
-function account_edit_mail_exists($name) {
-  $mail_path = DIR_FS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/mail/'.$_SESSION['language'].'/'.$name;
-  return (is_file($mail_path.'.html') && is_file($mail_path.'.txt'));
+// both parts of a mail or false, a failure is logged and must not break the change after it is stored
+function account_edit_mail_fetch($mail_smarty, $name) {
+  $mail_path = CURRENT_TEMPLATE.'/mail/'.$_SESSION['language'].'/'.$name;
+  $mail = array();
+  $mail_error = null;
+  $error_level = error_reporting();
+  $buffer_level = ob_get_level();
+  $previous = null;
+  // Smarty 2 only reports a missing or broken template and stores it compiled, the next call would report nothing
+  $previous = set_error_handler(function ($errno, $errstr, $errfile = '', $errline = 0) use (&$previous) {
+    if (($errno & (E_USER_ERROR | E_USER_WARNING)) != 0) {
+      throw new ErrorException($errstr, 0, E_USER_ERROR, $errfile, $errline);
+    }
+    return (is_callable($previous) ? call_user_func($previous, $errno, $errstr, $errfile, $errline) : false);
+  });
+  try {
+    foreach (array('html', 'txt') as $type) {
+      $mail[$type] = $mail_smarty->fetch($mail_path.'.'.$type);
+    }
+  } catch (Throwable $e) {
+    $mail_error = $e;
+  }
+  restore_error_handler();
+
+  if ($mail_error !== null) {
+    // Smarty 2 leaves its output buffer and its error level behind
+    while (ob_get_level() > $buffer_level) {
+      ob_end_clean();
+    }
+    error_reporting($error_level);
+    mod_log_exception_handler($mail_error);
+    return false;
+  }
+  return $mail;
 }
 
 // the new address in a notice only as a hint, the mailbox of the old one is not confirmed
@@ -59,10 +89,6 @@ function account_edit_email_mask($email_address) {
 
 // the previous address learns of the change, without links or codes
 function account_edit_email_notify($email_old, $email_new) {
-  if (!account_edit_mail_exists('email_change_notify_mail')) {
-    return false;
-  }
-
   $mail_smarty = new Smarty();
   $mail_smarty->assign('language', $_SESSION['language']);
   $mail_smarty->assign('tpl_path', HTTP_SERVER.DIR_WS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/');
@@ -72,8 +98,10 @@ function account_edit_email_notify($email_old, $email_new) {
   $mail_smarty->assign('CHANGE_TIME', xtc_datetime_short(date('Y-m-d H:i:s')));
   $mail_smarty->caching = 0;
 
-  $html_mail = $mail_smarty->fetch(CURRENT_TEMPLATE.'/mail/'.$_SESSION['language'].'/email_change_notify_mail.html');
-  $txt_mail = $mail_smarty->fetch(CURRENT_TEMPLATE.'/mail/'.$_SESSION['language'].'/email_change_notify_mail.txt');
+  $mail = account_edit_mail_fetch($mail_smarty, 'email_change_notify_mail');
+  if ($mail === false) {
+    return false;
+  }
 
   xtc_php_mail(EMAIL_SUPPORT_ADDRESS,
                EMAIL_SUPPORT_NAME,
@@ -85,8 +113,8 @@ function account_edit_email_notify($email_old, $email_new) {
                '',
                '',
                TEXT_EMAIL_CHANGE_NOTIFY_SUBJECT,
-               $html_mail,
-               $txt_mail,
+               $mail['html'],
+               $mail['txt'],
                1
                );
   return true;
@@ -529,49 +557,53 @@ if (isset ($_POST['action']) && ($_POST['action'] == 'process')) {
       $messageStack->add_session('account', SUCCESS_EMAIL_CHANGE_WITHDRAWN, 'success');
     }
 
-    if ($email_changed === true && $email_change_verify === true && account_edit_mail_exists('email_change_verify_mail') === false) {
-      // without the mail the link would never arrive, so nothing is requested
-      $messageStack->add_session('account', ERROR_EMAIL_CHANGE_UNAVAILABLE);
-    } elseif ($email_changed === true && $email_change_verify === true) {
+    if ($email_changed === true && $email_change_verify === true) {
       $email_token = xtc_random_charcode(32);
 
-      // one request per pause, the link goes to any address the customer types
-      xtc_db_query("UPDATE ".TABLE_CUSTOMERS."
-                       SET customers_email_address_new = '".xtc_db_input($email_address)."',
-                           customers_email_request_key = '".xtc_db_input(hash('sha256', $email_token))."',
-                           customers_email_request_time = '".date('Y-m-d H:i:s')."'
-                     WHERE customers_id = '".(int)$_SESSION['customer_id']."'
-                       AND customers_password_time = '".(int)$_SESSION['customer_time']."'
-                       AND (customers_email_request_time IS NULL OR customers_email_request_time <= '".date('Y-m-d H:i:s', time() - EMAIL_CHANGE_REQUEST_GAP)."')");
+      $smarty->assign('language', $_SESSION['language']);
+      $smarty->assign('tpl_path', HTTP_SERVER.DIR_WS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/');
+      $smarty->assign('logo_path', HTTP_SERVER.DIR_WS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/img/');
+      $smarty->assign('EMAIL', $email_address);
+      $smarty->assign('LINK', xtc_href_link(FILENAME_ACCOUNT_EDIT, 'action=verify_email&customers_id='.(int)$_SESSION['customer_id'].'&key='.$email_token, 'SSL', false));
+      $smarty->assign('VALID_REQUEST_TIME', (EMAIL_CHANGE_VALID_TIME / 60));
+      $smarty->caching = 0;
+
+      $verify_mail = account_edit_mail_fetch($smarty, 'email_change_verify_mail');
+      $request_pause_start = date('Y-m-d H:i:s', time() - EMAIL_CHANGE_REQUEST_GAP);
+      $request_stored = false;
+
+      // without the mail the link would never arrive, so nothing is requested
+      if ($verify_mail !== false) {
+        // one request per pause, the link goes to any address the customer types
+        xtc_db_query("UPDATE ".TABLE_CUSTOMERS."
+                         SET customers_email_address_new = '".xtc_db_input($email_address)."',
+                             customers_email_request_key = '".xtc_db_input(hash('sha256', $email_token))."',
+                             customers_email_request_time = '".date('Y-m-d H:i:s')."'
+                       WHERE customers_id = '".(int)$_SESSION['customer_id']."'
+                         AND customers_password_time = '".(int)$_SESSION['customer_time']."'
+                         AND (customers_email_request_time IS NULL OR customers_email_request_time <= '".$request_pause_start."')");
+        $request_stored = (xtc_db_affected_rows() == 1);
+      }
 
       // a request within the pause sends nothing, a session that ended in the meantime stores nothing
-      if (xtc_db_affected_rows() != 1) {
-        $request_check_query = xtc_db_query("SELECT customers_id
+      if ($request_stored !== true) {
+        $request_check_query = xtc_db_query("SELECT customers_email_request_time
                                                FROM ".TABLE_CUSTOMERS."
                                               WHERE customers_id = '".(int)$_SESSION['customer_id']."'
                                                 AND customers_password_time = '".(int)$_SESSION['customer_time']."'");
         if (xtc_db_num_rows($request_check_query) == 1) {
-          // another address within the pause still voids the pending link, e.g. one to a mistyped address
+          $request_check = xtc_db_fetch_array($request_check_query);
+          // another address still voids the pending link, e.g. one to a mistyped address
           xtc_db_query("UPDATE ".TABLE_CUSTOMERS."
                            SET customers_email_address_new = '',
                                customers_email_request_key = ''
                          WHERE customers_id = '".(int)$_SESSION['customer_id']."'
                            AND customers_password_time = '".(int)$_SESSION['customer_time']."'
                            AND customers_email_address_new != '".xtc_db_input($email_address)."'");
-          $messageStack->add_session('account', ERROR_EMAIL_CHANGE_WAIT);
+          $request_wait = ($verify_mail !== false || (string)$request_check['customers_email_request_time'] > $request_pause_start);
+          $messageStack->add_session('account', (($request_wait === true) ? ERROR_EMAIL_CHANGE_WAIT : ERROR_EMAIL_CHANGE_UNAVAILABLE));
         }
       } else {
-        $smarty->assign('language', $_SESSION['language']);
-        $smarty->assign('tpl_path', HTTP_SERVER.DIR_WS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/');
-        $smarty->assign('logo_path', HTTP_SERVER.DIR_WS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/img/');
-        $smarty->assign('EMAIL', $email_address);
-        $smarty->assign('LINK', xtc_href_link(FILENAME_ACCOUNT_EDIT, 'action=verify_email&customers_id='.(int)$_SESSION['customer_id'].'&key='.$email_token, 'SSL', false));
-        $smarty->assign('VALID_REQUEST_TIME', (EMAIL_CHANGE_VALID_TIME / 60));
-        $smarty->caching = 0;
-
-        $html_mail = $smarty->fetch(CURRENT_TEMPLATE.'/mail/'.$_SESSION['language'].'/email_change_verify_mail.html');
-        $txt_mail = $smarty->fetch(CURRENT_TEMPLATE.'/mail/'.$_SESSION['language'].'/email_change_verify_mail.txt');
-
         xtc_php_mail(EMAIL_SUPPORT_ADDRESS,
                      EMAIL_SUPPORT_NAME,
                      $email_address,
@@ -582,8 +614,8 @@ if (isset ($_POST['action']) && ($_POST['action'] == 'process')) {
                      '',
                      '',
                      TEXT_EMAIL_CHANGE_VERIFY_SUBJECT,
-                     $html_mail,
-                     $txt_mail,
+                     $verify_mail['html'],
+                     $verify_mail['txt'],
                      1
                      );
 
