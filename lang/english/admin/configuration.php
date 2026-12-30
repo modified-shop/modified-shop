@@ -863,9 +863,6 @@ define('GUEST_ACCOUNT_EDIT_DESC', 'enable guest accounts to see and edit account
 define('ACCOUNT_EMAIL_VERIFY_TITLE', 'Confirm email address at registration');
 define('ACCOUNT_EMAIL_VERIFY_DESC', 'false: no confirmation. optional: new customers get a confirmation link and can use the account right away. required: new customers can log in only after they confirm the link (guest orders stay possible). Existing accounts are never locked. Requires reliable email delivery.');
 
-define('ACCOUNT_EMAIL_CHANGE_PASSWORD_TITLE', 'Confirm email change with password');
-define('ACCOUNT_EMAIL_CHANGE_PASSWORD_DESC', 'Customers with a regular account must enter their current password to change the email address.');
-
 define('ACCOUNT_EMAIL_CHANGE_VERIFY_TITLE', 'Confirm new email address by link');
 define('ACCOUNT_EMAIL_CHANGE_VERIFY_DESC', 'The new address only becomes active after the customer confirms it through the link in the confirmation mail. All sessions end and the customer logs in again. Requires reliable email delivery.');
 

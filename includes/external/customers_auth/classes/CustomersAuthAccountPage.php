@@ -387,26 +387,39 @@
     }
 
 
-    // account_edit.php and account_password.php: an account with the strong level changes the address or the password
-    // only after a fresh confirmation; false adds the message with the link to it, also when the account cannot be read
+    // account_edit.php and account_password.php: false adds the message what the account has to do first
     public static function change_allowed($stack, $text, $return) {
       global $messageStack;
 
-      if (!self::regular() || CustomersAuthSession::fresh()) {
+      $note = self::change_note($text, $return);
+      if ($note == '') {
         return true;
+      }
+      $messageStack->add($stack, $note);
+      return false;
+    }
+
+
+    // an account with the strong level changes the address or the password only after a fresh confirmation, one without
+    // a password sets a password first; an empty string when the current password is enough
+    public static function change_note($text, $return) {
+      if (!self::regular() || CustomersAuthSession::fresh()) {
+        return '';
       }
       try {
         $customers_id = (int)$_SESSION['customer_id'];
         $customer = CustomersAuthPolicy::customer($customers_id);
-        if (!is_array($customer) || CustomersAuthPolicy::required_level($customer, CustomersAuthAccount::get($customers_id)) != 'strong') {
-          return true;
+        if (!is_array($customer)) {
+          return '';
+        }
+        $account = CustomersAuthAccount::get($customers_id);
+        if (CustomersAuthPolicy::required_level($customer, $account) == 'strong') {
+          return sprintf($text, self::url('action=confirm&return='.self::return_key($return)));
         }
       } catch (RuntimeException $e) {
-        $messageStack->add($stack, CUSTOMERS_AUTH_ACCOUNT_ERROR_READ);
-        return false;
+        return CUSTOMERS_AUTH_ACCOUNT_ERROR_READ;
       }
-      $messageStack->add($stack, sprintf($text, self::url('action=confirm&return='.self::return_key($return))));
-      return false;
+      return (!empty($account['password_removed']) ? CUSTOMERS_AUTH_ACCOUNT_PASSWORD_REMOVED_MENU : '');
     }
 
 
