@@ -83,8 +83,7 @@
     $languages_id = (int)$sql_data_array['languages_id'];
 
     $row_query = xtc_db_query("SELECT t.".$id_field.",
-                                      tl.languages_id,
-                                      tl.".$name_field."
+                                      tl.languages_id
                                  FROM ".$table." t
                             LEFT JOIN ".$table." tl
                                       ON tl.".$id_field." = t.".$id_field."
@@ -104,13 +103,13 @@
 
       // saving a tag creates the row of a language added later without the link to the attribute
       if ($row['languages_id'] !== null) {
-        $update_data_array = array($link_field => $link_id);
-        if ($row[$name_field] == '') {
-          $update_data_array[$name_field] = $sql_data_array[$name_field];
-        }
-
-        // a row linked to another attribute in the meantime stays, the next request takes another id
-        return xtc_db_perform($table, $update_data_array, 'update', $id_field." = '".(int)$row[$id_field]."' AND languages_id = '".$languages_id."' AND ".$link_field." IN ('0', '".$link_id."')");
+        // a name or a link to another attribute that was saved in the meantime stays
+        return xtc_db_query("UPDATE ".$table."
+                                SET ".$link_field." = '".$link_id."',
+                                    ".$name_field." = IF(".$name_field." = '', '".xtc_db_input($sql_data_array[$name_field])."', ".$name_field.")
+                              WHERE ".$id_field." = '".(int)$row[$id_field]."'
+                                AND languages_id = '".$languages_id."'
+                                AND ".$link_field." IN ('0', '".$link_id."')");
       }
     } else {
       $next_id_query = xtc_db_query("SELECT IFNULL(MAX(".$id_field."), 0) + 1 as next_id FROM ".$table);
