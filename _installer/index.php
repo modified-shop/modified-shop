@@ -15,6 +15,7 @@
 
   if ($upgrade === true) {
     if (isset($_GET['action']) && $_GET['action'] == 'shop') {
+      xtc_db_query("DELETE FROM ".TABLE_CONFIGURATION." WHERE configuration_key LIKE 'INSTALLER\\_PROOF\\_%'");
       delete_session_handler();
       clear_sign_in_tries();
 

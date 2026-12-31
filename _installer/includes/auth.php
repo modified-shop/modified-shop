@@ -47,6 +47,14 @@
     global $sign_in_blocked;
 
     if (!isset($_SESSION['auth']) || $_SESSION['auth'] === false) {
+      // the administration started the update, see admin/check_update.php
+      if (is_file(DIR_FS_INC.'installer_proof.inc.php')) {
+        require_once(DIR_FS_INC.'installer_proof.inc.php');
+        if (installer_proof_take('update', 60) !== false) {
+          return true;
+        }
+      }
+
       if (isset($_POST) && count($_POST) > 0) {
         // include functions
         require_once(DIR_FS_INC.'auto_include.inc.php');
