@@ -415,7 +415,9 @@ if (isset ($_POST['action']) && ($_POST['action'] == 'process')) {
 
   foreach(auto_include(DIR_FS_CATALOG.'includes/extra/account/account_edit_check_data/','php') as $file) require ($file);
 
-  if ($email_change_password === true && $token_valid !== false) {
+  if ($email_change_password === true && $token_valid === false) {
+    $error = true;
+  } elseif ($email_change_password === true) {
     $password_current = isset($password_current) ? $password_current : '';
     // an empty field is no attempt
     $password_check = (($password_current != '') ? CustomersAuthSession::check_password($_SESSION['customer_id'], $password_current, $stored_customer['customers_password']) : 'password');
