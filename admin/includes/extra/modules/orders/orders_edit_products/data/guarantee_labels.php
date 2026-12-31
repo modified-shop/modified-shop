@@ -112,7 +112,7 @@
         <td class="dataTableContent">
           <?php
             // the values in the mask, so the preview matches what the save would write
-            $guarantee_preview = guarantee_labels_preview_label($guarantee_value, guarantee_labels_order_language($guarantee_oID));
+            $guarantee_preview = guarantee_labels_preview_label($guarantee_value, $_SESSION['language']);
             echo ($guarantee_preview !== '') ? $guarantee_preview : TEXT_GUARANTEE_LABELS_SNAPSHOT_PREVIEW_NONE;
           ?>
         </td>

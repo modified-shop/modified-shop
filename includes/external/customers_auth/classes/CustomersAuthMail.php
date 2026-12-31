@@ -103,7 +103,16 @@
     }
 
 
-    // false without a template or when the mail cannot be sent
+    // for a caller that goes on after a failed mail: the reason still reaches the log of the shop
+    public static function log_failure($e) {
+      // the repair page runs without the error handler
+      if (function_exists('mod_log_exception_handler')) {
+        mod_log_exception_handler($e);
+      }
+    }
+
+
+    // false when the mail cannot be sent, an exception without a template in the language
     public static function send($to_email, $to_name, $subject, $template, $vars = array(), $language = '') {
       if (!is_string($to_email) || trim($to_email) === '' || !class_exists('Smarty')) {
         return false;
@@ -116,7 +125,7 @@
       $html_file = CustomersAuthTemplate::mail($template, $language, 'html');
       $txt_file = CustomersAuthTemplate::mail($template, $language, 'txt');
       if ($html_file === '' || $txt_file === '') {
-        return false;
+        throw new RuntimeException('customers_auth: the mail template '.$template.' is missing in the language '.$language);
       }
 
       $smarty = new Smarty();

@@ -16,7 +16,7 @@
     private static $types = array('password_changed', 'password_reset', 'totp_added', 'totp_removed', 'recovery_new', 'passkey_added', 'passkey_removed', 'recovery_done', 'recovery_used', 'totp_blocked');
 
 
-    // true when the mail was sent; a failure never aborts the caller
+    // true when the mail was sent; a failure is logged and never aborts the caller
     public static function send($customers_id, $type) {
       try {
         if (!in_array($type, self::$types, true) || !defined('SEND_EMAILS') || SEND_EMAILS != 'true') {
@@ -33,9 +33,6 @@
         $text_constant = 'CUSTOMERS_AUTH_MAIL_TEXT_'.strtoupper($type);
         if (!defined($text_constant)) {
           self::load_language($language);
-        }
-        if (!defined($subject_constant) || !defined($text_constant)) {
-          return false;
         }
 
         $page = (defined('FILENAME_ACCOUNT_SECURITY') ? FILENAME_ACCOUNT_SECURITY : 'account_security.php');
@@ -66,6 +63,7 @@
                                        $language
                                        );
       } catch (Throwable $e) {
+        CustomersAuthMail::log_failure($e);
         return false;
       }
     }
@@ -76,11 +74,7 @@
       if (!CustomersAuthTemplate::valid_language($language) || !defined('DIR_FS_CATALOG')) {
         return;
       }
-      $file = DIR_FS_CATALOG.'lang/'.$language.'/extra/customers_auth_mail.php';
-      // require_once of a file PHP cannot read ends the request
-      if (is_file($file) && is_readable($file)) {
-        require_once($file);
-      }
+      require_once(DIR_FS_CATALOG.'lang/'.$language.'/extra/customers_auth_mail.php');
     }
 
   }

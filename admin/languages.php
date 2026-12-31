@@ -164,7 +164,7 @@
                                       WHERE languages_id = '" . $lID . "'");
           $lng = xtc_db_fetch_array($lng_query);
           // an admin can choose every language with this status in the shop, so the shop needs its file;
-          // the admin translation is not needed, the status also opens the texts of the language for editing
+          // the admin translation is not checked, the status also opens the texts of the language for editing
           if (!is_array($lng) || !language_files_exist($lng['directory'])) {
             require_once(DIR_FS_INC.'get_column_length.inc.php');
             $messageStack->add_session(sprintf(ERROR_LANGUAGE_DIRECTORY, get_column_length(TABLE_LANGUAGES, 'directory')), 'error');

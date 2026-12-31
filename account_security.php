@@ -1297,10 +1297,9 @@ try {
           'form' => '',
           'button' => '',
         );
-        // a method the shop cannot send counts as unavailable: no sign-in mail in the language, or no key for the code
+        // a method the shop cannot send counts as unavailable
         if (!CustomersAuthPolicy::method_enabled($email_method, $customers_admin)
             || !defined('SEND_EMAILS') || SEND_EMAILS != 'true'
-            || !CustomersAuthEmailLogin::mail_ready()
             || ($email_method == 'email_code' && !CustomersAuthEmailLogin::code_ready())
             )
         {

@@ -224,6 +224,8 @@
         }
         if (defined('MODULE_GUARANTEE_LABELS_STATUS') && MODULE_GUARANTEE_LABELS_STATUS == 'true') {
           require_once(DIR_FS_INC.'guarantee_labels_order.inc.php');
+          // the order may name a language the shop no longer has
+          guarantee_labels_language($_SESSION['language']);
           $guarantee_labels_text = guarantee_labels_order_text($order->info['order_id'], $order->products[$i]['orders_products_id']);
           if ($guarantee_labels_text !== false) {
             echo '<br /><nobr><i>&nbsp; - '.$guarantee_labels_text['label']['html'].'</i></nobr> ';

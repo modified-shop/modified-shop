@@ -77,6 +77,52 @@
     return $options[$db_field];
   }
 
+  // links the row the tag already has in this language, else adds a row, false on a database error
+  function xtc_save_import_row($table, $id_field, $name_field, $link_field, $sql_data_array) {
+    $link_id = (int)$sql_data_array[$link_field];
+    $languages_id = (int)$sql_data_array['languages_id'];
+
+    $row_query = xtc_db_query("SELECT t.".$id_field.",
+                                      tl.languages_id
+                                 FROM ".$table." t
+                            LEFT JOIN ".$table." tl
+                                      ON tl.".$id_field." = t.".$id_field."
+                                         AND tl.languages_id = '".$languages_id."'
+                                WHERE t.".$link_field." = '".$link_id."'
+                                  AND (tl.".$id_field." IS NULL
+                                       OR tl.".$link_field." IN ('0', '".$link_id."'))
+                             ORDER BY t.".$id_field."
+                                LIMIT 1");
+    if ($row_query === false) {
+      return false;
+    }
+
+    if (xtc_db_num_rows($row_query) > 0) {
+      $row = xtc_db_fetch_array($row_query);
+      $sql_data_array[$id_field] = (int)$row[$id_field];
+
+      // saving a tag creates the row of a language added later without the link to the attribute
+      if ($row['languages_id'] !== null) {
+        // a name or a link to another attribute that was saved in the meantime stays
+        return xtc_db_query("UPDATE ".$table."
+                                SET ".$link_field." = '".$link_id."',
+                                    ".$name_field." = IF(".$name_field." = '', '".xtc_db_input($sql_data_array[$name_field])."', ".$name_field.")
+                              WHERE ".$id_field." = '".(int)$row[$id_field]."'
+                                AND languages_id = '".$languages_id."'
+                                AND ".$link_field." IN ('0', '".$link_id."')");
+      }
+    } else {
+      $next_id_query = xtc_db_query("SELECT IFNULL(MAX(".$id_field."), 0) + 1 as next_id FROM ".$table);
+      if ($next_id_query === false) {
+        return false;
+      }
+      $next_id = xtc_db_fetch_array($next_id_query);
+      $sql_data_array[$id_field] = (int)$next_id['next_id'];
+    }
+
+    return xtc_db_perform($table, $sql_data_array);
+  }
+
   $action = (isset($_GET['action']) ? $_GET['action'] : '');
   $saction = (isset($_GET['saction']) ? $_GET['saction'] : '');
   $page = (isset($_GET['page']) ? (int)$_GET['page'] : 1);
@@ -303,7 +349,7 @@
       
     case 'import_confirm':
       $javascript = '<script language="javascript" type="text/javascript">setTimeout("document.import.submit()", 10);</script>';
-      $delete_error = false;
+      $error_text = '';
       
       if (isset($_POST['attributes_option']) && $_POST['attributes_option'] == '1') {
         $attributes_option_query = xtc_db_query("SELECT po.products_options_id,
@@ -316,29 +362,20 @@
                                                                                      WHERE pto.languages_id = po.language_id
                                                                                   GROUP BY pto.products_options_id)
                                                   LIMIT ".IMPORT_LIMIT);
-        if (xtc_db_num_rows($attributes_option_query) > 0) {
+        if ($attributes_option_query === false) {
+          $error_text = TEXT_INFO_IMPORT_ERROR;
+        } elseif (xtc_db_num_rows($attributes_option_query) > 0) {
           while ($attributes_option = xtc_db_fetch_array($attributes_option_query)) {
-            $check_query = xtc_db_query("SELECT options_id
-                                           FROM ".TABLE_PRODUCTS_TAGS_OPTIONS."
-                                          WHERE products_options_id = '".$attributes_option['products_options_id']."'
-                                          LIMIT 1");
-            if (xtc_db_num_rows($check_query) > 0) {
-              $check = xtc_db_fetch_array($check_query);
-              $options_id = $check['options_id'];
-            } else {
-              $next_id_query = xtc_db_query("SELECT max(options_id) as options_id 
-                                               FROM " . TABLE_PRODUCTS_TAGS_OPTIONS . "");
-              $next_id = xtc_db_fetch_array($next_id_query);
-              $options_id = $next_id['options_id'] + 1;
-            }
-            $sql_data_array = array('options_id' => $options_id,
-                                    'options_name' => $attributes_option['products_options_name'],
+            $sql_data_array = array('options_name' => $attributes_option['products_options_name'],
                                     'languages_id' => $attributes_option['language_id'],
                                     'sort_order' => $attributes_option['products_options_sortorder'],
                                     'products_options_id' => $attributes_option['products_options_id'],
                                     'date_added' => 'now()'
                                     );
-            xtc_db_perform(TABLE_PRODUCTS_TAGS_OPTIONS, $sql_data_array);
+            if (xtc_save_import_row(TABLE_PRODUCTS_TAGS_OPTIONS, 'options_id', 'options_name', 'products_options_id', $sql_data_array) === false) {
+              $error_text = TEXT_INFO_IMPORT_ERROR;
+              break;
+            }
           }
         } else {
           $_POST['attributes_option'] = '0';
@@ -359,29 +396,20 @@
                                                                      WHERE ptv.languages_id = pov.language_id
                                                                        AND ptv.products_options_values_id = pov.products_options_values_id)
                                                   LIMIT ".IMPORT_LIMIT);
-        if (xtc_db_num_rows($attributes_values_query) > 0) {
+        if ($attributes_values_query === false) {
+          $error_text = TEXT_INFO_IMPORT_ERROR;
+        } elseif (xtc_db_num_rows($attributes_values_query) > 0) {
           while ($attributes_values = xtc_db_fetch_array($attributes_values_query)) {
-            $check_query = xtc_db_query("SELECT values_id
-                                           FROM ".TABLE_PRODUCTS_TAGS_VALUES."
-                                          WHERE products_options_values_id = '".$attributes_values['products_options_values_id']."'
-                                          LIMIT 1");
-            if (xtc_db_num_rows($check_query) > 0) {
-              $check = xtc_db_fetch_array($check_query);
-              $values_id = $check['values_id'];
-            } else {
-              $next_id_query = xtc_db_query("SELECT max(values_id) as values_id 
-                                               FROM " . TABLE_PRODUCTS_TAGS_VALUES . "");
-              $next_id = xtc_db_fetch_array($next_id_query);
-              $values_id = $next_id['values_id'] + 1;
-            }
-            $sql_data_array = array('values_id' => $values_id,
-                                    'options_id' => $attributes_values['options_id'],
+            $sql_data_array = array('options_id' => $attributes_values['options_id'],
                                     'values_name' => $attributes_values['products_options_values_name'],
                                     'languages_id' => $attributes_values['language_id'],
                                     'date_added' => 'now()',
                                     'products_options_values_id' => $attributes_values['products_options_values_id'],
                                     );
-            xtc_db_perform(TABLE_PRODUCTS_TAGS_VALUES, $sql_data_array);
+            if (xtc_save_import_row(TABLE_PRODUCTS_TAGS_VALUES, 'values_id', 'values_name', 'products_options_values_id', $sql_data_array) === false) {
+              $error_text = TEXT_INFO_IMPORT_ERROR;
+              break;
+            }
           }
         } else {
           $_POST['attributes_value'] = '0';
@@ -406,9 +434,14 @@
                                                                 AND pt.values_id = ptv.values_id
                                                                 AND pt.products_id = pa.products_id)
                                            LIMIT ".IMPORT_LIMIT);
-        if (xtc_db_num_rows($attributes_query) > 0) {
+        if ($attributes_query === false) {
+          $error_text = TEXT_INFO_IMPORT_ERROR;
+        } elseif (xtc_db_num_rows($attributes_query) > 0) {
           while ($attributes = xtc_db_fetch_array($attributes_query)) {
-            xtc_db_perform(TABLE_PRODUCTS_TAGS, $attributes);
+            if (xtc_db_perform(TABLE_PRODUCTS_TAGS, $attributes) === false) {
+              $error_text = TEXT_INFO_IMPORT_ERROR;
+              break;
+            }
           }
         } else {
           $_POST['attributes'] = '0';
@@ -425,22 +458,22 @@
                                                             AND pt.products_options_id = pa.options_id)
                                        LIMIT ".IMPORT_LIMIT);
         if ($delete_query === false) {
-          $delete_error = true;
+          $error_text = TEXT_INFO_ATTRIBUTES_DELETE_ERROR;
         } elseif (xtc_db_num_rows($delete_query) > 0) {
           while ($delete = xtc_db_fetch_array($delete_query)) {
             if (xtc_db_query("DELETE FROM ".TABLE_PRODUCTS_TAGS." WHERE products_tags_id = '".$delete['products_tags_id']."'") === false) {
-              $delete_error = true;
+              $error_text = TEXT_INFO_ATTRIBUTES_DELETE_ERROR;
               break;
             }
           }
         } else {
           $_POST['attributes_delete'] = '0';
         }
-        // the next request would find the same row again and never end
-        if ($delete_error === true) {
-          $javascript = '';
-        }
       } else {
+        $javascript = '';
+      }
+      // the next request would find the same row again and never end
+      if ($error_text != '') {
         $javascript = '';
       }
 
@@ -785,7 +818,7 @@ require (DIR_WS_INCLUDES.'head.php');
 
                     $contents = array('form' => xtc_draw_form('import', FILENAME_PRODUCTS_TAGS, 'page=' . $page . '&action=import_confirm').$hidden_fields);
                     if ($javascript == '') {
-                      $contents[] = array('text' => (($delete_error === true) ? '<div class="messageStackError">' . TEXT_INFO_ATTRIBUTES_DELETE_ERROR . '</div>' : TEXT_INFO_IMPORT_FINISHED));
+                      $contents[] = array('text' => (($error_text != '') ? '<div class="messageStackError">' . $error_text . '</div>' : TEXT_INFO_IMPORT_FINISHED));
                       $contents[] = array('align' => 'center', 'text' => '<br /><a class="button" onclick="this.blur();" href="' . xtc_href_link(FILENAME_PRODUCTS_TAGS, 'page=' . $page) . '">' . BUTTON_BACK . '</a>');
                     } else {
                       $contents[] = array('text' => TEXT_INFO_IMPORT_WAIT);

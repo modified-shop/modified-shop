@@ -25,14 +25,6 @@
   }
 
   if ($order->info['orders_status_id'] != $status || $comments != '' || $email_preview) {
-    if (!$email_preview) {  
-      // a comment alone leaves the status column alone, a change made in the meantime stays
-      xtc_db_query("UPDATE ".TABLE_ORDERS."
-                       SET ".(($order->info['orders_status_id'] != $status) ? "orders_status = ".(int)$status."," : '')."
-                           last_modified = now()
-                     WHERE orders_id = '".(int)$oID."'");
-    }
-
     $customer_notified = 0;
     if ((isset($_POST['notify']) && $_POST['notify'] == 'on') || $email_preview) {
       $notify_comments = (isset($_POST['notify_comments']) && $_POST['notify_comments'] == 'on') ? $comments : '';        
@@ -50,6 +42,12 @@
       $smarty->assign('FIRSTNAME',encode_htmlspecialchars($order->customer['firstname'] != '' ? $order->customer['firstname'] : $order->customer['name'], ENT_NOQUOTES));
       $smarty->assign('LASTNAME',encode_htmlspecialchars($order->customer['lastname'] != '' ? $order->customer['lastname'] : $order->customer['name'], ENT_NOQUOTES));
     
+      if (defined('MODULE_GUARANTEE_LABELS_STATUS') && MODULE_GUARANTEE_LABELS_STATUS == 'true') {
+        require_once(DIR_FS_INC.'guarantee_labels_order.inc.php');
+        // the texts of the order data in the language of the mail, an old order may have none stored
+        guarantee_labels_language($order->info['language']);
+      }
+
       $smarty->assign('order', $order);
       $smarty->assign('order_data', $order->getOrderData($oID));
 
@@ -117,6 +115,15 @@
       include(DIR_FS_ADMIN.'includes/modules/email_preview.php');
 
       $customer_notified = 1;
+    }
+
+    // after the mail is built: an error in it leaves the status as it was
+    if (!$email_preview) {  
+      // a comment alone leaves the status column alone, a change made in the meantime stays
+      xtc_db_query("UPDATE ".TABLE_ORDERS."
+                       SET ".(($order->info['orders_status_id'] != $status) ? "orders_status = ".(int)$status."," : '')."
+                           last_modified = now()
+                     WHERE orders_id = '".(int)$oID."'");
     }
 
     // the entry is stored before the mail goes out: an update whose entry fails sends nothing,

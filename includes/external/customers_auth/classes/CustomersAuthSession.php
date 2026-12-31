@@ -428,9 +428,7 @@
       }
 
       self::load_language();
-      if (defined('CUSTOMERS_AUTH_RECOVERY_ACTIVE')) {
-        self::notice(CUSTOMERS_AUTH_RECOVERY_ACTIVE, $admin_area);
-      }
+      self::notice(CUSTOMERS_AUTH_RECOVERY_ACTIVE, $admin_area);
 
       $target = self::filename('FILENAME_ACCOUNT_SECURITY', 'account_security.php');
       if ($admin_area === true) {
@@ -463,11 +461,8 @@
       }
 
       self::load_language();
-      if (defined('CUSTOMERS_AUTH_SETUP_REQUIRED')) {
-        self::notice(CUSTOMERS_AUTH_SETUP_REQUIRED, $admin_area);
-      }
+      self::notice(CUSTOMERS_AUTH_SETUP_REQUIRED, $admin_area);
       if ($admin_area !== true
-          && defined('CUSTOMERS_AUTH_SETUP_GUEST_HINT')
           && strpos($page, 'checkout_') === 0
           && defined('ACCOUNT_OPTIONS')
           && in_array(ACCOUNT_OPTIONS, array('guest', 'both'), true)
@@ -689,11 +684,7 @@
       if (!CustomersAuthTemplate::valid_language($language) || !defined('DIR_FS_CATALOG')) {
         return;
       }
-      $file = DIR_FS_CATALOG.'lang/'.$language.'/extra/customers_auth_session.php';
-      // require_once of a file PHP cannot read ends the request
-      if (is_file($file) && is_readable($file)) {
-        require_once($file);
-      }
+      require_once(DIR_FS_CATALOG.'lang/'.$language.'/extra/customers_auth_session.php');
     }
 
   }
