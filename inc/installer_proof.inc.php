@@ -17,7 +17,7 @@
   }
 
 
-  // in the shop, with its session
+  // in the shop, with its session; false if the proof could not be stored
   function installer_proof_set($action, $value = '') {
     $key = installer_proof_key($action, xtc_session_id());
 
@@ -25,8 +25,8 @@
                         WHERE configuration_key = '".$key."'
                            OR (configuration_key LIKE 'INSTALLER\\_PROOF\\_%'
                                AND date_added < UTC_TIMESTAMP() - INTERVAL 5 MINUTE)");
-    xtc_db_query("INSERT INTO ".TABLE_CONFIGURATION." (configuration_key, configuration_value, configuration_group_id, sort_order, date_added)
-                       VALUES ('".$key."', '".xtc_db_input($value)."', 6, 0, UTC_TIMESTAMP())");
+    return (xtc_db_query("INSERT INTO ".TABLE_CONFIGURATION." (configuration_key, configuration_value, configuration_group_id, sort_order, date_added)
+                               VALUES ('".$key."', '".xtc_db_input($value)."', 6, 0, UTC_TIMESTAMP())") !== false);
   }
 
 

@@ -100,6 +100,8 @@
       // the button needs the domain of the passkeys; the token comes from login_auth.php, this page has no session
       $html = '';
       if (CustomersAuthPasskey::show_ui(true)) {
+        // login_auth.php keeps the confirmation where the page of this form can read it
+        $endpoint = DIR_WS_CATALOG.'login_auth.php'.(defined('RUN_MODE_INSTALLER') ? '?updater=1' : '');
         $html .= '<style type="text/css">
         #layout_adminlogin .customers_auth_repair_passkey[hidden] { display:none; }
         #layout_adminlogin .customers_auth_repair_passkey p { margin:6px 0; font-size:11px; line-height:15px; }
@@ -113,7 +115,7 @@
       </style>
       <div class="customers_auth_repair_passkey" data-ca-with-passkey="1" hidden="hidden">
         <p class="customers_auth_or">'.CUSTOMERS_AUTH_LOGIN_OR.'</p>
-        <button type="button" class="customers_auth_passkey_button" hidden="hidden" data-ca-passkey="repair" data-ca-endpoint="'.htmlspecialchars(DIR_WS_CATALOG.'login_auth.php', ENT_QUOTES, 'UTF-8').'" data-ca-token="" data-ca-error="'.htmlspecialchars(CustomersAuthLogin::plain_text(CUSTOMERS_AUTH_LOGIN_ERROR_PASSKEY), ENT_QUOTES, 'UTF-8').'" data-ca-success="'.htmlspecialchars(CustomersAuthLogin::plain_text(CUSTOMERS_AUTH_REPAIR_PASSKEY_OK), ENT_QUOTES, 'UTF-8').'">'.CUSTOMERS_AUTH_REPAIR_PASSKEY_BUTTON.'</button>
+        <button type="button" class="customers_auth_passkey_button" hidden="hidden" data-ca-passkey="repair" data-ca-endpoint="'.htmlspecialchars($endpoint, ENT_QUOTES, 'UTF-8').'" data-ca-token="" data-ca-error="'.htmlspecialchars(CustomersAuthLogin::plain_text(CUSTOMERS_AUTH_LOGIN_ERROR_PASSKEY), ENT_QUOTES, 'UTF-8').'" data-ca-success="'.htmlspecialchars(CustomersAuthLogin::plain_text(CUSTOMERS_AUTH_REPAIR_PASSKEY_OK), ENT_QUOTES, 'UTF-8').'">'.CUSTOMERS_AUTH_REPAIR_PASSKEY_BUTTON.'</button>
         <p role="alert" aria-live="polite" data-ca-message="1"></p>
         <script src="'.htmlspecialchars(DIR_WS_CATALOG.DIR_WS_EXTERNAL.'customers_auth/javascript/customers_auth_passkey.js', ENT_QUOTES, 'UTF-8').'" defer="defer"></script>
       </div>
@@ -161,16 +163,19 @@
         CustomersAuthLogin::json($error);
       }
 
-      // the password version binds the mark: removing the passkey or another change voids it
-      $_SESSION[self::MARK] = array(
-        'customers_id' => (int)$customer['customers_id'],
-        'password_time' => (int)$customer['customers_password_time'],
-        'time' => time(),
-      );
-      // the updater shows the same form, but it cannot read this session
-      if (is_dir(DIR_FS_CATALOG.DIR_MODIFIED_INSTALLER)) {
+      if (isset($_GET['updater'])) {
+        // the updater cannot read this session, without the proof in the database its form would be refused
         require_once(DIR_FS_INC.'installer_proof.inc.php');
-        installer_proof_set('passkey', (int)$customer['customers_id'].'|'.(int)$customer['customers_password_time']);
+        if (!installer_proof_set('passkey', (int)$customer['customers_id'].'|'.(int)$customer['customers_password_time'])) {
+          CustomersAuthLogin::json($error);
+        }
+      } else {
+        // the password version binds the mark: removing the passkey or another change voids it
+        $_SESSION[self::MARK] = array(
+          'customers_id' => (int)$customer['customers_id'],
+          'password_time' => (int)$customer['customers_password_time'],
+          'time' => time(),
+        );
       }
       CustomersAuthLogin::json(array('success' => true));
     }
