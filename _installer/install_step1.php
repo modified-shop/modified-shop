@@ -121,8 +121,8 @@
 
     // prepare variables
     foreach ($_POST as $key => $value) {
-      if ((!isset(${$key}) || !is_object(${$key})) && in_array($key , $valid_params)) {
-        ${$key} = addslashes($value);
+      if ((!isset(${$key}) || !is_object(${$key})) && in_array($key , $valid_params) && is_string($value)) {
+        ${$key} = $value;
       }
     }
 
@@ -392,7 +392,7 @@
   );
   $smarty->assign('INPUT_DB_SERVER', xtc_draw_input_fieldNote(array('name' => 'db_server')));
   $smarty->assign('INPUT_DB_USERNAME', xtc_draw_input_fieldNote(array('name' => 'db_username')));
-  $smarty->assign('INPUT_DB_PASSWORD', xtc_draw_password_fieldNote(array('name' => 'db_password')));
+  $smarty->assign('INPUT_DB_PASSWORD', xtc_draw_password_fieldNote(array('name' => 'db_password'), '', ''));
   $smarty->assign('INPUT_DB_DATABSE', xtc_draw_input_fieldNote(array('name' => 'db_database')));    
   $smarty->assign('INPUT_DB_CHARSET', xtc_draw_pull_down_menuNote(array ('name' => 'db_charset'), $db_charset_array, $db_charset));
   $smarty->assign('INPUT_DB_PCONNECT', xtc_draw_pull_down_menuNote(array ('name' => 'db_pconnect'), $boolean_array, $db_pconnect));
@@ -413,7 +413,8 @@
   if (isset($error) && $error === true) {
     $hidden_fields = '';
     foreach ($_POST as $key => $value) {
-      $hidden_fields .= xtc_draw_hidden_field($key, $value);
+      // unlike xtc_draw_hidden_field() this keeps entities and outer spaces of a password
+      if (is_string($value)) $hidden_fields .= '<input type="hidden" name="'.encode_htmlspecialchars($key).'" value="'.encode_htmlspecialchars($value).'" />';
     }
     $smarty->assign('INPUT_HIDDEN', $hidden_fields);
     $smarty->assign('INPUT_DB_INSTALL', '<input type="checkbox" value="1" name="db_install" id="db_install" />');
