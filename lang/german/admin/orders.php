@@ -104,7 +104,7 @@ define('EMAIL_TEXT_COMMENTS_UPDATE', 'Anmerkungen und Kommentare zu Ihrer Bestel
 define('ERROR_ORDER_DOES_NOT_EXIST', 'Fehler: Die Bestellung existiert nicht!');
 define('SUCCESS_ORDER_UPDATED', 'Erfolg: Die Bestellung wurde erfolgreich aktualisiert.');
 define('WARNING_ORDER_NOT_UPDATED', 'Hinweis: Es wurde nichts ge&auml;ndert. Daher wurde diese Bestellung nicht aktualisiert.');
-define('ERROR_ORDER_MAIL_NOT_BUILT', 'Fehler: Die E-Mail an den Kunden konnte nicht erstellt werden. Status und Verlauf der Bestellung bleiben unver&auml;ndert. Bitte pr&uuml;fen Sie die E-Mail-Vorlage &quot;change_order_mail&quot;.');
+define('ERROR_ORDER_MAIL_NOT_BUILT', 'Fehler: Die E-Mail an den Kunden konnte nicht erstellt werden. Status und Bestellhistorie bleiben unver&auml;ndert. Bitte pr&uuml;fen Sie die E-Mail-Vorlage &quot;change_order_mail&quot;.');
 
 define('TABLE_HEADING_DISCOUNT','Rabatt');
 define('ENTRY_CUSTOMERS_GROUP','Kundengruppe:');

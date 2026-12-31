@@ -93,8 +93,7 @@ if (is_array($request)
       exit();
     }
 
-    // the answer is a failure until the entry is stored, also when an extension ends the request.
-    // The output waits, otherwise it would send this answer before the update is done
+    // 503 until the entry is stored, also when an extension ends the request; output waits, it would send the 503
     $output_level = ob_get_level();
     ob_start();
     header('HTTP/1.1 503 Service Unavailable');
@@ -140,9 +139,7 @@ if (is_array($request)
     if ($shipcloud->count_event($orders['tracking_id'], $type) !== true) {
       $shipcloud->LoggingManager->log('ERROR', 'callback', array('exception' => 'history entry written but not counted: '.$type.' for shipment '.$orders['sc_id']));
     }
-    while (ob_get_level() > $output_level) {
-      ob_end_clean();
-    }
+    while (ob_get_level() > $output_level && ob_end_clean());
     header('HTTP/1.1 200 OK');
   }
 }

@@ -121,6 +121,7 @@
           )
       {
         $order_updated = false;
+        $order_mail_error = true;
         if (defined('RUN_MODE_ADMIN')) {
           $messageStack->add_session(ERROR_ORDER_MAIL_NOT_BUILT, 'error');
         }
