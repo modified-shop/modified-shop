@@ -45,10 +45,16 @@
 
     // text attributes like class or title: scripts of the templates put them into html strings
     class xtc_plain_attribute_value extends HTMLPurifier_AttrDef {
+      // read by people, an apostrophe belongs to their text
+      public static $texts = array('alt', 'title');
       protected $inner;
+      protected $chars = array('<', '>', '"', "'");
 
-      public function __construct($inner) {
+      public function __construct($inner, $attribute = '') {
         $this->inner = $inner;
+        if (in_array($attribute, self::$texts)) {
+          $this->chars = array('<', '>', '"');
+        }
       }
 
       public function validate($string, $config, $context) {
@@ -58,7 +64,7 @@
           return false;
         }
 
-        return str_replace(array('<', '>', '"', "'"), '', $string);
+        return str_replace($this->chars, '', $string);
       }
     }
 
@@ -132,6 +138,10 @@
             if ($key == 'thickbox') {
               // thickbox pages on to every link with the same rel
               unset($attr['rel']);
+              // older copies of thickbox.js write the title between single quotes
+              if (isset($attr['title'])) {
+                $attr['title'] = str_replace("'", "\xE2\x80\x99", $attr['title']);
+              }
             }
           }
           $classes[] = $class;
@@ -898,7 +908,8 @@
           $attribute = strtolower($attribute);
           $items[] = $name.'@'.$attribute;
           // markup characters that a text attribute loses count as a removal as well
-          if ($attribute != 'style' && preg_match('/[<>"\']/', $value)) {
+          $markup = (in_array($attribute, xtc_plain_attribute_value::$texts) ? '/[<>"]/' : '/[<>"\']/');
+          if ($attribute != 'style' && preg_match($markup, $value)) {
             $items[] = $name.'@'.$attribute.'#markup';
           }
           // a lightbox class that an element loses counts as a removal as well
@@ -1077,7 +1088,7 @@
             && !($def instanceof xtc_data_attribute_value)
             )
         {
-          $html->info[$tag]->attr[$attribute] = new xtc_plain_attribute_value($def);
+          $html->info[$tag]->attr[$attribute] = new xtc_plain_attribute_value($def, $attribute);
         }
       }
     }
