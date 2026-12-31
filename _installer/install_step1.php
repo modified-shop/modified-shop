@@ -179,6 +179,9 @@
       }
       
       if (($error === false || isset($db_install) || isset($write_configure)) && $error_charset === false) {
+        // the database may contain the accounts of an earlier shop
+        $_SESSION['auth'] = true;
+
         if ($error === false || isset($db_install)) {        
           foreach ($charcol_data_array[$db_charset] as $db_collation) {
             $check_query = xtc_db_query("SHOW COLLATION WHERE CHARSET IN (".get_charset_in_list($db_charset).") AND COLLATION = '".xtc_db_input($db_collation)."'");

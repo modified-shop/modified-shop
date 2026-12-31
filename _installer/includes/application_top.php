@@ -136,7 +136,10 @@
   if ($upgrade === true && check_auth() === false) {
     show_auth();
   }
-  $_SESSION['auth'] = true;
+  // without an account nobody has signed in: who sets up the shop gets it in step 1, step 2 or with the start of a restore
+  if ($upgrade === true) {
+    $_SESSION['auth'] = true;
+  }
 
   // a request only does something with the token of this session, also before the first account exists
   installer_check_token();
