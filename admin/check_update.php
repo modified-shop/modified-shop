@@ -167,8 +167,9 @@ if (isset($_GET['action'])
     {
       $error = install_update_package($response);
       if ($error === false) {
-        // redirect
-        $_SESSION['auth'] = true;
+        // the updater takes the sign-in over once
+        require_once(DIR_FS_INC.'installer_proof.inc.php');
+        installer_proof_set('update');
         xtc_redirect(xtc_href_link('../_installer/autoupdate.php'));
       }
       $messageStack->add_session($error);

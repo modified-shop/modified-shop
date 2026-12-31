@@ -863,9 +863,6 @@ define('GUEST_ACCOUNT_EDIT_DESC', 'D&uuml;rfen G&auml;ste ihre Accountdetails se
 define('ACCOUNT_EMAIL_VERIFY_TITLE', 'E-Mail-Adresse bei der Registrierung best&auml;tigen');
 define('ACCOUNT_EMAIL_VERIFY_DESC', 'false: keine Best&auml;tigung. optional: Neukunden erhalten einen Best&auml;tigungslink und k&ouml;nnen das Konto sofort nutzen. required: Neukunden k&ouml;nnen sich erst nach dem Klick auf den Link anmelden (Gastbestellungen bleiben m&ouml;glich). Bestandskonten werden nie gesperrt. Setzt voraus, dass der Shop E-Mails zuverl&auml;ssig zustellt.');
 
-define('ACCOUNT_EMAIL_CHANGE_PASSWORD_TITLE', 'E-Mail-&Auml;nderung mit Passwort best&auml;tigen');
-define('ACCOUNT_EMAIL_CHANGE_PASSWORD_DESC', 'Kunden mit regul&auml;rem Konto m&uuml;ssen bei einer neuen E-Mail-Adresse ihr aktuelles Passwort eingeben.');
-
 define('ACCOUNT_EMAIL_CHANGE_VERIFY_TITLE', 'Neue E-Mail-Adresse per Link best&auml;tigen');
 define('ACCOUNT_EMAIL_CHANGE_VERIFY_DESC', 'Die neue Adresse gilt erst, wenn der Kunde sie &uuml;ber den Link in der Best&auml;tigungsmail best&auml;tigt. Alle Sitzungen enden und der Kunde meldet sich neu an. Setzt voraus, dass der Shop E-Mails zuverl&auml;ssig zustellt.');
 

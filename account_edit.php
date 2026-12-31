@@ -36,7 +36,6 @@ require_once (DIR_FS_INC.'xtc_password_time_update.inc.php');
 define('EMAIL_CHANGE_VALID_TIME', 60*60);
 define('EMAIL_CHANGE_REQUEST_GAP', 60);
 
-$email_change_password = (defined('ACCOUNT_EMAIL_CHANGE_PASSWORD') && ACCOUNT_EMAIL_CHANGE_PASSWORD == 'true');
 $email_change_verify = (defined('ACCOUNT_EMAIL_CHANGE_VERIFY') && ACCOUNT_EMAIL_CHANGE_VERIFY == 'true');
 
 // both parts of a mail or false, a failure is logged and must not break the change after it is stored
@@ -387,7 +386,7 @@ if (isset ($_POST['action']) && ($_POST['action'] == 'process')) {
     $error = true;
   }
 
-  // regular accounts confirm a new email address with the current password, if enabled
+  // regular accounts confirm a new email address with the current password
   $email_changed = false;
   if ($_SESSION['account_type'] == '0') {
     $stored_customer_query = xtc_db_query("SELECT customers_email_address,
@@ -400,26 +399,26 @@ if (isset ($_POST['action']) && ($_POST['action'] == 'process')) {
     $email_changed = (mb_strtolower(trim($email_address)) != mb_strtolower(trim($stored_customer['customers_email_address'])));
   }
 
-  $email_change_confirmed = false;
-
-  // customer sign-in: a fresh confirmation replaces the password, an account with the strong level needs one
+  // customer sign-in: a fresh confirmation replaces the password, an account that cannot confirm with it needs one
+  $email_change_password = false;
   if ($email_changed === true) {
-    $email_change_confirmed = CustomersAuthAccountPage::email_change_fresh();
-    if (!CustomersAuthAccountPage::change_allowed('account_edit', CUSTOMERS_AUTH_CONFIRM_REQUIRED_ACCOUNT_EDIT, 'account_edit')) {
+    $email_change_password = !CustomersAuthAccountPage::email_change_fresh();
+    if ($email_change_password === true
+        && !CustomersAuthAccountPage::change_allowed('account_edit', CUSTOMERS_AUTH_CONFIRM_REQUIRED_ACCOUNT_EDIT, 'account_edit', CUSTOMERS_AUTH_PASSWORD_REQUIRED_ACCOUNT_EDIT)
+        )
+    {
       $error = true;
+      $email_change_password = false;
     }
   }
 
   foreach(auto_include(DIR_FS_CATALOG.'includes/extra/account/account_edit_check_data/','php') as $file) require ($file);
 
-  if ($email_changed === true && $email_change_password === true && $email_change_confirmed !== true) {
+  if ($email_change_password === true) {
     $password_current = isset($password_current) ? $password_current : '';
-    if (strlen($password_current) < 1) {
+    if (!xtc_validate_password($password_current, $stored_customer['customers_password'], $_SESSION['customer_id'])) {
       $error = true;
-      $messageStack->add('account_edit', ENTRY_PASSWORD_CURRENT_ERROR);
-    } elseif (!xtc_validate_password($password_current, $stored_customer['customers_password'], $_SESSION['customer_id'])) {
-      $error = true;
-      $messageStack->add('account_edit', ERROR_CURRENT_PASSWORD_NOT_MATCHING);
+      $messageStack->add('account_edit', ERROR_EMAIL_CHANGE_PASSWORD);
     }
   }
 
@@ -696,12 +695,27 @@ if (ACCOUNT_FAX == 'true') {
   $smarty->assign('fax', '0');
 }
 
-$smarty->assign('INPUT_EMAIL', xtc_draw_input_fieldNote(array('name' => 'email_address', 'text' => (xtc_not_null(ENTRY_EMAIL_ADDRESS_TEXT) ? '<span class="inputRequirement">'.ENTRY_EMAIL_ADDRESS_TEXT.'</span>' : '')), '', 'autocomplete="email"'));
-$smarty->assign('INPUT_CONFIRM_EMAIL', xtc_draw_input_fieldNote(array('name' => 'confirm_email_address', 'text' => (xtc_not_null(ENTRY_EMAIL_ADDRESS_TEXT) ? '<span class="inputRequirement">'.ENTRY_EMAIL_ADDRESS_TEXT.'</span>' : '')), '', 'autocomplete="email"'));
-// a fresh confirmation of the customer sign-in replaces the current password
-if ($_SESSION['account_type'] == '0' && $email_change_password === true && !CustomersAuthAccountPage::email_change_fresh()) {
-  $smarty->assign('INPUT_PASSWORD_CURRENT', xtc_draw_password_fieldNote(array('name' => 'password_current', 'text' => ''), '', 'autocomplete="current-password"'));
+// the current password for a new address: on its own for a template that places it, with INPUT_EMAIL for every other
+$email_change_field = '';
+if ($_SESSION['account_type'] == '0' && !CustomersAuthAccountPage::email_change_fresh()) {
+  $email_change_note = CustomersAuthAccountPage::change_note(CUSTOMERS_AUTH_CONFIRM_REQUIRED_ACCOUNT_EDIT, 'account_edit', CUSTOMERS_AUTH_PASSWORD_REQUIRED_ACCOUNT_EDIT);
+  if ($email_change_note != '') {
+    $email_change_field = '<span class="inputNote">'.$email_change_note.'</span>';
+    $smarty->assign('TEXT_EMAIL_CHANGE_NOTE', $email_change_note);
+  } else {
+    $password_field = xtc_draw_password_field('password_current', '', 'id="password_current" autocomplete="current-password"');
+    $email_change_field = '<br /><label for="password_current" class="field_text fieldtext">'.TEXT_EMAIL_CHANGE_PASSWORD.'</label> '
+                          .$password_field
+                          .'<span class="inputNote">'.TEXT_EMAIL_CHANGE_PASSWORD_NOTE.'</span>';
+    $smarty->assign('INPUT_PASSWORD_CURRENT', $password_field);
+    $smarty->assign('TEXT_PASSWORD_CURRENT', TEXT_EMAIL_CHANGE_PASSWORD);
+    $smarty->assign('TEXT_PASSWORD_CURRENT_NOTE', TEXT_EMAIL_CHANGE_PASSWORD_NOTE);
+  }
 }
+$email_field = xtc_draw_input_fieldNote(array('name' => 'email_address', 'text' => (xtc_not_null(ENTRY_EMAIL_ADDRESS_TEXT) ? '<span class="inputRequirement">'.ENTRY_EMAIL_ADDRESS_TEXT.'</span>' : '')), '', 'autocomplete="email"');
+$smarty->assign('INPUT_EMAIL', $email_field.$email_change_field);
+$smarty->assign('INPUT_EMAIL_ADDRESS', $email_field);
+$smarty->assign('INPUT_CONFIRM_EMAIL', xtc_draw_input_fieldNote(array('name' => 'confirm_email_address', 'text' => (xtc_not_null(ENTRY_EMAIL_ADDRESS_TEXT) ? '<span class="inputRequirement">'.ENTRY_EMAIL_ADDRESS_TEXT.'</span>' : '')), '', 'autocomplete="email"'));
 
 $smarty->assign('INPUT_TEL', xtc_draw_input_fieldNote(array('name' => 'telephone', 'text' => ((ACCOUNT_TELEPHONE_OPTIONAL == 'false' && xtc_not_null(ENTRY_TELEPHONE_NUMBER_TEXT)) ? '<span class="inputRequirement">'.ENTRY_TELEPHONE_NUMBER_TEXT.'</span>' : '')), '', 'autocomplete="tel"'));
 
