@@ -416,9 +416,11 @@ if (isset ($_POST['action']) && ($_POST['action'] == 'process')) {
 
   if ($email_change_password === true) {
     $password_current = isset($password_current) ? $password_current : '';
-    if (!xtc_validate_password($password_current, $stored_customer['customers_password'], $_SESSION['customer_id'])) {
+    // an empty field is no attempt
+    $password_check = (($password_current != '') ? CustomersAuthSession::check_password($_SESSION['customer_id'], $password_current, $stored_customer['customers_password']) : 'password');
+    if ($password_check !== 'ok') {
       $error = true;
-      $messageStack->add('account_edit', ERROR_EMAIL_CHANGE_PASSWORD);
+      $messageStack->add('account_edit', (($password_check === 'blocked') ? CUSTOMERS_AUTH_LOGIN_ERROR_BLOCKED : ERROR_EMAIL_CHANGE_PASSWORD));
     }
   }
 

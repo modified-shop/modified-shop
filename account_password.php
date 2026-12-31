@@ -92,9 +92,10 @@ if (isset ($_POST['action']) && ($_POST['action'] == 'process')) {
 		                                       WHERE customers_id = '".(int) $_SESSION['customer_id']."'");
 		$check_customer = xtc_db_fetch_array($check_customer_query);
 
-		if (!xtc_validate_password($password_current, $check_customer['customers_password'], $_SESSION['customer_id'])) {
+		$password_check = CustomersAuthSession::check_password($_SESSION['customer_id'], $password_current, $check_customer['customers_password']);
+		if ($password_check !== 'ok') {
 			$error = true;
-			$messageStack->add('account_password', ERROR_CURRENT_PASSWORD_NOT_MATCHING);
+			$messageStack->add('account_password', (($password_check === 'blocked') ? CUSTOMERS_AUTH_LOGIN_ERROR_BLOCKED : ERROR_CURRENT_PASSWORD_NOT_MATCHING));
 		} else {
 			// customer sign-in: fresh confirmation and the lock of the account
 			if (!CustomersAuthAccountPage::password_change_allowed()) {
