@@ -40,6 +40,7 @@ class ot_gv {
   var $sort_order;
   var $credit_class;
   var $deduction;
+  var $tax_deduction;
   var $output;
   var $_check;
 
@@ -72,6 +73,7 @@ class ot_gv {
     }
     
     $this->deduction = 0;
+    $this->tax_deduction = 0;
     $this->credit_class = true;
     $this->checkbox = '<input type="checkbox" onclick="submitFunction()" name="'.'c'.$this->code.'"> '.$this->user_prompt;
     
@@ -89,15 +91,15 @@ class ot_gv {
       if ($od_amount === false) {
         $od_amount = $this->calculate_credit($order_total);
       }
-      $tax_deduction = 0;
+      $this->tax_deduction = 0;
       if ($this->calculate_tax != "None") {
-        $tax_deduction = $this->calculate_tax_deduction($this->get_payable_total(), $od_amount, $this->calculate_tax);
+        $this->tax_deduction = $this->calculate_tax_deduction($this->get_payable_total(), $od_amount, $this->calculate_tax);
       }
 
       $this->deduction = $od_amount * (-1);
 
       // with net prices the tax carries its share of the voucher itself
-      $total_deduction = $this->deduction + (($this->calculate_tax == 'Standard' && $this->tax_on_top() === true) ? $tax_deduction : 0);
+      $total_deduction = $this->deduction + (($this->calculate_tax == 'Standard' && $this->tax_on_top() === true) ? $this->tax_deduction : 0);
       $order->info['subtotal'] = $order->info['subtotal'] + $total_deduction;
       $order->info['total'] = $order->info['total'] + $total_deduction;
 
