@@ -65,7 +65,7 @@ if (isset ($_POST['action']) && ($_POST['action'] == 'process')) {
   if ($token_valid === false) {
     $messageStack->add('account_delete', ENTRY_TOKEN_ERROR);
   } elseif ($password_check !== 'ok') {
-    $messageStack->add('account_delete', (($password_check === 'blocked') ? CUSTOMERS_AUTH_LOGIN_ERROR_BLOCKED : TEXT_LOGIN_ERROR));
+    $messageStack->add('account_delete', (($password_check === 'blocked') ? CUSTOMERS_AUTH_ACCOUNT_ERROR_BLOCKED : TEXT_LOGIN_ERROR));
   } else {
     // the subscription is a consent of its own, it ends only on request
     // first, so a failing newsletter service keeps cart and wishlist

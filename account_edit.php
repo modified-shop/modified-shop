@@ -381,7 +381,8 @@ if (isset ($_POST['action']) && ($_POST['action'] == 'process')) {
     $messageStack->add('account_edit', ENTRY_TELEPHONE_NUMBER_ERROR);
   }
 
-  if (check_secure_form($_POST) === false) {
+  $token_valid = check_secure_form($_POST);
+  if ($token_valid === false) {
     $messageStack->add('account_edit', ENTRY_TOKEN_ERROR);
     $error = true;
   }
@@ -414,13 +415,13 @@ if (isset ($_POST['action']) && ($_POST['action'] == 'process')) {
 
   foreach(auto_include(DIR_FS_CATALOG.'includes/extra/account/account_edit_check_data/','php') as $file) require ($file);
 
-  if ($email_change_password === true) {
+  if ($email_change_password === true && $token_valid !== false) {
     $password_current = isset($password_current) ? $password_current : '';
     // an empty field is no attempt
     $password_check = (($password_current != '') ? CustomersAuthSession::check_password($_SESSION['customer_id'], $password_current, $stored_customer['customers_password']) : 'password');
     if ($password_check !== 'ok') {
       $error = true;
-      $messageStack->add('account_edit', (($password_check === 'blocked') ? CUSTOMERS_AUTH_LOGIN_ERROR_BLOCKED : ERROR_EMAIL_CHANGE_PASSWORD));
+      $messageStack->add('account_edit', (($password_check === 'blocked') ? CUSTOMERS_AUTH_ACCOUNT_ERROR_BLOCKED : ERROR_EMAIL_CHANGE_PASSWORD));
     }
   }
 
