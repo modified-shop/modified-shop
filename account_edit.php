@@ -695,19 +695,26 @@ if (ACCOUNT_FAX == 'true') {
   $smarty->assign('fax', '0');
 }
 
-// the current password for a new address belongs to the address field, so every template shows it
+// the current password for a new address: on its own for a template that places it, with INPUT_EMAIL for every other
 $email_change_field = '';
 if ($_SESSION['account_type'] == '0' && !CustomersAuthAccountPage::email_change_fresh()) {
   $email_change_note = CustomersAuthAccountPage::change_note(CUSTOMERS_AUTH_CONFIRM_REQUIRED_ACCOUNT_EDIT, 'account_edit', CUSTOMERS_AUTH_PASSWORD_REQUIRED_ACCOUNT_EDIT);
   if ($email_change_note != '') {
     $email_change_field = '<span class="inputNote">'.$email_change_note.'</span>';
+    $smarty->assign('TEXT_EMAIL_CHANGE_NOTE', $email_change_note);
   } else {
+    $password_field = xtc_draw_password_field('password_current', '', 'id="password_current" autocomplete="current-password"');
     $email_change_field = '<br /><label for="password_current" class="field_text fieldtext">'.TEXT_EMAIL_CHANGE_PASSWORD.'</label> '
-                          .xtc_draw_password_field('password_current', '', 'id="password_current" autocomplete="current-password"')
+                          .$password_field
                           .'<span class="inputNote">'.TEXT_EMAIL_CHANGE_PASSWORD_NOTE.'</span>';
+    $smarty->assign('INPUT_PASSWORD_CURRENT', $password_field);
+    $smarty->assign('TEXT_PASSWORD_CURRENT', TEXT_EMAIL_CHANGE_PASSWORD);
+    $smarty->assign('TEXT_PASSWORD_CURRENT_NOTE', TEXT_EMAIL_CHANGE_PASSWORD_NOTE);
   }
 }
-$smarty->assign('INPUT_EMAIL', xtc_draw_input_fieldNote(array('name' => 'email_address', 'text' => (xtc_not_null(ENTRY_EMAIL_ADDRESS_TEXT) ? '<span class="inputRequirement">'.ENTRY_EMAIL_ADDRESS_TEXT.'</span>' : '')), '', 'autocomplete="email"').$email_change_field);
+$email_field = xtc_draw_input_fieldNote(array('name' => 'email_address', 'text' => (xtc_not_null(ENTRY_EMAIL_ADDRESS_TEXT) ? '<span class="inputRequirement">'.ENTRY_EMAIL_ADDRESS_TEXT.'</span>' : '')), '', 'autocomplete="email"');
+$smarty->assign('INPUT_EMAIL', $email_field.$email_change_field);
+$smarty->assign('INPUT_EMAIL_ADDRESS', $email_field);
 $smarty->assign('INPUT_CONFIRM_EMAIL', xtc_draw_input_fieldNote(array('name' => 'confirm_email_address', 'text' => (xtc_not_null(ENTRY_EMAIL_ADDRESS_TEXT) ? '<span class="inputRequirement">'.ENTRY_EMAIL_ADDRESS_TEXT.'</span>' : '')), '', 'autocomplete="email"'));
 
 $smarty->assign('INPUT_TEL', xtc_draw_input_fieldNote(array('name' => 'telephone', 'text' => ((ACCOUNT_TELEPHONE_OPTIONAL == 'false' && xtc_not_null(ENTRY_TELEPHONE_NUMBER_TEXT)) ? '<span class="inputRequirement">'.ENTRY_TELEPHONE_NUMBER_TEXT.'</span>' : '')), '', 'autocomplete="tel"'));
