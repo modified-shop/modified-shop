@@ -23,6 +23,7 @@
   defined('CUSTOMERS_AUTH_LOGIN_LINK_BACK') OR define('CUSTOMERS_AUTH_LOGIN_LINK_BACK', 'Back to code entry');
   defined('CUSTOMERS_AUTH_CONFIRM_REQUIRED_PASSWORD') OR define('CUSTOMERS_AUTH_CONFIRM_REQUIRED_PASSWORD', 'Please confirm your identity before you change the password. <a href="%s">Confirm identity</a>');
   defined('CUSTOMERS_AUTH_CONFIRM_REQUIRED_ACCOUNT_EDIT') OR define('CUSTOMERS_AUTH_CONFIRM_REQUIRED_ACCOUNT_EDIT', 'Please confirm your identity before you change the e-mail address. <a href="%s">Confirm identity</a>');
+  defined('CUSTOMERS_AUTH_PASSWORD_REQUIRED_ACCOUNT_EDIT') OR define('CUSTOMERS_AUTH_PASSWORD_REQUIRED_ACCOUNT_EDIT', 'Your account has no password at the moment. Please set one before you change the e-mail address. <a href="%s">Set a password</a>');
   defined('CUSTOMERS_AUTH_LOGIN_PASSKEY_TITLE') OR define('CUSTOMERS_AUTH_LOGIN_PASSKEY_TITLE', 'Passkey');
   defined('CUSTOMERS_AUTH_LOGIN_PASSKEY_TEXT') OR define('CUSTOMERS_AUTH_LOGIN_PASSKEY_TEXT', 'Confirm the sign-in with your passkey.');
   defined('CUSTOMERS_AUTH_LOGIN_PASSKEY_TEXT_ONLY') OR define('CUSTOMERS_AUTH_LOGIN_PASSKEY_TEXT_ONLY', 'Confirm the sign-in with your passkey. If it is not on this device, choose &quot;Another device&quot; in the dialog of your browser and scan the QR code with the device that holds the passkey. Or use one of the recovery codes you saved during the setup.');

@@ -283,6 +283,9 @@ define('SUCCESS_ACCOUNT_UPDATED', 'Your account has been updated successfully.')
 define('ERROR_ACCOUNT_UPDATE_FAILED', 'Your data could not be saved. Please try again.');
 define('SUCCESS_PASSWORD_UPDATED', 'Your password has been changed successfully!');
 define('ERROR_CURRENT_PASSWORD_NOT_MATCHING', 'The entered password does not match with the stored password. Please try again.');
+define('TEXT_EMAIL_CHANGE_PASSWORD', 'Current password:');
+define('TEXT_EMAIL_CHANGE_PASSWORD_NOTE', 'Only needed when you change the e-mail address.');
+define('ERROR_EMAIL_CHANGE_PASSWORD', 'Please enter your current password to change the e-mail address. Forgot your password? Sign out and choose &quot;Forgot Password?&quot; when you sign in.');
 define('SUCCESS_EMAIL_CHANGE_REQUESTED', 'We have sent a confirmation link to the new e-mail address. The link is valid for %s minutes. Until you confirm it, your current e-mail address stays active.');
 define('SUCCESS_EMAIL_CHANGE_VERIFIED', 'Your new e-mail address is confirmed. Please log in with the new address.');
 define('ERROR_EMAIL_CHANGE_LINK_INVALID', 'The confirmation link is invalid, has expired or has already been used.');
