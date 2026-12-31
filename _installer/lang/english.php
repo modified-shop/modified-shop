@@ -254,6 +254,7 @@
   define('ERROR_WRITE_CONFIGURE', 'The configure.php file could not be written.');
   define('ERROR_ADMIN_LOGIN', 'The sign-in failed. Please check the e-mail address, the password of the administrator and, if asked for, the code.');
   define('ERROR_CREATE_ADMIN_ACCOUNT', 'The administrator account could not be created. Please check the error log in the log directory and submit the form again.');
+  define('ERROR_ADMIN_LOGIN_TRIES', 'Too many failed attempts. Please try again in 15 minutes.');
 
   // warning
   define('WARNING_INVALID_DOMAIN', 'Your shop domain could not be validated (Possible reasons: Invalid format or internationalized domain name (IDN)');
