@@ -254,6 +254,7 @@
   define('ERROR_WRITE_CONFIGURE', 'Die configure.php konnte nicht geschrieben werden.');
   define('ERROR_ADMIN_LOGIN', 'Die Anmeldung ist fehlgeschlagen. Bitte pr&uuml;fen Sie die E-Mail-Adresse und das Passwort des Administrators.');
   define('ERROR_CREATE_ADMIN_ACCOUNT', 'Das Konto des Administrators konnte nicht angelegt werden. Bitte pr&uuml;fen Sie das Fehlerprotokoll im Verzeichnis log und senden Sie das Formular erneut ab.');
+  define('ERROR_ADMIN_LOGIN_TRIES', 'Zu viele Fehlversuche. Bitte versuchen Sie es in 15 Minuten erneut.');
 
   // warning
   define('WARNING_INVALID_DOMAIN', 'Ihre Shop Domain konnte nicht validiert werden (M&ouml;gliche Ursachen: Fehler beim Format der Domain oder internationalisierte Domainnamen (internationalized domain name, IDN) - Umlautdomain)');
