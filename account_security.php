@@ -281,7 +281,7 @@ try {
       // the attempt is taken before the check, so parallel requests cannot exceed the limit
       $result = CustomersAuthSession::check_password($customers_id, $confirm_password, $customer['customers_password']);
       if ($result != 'ok') {
-        $messageStack->add('account_security', (($result == 'blocked') ? CUSTOMERS_AUTH_ACCOUNT_ERROR_BLOCKED : CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSWORD));
+        $messageStack->add('account_security', (($result == 'blocked') ? CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSWORD_BLOCKED : CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSWORD));
         break;
       }
 

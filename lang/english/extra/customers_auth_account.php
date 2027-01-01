@@ -105,6 +105,7 @@
   defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_CODE') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_CODE', 'The code is not correct.');
   defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSWORD') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSWORD', 'The password is not correct.');
   defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_BLOCKED') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_BLOCKED', 'Too many attempts, please wait a few minutes. After further failed attempts the pause lasts longer.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSWORD_BLOCKED') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSWORD_BLOCKED', 'Too many attempts, please wait a few minutes and try again.');
   defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_METHOD_OFF') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_METHOD_OFF', 'This function is not enabled in this shop.');
   defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_HAS_TOTP') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_HAS_TOTP', 'The authenticator app is already set up.');
   defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_NO_STRONG') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_NO_STRONG', 'Recovery codes come only together with the authenticator app or a passkey.');

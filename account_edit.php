@@ -423,7 +423,7 @@ if (isset ($_POST['action']) && ($_POST['action'] == 'process')) {
     $password_check = (($password_current != '') ? CustomersAuthSession::check_password($_SESSION['customer_id'], $password_current, $stored_customer['customers_password']) : 'password');
     if ($password_check !== 'ok') {
       $error = true;
-      $messageStack->add('account_edit', (($password_check === 'blocked') ? CUSTOMERS_AUTH_ACCOUNT_ERROR_BLOCKED : ERROR_EMAIL_CHANGE_PASSWORD));
+      $messageStack->add('account_edit', (($password_check === 'blocked') ? CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSWORD_BLOCKED : ERROR_EMAIL_CHANGE_PASSWORD));
     }
   }
 
