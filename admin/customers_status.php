@@ -46,6 +46,35 @@
     }
   }
 
+  // an entry of a module group list that stands for the group, compared like the module does
+  function is_customers_status_list_entry($configuration_key, $entry, $customers_status_id) {
+    if (in_array($configuration_key, array('MODULE_AFTERBUY_DEALERS', 'MODULE_AFTERBUY_IGNORE_GROUPS'))) {
+      // Afterbuy compares with in_array(), so a free text entry like +5 or 5.0 of older versions selects group 5 as well
+      return ($entry == (string)(int)$customers_status_id);
+    }
+    return (ctype_digit($entry) && (int)$entry == (int)$customers_status_id);
+  }
+
+  // these modules read the group stored in an order, deleting it would change old orders
+  function get_customers_status_order_settings($customers_status_id) {
+    $settings = array();
+    $orders_query = xtc_db_query("SELECT orders_id FROM " . TABLE_ORDERS . " WHERE customers_status = '" . (int)$customers_status_id . "' LIMIT 1");
+    if (xtc_db_num_rows($orders_query) > 0) {
+      $settings_query = xtc_db_query("SELECT configuration_key, configuration_value
+                                        FROM " . TABLE_CONFIGURATION . "
+                                       WHERE configuration_key IN ('MODULE_WITHDRAW_B2B_CUSTOMERS_STATUS', 'MODULE_AFTERBUY_DEALERS', 'MODULE_AFTERBUY_IGNORE_GROUPS', 'MODULE_GUARANTEE_LABELS_B2B_CUSTOMERS_STATUS')");
+      while ($settings_row = xtc_db_fetch_array($settings_query)) {
+        foreach (array_map('trim', explode(',', $settings_row['configuration_value'])) as $group_id) {
+          if (is_customers_status_list_entry($settings_row['configuration_key'], $group_id, $customers_status_id)) {
+            $settings[] = $settings_row['configuration_key'];
+            break;
+          }
+        }
+      }
+    }
+    return $settings;
+  }
+
   //display per page
   $cfg_max_display_results_key = 'MAX_DISPLAY_CUSTOMERS_STATUS_RESULTS';
   $page_max_display_results = xtc_cfg_save_max_display_results($cfg_max_display_results_key);
@@ -206,7 +235,12 @@
 
         $status_query = xtc_db_query("SELECT COUNT(*) AS count FROM " . TABLE_CUSTOMERS . " WHERE customers_status = '" . $cID . "'");
         $status = xtc_db_fetch_array($status_query);
-        if ($cID == DEFAULT_CUSTOMERS_STATUS_ID || $cID == DEFAULT_CUSTOMERS_STATUS_ID_GUEST || $cID == DEFAULT_CUSTOMERS_VAT_STATUS_ID || $cID == DEFAULT_CUSTOMERS_VAT_STATUS_ID_LOCAL || $status['count'] > 0) {
+        if ($cID == DEFAULT_CUSTOMERS_STATUS_ID || $cID == DEFAULT_CUSTOMERS_STATUS_ID_GUEST || $cID == DEFAULT_CUSTOMERS_VAT_STATUS_ID || $cID == DEFAULT_CUSTOMERS_VAT_STATUS_ID_LOCAL || $status['count'] > 0
+            || $cID == DEFAULT_CUSTOMERS_STATUS_ID_ADMIN
+            || (defined('MODULE_SITEMAPORG_CUSTOMERS_STATUS') && $cID == MODULE_SITEMAPORG_CUSTOMERS_STATUS)
+            || (defined('MODULE_CATEGORIES_ZETTLE_CATEGORIES_CUSTOMERS_STATUS') && $cID == MODULE_CATEGORIES_ZETTLE_CATEGORIES_CUSTOMERS_STATUS)
+            || count(get_customers_status_order_settings($cID)) > 0
+            ) {
           // the delete view shows the reason
           xtc_redirect(xtc_href_link(FILENAME_CUSTOMERS_STATUS, 'page=' . $page . '&cID=' . $cID . '&action=delete'));
         }
@@ -220,6 +254,38 @@
         xtc_db_query("ALTER TABLE `categories` DROP `group_permission_" . (int)$cID . "`");
         xtc_db_query("UPDATE content_manager SET group_ids = REPLACE(group_ids, 'c_".(int)$cID."_group', '')");
         xtc_db_query("UPDATE content_manager SET group_ids = REPLACE(group_ids, ',,', ',')");
+
+        // the next new group gets the same id and would inherit it from these lists
+        $settings_query = xtc_db_query("SELECT configuration_key, configuration_value
+                                          FROM " . TABLE_CONFIGURATION . "
+                                         WHERE configuration_key IN ('MODULE_GUARANTEE_LABELS_B2B_CUSTOMERS_STATUS', 'MODULE_WITHDRAW_B2B_CUSTOMERS_STATUS', 'MODULE_AFTERBUY_DEALERS', 'MODULE_AFTERBUY_IGNORE_GROUPS', 'MODULE_CUSTOMERS_AUTH_STRONG_GROUPS')");
+        while ($settings = xtc_db_fetch_array($settings_query)) {
+          $group_ids = array_map('trim', explode(',', $settings['configuration_value']));
+          $keep_ids = array();
+          foreach ($group_ids as $group_id) {
+            // the modules read 05 as 5
+            if (!is_customers_status_list_entry($settings['configuration_key'], $group_id, $cID)) {
+              $keep_ids[] = $group_id;
+            }
+          }
+          if (count($keep_ids) < count($group_ids)) {
+            xtc_db_query("UPDATE " . TABLE_CONFIGURATION . "
+                             SET configuration_value = '" . xtc_db_input(implode(',', $keep_ids)) . "',
+                                 last_modified = now()
+                           WHERE configuration_key = '" . xtc_db_input($settings['configuration_key']) . "'");
+          }
+        }
+        xtc_db_query("UPDATE shop_configuration SET configuration_value = REPLACE(configuration_value, 'c_" . $cID . "_group ,', '') WHERE configuration_key = 'SHOP_OFFLINE_ALLOWED_CUSTOMERS_GROUPS'");
+        if (defined('MODULE_CAO_FAKTURA_PRICES')) {
+          $cao_prices = json_decode(MODULE_CAO_FAKTURA_PRICES, true);
+          if (is_array($cao_prices) && isset($cao_prices[$cID])) {
+            unset($cao_prices[$cID]);
+            xtc_db_query("UPDATE " . TABLE_CONFIGURATION . "
+                             SET configuration_value = '" . xtc_db_input(json_encode($cao_prices, JSON_FORCE_OBJECT)) . "',
+                                 last_modified = now()
+                           WHERE configuration_key = 'MODULE_CAO_FAKTURA_PRICES'");
+          }
+        }
         
         xtc_redirect(xtc_href_link(FILENAME_CUSTOMERS_STATUS, 'page=' . $page));
         break;
@@ -246,6 +312,29 @@
         } elseif ($status['count'] > 0) {
           $remove_status = false;
           $messageStack->add(ERROR_STATUS_USED_IN_CUSTOMERS, 'error');
+        } elseif ($cID == DEFAULT_CUSTOMERS_STATUS_ID_ADMIN) {
+          $remove_status = false;
+          $messageStack->add(ERROR_REMOVE_ADMIN_CUSTOMERS_STATUS, 'error');
+        } elseif (defined('MODULE_SITEMAPORG_CUSTOMERS_STATUS') && $cID == MODULE_SITEMAPORG_CUSTOMERS_STATUS) {
+          $remove_status = false;
+          $messageStack->add(ERROR_REMOVE_SITEMAPORG_CUSTOMERS_STATUS, 'error');
+        } elseif (defined('MODULE_CATEGORIES_ZETTLE_CATEGORIES_CUSTOMERS_STATUS') && $cID == MODULE_CATEGORIES_ZETTLE_CATEGORIES_CUSTOMERS_STATUS) {
+          $remove_status = false;
+          $messageStack->add(ERROR_REMOVE_ZETTLE_CUSTOMERS_STATUS, 'error');
+        } else {
+          $order_settings = get_customers_status_order_settings($cID);
+          if (in_array('MODULE_WITHDRAW_B2B_CUSTOMERS_STATUS', $order_settings)) {
+            $remove_status = false;
+            $messageStack->add(ERROR_REMOVE_WITHDRAW_CUSTOMERS_STATUS, 'error');
+          }
+          if (in_array('MODULE_AFTERBUY_DEALERS', $order_settings) || in_array('MODULE_AFTERBUY_IGNORE_GROUPS', $order_settings)) {
+            $remove_status = false;
+            $messageStack->add(ERROR_REMOVE_AFTERBUY_CUSTOMERS_STATUS, 'error');
+          }
+          if (in_array('MODULE_GUARANTEE_LABELS_B2B_CUSTOMERS_STATUS', $order_settings)) {
+            $remove_status = false;
+            $messageStack->add(ERROR_REMOVE_GUARANTEE_LABELS_CUSTOMERS_STATUS, 'error');
+          }
         }
         break;
 
