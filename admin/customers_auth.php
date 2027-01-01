@@ -920,13 +920,17 @@
     );
 
     if (!$admin) {
-      $selected = array_map('trim', explode(',', customers_auth_form_value('', 'STRONG_GROUPS')));
+      // by number like CustomersAuthPolicy::duty(), so a stored 02 stays checked and a save keeps its duty
+      $selected = array();
+      foreach (explode(',', customers_auth_form_value('', 'STRONG_GROUPS')) as $group) {
+        $selected[(int)trim($group)] = true;
+      }
       $groups = '';
       foreach (xtc_get_customers_statuses() as $status) {
         if ((int)$status['id'] == 0) {
           continue;
         }
-        $groups .= '<label>'.xtc_draw_checkbox_field('auth[STRONG_GROUPS][]', (int)$status['id'], in_array((string)$status['id'], $selected, true)).' '.customers_auth_h($status['text'], false).'</label><br />';
+        $groups .= '<label>'.xtc_draw_checkbox_field('auth[STRONG_GROUPS][]', (int)$status['id'], isset($selected[(int)$status['id']])).' '.customers_auth_h($status['text'], false).'</label><br />';
       }
       $html .= customers_auth_row(TEXT_LABEL_STRONG_GROUPS, $groups, TEXT_STRONG_GROUPS_INFO);
     }
