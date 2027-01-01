@@ -489,6 +489,9 @@ class xtcImport {
 
     // the name as the admin forms stored it before 3.4.0, without the apostrophes in alt and title
     function oldContent($value) {
+        if (defined('ADMIN_ALLOW_SCRIPT_CONTENT') && in_array(ADMIN_ALLOW_SCRIPT_CONTENT, array(true, 'true', 1, '1'), true)) {
+            return trim($value);
+        }
         require_once(DIR_FS_INC.'xtc_remove_active_content.inc.php');
 
         return trim(xtc_remove_active_content_old($value));
