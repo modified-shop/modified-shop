@@ -46,6 +46,15 @@
     }
   }
 
+  // an entry of a module group list that stands for the group, compared like the module does
+  function is_customers_status_list_entry($configuration_key, $entry, $customers_status_id) {
+    if (in_array($configuration_key, array('MODULE_AFTERBUY_DEALERS', 'MODULE_AFTERBUY_IGNORE_GROUPS'))) {
+      // Afterbuy compares with in_array(), so a free text entry like +5 or 5.0 of older versions selects group 5 as well
+      return ($entry == (string)(int)$customers_status_id);
+    }
+    return (ctype_digit($entry) && (int)$entry == (int)$customers_status_id);
+  }
+
   // these modules read the group stored in an order, deleting it would change old orders
   function get_customers_status_order_settings($customers_status_id) {
     $settings = array();
@@ -56,7 +65,7 @@
                                        WHERE configuration_key IN ('MODULE_WITHDRAW_B2B_CUSTOMERS_STATUS', 'MODULE_AFTERBUY_DEALERS', 'MODULE_AFTERBUY_IGNORE_GROUPS', 'MODULE_GUARANTEE_LABELS_B2B_CUSTOMERS_STATUS')");
       while ($settings_row = xtc_db_fetch_array($settings_query)) {
         foreach (array_map('trim', explode(',', $settings_row['configuration_value'])) as $group_id) {
-          if (ctype_digit($group_id) && (int)$group_id == (int)$customers_status_id) {
+          if (is_customers_status_list_entry($settings_row['configuration_key'], $group_id, $customers_status_id)) {
             $settings[] = $settings_row['configuration_key'];
             break;
           }
@@ -255,7 +264,7 @@
           $keep_ids = array();
           foreach ($group_ids as $group_id) {
             // the modules read 05 as 5
-            if (!ctype_digit($group_id) || (int)$group_id != $cID) {
+            if (!is_customers_status_list_entry($settings['configuration_key'], $group_id, $cID)) {
               $keep_ids[] = $group_id;
             }
           }
