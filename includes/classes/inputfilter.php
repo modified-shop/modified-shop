@@ -101,12 +101,44 @@ class Inputfilter {
                                        'memo_text',
                                        );
 
+    // characters of the columns in the installer; 0: the texts of all languages share the column,
+    // the room for one of them is not known. See xtc_remove_active_content_fit()
+    private $content_keys_length = array('products_name' => 255,
+                                         'products_heading_title' => 255,
+                                         'categories_name' => 255,
+                                         'categories_heading_title' => 255,
+                                         'manufacturers_name' => 255,
+                                         'manufacturers_title' => 255,
+                                         'cont_title' => 255,
+                                         'cookies_name' => 128,
+                                         'options_name' => 128,
+                                         'values_name' => 128,
+                                         'products_options_name' => 255,
+                                         'products_options_values_name' => 255,
+                                         'products_vpe_name' => 32,
+                                         'shipping_status_name' => 128,
+                                         'orders_status_name' => 128,
+                                         'cross_sell_group_name' => 255,
+                                         'customers_status_name' => 32,
+                                         'coupon_name' => 32,
+                                         'banners_title' => 255,
+                                         'tax_description' => 0,
+                                         'tax_class_title' => 0,
+                                         'tax_class_description' => 0,
+                                         'geo_zone_name' => 0,
+                                         'geo_zone_description' => 0,
+                                         'campaigns_name' => 32,
+                                         'symbol_left' => 12,
+                                         'symbol_right' => 12,
+                                         'ot_title' => 255,
+                                         );
+
     public function __construct()
     {
         $this->params = array();
     }
 
-    public function removeActiveContent($value, $keep = false, $fit = true, $number = false)
+    public function removeActiveContent($value, $keep = false, $fit = true, $number = false, $length = null)
     {
         require_once(DIR_FS_CATALOG.'inc/xtc_remove_active_content.inc.php');
 
@@ -119,11 +151,14 @@ class Inputfilter {
         $removed = false;
         // $keep: what the cleaner only spells its own way stays as typed, see xtc_remove_active_content_keep();
         // $fit: the value does not get longer than typed, so what fits its column still fits
-        if ($number === true) {
-            $value = xtc_remove_active_content_number($value, $removed, $fit);
-        } else {
-            $value = (($keep === true) ? xtc_remove_active_content_keep($value, $removed, $fit) : xtc_remove_active_content($value, $removed));
-        }
+        $filter = function ($value) use ($keep, $fit, $number, &$removed) {
+            if ($number === true) {
+                return xtc_remove_active_content_number($value, $removed, $fit);
+            }
+            return (($keep === true) ? xtc_remove_active_content_keep($value, $removed, $fit) : xtc_remove_active_content($value, $removed));
+        };
+        $clean = $filter($value);
+        $value = (($length !== null) ? xtc_remove_active_content_fit($value, $clean, $length, $filter) : $clean);
         if ($removed === true) {
             $this->active_content_removed = true;
         }
@@ -277,7 +312,7 @@ class Inputfilter {
                           && in_array($content_key, $this->content_keys)
                           )
                       {
-                        $this->params[$key] = $this->removeActiveContent($value, in_array($content_key, $this->content_keys_keep), !in_array($content_key, $this->content_keys_text), in_array($content_key, $this->content_keys_number));
+                        $this->params[$key] = $this->removeActiveContent($value, in_array($content_key, $this->content_keys_keep), !in_array($content_key, $this->content_keys_text), in_array($content_key, $this->content_keys_number), ((isset($this->content_keys_length[$content_key])) ? $this->content_keys_length[$content_key] : null));
                       }
                     }
                   break;

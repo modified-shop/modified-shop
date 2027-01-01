@@ -237,20 +237,52 @@
    *
    * like xtc_remove_active_content(), but alt and title lose their apostrophes, as in the texts stored before 3.4.0
    *
-   * @param string $value text
-   * @return string
+   * @param mixed $value text or array of texts
+   * @param callable $filter the filter to run this way
+   * @return mixed
    */
-  function xtc_remove_active_content_old($value) {
+  function xtc_remove_active_content_old($value, $filter = 'xtc_remove_active_content') {
     if (!xtc_remove_active_content_available()) {
-      return $value;
+      return $filter($value);
     }
 
     $texts = xtc_plain_attribute_value::$texts;
     xtc_plain_attribute_value::$texts = array();
-    $value = xtc_remove_active_content($value);
+    $value = $filter($value);
     xtc_plain_attribute_value::$texts = $texts;
 
     return $value;
+  }
+
+
+  /**
+   * xtc_remove_active_content_fit()
+   *
+   * a filtered text that is longer than its column loses the apostrophes in alt and title: it was stored whole without them.
+   * Nothing else is cut, a shop can have made the column wider
+   *
+   * @param mixed $value text or array of texts
+   * @param mixed $clean the same filtered
+   * @param int $length characters of the column
+   * @param callable $filter the filter
+   * @return mixed
+   */
+  function xtc_remove_active_content_fit($value, $clean, $length, $filter) {
+    if (is_array($clean)) {
+      foreach ($clean as $key => $val) {
+        $clean[$key] = xtc_remove_active_content_fit($value[$key], $val, $length, $filter);
+      }
+      return $clean;
+    }
+
+    if (!is_string($clean) || xtc_remove_active_content_length($clean) <= $length
+        || !xtc_remove_active_content_available() || count(xtc_plain_attribute_value::$texts) == 0
+        )
+    {
+      return $clean;
+    }
+
+    return xtc_remove_active_content_old($value, $filter);
   }
 
 
@@ -362,6 +394,13 @@
    * @return mixed
    */
   function xtc_remove_active_content_number($value, &$removed = false, $max_length = 0) {
+    // products are found by their numbers, so these keep the spelling of before 3.4.0
+    if (xtc_remove_active_content_available() && count(xtc_plain_attribute_value::$texts) > 0) {
+      return xtc_remove_active_content_old($value, function ($text) use (&$removed, $max_length) {
+        return xtc_remove_active_content_number($text, $removed, $max_length);
+      });
+    }
+
     if (is_array($value)) {
       foreach ($value as $key => $val) {
         $value[$key] = xtc_remove_active_content_number($val, $removed, $max_length);
