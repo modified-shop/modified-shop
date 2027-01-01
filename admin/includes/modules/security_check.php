@@ -308,6 +308,46 @@ if (defined('MODULE_CLEVERREACH_STATUS') && MODULE_CLEVERREACH_STATUS == 'true')
   }
 }
 
+/*******************************************************************************
+ ** shipcloud events check:
+ ******************************************************************************/
+if (defined('MODULE_SHIPCLOUD_STATUS') && MODULE_SHIPCLOUD_STATUS == 'True') {
+  if (isset($_POST['action'])
+      && $_POST['action'] == 'delete_shipcloud_events'
+      )
+  {
+    xtc_db_query("UPDATE ".TABLE_SHIPCLOUD_EVENTS." SET attempts = 0 WHERE attempts > 0");
+  }
+
+  // a single attempt may still be running; without its tracking entry an event is no longer delivered in vain
+  $shipcloud_orders = array();
+  $shipcloud_query = xtc_db_query("SELECT DISTINCT se.orders_id
+                                     FROM ".TABLE_SHIPCLOUD_EVENTS." se
+                                     JOIN ".TABLE_ORDERS_TRACKING." ortr
+                                          ON ortr.tracking_id = se.tracking_id
+                                    WHERE se.attempts > 0
+                                      AND (se.attempts > 1
+                                           OR se.date_added < NOW() - INTERVAL 10 MINUTE)
+                                 ORDER BY se.orders_id DESC
+                                    LIMIT 11");
+  while ($shipcloud = xtc_db_fetch_array($shipcloud_query)) {
+    $shipcloud_orders[] = $shipcloud['orders_id'];
+  }
+  if (count($shipcloud_orders) > 0) {
+    $shipcloud_access = get_admin_access($_SESSION['customer_id']);
+    if (isset($shipcloud_access['orders']) && $shipcloud_access['orders'] == '1') {
+      foreach ($shipcloud_orders as $key => $shipcloud_id) {
+        $shipcloud_orders[$key] = '<a href="'.xtc_href_link(FILENAME_ORDERS, 'oID='.(int)$shipcloud_id.'&action=edit').'">'.(int)$shipcloud_id.'</a>';
+      }
+    }
+    if (count($shipcloud_orders) > 10) {
+      $shipcloud_orders[10] = '&hellip;';
+    }
+    $warnings[] = sprintf(WARNING_SHIPCLOUD_EVENTS, implode(', ', $shipcloud_orders));
+    $warnings[] = xtc_draw_form('shipcloud_events', basename($PHP_SELF)).xtc_draw_hidden_field('action', 'delete_shipcloud_events').'<input class="button" type="submit" value="OK"/></form>';
+  }
+}
+
 require_once(DIR_FS_EXTERNAL.'paypal/classes/PayPalAdmin.php');
 $paypal = new PayPalAdmin();
 

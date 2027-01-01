@@ -19,9 +19,6 @@ require_once(DIR_FS_INC.'get_external_content.inc.php');
 require_once(DIR_WS_CLASSES.'order.php');
 require_once(DIR_FS_CATALOG.'includes/classes/class.logger.php');
 
-// tracking events that a callback was taken for
-defined('TABLE_SHIPCLOUD_EVENTS') OR define('TABLE_SHIPCLOUD_EVENTS', 'shipcloud_events');
-
 class shipcloud {
   
   const SC_URL_LABEL = 'https://api.shipcloud.io/v1/shipments/';
@@ -160,29 +157,9 @@ class shipcloud {
     }
 
     // a statement that failed is no answer, shipcloud delivers the event again.
-    // The table is created only while it is missing, a later call needs no right to create tables
-    $table_query = xtc_db_query("SHOW TABLES LIKE '".xtc_db_input(TABLE_SHIPCLOUD_EVENTS)."'");
-    if ($table_query === false) {
-      return null;
-    }
-    if (xtc_db_num_rows($table_query) < 1
-        && xtc_db_query("CREATE TABLE IF NOT EXISTS ".TABLE_SHIPCLOUD_EVENTS." (
-                           `tracking_id` int(11) NOT NULL,
-                           `event_type` varchar(64) NOT NULL,
-                           `event_count` int(11) NOT NULL DEFAULT 0,
-                           `orders_id` int(11) NOT NULL DEFAULT 0,
-                           `pending_from` int(11) DEFAULT NULL,
-                           `date_added` datetime NOT NULL,
-                           PRIMARY KEY (`tracking_id`, `event_type`),
-                           KEY `idx_orders_id` (`orders_id`)
-                         )") === false
-        )
-    {
-      // shipcloud switches the webhook off after 15 failed deliveries, the log names what is missing
-      $this->LoggingManager->log('ERROR', 'callback', array('exception' => 'table '.TABLE_SHIPCLOUD_EVENTS.' is missing and could not be created, no event is taken'));
-      return null;
-    }
+    // It switches the webhook off after 15 failed deliveries, the log names the table
     if (xtc_db_query("INSERT IGNORE INTO ".TABLE_SHIPCLOUD_EVENTS." (tracking_id, event_type, orders_id, date_added) VALUES ('".(int)$tracking_id."', '".xtc_db_input($type)."', '".(int)$orders_id."', NOW())") === false) {
+      $this->LoggingManager->log('ERROR', 'callback', array('exception' => 'table '.TABLE_SHIPCLOUD_EVENTS.' cannot be written, no event is taken'));
       return null;
     }
 
@@ -232,7 +209,8 @@ class shipcloud {
     }
 
     // the row notes the last history entry of the order before anything is written for the event: an entry
-    // after it is found again when its count cannot be stored. Without this write the event is not taken
+    // after it is found again when its count cannot be stored. Without this write the event is not taken.
+    // The attempts stay until the event is counted, a request that breaks off leaves them for the notice in the administration
     $last_query = xtc_db_query("SELECT MAX(orders_status_history_id) AS last_id
                                   FROM ".TABLE_ORDERS_STATUS_HISTORY."
                                  WHERE orders_id = '".(int)$orders_id."'");
@@ -240,6 +218,7 @@ class shipcloud {
     if (!is_array($last)
         || xtc_db_query("UPDATE ".TABLE_SHIPCLOUD_EVENTS."
                             SET pending_from = '".(int)$last['last_id']."',
+                                attempts = attempts + 1,
                                 date_added = NOW()
                           WHERE tracking_id = '".(int)$tracking_id."'
                             AND event_type = '".xtc_db_input($type)."'") === false
@@ -288,6 +267,7 @@ class shipcloud {
       }
       if (xtc_db_query("UPDATE ".TABLE_SHIPCLOUD_EVENTS."
                            SET event_count = event_count + ".$stored.",
+                               attempts = ".(($stored == 1) ? "0" : "attempts").",
                                pending_from = NULL
                          WHERE tracking_id = '".(int)$pending['tracking_id']."'
                            AND event_type = '".xtc_db_input($pending['event_type'])."'") === false)
@@ -305,6 +285,7 @@ class shipcloud {
   public function count_event($tracking_id, $type) {
     $result = xtc_db_query("UPDATE ".TABLE_SHIPCLOUD_EVENTS."
                                SET event_count = event_count + 1,
+                                   attempts = 0,
                                    pending_from = NULL
                              WHERE tracking_id = '".(int)$tracking_id."'
                                AND event_type = '".xtc_db_input(strtoupper($type))."'");

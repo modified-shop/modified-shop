@@ -144,6 +144,9 @@ $database_table_array = array(
   // EU guarantee labels
   'TABLE_ORDERS_GUARANTEE' => 'orders_guarantee',
   'TABLE_ORDERS_PRODUCTS_GUARANTEE' => 'orders_products_guarantee',
+
+  // shipcloud
+  'TABLE_SHIPCLOUD_EVENTS' => 'shipcloud_events',
 );
 
 require_once(DIR_FS_INC.'auto_include.inc.php');

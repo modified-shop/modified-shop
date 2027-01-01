@@ -171,3 +171,5 @@ define('WARNING_WEBSERVER_RULES', '<strong>WARNING:</strong> Files from protecte
 define('WARNING_REQUIREMENTS', '<b>%s installed</b>:%s <b>Min</b>:%s <b>Max</b>:%s');
 
 define('WARNING_CLEVERREACH_LEGACY', '<strong>CleverReach:</strong> The shop still uses the deprecated connection with API Client ID and Secret. Please connect the service again with "Connect with CleverReach" under %s. The deprecated connection will be removed in a future version.');
+
+define('WARNING_SHIPCLOUD_EVENTS', '<strong>shipcloud:</strong> The shop could not process status messages for these orders: %s. The cause is usually listed in the log files mod_shipcloud_error and mod_error. shipcloud switches the webhook off after 15 failed deliveries. Please check in your shipcloud account whether it is still active. "OK" hides this notice until a delivery fails again.');
