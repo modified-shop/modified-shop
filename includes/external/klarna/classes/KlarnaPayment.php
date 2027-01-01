@@ -983,18 +983,21 @@ class KlarnaPayment extends KlarnaPaymentBase {
           $tax_amount = $xtPrice->xtcGetTax($amount, $tax);
           if ($total['code'] == 'ot_payment') {
             $tax_amount = round($GLOBALS['ot_payment']->tax_amounts[$payment_lines], 4);
-            // a payment discount with a tax rate above 100 % leaves its tax to the coupon or discount line
-            if ($tax_amount < 0
-                && $amount > (($add_tax === true) ? 1 : 2) * $tax_amount
+            $payment_lines ++;
+            $gross_amount = $amount + (($add_tax === true) ? $tax_amount : 0);
+            $payment_rate = $this->get_line_tax_rate(array(
+              'total_amount' => $this->format_amount($gross_amount),
+              'total_tax_amount' => $this->format_amount($tax_amount),
+            ));
+            // without a tax rate up to 100 % its tax is left to the coupon or discount line
+            if (($payment_rate == 0 || $payment_rate > 10000)
                 && (isset($total_lines['ot_coupon']) || isset($total_lines['ot_discount']))
                 )
             {
               $tax_amount = 0;
+            } else {
+              $amount = $gross_amount;
             }
-            if ($add_tax === true) {
-              $amount += $tax_amount;
-            }
-            $payment_lines ++;
           }
 
           $products_array[$i] = array(
