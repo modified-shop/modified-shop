@@ -797,7 +797,7 @@ class KlarnaPayment extends KlarnaPaymentBase {
 
     $taxes = array();
     foreach ($keys as $k) {
-      $taxes[$k] = $lines[$k]['total_tax_amount'];
+      $taxes[$k] = 0 + $lines[$k]['total_tax_amount']; // no negative zero
     }
     $rest = $order_array['order_tax_amount'] - array_sum(array_column($lines, 'total_tax_amount'));
     if ($rest != 0) {
@@ -831,9 +831,10 @@ class KlarnaPayment extends KlarnaPaymentBase {
     }
 
     foreach ($keys as $k) {
+      $new_rate = ($add_tax === true || $lines[$k]['total_amount'] == 0 || $lines[$k]['total_tax_amount'] != $taxes[$k]);
       $lines[$k]['unit_price'] = $lines[$k]['total_amount'];
-      if ($add_tax === true || $lines[$k]['total_tax_amount'] != $taxes[$k]) {
-        $lines[$k]['total_tax_amount'] = $taxes[$k];
+      $lines[$k]['total_tax_amount'] = $taxes[$k];
+      if ($new_rate === true) {
         $lines[$k]['tax_rate'] = $this->get_line_tax_rate($lines[$k]);
       }
     }
