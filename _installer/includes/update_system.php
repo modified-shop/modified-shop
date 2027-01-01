@@ -183,6 +183,16 @@
     }
   }
 
+  // customer groups, the admin wrote the rows only for languages with the admin flag
+  require_once(DIR_FS_INC.'xtc_add_customers_status_language_rows.inc.php');
+  $customers_status_languages_query = xtc_db_query("SELECT languages_id
+                                                      FROM ".TABLE_LANGUAGES."
+                                                     WHERE status = '1'
+                                                        OR status_admin = '1'");
+  while ($customers_status_languages = xtc_db_fetch_array($customers_status_languages_query)) {
+    xtc_add_customers_status_language_rows($customers_status_languages['languages_id']);
+  }
+
   // update tax rates
   $tax_class_id_array = array(
     '1' => 'DE::Standardsatz||EN::Standard rate',
