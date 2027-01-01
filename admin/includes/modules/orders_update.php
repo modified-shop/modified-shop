@@ -114,6 +114,20 @@
       //EMAIL PREVIEW
       include(DIR_FS_ADMIN.'includes/modules/email_preview.php');
 
+      // a part that could not be built, or nothing in the part the mail is sent with: no update, it can be repeated
+      if (!is_string($html_mail)
+          || !is_string($txt_mail)
+          || trim((EMAIL_USE_HTML == 'true') ? $html_mail : $txt_mail) == ''
+          )
+      {
+        $order_updated = false;
+        $order_mail_error = true;
+        if (defined('RUN_MODE_ADMIN')) {
+          $messageStack->add_session(ERROR_ORDER_MAIL_NOT_BUILT, 'error');
+        }
+        return;
+      }
+
       $customer_notified = 1;
     }
 
