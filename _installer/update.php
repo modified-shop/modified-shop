@@ -552,6 +552,8 @@
               && is_readable($_SESSION['restore']['file'])) {
             installer_discard_sql_plan();
             unset($_SESSION['db_update']);
+            // the accounts come back during the restore, the next steps would ask for the sign-in
+            $_SESSION['auth'] = true;
           }
 
           include (DIR_FS_CATALOG.DIR_ADMIN.'includes/db_actions.php');

@@ -182,6 +182,9 @@
     }
 
     if ($error === false) {
+      // the account exists from here on, the next page would ask for the sign-in
+      $_SESSION['auth'] = true;
+
       xtc_db_query("UPDATE ".TABLE_CUSTOMERS." 
                        SET customers_default_address_id = '".(int)$address_id."' 
                      WHERE customers_id = '".(int)$customer_id."'");
