@@ -783,14 +783,9 @@ class KlarnaPayment extends KlarnaPaymentBase {
 
 
   // coupon and discount line take the tax the other lines leave of the order tax, with net prices on top of their amount
-  protected function reconcile_reductions($order_array, $add_tax) {
+  protected function reconcile_reductions($order_array, $total_lines, $add_tax) {
     $lines = $order_array['order_lines'];
-    $keys = array();
-    foreach ($lines as $k => $line) {
-      if ($line['reference'] == 'ot_coupon' || $line['reference'] == 'ot_discount') {
-        $keys[$line['reference']] = $k;
-      }
-    }
+    $keys = array_intersect_key($total_lines, array('ot_coupon' => true, 'ot_discount' => true));
     if (count($keys) < 1) {
       return $order_array;
     }
@@ -941,6 +936,7 @@ class KlarnaPayment extends KlarnaPaymentBase {
     }
         
     $order_amount = $order_tax_amount = 0;
+    $total_lines = array(); // a product model can be the same as the code of a total
     foreach ($order->totals as $total) {
       switch ($total['code']) {
         case 'ot_subtotal':
@@ -983,6 +979,7 @@ class KlarnaPayment extends KlarnaPaymentBase {
             'total_amount' => $this->format_amount($amount),
             'total_tax_amount' => $this->format_amount($xtPrice->xtcGetTax($amount, $tax)),
           );
+          $total_lines[$total['code']] = $i;
           
           $tax_total += $products_array[$i]['total_tax_amount'];
           $i ++;
@@ -1019,11 +1016,10 @@ class KlarnaPayment extends KlarnaPaymentBase {
     );
     
     // the voucher line carries the tax the voucher took, a coupon or discount line keeps its own part
-    $references = array_column($order_array['order_lines'], 'reference');
-    $gv_line = array_search('ot_gv', $references, true);
-    if ($gv_line !== false && $GLOBALS['ot_gv']->tax_deduction > 0) {
+    if (isset($total_lines['ot_gv']) && $GLOBALS['ot_gv']->tax_deduction > 0) {
+      $gv_line = $total_lines['ot_gv'];
       $tax_before = $tax_total;
-      if (in_array('ot_coupon', $references, true) || in_array('ot_discount', $references, true)) {
+      if (isset($total_lines['ot_coupon']) || isset($total_lines['ot_discount'])) {
         $tax_before = $this->format_amount(round($order_tax_amount + $GLOBALS['ot_gv']->tax_deduction, 4));
       }
       $gv_tax_amount = min(0, $order_array['order_tax_amount'] - $tax_before);
@@ -1032,7 +1028,7 @@ class KlarnaPayment extends KlarnaPaymentBase {
       $order_array['order_lines'][$gv_line]['tax_rate'] = (($gv_net_amount < 0) ? $this->format_amount($gv_tax_amount / $gv_net_amount * 100) : 0);
     }
 
-    $order_array = $this->reconcile_reductions($order_array, $add_tax);
+    $order_array = $this->reconcile_reductions($order_array, $total_lines, $add_tax);
 
     if ($minimal === true) {
       //return $order_array;
