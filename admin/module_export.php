@@ -136,6 +136,12 @@
 
         // only a submitted form may write, this is also the condition the CSRF check runs on
         if (isset($_POST) && is_array($_POST) && count($_POST) > 0) {
+          // the constants are those of the request start, under the lock a module can read what it replaces
+          if (method_exists($module, 'prepare_settings_change') && $module->prepare_settings_change('save') === false) {
+            xtc_module_settings_lock($module_type, $class, true);
+            $messageStack->add_session(ERROR_MODULE_SETTINGS_PREPARE, 'error');
+            xtc_redirect(xtc_href_link(FILENAME_MODULE_EXPORT, 'set=' . $set . '&module=' . $module_class . '&action=edit'));
+          }
           $configuration = (isset($_POST['configuration']) && is_array($_POST['configuration'])) ? $_POST['configuration'] : array();
 
           // a multi checkbox posts nothing when nothing is selected, so its key would never
@@ -263,13 +269,18 @@
           } elseif ($action == 'restoreconfirm') {
             // reset backup values 
             if (xtc_module_settings_lock($module_type, $class)) {
-              xtc_restore_configuration($module->keys());
-              // a module may keep state outside its keys in line with the restored values
-              if (method_exists($module, 'restore')) {
-                $module->restore();
+              if (method_exists($module, 'prepare_settings_change') && $module->prepare_settings_change('restore') === false) {
+                xtc_module_settings_lock($module_type, $class, true);
+                $messageStack->add_session(ERROR_MODULE_SETTINGS_PREPARE, 'error');
+              } else {
+                xtc_restore_configuration($module->keys());
+                // a module may keep state outside its keys in line with the restored values
+                if (method_exists($module, 'restore')) {
+                  $module->restore();
+                }
+                xtc_module_settings_lock($module_type, $class, true);
+                $messageStack->add_session(MODULE_RESTORE_CONFIRM, 'success');
               }
-              xtc_module_settings_lock($module_type, $class, true);
-              $messageStack->add_session(MODULE_RESTORE_CONFIRM, 'success');
             } else {
               $messageStack->add_session(ERROR_MODULE_SETTINGS_LOCKED, 'error');
             }
