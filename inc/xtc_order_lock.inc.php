@@ -32,7 +32,8 @@
       // server would close it and drop the locks; it ends with the request anyway. A server may cap or refuse the value,
       // the connection serves all the same, the checkout learns of a lost lock before it books or completes
       if ($connected === true) {
-        xtc_db_query("SET SESSION wait_timeout = GREATEST(@@SESSION.wait_timeout, 28800)", 'order_lock_link');
+        // MySQL 8 takes only an unsigned value
+        xtc_db_query("SET SESSION wait_timeout = GREATEST(@@SESSION.wait_timeout, CAST(28800 AS UNSIGNED))", 'order_lock_link');
       }
     }
 

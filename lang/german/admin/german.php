@@ -522,6 +522,7 @@ define('TEXT_CFG_FUNCTION_UNKNOWN', 'Unbekannte Eingabefunktion, nicht ausgef&uu
 define('TEXT_CFG_RADIO_VALUE_UNLISTED', 'Der gespeicherte Wert geh&ouml;rt nicht zur Auswahl.');
 define('MODULE_BACKUP_CONFIRM', 'Die Moduleinstellungen wurden erfolgreich gesichert!');
 define('MODULE_RESTORE_CONFIRM', 'Die Moduleinstellungen wurden erfolgreich wiederhergestellt!');
+define('ERROR_MODULE_SETTINGS_LOCKED', 'Die Einstellungen dieses Moduls werden gerade an anderer Stelle gespeichert, gesichert oder wiederhergestellt. Es wurde nichts ge&auml;ndert. Bitte versuchen Sie es in einigen Sekunden erneut.');
 define('MODULE_UPDATE_CONFIRM', 'Die Moduleinstellungen wurden erfolgreich aktualisiert!');
 
 /* magnalister v1.0.0 */

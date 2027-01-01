@@ -782,6 +782,71 @@ class KlarnaPayment extends KlarnaPaymentBase {
   }
 
 
+  // coupon and discount line take the tax the other lines leave of the order tax, with net prices on top of their amount
+  protected function reconcile_reductions($order_array, $total_lines, $add_tax) {
+    $lines = $order_array['order_lines'];
+    $keys = array_intersect_key($total_lines, array('ot_coupon' => true, 'ot_discount' => true));
+    if (count($keys) < 1) {
+      return $order_array;
+    }
+
+    $taxes = array();
+    foreach ($keys as $k) {
+      $taxes[$k] = 0 + $lines[$k]['total_tax_amount']; // no negative zero
+    }
+    $rest = $order_array['order_tax_amount'] - array_sum(array_column($lines, 'total_tax_amount'));
+    if ($rest != 0) {
+      $rest += array_sum($taxes);
+      // next to a discount the coupon takes only its own part; a discount of 0.00 takes none
+      if (count($keys) == 2) {
+        $taxes[$keys['ot_coupon']] = $rest;
+        if ($lines[$keys['ot_discount']]['total_amount'] != 0) {
+          $taxes[$keys['ot_coupon']] = 0 - $this->format_amount(round($GLOBALS['ot_coupon']->tax_deduction, 4));
+        }
+        $taxes[$keys['ot_discount']] = $rest - $taxes[$keys['ot_coupon']];
+      } else {
+        $taxes[reset($keys)] = $rest;
+      }
+    }
+
+    $largest = reset($keys);
+    foreach ($keys as $k) {
+      if ($add_tax === true) {
+        $lines[$k]['total_amount'] += $taxes[$k];
+      }
+      if (abs($lines[$k]['total_amount']) > abs($lines[$largest]['total_amount'])) {
+        $largest = $k;
+      }
+    }
+
+    // what rounding leaves of the order amount, at most a cent for each line, goes to the larger of the two
+    $rest = $order_array['order_amount'] - array_sum(array_column($lines, 'total_amount'));
+    if (abs($rest) <= count($lines) && abs($rest) < abs($lines[$largest]['total_amount'])) {
+      $lines[$largest]['total_amount'] += $rest;
+    }
+
+    foreach ($keys as $k) {
+      $new_rate = ($add_tax === true || $lines[$k]['total_amount'] == 0 || $lines[$k]['total_tax_amount'] != $taxes[$k]);
+      $lines[$k]['unit_price'] = $lines[$k]['total_amount'];
+      $lines[$k]['total_tax_amount'] = $taxes[$k];
+      if ($new_rate === true) {
+        $lines[$k]['tax_rate'] = $this->get_line_tax_rate($lines[$k]);
+      }
+    }
+    $order_array['order_lines'] = $lines;
+
+    return $order_array;
+  }
+
+
+  // the tax rate a line has by its amounts, 0 for a line of 0.00 or one that holds more tax than amount
+  protected function get_line_tax_rate($line) {
+    $net_amount = $line['total_amount'] - $line['total_tax_amount'];
+
+    return (($net_amount != 0) ? max(0, $this->format_amount((($line['total_amount'] / $net_amount) - 1) * 100)) : 0);
+  }
+
+
   function getOrderData($minimal = false) {
     global $xtPrice, $product;
     
@@ -871,6 +936,7 @@ class KlarnaPayment extends KlarnaPaymentBase {
     }
         
     $order_amount = $order_tax_amount = 0;
+    $total_lines = array(); // a product model can be the same as the code of a total
     foreach ($order->totals as $total) {
       switch ($total['code']) {
         case 'ot_subtotal':
@@ -889,8 +955,8 @@ class KlarnaPayment extends KlarnaPaymentBase {
         default:              
           $tax_class_id = defined('MODULE_ORDER_TOTAL_'.strtoupper(substr($total['code'], 3)).'_TAX_CLASS') ? constant('MODULE_ORDER_TOTAL_'.strtoupper(substr($total['code'], 3)).'_TAX_CLASS') : 0;
           $tax = isset($xtPrice->TAX[$tax_class_id]) ? $xtPrice->TAX[$tax_class_id] : 0;
-          // the voucher pays gross, the tax it takes is set below
-          if ($total['code'] == 'ot_gv') {
+          // the voucher pays gross, the tax it and the coupon take is set below
+          if ($total['code'] == 'ot_gv' || $total['code'] == 'ot_coupon') {
             $tax = 0;
           }
           $amount = $total['value'];
@@ -913,6 +979,7 @@ class KlarnaPayment extends KlarnaPaymentBase {
             'total_amount' => $this->format_amount($amount),
             'total_tax_amount' => $this->format_amount($xtPrice->xtcGetTax($amount, $tax)),
           );
+          $total_lines[$total['code']] = $i;
           
           $tax_total += $products_array[$i]['total_tax_amount'];
           $i ++;
@@ -949,40 +1016,19 @@ class KlarnaPayment extends KlarnaPaymentBase {
     );
     
     // the voucher line carries the tax the voucher took, a coupon or discount line keeps its own part
-    $references = array_column($order_array['order_lines'], 'reference');
-    $gv_line = array_search('ot_gv', $references, true);
-    if ($gv_line !== false && $GLOBALS['ot_gv']->tax_deduction > 0) {
+    if (isset($total_lines['ot_gv']) && $GLOBALS['ot_gv']->tax_deduction > 0) {
+      $gv_line = $total_lines['ot_gv'];
       $tax_before = $tax_total;
-      if (in_array('ot_coupon', $references, true) || in_array('ot_discount', $references, true)) {
+      if (isset($total_lines['ot_coupon']) || isset($total_lines['ot_discount'])) {
         $tax_before = $this->format_amount(round($order_tax_amount + $GLOBALS['ot_gv']->tax_deduction, 4));
       }
       $gv_tax_amount = min(0, $order_array['order_tax_amount'] - $tax_before);
       $gv_net_amount = $order_array['order_lines'][$gv_line]['total_amount'] - $gv_tax_amount;
       $order_array['order_lines'][$gv_line]['total_tax_amount'] = $gv_tax_amount;
       $order_array['order_lines'][$gv_line]['tax_rate'] = (($gv_net_amount < 0) ? $this->format_amount($gv_tax_amount / $gv_net_amount * 100) : 0);
-      $tax_total += $gv_tax_amount;
     }
 
-    if ($order_array['order_tax_amount'] != $tax_total) {
-      foreach ($order_array['order_lines'] as $k => $order_lines) {
-        if ($order_lines['reference'] == 'ot_coupon') {
-          $order_array['order_lines'][$k]['total_tax_amount'] = abs($order_array['order_tax_amount'] - $tax_total) * (-1);
-          if ($add_tax === true) {
-            $order_array['order_lines'][$k]['unit_price'] += $order_array['order_lines'][$k]['total_tax_amount'];
-            $order_array['order_lines'][$k]['total_amount'] += $order_array['order_lines'][$k]['total_tax_amount'];
-          }
-          $order_array['order_lines'][$k]['tax_rate'] = $this->format_amount((($order_array['order_lines'][$k]['total_amount'] / ($order_array['order_lines'][$k]['total_amount'] - $order_array['order_lines'][$k]['total_tax_amount']) - 1)) * 100);
-        }
-        if ($order_lines['reference'] == 'ot_discount') {
-          $order_array['order_lines'][$k]['total_tax_amount'] += ($order_array['order_tax_amount'] - $tax_total);
-          if ($add_tax === true) {
-             $order_array['order_lines'][$k]['unit_price'] += $order_array['order_lines'][$k]['total_tax_amount'];
-             $order_array['order_lines'][$k]['total_amount'] += $order_array['order_lines'][$k]['total_tax_amount'];
-          }
-          $order_array['order_lines'][$k]['tax_rate'] = $this->format_amount((($order_array['order_lines'][$k]['total_amount'] / ($order_array['order_lines'][$k]['total_amount'] - $order_array['order_lines'][$k]['total_tax_amount']) - 1)) * 100);
-        }
-      }
-    }
+    $order_array = $this->reconcile_reductions($order_array, $total_lines, $add_tax);
 
     if ($minimal === true) {
       //return $order_array;
