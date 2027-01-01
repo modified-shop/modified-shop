@@ -40,6 +40,7 @@ class ot_gv {
   var $sort_order;
   var $credit_class;
   var $deduction;
+  var $tax_deduction;
   var $output;
   var $_check;
 
@@ -72,6 +73,7 @@ class ot_gv {
     }
     
     $this->deduction = 0;
+    $this->tax_deduction = 0;
     $this->credit_class = true;
     $this->checkbox = '<input type="checkbox" onclick="submitFunction()" name="'.'c'.$this->code.'"> '.$this->user_prompt;
     
@@ -89,14 +91,17 @@ class ot_gv {
       if ($od_amount === false) {
         $od_amount = $this->calculate_credit($order_total);
       }
+      $this->tax_deduction = 0;
       if ($this->calculate_tax != "None") {
-        $this->calculate_tax_deduction($order_total, $od_amount, $this->calculate_tax);
+        $this->tax_deduction = $this->calculate_tax_deduction($this->get_payable_total(), $od_amount, $this->calculate_tax);
       }
 
       $this->deduction = $od_amount * (-1);
 
-      $order->info['subtotal'] = $order->info['subtotal'] + $this->deduction;
-      $order->info['total'] = $order->info['total'] + $this->deduction;
+      // with net prices the tax carries its share of the voucher itself
+      $total_deduction = $this->deduction + (($this->calculate_tax == 'Standard' && $this->tax_on_top() === true) ? $this->tax_deduction : 0);
+      $order->info['subtotal'] = $order->info['subtotal'] + $total_deduction;
+      $order->info['total'] = $order->info['total'] + $total_deduction;
 
       if ($this->deduction < 0) {
         $this->output[] = array (
@@ -133,14 +138,8 @@ class ot_gv {
       if ($this->include_shipping == 'false') {
         $order_total = $order_total - $order->info['shipping_cost'];
       }
+      // the tax share is a part of the deduction, it pays nothing in addition
       $od_amount = $this->calculate_credit($order_total);
-
-      if ($this->calculate_tax != "None") {
-        // a forecast only, process() deducts the tax from the order once; the confirmation runs both
-        $order_info = $order->info;
-        $od_amount += $this->calculate_tax_deduction($order_total, $od_amount, $this->calculate_tax);
-        $order->info = $order_info;
-      }
     }
     
     return $od_amount;
@@ -454,28 +453,17 @@ class ot_gv {
     
     switch ($method) {
       case 'Standard':
-        if ($amount <= 0) {
+        if ($amount <= 0 || $od_amount <= 0) {
           break;
         }
-        $ratio1 = $od_amount / $amount;
-        $total_net = 0;
+        // the part of the amount to pay that the voucher covers
+        $ratio1 = min(1, $od_amount / $amount);
         foreach ($order->info['tax_groups'] as $key => $value) {
-          $tax_rate = xtc_get_tax_rate_from_desc($key);
-          $total_net += $tax_rate * $order->info['tax_groups'][$key];
+          $order->info['tax_groups'][$key] = $value - $value * $ratio1;
         }
-        if ($od_amount > $total_net)
-          $od_amount = $total_net;
-        foreach ($order->info['tax_groups'] as $key => $value) {
-          $tax_rate = xtc_get_tax_rate_from_desc($key);
-          $net = $tax_rate * $order->info['tax_groups'][$key];
-          if ($net > 0) {
-            $god_amount = $order->info['tax_groups'][$key] * $ratio1;
-            $tod_amount += $god_amount;
-            $order->info['tax_groups'][$key] = $order->info['tax_groups'][$key] - $god_amount;
-          }
-        }
+        $tod_amount = $order->info['tax'] * $ratio1;
         $order->info['tax'] -= $tod_amount;
-        $order->info['total'] -= $tod_amount;
+        $this->renew_tax_output();
         break;
       case 'Credit Note':
         $tax_rate = xtc_get_tax_rate($this->tax_class, $order->delivery['country']['id'], $order->delivery['zone_id']);
@@ -487,6 +475,14 @@ class ot_gv {
     }
     
     return $tod_amount;
+  }
+
+  // ot_tax ran before the voucher; renewed before the total falls, the title of a tax line depends on it
+  function renew_tax_output() {
+    if (isset($GLOBALS['ot_tax']) && is_object($GLOBALS['ot_tax']) && count($GLOBALS['ot_tax']->output) > 0) {
+      $GLOBALS['ot_tax']->output = array();
+      $GLOBALS['ot_tax']->process();
+    }
   }
 
   function user_has_gv_account($c_id) {
@@ -516,24 +512,28 @@ class ot_gv {
     return false;
   }
 
+  // the tax is paid on top of the total, the rule of xtc_order_payable()
+  function tax_on_top() {
+    global $order;
+
+    return ($_SESSION['customers_status']['customers_status_show_price_tax'] == 0
+            && ($_SESSION['customers_status']['customers_status_add_tax_ot'] == 1
+                || (isset($order->delivery['country_id']) && $order->delivery['country_id'] == STORE_COUNTRY)
+                ));
+  }
+
+  // the amount of xtc_order_payable(), not rounded
+  function get_payable_total() {
+    global $order;
+
+    return $order->info['total'] + (($this->tax_on_top() === true) ? $order->info['tax'] : 0);
+  }
+
   function get_order_total() {
     global $order;
     
-    if ($_SESSION['customers_status']['customers_status_show_price_tax'] != 0) {
-      $order_total = $order->info['total'];
-    }
-    if ($_SESSION['customers_status']['customers_status_show_price_tax'] == 0 
-        && $_SESSION['customers_status']['customers_status_add_tax_ot'] == 1
-        )
-    {
-      $order_total = $order->info['tax'] + $order->info['total'];
-    }
-    if ($_SESSION['customers_status']['customers_status_show_price_tax'] == 0 
-        && $_SESSION['customers_status']['customers_status_add_tax_ot'] == 0
-        )
-    {
-      $order_total = $order->info['total'];
-    }
+    $payable_total = $this->get_payable_total();
+    $order_total = $payable_total;
     if ($this->include_tax == 'false') {
       $order_total = $order_total - $order->info['tax'];
     }
@@ -541,7 +541,8 @@ class ot_gv {
       $order_total = $order_total - $order->info['shipping_cost'];
     }
     
-    return $order_total;
+    // a base below zero would raise the total, a rest below the four stored decimals is nothing to pay
+    return ((round($order_total, 4) > 0) ? $order_total : min(0, $payable_total));
   }
 
   function check() {

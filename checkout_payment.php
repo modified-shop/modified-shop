@@ -181,8 +181,8 @@ if (ACTIVATE_GIFT_SYSTEM == 'true'
     $credit_amount = ((isset($GLOBALS[$credit_selection[$i]['id']]) && method_exists($GLOBALS[$credit_selection[$i]['id']], 'credit_in_order_currency')) ? $GLOBALS[$credit_selection[$i]['id']]->credit_in_order_currency($credit_selection[$i]['credit_amount'], $total) : $xtPrice->xtcCalculateCurr($credit_selection[$i]['credit_amount']));
     $credit_order_total = $xtPrice->xtcFormat($credit_selection[$i]['credit_order_total'], false);
     $credit_selection[$i]['selection'] = xtc_draw_checkbox_field('c'.$credit_selection[$i]['id'], $xtPrice->xtcFormat($credit_amount, false), true, 'id="rd-'.'c'.$credit_selection[$i]['id'].'"');
-    // the balance covers the order if the confirmation leaves nothing to pay with it and without a payment method,
-    // the tax the voucher takes off in its Standard mode included; the credit then replaces the method
+    // the balance covers the order if the confirmation leaves nothing to pay with it and without a payment method;
+    // the credit then replaces the method
     $credit_covers_order = ($credit_selection[$i]['id'] == 'ot_gv'
                             && $credit_amount > 0
                             && xtc_order_payable_forecast('no_payment', $xtPrice->xtcFormat($credit_amount, false)) <= 0);
