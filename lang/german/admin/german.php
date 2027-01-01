@@ -129,6 +129,8 @@ define('BOX_PRODUCTS_EXPECTED', 'Erwartete Artikel');
 define('BOX_CUSTOMERS', 'Kunden');
 define('BOX_ACCOUNTING', 'Adminrechte Verwaltung');
 define('BOX_CUSTOMERS_STATUS','Kundengruppen');
+define('BOX_CUSTOMERS_AUTH', 'Kunden-Anmeldung');
+define('BOX_CUSTOMERS_AUTH_SUPPORT', 'Konto-Wiederherstellung');
 define('BOX_ORDERS', 'Bestellungen');
 define('BOX_COUNTRIES', 'Land');
 define('BOX_ZONES', 'Bundesl&auml;nder');
@@ -520,6 +522,7 @@ define('TEXT_CFG_FUNCTION_UNKNOWN', 'Unbekannte Eingabefunktion, nicht ausgef&uu
 define('TEXT_CFG_RADIO_VALUE_UNLISTED', 'Der gespeicherte Wert geh&ouml;rt nicht zur Auswahl.');
 define('MODULE_BACKUP_CONFIRM', 'Die Moduleinstellungen wurden erfolgreich gesichert!');
 define('MODULE_RESTORE_CONFIRM', 'Die Moduleinstellungen wurden erfolgreich wiederhergestellt!');
+define('ERROR_MODULE_SETTINGS_PREPARE', 'Die gespeicherten Einstellungen dieses Moduls konnten nicht gelesen werden. Es wurde nichts ge&auml;ndert. Bitte versuchen Sie es erneut.');
 define('ERROR_MODULE_SETTINGS_LOCKED', 'Die Einstellungen dieses Moduls werden gerade an anderer Stelle gespeichert, gesichert oder wiederhergestellt. Es wurde nichts ge&auml;ndert. Bitte versuchen Sie es in einigen Sekunden erneut.');
 define('MODULE_UPDATE_CONFIRM', 'Die Moduleinstellungen wurden erfolgreich aktualisiert!');
 

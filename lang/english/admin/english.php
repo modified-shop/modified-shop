@@ -128,6 +128,8 @@ define('BOX_PRODUCTS_EXPECTED', 'Expected Offers');
 define('BOX_CUSTOMERS', 'Customers');
 define('BOX_ACCOUNTING', 'Admin Permissions');
 define('BOX_CUSTOMERS_STATUS','Customer Groups');
+define('BOX_CUSTOMERS_AUTH', 'Customer sign-in');
+define('BOX_CUSTOMERS_AUTH_SUPPORT', 'Account recovery');
 define('BOX_ORDERS', 'Orders');
 define('BOX_COUNTRIES', 'Countries');
 define('BOX_ZONES', 'Zones');
@@ -521,6 +523,7 @@ define ('TEXT_CFG_FUNCTION_UNKNOWN', 'Unknown field function, not called:');
 define ('TEXT_CFG_RADIO_VALUE_UNLISTED', 'The stored value is not one of the options.');
 define ('MODULE_BACKUP_CONFIRM', 'The module settings were backed up successfully!');
 define ('MODULE_RESTORE_CONFIRM', 'The module settings were restored successfully!');
+define ('ERROR_MODULE_SETTINGS_PREPARE', 'The stored settings of this module could not be read. Nothing was changed. Please try again.');
 define ('ERROR_MODULE_SETTINGS_LOCKED', 'The settings of this module are being saved, backed up or restored elsewhere right now. Nothing was changed. Please try again in a few seconds.');
 define ('MODULE_UPDATE_CONFIRM', 'The module settings were updated successfully!');
 

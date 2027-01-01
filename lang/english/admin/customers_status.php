@@ -41,6 +41,12 @@ define('ENTRY_YES','Yes');
 
 define('ERROR_REMOVE_DEFAULT_CUSTOMERS_STATUS', 'Error: You can not delete the default customer group. Please set another group to default customer group and try again.');
 define('ERROR_REMOVE_VAT_CUSTOMERS_STATUS', 'Error: This customer group is set as the customer group for customers with an approved VAT Reg No. Please set another group under "Adv. Configuration" -> "VAT Reg No" first and try again.');
+define('ERROR_REMOVE_ADMIN_CUSTOMERS_STATUS', 'Error: This customer group is set as the customer group of administrators in the frontend. Please set another group under "Configuration" -> "My Shop" first and try again.');
+define('ERROR_REMOVE_SITEMAPORG_CUSTOMERS_STATUS', 'Error: This customer group is set in the module "XML Sitemap.org". Please set another group under "Modules" -> "Google Sitemap" first and try again.');
+define('ERROR_REMOVE_ZETTLE_CUSTOMERS_STATUS', 'Error: This customer group is set in the module "Zettle by PayPal". Please set another group under "Modules" -> "Class Extensions" -> "Categories" first and try again.');
+define('ERROR_REMOVE_WITHDRAW_CUSTOMERS_STATUS', 'Error: This customer group is stored in orders and selected under "B2B customer groups" in the module "Withdrawal form". Please remove the group there under "Modules" -> "System Modules" first and try again. The module then also handles the existing orders of this group without this selection.');
+define('ERROR_REMOVE_AFTERBUY_CUSTOMERS_STATUS', 'Error: This customer group is stored in orders and selected under "Mark as dealer" or "Ignore customer groups" in the module "Afterbuy". Please remove the group there under "Modules" -> "System Modules" first and try again. The module then also handles the existing orders of this group without this selection.');
+define('ERROR_REMOVE_GUARANTEE_LABELS_CUSTOMERS_STATUS', 'Error: This customer group is stored in orders and selected under "B2B customer groups" in the module "EU legal guarantee and GARAN label". Please remove the group there under "Modules" -> "System Modules" first and try again. The module then also handles the existing orders of this group without this selection.');
 define('ERROR_STATUS_USED_IN_CUSTOMERS', 'Error: This customer group is actually in use.');
 define('ERROR_STATUS_USED_IN_HISTORY', 'Error: This customer group is actually in use for order history.');
 
