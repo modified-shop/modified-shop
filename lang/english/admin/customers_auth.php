@@ -59,17 +59,18 @@ define('TEXT_STRONG_REQUIRED_ADMINS_INFO', 'All admins must also protect their a
 define('TEXT_LABEL_STRONG_GROUPS', 'Mandatory groups');
 define('TEXT_STRONG_GROUPS_INFO', 'Mandatory protection applies to the ticked customer groups only. The Admin group is not part of this list. Saving removes deleted groups from the list.');
 define('TEXT_LABEL_ADMIN_LOCK', 'Lock after inactivity');
-define('TEXT_ADMIN_LOCK_INFO', 'After this time without activity the administration locks the session. Allowed: 5 to 60 minutes. The time must be shorter than the admin session life (SESSION_LIFE_ADMIN, currently %d seconds).');
+define('TEXT_ADMIN_LOCK_INFO', 'After this time without activity the administration locks the session. Allowed: 5 to 60 minutes. The time must be at least 2 seconds below the admin session life (SESSION_LIFE_ADMIN, currently %d seconds).');
 
 define('SUCCESS_SAVED', 'The settings are saved.');
 define('ERROR_RANGE', '%s: Enter a whole number from %d to %d.');
-define('ERROR_LOCK_SESSION_LIFE', 'Lock after inactivity: %1$d minutes are too long. The lock time in seconds must be below SESSION_LIFE_ADMIN (%3$d seconds), so %2$d minutes at most.');
+define('ERROR_LOCK_SESSION_LIFE', 'Lock after inactivity: %1$d minutes are too long. The lock time must be at least 2 seconds below SESSION_LIFE_ADMIN (%3$d seconds), so %2$d minutes at most.');
 define('ERROR_GROUP_UNKNOWN', 'Mandatory groups: at least one customer group is unknown.');
 define('ERROR_ADMINS_RIGHT', 'The settings for admin accounts can only be changed by administrators with the right for the admin rights.');
 define('TEXT_ADMINS_RIGHT', 'Only administrators with the right for the admin rights can change these settings.');
 define('ERROR_SETTING_MISSING', 'Settings are missing in the database: %s. Run the database update of the shop.');
 define('ERROR_STRONG_WITHOUT_METHOD', '%s: Mandatory protection needs TOTP or passkeys. Switch one of them on or switch the requirement off.');
-define('ERROR_STRONG_UNAVAILABLE', '%s: Mandatory protection needs a method that works in this shop. TOTP needs the key of the customer sign-in, passkeys need HTTPS and openssl as well. The tab &quot;Check&quot; shows what is missing.');
+define('ERROR_STRONG_UNAVAILABLE', '%s: Mandatory protection needs a method the accounts can set up in this shop. TOTP needs the key of the customer sign-in and the method password. Passkeys need the key, HTTPS with a domain as the address of the shop and openssl. The tab &quot;Check&quot; shows what is missing.');
+define('ERROR_RECOVERY_IN_USE', '%s: This change cannot be saved. %d accounts wait for the recovery by the support and set up a new method in it. That needs passkeys at the address of the shop or TOTP together with the password.');
 define('ERROR_NO_LOGIN_METHOD', '%s: At least one sign-in method must stay on: password, magic link, e-mail code or passkeys.');
 define('ERROR_NO_LOGIN_METHOD_MAIL', '%s: Sending e-mails is switched off (E-Mail Options, &quot;Send E-Mails&quot;). Without password and passkeys no sign-in method would remain, because magic link and e-mail code need the mail.');
 define('ERROR_TOTP_IN_USE', '%s: TOTP cannot be switched off. %d accounts have set up TOTP.');
@@ -122,18 +123,17 @@ define('TEXT_PASSWORD_HMAC_SET', 'PASSWORD_HMAC is set.');
 define('TEXT_PASSWORD_HMAC_EMPTY', 'PASSWORD_HMAC is empty. Passwords then count up to 72 bytes only.');
 define('TEXT_CHECK_EMAIL_VERIFY', 'E-mail verification (ACCOUNT_EMAIL_VERIFY)');
 define('TEXT_EMAIL_VERIFY', 'Current value: %s. Magic link and e-mail code also work while the confirmation is open and confirm the address.');
-define('TEXT_CHECK_EMAIL_CHANGE_PASSWORD', 'Password when the e-mail address changes (ACCOUNT_EMAIL_CHANGE_PASSWORD)');
 define('TEXT_CHECK_EMAIL_CHANGE_VERIFY', 'Verification when the e-mail address changes (ACCOUNT_EMAIL_CHANGE_VERIFY)');
 define('TEXT_CHECK_INFO', 'This page only checks and changes nothing. You set the named values in the configuration of the shop.');
 
 define('TEXT_DATA_ACCOUNTS', 'Regular accounts');
-define('TEXT_DATA_PASSWORD', 'Can sign in with a password');
+define('TEXT_DATA_PASSWORD', 'Password not removed');
 define('TEXT_DATA_TOTP', 'TOTP set up');
 define('TEXT_DATA_PASSKEY', 'Accounts with at least one passkey');
 define('TEXT_DATA_PASSKEYS_TOTAL', 'Passkeys in total');
-define('TEXT_DATA_EMAIL_LINK', 'Magic link usable');
-define('TEXT_DATA_EMAIL_CODE', 'E-mail code usable');
-define('TEXT_DATA_INFO', 'Magic link and e-mail code count accounts that did not switch the method off themselves.');
+define('TEXT_DATA_EMAIL_LINK', 'Magic link not switched off by the account');
+define('TEXT_DATA_EMAIL_CODE', 'E-mail code not switched off by the account');
+define('TEXT_DATA_INFO', 'Password, magic link and e-mail code count the setting of the accounts. Whether an account can use the method also depends on the switches in the tabs &quot;Customers&quot; and &quot;Admins&quot;, for magic link and e-mail code also on the sending of e-mails.');
 
 define('TEXT_DEPENDENT_PASSWORD_REMOVED', 'Password removed');
 define('TEXT_DEPENDENT_TOTP', 'TOTP set up');

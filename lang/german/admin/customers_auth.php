@@ -59,17 +59,18 @@ define('TEXT_STRONG_REQUIRED_ADMINS_INFO', 'Alle Admins m&uuml;ssen sich zus&aum
 define('TEXT_LABEL_STRONG_GROUPS', 'Pflichtgruppen');
 define('TEXT_STRONG_GROUPS_INFO', 'Die Schutzpflicht gilt nur f&uuml;r die markierten Kundengruppen. Die Gruppe Admin geh&ouml;rt nicht dazu. Gel&ouml;schte Gruppen entfernt das Speichern aus der Liste.');
 define('TEXT_LABEL_ADMIN_LOCK', 'Sperre nach Inaktivit&auml;t');
-define('TEXT_ADMIN_LOCK_INFO', 'Nach dieser Zeit ohne Aktivit&auml;t sperrt der Admin-Bereich die Sitzung. Erlaubt sind 5 bis 60 Minuten. Die Zeit muss kleiner sein als die Admin-Sitzungsdauer (SESSION_LIFE_ADMIN, aktuell %d Sekunden).');
+define('TEXT_ADMIN_LOCK_INFO', 'Nach dieser Zeit ohne Aktivit&auml;t sperrt der Admin-Bereich die Sitzung. Erlaubt sind 5 bis 60 Minuten. Die Zeit muss mindestens 2 Sekunden unter der Admin-Sitzungsdauer liegen (SESSION_LIFE_ADMIN, aktuell %d Sekunden).');
 
 define('SUCCESS_SAVED', 'Die Einstellungen sind gespeichert.');
 define('ERROR_RANGE', '%s: Erlaubt ist eine ganze Zahl von %d bis %d.');
-define('ERROR_LOCK_SESSION_LIFE', 'Sperre nach Inaktivit&auml;t: %1$d Minuten sind zu viel. Die Sperrzeit in Sekunden muss kleiner sein als SESSION_LIFE_ADMIN (%3$d Sekunden), also h&ouml;chstens %2$d Minuten.');
+define('ERROR_LOCK_SESSION_LIFE', 'Sperre nach Inaktivit&auml;t: %1$d Minuten sind zu viel. Die Sperrzeit muss mindestens 2 Sekunden unter SESSION_LIFE_ADMIN (%3$d Sekunden) liegen, also h&ouml;chstens %2$d Minuten.');
 define('ERROR_GROUP_UNKNOWN', 'Pflichtgruppen: Mindestens eine Kundengruppe ist unbekannt.');
 define('ERROR_ADMINS_RIGHT', 'Die Einstellungen f&uuml;r Admin-Konten k&ouml;nnen nur Administratoren mit dem Recht f&uuml;r die Admin-Rechte &auml;ndern.');
 define('TEXT_ADMINS_RIGHT', 'Nur Administratoren mit dem Recht f&uuml;r die Admin-Rechte k&ouml;nnen diese Einstellungen &auml;ndern.');
 define('ERROR_SETTING_MISSING', 'Es fehlen Einstellungen in der Datenbank: %s. F&uuml;hren Sie das Datenbank-Update des Shops aus.');
 define('ERROR_STRONG_WITHOUT_METHOD', '%s: Die Schutzpflicht braucht TOTP oder Passkeys. Schalten Sie eines der beiden Verfahren ein oder die Pflicht aus.');
-define('ERROR_STRONG_UNAVAILABLE', '%s: Die Schutzpflicht braucht ein Verfahren, das im Shop funktioniert. TOTP braucht den Schl&uuml;ssel der Kunden-Anmeldung, Passkeys brauchen dazu HTTPS und openssl. Der Reiter &bdquo;Pr&uuml;fung&ldquo; zeigt, was fehlt.');
+define('ERROR_STRONG_UNAVAILABLE', '%s: Die Schutzpflicht braucht ein Verfahren, das die Konten im Shop einrichten k&ouml;nnen. TOTP braucht den Schl&uuml;ssel der Kunden-Anmeldung und das Verfahren Passwort. Passkeys brauchen den Schl&uuml;ssel, HTTPS mit einer Domain als Adresse des Shops und openssl. Der Reiter &bdquo;Pr&uuml;fung&ldquo; zeigt, was fehlt.');
+define('ERROR_RECOVERY_IN_USE', '%s: Diese &Auml;nderung l&auml;sst sich so nicht speichern. %d Konten warten auf die Wiederherstellung durch den Support und richten dabei ein neues Verfahren ein. Daf&uuml;r braucht es Passkeys an der Adresse des Shops oder TOTP zusammen mit dem Passwort.');
 define('ERROR_NO_LOGIN_METHOD', '%s: Es muss mindestens ein Anmeldeweg bleiben: Passwort, Magic Link, E-Mail-Code oder Passkeys.');
 define('ERROR_NO_LOGIN_METHOD_MAIL', '%s: Der E-Mail-Versand ist ausgeschaltet (E-Mail Optionen, &bdquo;Senden von E-Mails&ldquo;). Ohne Passwort und Passkeys bliebe kein Anmeldeweg, denn Magic Link und E-Mail-Code brauchen den Versand.');
 define('ERROR_TOTP_IN_USE', '%s: TOTP l&auml;sst sich nicht ausschalten. %d Konten haben TOTP eingerichtet.');
@@ -122,18 +123,17 @@ define('TEXT_PASSWORD_HMAC_SET', 'PASSWORD_HMAC ist gesetzt.');
 define('TEXT_PASSWORD_HMAC_EMPTY', 'PASSWORD_HMAC ist leer. Dann z&auml;hlen Passw&ouml;rter nur bis 72 Byte.');
 define('TEXT_CHECK_EMAIL_VERIFY', 'E-Mail-Best&auml;tigung (ACCOUNT_EMAIL_VERIFY)');
 define('TEXT_EMAIL_VERIFY', 'Aktueller Wert: %s. Magic Link und E-Mail-Code funktionieren auch mit offener Best&auml;tigung und best&auml;tigen die Adresse.');
-define('TEXT_CHECK_EMAIL_CHANGE_PASSWORD', 'Passwort bei &Auml;nderung der E-Mail-Adresse (ACCOUNT_EMAIL_CHANGE_PASSWORD)');
 define('TEXT_CHECK_EMAIL_CHANGE_VERIFY', 'Best&auml;tigung bei &Auml;nderung der E-Mail-Adresse (ACCOUNT_EMAIL_CHANGE_VERIFY)');
 define('TEXT_CHECK_INFO', 'Die Seite pr&uuml;ft nur und &auml;ndert nichts. Die genannten Werte stellen Sie in der Konfiguration des Shops ein.');
 
 define('TEXT_DATA_ACCOUNTS', 'Regul&auml;re Konten');
-define('TEXT_DATA_PASSWORD', 'Anmeldung mit Passwort m&ouml;glich');
+define('TEXT_DATA_PASSWORD', 'Passwort nicht entfernt');
 define('TEXT_DATA_TOTP', 'TOTP eingerichtet');
 define('TEXT_DATA_PASSKEY', 'Konten mit mindestens einem Passkey');
 define('TEXT_DATA_PASSKEYS_TOTAL', 'Passkeys insgesamt');
-define('TEXT_DATA_EMAIL_LINK', 'Magic Link nutzbar');
-define('TEXT_DATA_EMAIL_CODE', 'E-Mail-Code nutzbar');
-define('TEXT_DATA_INFO', 'Magic Link und E-Mail-Code z&auml;hlen Konten, die das Verfahren nicht selbst abgeschaltet haben.');
+define('TEXT_DATA_EMAIL_LINK', 'Magic Link nicht vom Konto abgeschaltet');
+define('TEXT_DATA_EMAIL_CODE', 'E-Mail-Code nicht vom Konto abgeschaltet');
+define('TEXT_DATA_INFO', 'Passwort, Magic Link und E-Mail-Code z&auml;hlen die Einstellung der Konten. Ob ein Konto das Verfahren nutzen kann, h&auml;ngt zus&auml;tzlich von den Schaltern in den Reitern &bdquo;Kunden&ldquo; und &bdquo;Admins&ldquo; ab, bei Magic Link und E-Mail-Code auch vom E-Mail-Versand.');
 
 define('TEXT_DEPENDENT_PASSWORD_REMOVED', 'Passwort entfernt');
 define('TEXT_DEPENDENT_TOTP', 'TOTP eingerichtet');

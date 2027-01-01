@@ -322,6 +322,9 @@
       echo customers_auth_support_row(TABLE_HEADING_RELEASE, WARNING_AUTH_OFF);
     } elseif (!$ca_mail_on) {
       echo customers_auth_support_row(TABLE_HEADING_RELEASE, WARNING_MAIL_OFF);
+    } elseif (!CustomersAuthPolicy::can_enroll($ca_is_admin)) {
+      // what CustomersAuthSupport checks again: with the link the customer sets up a new strong method
+      echo customers_auth_support_row(TABLE_HEADING_RELEASE, TEXT_NO_RECOVERY_METHOD);
     } else {
       echo '<tr><td colspan="2">';
       echo xtc_draw_form('customers_auth_support_action', FILENAME_CUSTOMERS_AUTH_SUPPORT, 'action='.($ca_locked ? 'resend' : 'release'));

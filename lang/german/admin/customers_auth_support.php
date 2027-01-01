@@ -47,19 +47,20 @@ define('TEXT_NO', 'Nein');
 define('TEXT_ADMIN_ACCOUNT', 'Admin-Konto');
 
 define('TABLE_HEADING_RELEASE', 'Wiederherstellung freigeben');
-define('TEXT_RELEASE_INFO', 'Die Freigabe sperrt das Konto sofort. Alle Sitzungen enden. Passwort, Passkeys, Authenticator-App und Wiederherstellungscodes werden entfernt. Der Kunde bekommt einen Link an die Kontoadresse, der eine Stunde g&uuml;ltig ist, und richtet damit ein neues Verfahren ein.');
+define('TEXT_RELEASE_INFO', 'Die Freigabe sperrt das Konto sofort. Alle Sitzungen enden. Passwort, Passkeys, Authenticator-App und Wiederherstellungscodes werden entfernt. Der Kunde bekommt einen Link an die Kontoadresse, der eine Stunde g&uuml;ltig ist, und richtet damit ein neues Verfahren ein. Nach dem &Ouml;ffnen des Links hat er daf&uuml;r 30 Minuten Zeit.');
 define('TEXT_LABEL_TARGET', 'Zieladresse');
 define('TEXT_LABEL_REASON', 'Begr&uuml;ndung');
 define('TEXT_REASON_INFO', 'Pflichtfeld, mindestens %d und h&ouml;chstens %d Zeichen. Nennen Sie den gepr&uuml;ften Nachweis und wer ihn gepr&uuml;ft hat. Die Begr&uuml;ndung steht im Protokoll.');
 define('TEXT_LABEL_CONFIRM', 'Best&auml;tigung');
 define('TEXT_CONFIRM_ADDRESS', 'Die Adresse ist im Pr&uuml;fprozess best&auml;tigt.');
 define('BUTTON_SUPPORT_RELEASE', 'Wiederherstellung freigeben');
-define('TEXT_RESEND_INFO', 'Das Konto ist gesperrt. Ein neuer Link ersetzt den bisherigen, der alte Link wird ung&uuml;ltig. Auch daf&uuml;r ist eine neue Begr&uuml;ndung n&ouml;tig.');
+define('TEXT_RESEND_INFO', 'Das Konto ist gesperrt. Ein neuer Link ersetzt den bisherigen, der alte Link wird ung&uuml;ltig. Eine Wiederherstellung, die der Kunde mit dem alten Link begonnen hat, endet. Fragen Sie den Kunden deshalb vorher, ob er sie abgebrochen hat. Auch f&uuml;r den neuen Link ist eine neue Begr&uuml;ndung n&ouml;tig.');
 define('BUTTON_SUPPORT_RESEND', 'Neuen Link senden');
 
 define('TEXT_DENIED_MAIN', 'Das Konto des Hauptadmins (ID 1) kann nicht freigegeben werden.');
 define('TEXT_DENIED_ADMIN', 'Admin-Konten darf nur der Hauptadmin (ID 1) freigeben.');
 define('TEXT_DENIED_GENERIC', 'Sie d&uuml;rfen dieses Konto nicht freigeben.');
+define('TEXT_NO_RECOVERY_METHOD', 'Die Einstellungen der Kunden-Anmeldung lassen f&uuml;r diese Kontoart keine Wiederherstellung zu. Mit dem Link richtet der Kunde ein neues Verfahren ein. Daf&uuml;r braucht es Passkeys an der Adresse des Shops oder die Authenticator-App (TOTP) zusammen mit dem Passwort. Schalten Sie eines davon auf der Seite &bdquo;Kunden-Anmeldung&ldquo; ein.');
 
 define('SUCCESS_RELEASED', 'Das Konto ist gesperrt. Der Link zur Wiederherstellung ging an %s.');
 define('SUCCESS_RESENT', 'Der neue Link ging an %s. Der bisherige Link ist ung&uuml;ltig.');

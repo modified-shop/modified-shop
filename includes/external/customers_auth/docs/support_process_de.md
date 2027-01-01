@@ -6,7 +6,7 @@ Diese Vorlage beschreibt, wie Mitarbeiter prüfen, bevor sie ein Konto in der Ad
 
 - Das Konto ist sofort gesperrt. Alle Sitzungen enden.
 - Passwort, Passkeys, Authenticator-App und Wiederherstellungscodes sind weg.
-- Der Kunde bekommt einen Link an die Adresse des Kontos. Der Link gilt eine Stunde und funktioniert einmal.
+- Der Kunde bekommt einen Link an die Adresse des Kontos. Der Link gilt eine Stunde und funktioniert einmal. Nach dem Öffnen hat der Kunde 30 Minuten Zeit, die Wiederherstellung abzuschließen.
 - Mit dem Link richtet der Kunde ein neues Verfahren ein und sichert neue Wiederherstellungscodes. Danach ist das Konto wieder offen.
 - Läuft der Link ab oder geht die Mail verloren, bleibt das Konto gesperrt. Ein Mitarbeiter sendet dann einen neuen Link, auch mit neuer Begründung.
 
@@ -15,6 +15,7 @@ Diese Vorlage beschreibt, wie Mitarbeiter prüfen, bevor sie ein Konto in der Ad
 1. **Adresse:** Der Link geht an die Adresse im Konto. Weicht die Adresse des Kunden davon ab, klärt der Mitarbeiter zuerst, welche gilt. Ändern Sie die Adresse in der Kundenverwaltung, bevor Sie freigeben. Die Änderung verwirft offene Anforderungen und die Bestätigung der Adresse.
 2. **Nachweis:** Der Kunde weist nach, dass er der Kontoinhaber ist. Siehe unten.
 3. **Konto:** Admin-Konten gibt nur der Hauptadmin frei. Das Konto des Hauptadmins (ID 1) lässt sich nicht freigeben.
+4. **Verfahren:** Mit dem Link richtet der Kunde ein neues Verfahren ein. Dafür braucht die Kontoart Passkeys an der Adresse des Shops oder die Authenticator-App zusammen mit dem Passwort. Fehlt beides, zeigt die Seite statt der Freigabe einen Hinweis. Schalten Sie dann zuerst eines davon auf der Seite „Kunden-Anmeldung“ ein.
 
 ## Geeignete Nachweise
 
@@ -58,6 +59,7 @@ Die Aufbewahrung des Protokolls stellen Sie auf der Seite „Kunden-Anmeldung“
 
 ## Nach der Freigabe
 
-- Sagen Sie dem Kunden, dass die Mail an die Kontoadresse ging und der Link eine Stunde gilt.
-- Kommt nach einer Stunde kein Abschluss, zeigt die Seite das Konto weiter als gesperrt. Senden Sie einen neuen Link, wenn der Kunde sich meldet und die Prüfung noch gilt.
+- Sagen Sie dem Kunden, dass die Mail an die Kontoadresse ging, der Link eine Stunde gilt und er nach dem Öffnen 30 Minuten Zeit hat.
+- Öffnet der Kunde den Link kurz vor Ablauf, kann er bis zu 90 Minuten nach dem Versand noch an der Wiederherstellung arbeiten. Kommt danach kein Abschluss, zeigt die Seite das Konto weiter als gesperrt. Senden Sie einen neuen Link, wenn der Kunde sich meldet und die Prüfung noch gilt.
+- Ein neuer Link beendet eine Wiederherstellung, die der Kunde mit dem alten Link begonnen hat. Fragen Sie ihn deshalb vorher, ob er sie abgebrochen hat.
 - Meldet sich der Kunde nicht und gab es keine Anfrage von ihm, klären Sie den Fall. Es kann ein Missbrauchsversuch gewesen sein.

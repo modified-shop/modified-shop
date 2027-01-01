@@ -47,19 +47,20 @@ define('TEXT_NO', 'No');
 define('TEXT_ADMIN_ACCOUNT', 'Admin account');
 
 define('TABLE_HEADING_RELEASE', 'Release the recovery');
-define('TEXT_RELEASE_INFO', 'The release locks the account at once. All sessions end. Password, passkeys, authenticator app and recovery codes are removed. The customer gets a link to the address of the account, valid for one hour, and sets up a new method with it.');
+define('TEXT_RELEASE_INFO', 'The release locks the account at once. All sessions end. Password, passkeys, authenticator app and recovery codes are removed. The customer gets a link to the address of the account, valid for one hour, and sets up a new method with it. After opening the link the customer has 30 minutes for that.');
 define('TEXT_LABEL_TARGET', 'Target address');
 define('TEXT_LABEL_REASON', 'Reason');
 define('TEXT_REASON_INFO', 'Required, at least %d and at most %d characters. Name the proof you checked and who checked it. The reason is part of the log.');
 define('TEXT_LABEL_CONFIRM', 'Confirmation');
 define('TEXT_CONFIRM_ADDRESS', 'The address is confirmed in the verification process.');
 define('BUTTON_SUPPORT_RELEASE', 'Release the recovery');
-define('TEXT_RESEND_INFO', 'The account is locked. A new link replaces the current one, the old link becomes invalid. This needs a new reason too.');
+define('TEXT_RESEND_INFO', 'The account is locked. A new link replaces the current one, the old link becomes invalid. A recovery the customer started with the old link ends. So ask the customer first whether they stopped it. This needs a new reason too.');
 define('BUTTON_SUPPORT_RESEND', 'Send new link');
 
 define('TEXT_DENIED_MAIN', 'The account of the main admin (ID 1) cannot be released.');
 define('TEXT_DENIED_ADMIN', 'Only the main admin (ID 1) may release admin accounts.');
 define('TEXT_DENIED_GENERIC', 'You may not release this account.');
+define('TEXT_NO_RECOVERY_METHOD', 'The settings of the customer sign-in allow no recovery for this kind of account. With the link the customer sets up a new method. That needs passkeys at the address of the shop or the authenticator app (TOTP) together with the password. Switch one of them on at the page &quot;Customer sign-in&quot;.');
 
 define('SUCCESS_RELEASED', 'The account is locked. The recovery link went to %s.');
 define('SUCCESS_RESENT', 'The new link went to %s. The previous link is invalid.');

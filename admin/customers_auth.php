@@ -109,15 +109,38 @@
             );
   }
 
-  // a duty needs a strong method that works: the app needs the key, a passkey the key, HTTPS and the functions of openssl
-  function customers_auth_strong_available($totp, $passkey) {
-    if (!CustomersAuthCrypto::available()) {
-      return false;
+  // CustomersAuthPasskey::usable() without the switch of the module, which the switch itself turns on later
+  function customers_auth_passkey_possible() {
+    return (CustomersAuthPasskey::rp_id() !== ''
+            && strtolower((string)parse_url(trim((string)HTTPS_SERVER), PHP_URL_SCHEME)) === 'https'
+            && defined('ENABLE_SSL')
+            && (ENABLE_SSL === true || ENABLE_SSL === 'true')
+            && CustomersAuthPasskey::openssl_ready()
+            && CustomersAuthCrypto::available()
+            );
+  }
+
+  // CustomersAuthPolicy::can_enroll() for the switches $on of a block: a passkey where the address allows it, or the
+  // app with the password and the key. A duty and a support recovery both set up their method this way
+  function customers_auth_can_enroll($on) {
+    return (($on['PASSKEY'] && customers_auth_passkey_possible())
+            || ($on['TOTP'] && $on['PASSWORD'] && CustomersAuthCrypto::available())
+            );
+  }
+
+  // like CustomersAuthAdminLock: seconds without a request after which the shop ends an admin session
+  function customers_auth_admin_session_life() {
+    return max(60, (defined('SESSION_LIFE_ADMIN') ? (int)SESSION_LIFE_ADMIN : (int)SESSION_LIFE_ADMIN_DEFAULT));
+  }
+
+  // the session ends once it is idle for its lifetime, the lock only after more than its minutes: a second must lie between
+  function customers_auth_check_lock($minutes, &$errors) {
+    $life = customers_auth_admin_session_life();
+    if (!preg_match('/^[0-9]{1,6}$/', (string)$minutes) || (int)$minutes < 5 || (int)$minutes > 60) {
+      $errors[] = sprintf(ERROR_RANGE, TEXT_LABEL_ADMIN_LOCK, 5, 60);
+    } elseif ((int)$minutes * 60 + 1 >= $life) {
+      $errors[] = sprintf(ERROR_LOCK_SESSION_LIFE, (int)$minutes, (int)floor(($life - 2) / 60), $life);
     }
-    if ($totp) {
-      return true;
-    }
-    return ($passkey && customers_auth_https() && CustomersAuthPasskey::openssl_ready() && CustomersAuthPasskey::rp_id() !== '');
   }
 
   // regular accounts of one block; $join is none, inner or left (customers_auth as a)
@@ -177,11 +200,6 @@
 
     if ($admin) {
       $values['ADMIN_LOCK'] = customers_auth_post_int('ADMIN_LOCK', 5, 60, TEXT_LABEL_ADMIN_LOCK, $errors);
-      // the lock must come before the session ends, or it would never apply
-      $life = defined('SESSION_LIFE_ADMIN') ? (int)SESSION_LIFE_ADMIN : 0;
-      if (preg_match('/^[0-9]+$/', $values['ADMIN_LOCK']) && (int)$values['ADMIN_LOCK'] >= 5 && (int)$values['ADMIN_LOCK'] <= 60 && (int)$values['ADMIN_LOCK'] * 60 >= $life) {
-        $errors[] = sprintf(ERROR_LOCK_SESSION_LIFE, (int)$values['ADMIN_LOCK'], (int)floor(($life - 1) / 60), $life);
-      }
     } else {
       $groups = array();
       $known = customers_auth_group_ids();
@@ -321,9 +339,17 @@
     $required = ($new[$prefix.'STRONG_REQUIRED'] === 'true') || (!$admin && $new['STRONG_GROUPS'] !== '');
     if ($required && !$on['TOTP'] && !$on['PASSKEY']) {
       $errors[] = sprintf(ERROR_STRONG_WITHOUT_METHOD, $block);
-    } elseif ($required && !customers_auth_strong_available($on['TOTP'], $on['PASSKEY'])) {
+    } elseif ($required && !customers_auth_can_enroll($on)) {
       // without it every account of the block would wait in the setup and could set nothing up
       $errors[] = sprintf(ERROR_STRONG_UNAVAILABLE, $block);
+    }
+
+    // an account in a support recovery has no method left and sets up a new strong one with its link
+    if (customers_auth_can_enroll($was) && !customers_auth_can_enroll($on)) {
+      $count = customers_auth_count($admin, 'inner', 'a.state = 1');
+      if ($count > 0) {
+        $errors[] = sprintf(ERROR_RECOVERY_IN_USE, $block, $count);
+      }
     }
 
     if (!$on['PASSWORD'] && !$on['EMAIL_LINK'] && !$on['EMAIL_CODE'] && !$on['PASSKEY']) {
@@ -423,6 +449,10 @@
         }
       }
     }
+
+    if ($admin) {
+      customers_auth_check_lock($new['ADMIN_LOCK'], $errors);
+    }
   }
 
   function customers_auth_write($values) {
@@ -453,7 +483,9 @@
     foreach (array('PASSWORD', 'TOTP', 'PASSKEY', 'EMAIL_LINK', 'EMAIL_CODE', 'STRONG_REQUIRED') as $name) {
       $values[$prefix.$name] = (customers_auth_flag($prefix.$name) ? 'true' : 'false');
     }
-    if (!$admin) {
+    if ($admin) {
+      $values['ADMIN_LOCK'] = customers_auth_setting('ADMIN_LOCK');
+    } else {
       $values['STRONG_GROUPS'] = customers_auth_setting('STRONG_GROUPS');
     }
     return $values;
@@ -900,7 +932,7 @@
       $html .= customers_auth_row(
         TEXT_LABEL_ADMIN_LOCK,
         xtc_draw_input_field('auth[ADMIN_LOCK]', customers_auth_form_value('', 'ADMIN_LOCK'), 'size="4" maxlength="2"', false, 'text', false).' '.TEXT_UNIT_MINUTES,
-        sprintf(TEXT_ADMIN_LOCK_INFO, defined('SESSION_LIFE_ADMIN') ? (int)SESSION_LIFE_ADMIN : 0)
+        sprintf(TEXT_ADMIN_LOCK_INFO, customers_auth_admin_session_life())
       );
     }
 
@@ -1058,14 +1090,12 @@
       echo customers_auth_check_row(($verify == 'false') ? 'warn' : 'ok', TEXT_CHECK_EMAIL_VERIFY, sprintf(TEXT_EMAIL_VERIFY, customers_auth_h($verify)));
 
       // email change
-      foreach (array('ACCOUNT_EMAIL_CHANGE_PASSWORD' => TEXT_CHECK_EMAIL_CHANGE_PASSWORD, 'ACCOUNT_EMAIL_CHANGE_VERIFY' => TEXT_CHECK_EMAIL_CHANGE_VERIFY) as $key => $label) {
-        $enabled = (defined($key) && constant($key) === 'true');
-        echo customers_auth_check_row(
-          $enabled ? 'ok' : 'warn',
-          $label,
-          $enabled ? TEXT_SETTING_ON : TEXT_SETTING_OFF
-        );
-      }
+      $enabled = (defined('ACCOUNT_EMAIL_CHANGE_VERIFY') && ACCOUNT_EMAIL_CHANGE_VERIFY === 'true');
+      echo customers_auth_check_row(
+        $enabled ? 'ok' : 'warn',
+        TEXT_CHECK_EMAIL_CHANGE_VERIFY,
+        $enabled ? TEXT_SETTING_ON : TEXT_SETTING_OFF
+      );
       echo '</table>';
       echo '<p class="main">'.TEXT_CHECK_INFO.'</p>';
       break;
