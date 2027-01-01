@@ -128,6 +128,8 @@ define('BOX_PRODUCTS_EXPECTED', 'Expected Offers');
 define('BOX_CUSTOMERS', 'Customers');
 define('BOX_ACCOUNTING', 'Admin Permissions');
 define('BOX_CUSTOMERS_STATUS','Customer Groups');
+define('BOX_CUSTOMERS_AUTH', 'Customer sign-in');
+define('BOX_CUSTOMERS_AUTH_SUPPORT', 'Account recovery');
 define('BOX_ORDERS', 'Orders');
 define('BOX_COUNTRIES', 'Countries');
 define('BOX_ZONES', 'Zones');

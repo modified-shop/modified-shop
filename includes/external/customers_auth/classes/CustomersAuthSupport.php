@@ -421,7 +421,8 @@
     }
 
 
-    // the template of the verification process (docs/support_process_<code>.md) as HTML; English when the language has none
+    // the template of the verification process (docs/support_process_<code>.md) as HTML; English when the language has none.
+    // Every character beyond ASCII as an entity, so each charset of the admin shows it (ISO-8859-15 has no German quotes)
     public static function process_html($language_code) {
       $code = ((is_string($language_code) && preg_match('/^[a-z]{2}$/', $language_code)) ? $language_code : 'en');
       $file = DIR_FS_EXTERNAL.'customers_auth/docs/support_process_'.$code.'.md';
@@ -458,7 +459,7 @@
           $items[] = self::process_inline($content);
         }
       }
-      return $html.self::process_block($type, $items);
+      return mb_encode_numericentity($html.self::process_block($type, $items), array(0x80, 0x10FFFF, 0, 0x1FFFFF), 'UTF-8');
     }
 
 
@@ -710,6 +711,28 @@
 
 
     // stored and compared in lower case, like the other requests
+    // expiry of the stored link while link_valid() would take it with its token, 0 otherwise; $customer from
+    // CustomersAuthPolicy::customer(), the lock of the account is the caller's
+    public static function link_expires($customer) {
+      $row_query = xtc_db_query("SELECT token_hash, expires, target_email
+                                   FROM ".TABLE_CUSTOMERS_AUTH_REQUESTS."
+                                  WHERE customers_id = '".(int)$customer['customers_id']."'
+                                    AND request_type = '".self::TYPE_LINK."'");
+      // no row gives null, a failed read false
+      $row = xtc_db_fetch_array($row_query);
+      if ($row === false) {
+        throw new RuntimeException('customers_auth: the support link of the account '.(int)$customer['customers_id'].' could not be read');
+      }
+      if (!is_array($row) || $row['token_hash'] === ''
+          || !hash_equals(self::address_key($row['target_email']), self::address_key($customer['customers_email_address']))
+          ) {
+        return 0;
+      }
+      $expires = CustomersAuthTime::unix($row['expires']);
+      return (($expires >= time()) ? $expires : 0);
+    }
+
+
     private static function address_key($email_address) {
       return strtolower(trim((string)$email_address));
     }
