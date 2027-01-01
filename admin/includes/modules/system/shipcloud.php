@@ -93,6 +93,20 @@ class shipcloud {
       }
     }
 
+    // events of the callback, the table stays when the module is removed
+    xtc_db_query("CREATE TABLE IF NOT EXISTS ".TABLE_SHIPCLOUD_EVENTS." (
+                    `tracking_id` int(11) NOT NULL,
+                    `event_type` varchar(64) NOT NULL,
+                    `event_count` int(11) NOT NULL DEFAULT 0,
+                    `attempts` int(11) NOT NULL DEFAULT 0,
+                    `orders_id` int(11) NOT NULL DEFAULT 0,
+                    `pending_from` int(11) DEFAULT NULL,
+                    `date_added` datetime NOT NULL,
+                    PRIMARY KEY (`tracking_id`, `event_type`),
+                    KEY `idx_orders_id` (`orders_id`),
+                    KEY `idx_attempts` (`attempts`)
+                  )");
+
     $admin_query = xtc_db_query("SELECT * 
                                    FROM ".TABLE_ADMIN_ACCESS."
                                   LIMIT 1");
