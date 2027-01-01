@@ -36,8 +36,8 @@
     if (!is_object(xtc_db_connect(DB_SERVER, DB_SERVER_USERNAME, DB_SERVER_PASSWORD, DB_DATABASE, 'module_settings_lock_link', false))) {
       return false;
     }
-    // idle while a long process() runs, a short wait_timeout of the server would drop the lock
-    xtc_db_query("SET SESSION wait_timeout = GREATEST(@@SESSION.wait_timeout, 28800)", 'module_settings_lock_link');
+    // idle while a long process() runs, a short wait_timeout would drop the lock; MySQL 8 takes only an unsigned value
+    xtc_db_query("SET SESSION wait_timeout = GREATEST(@@SESSION.wait_timeout, CAST(28800 AS UNSIGNED))", 'module_settings_lock_link');
 
     $lock_query = xtc_db_query("SELECT GET_LOCK('".xtc_db_input($name)."', ".max(0, (int)MODULE_SETTINGS_LOCK_TIMEOUT).") AS module_settings_lock", 'module_settings_lock_link');
     $lock = (($lock_query !== false) ? xtc_db_fetch_array($lock_query) : false);

@@ -12,6 +12,7 @@
 
 defined('_VALID_XTC') or die('Direct Access to this location is not allowed.');
 
+require_once(DIR_FS_INC . 'xtc_module_settings_lock.inc.php');
 require_once(DIR_FS_EXTERNAL . 'phpmailer/classes/oauth_callback_state.php');
 require_once(DIR_FS_EXTERNAL . 'phpmailer/classes/oauth_http_client.php');
 
