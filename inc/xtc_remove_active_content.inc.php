@@ -310,8 +310,9 @@
 
     // nothing removed, every tag where the cleaner has it, and no tag with more than its name, no comment and
     // no declaration: the text as it is, unless it ends in an open tag, which the text that follows it in a page
-    // would complete, or has a thickbox link, whose title can change without a notice
-    if ($changed === false && $tags[0] === $tags[1] && !preg_match('/<a [^>]*class="[^"]*thickbox/i', $clean)
+    // would complete, or names the class thickbox, whose title can change without a notice
+    if ($changed === false && $tags[0] === $tags[1]
+        && stripos($clean.xtc_remove_active_content_shown($value), 'thickbox') === false
         && !preg_match('/<\/?[a-z][a-z0-9]*+[ \t\n\f\r]*+\/?+[^> \t\n\f\r\/]|<\/(?![a-z])|<[!?]|<[a-z\/][^>]*$/i', $value)
         )
     {
