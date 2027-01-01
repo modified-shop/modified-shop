@@ -972,16 +972,14 @@ class KlarnaPayment extends KlarnaPaymentBase {
     }
 
     if ($order_array['order_tax_amount'] != $tax_total) {
-      $coupon_tax_amount = abs($order_array['order_tax_amount'] - $tax_total) * (-1);
+      $coupon_tax_amount = $order_array['order_tax_amount'] - $tax_total;
       // next to a discount the coupon line takes only its own part, the discount line takes the rest; a discount of 0.00 takes none
-      $coupon_line = array_search('ot_coupon', $references, true);
       $discount_line = array_search('ot_discount', $references, true);
-      if ($coupon_line !== false && $discount_line !== false) {
-        $coupon_tax_amount = $order_array['order_tax_amount'] - $tax_total;
+      if ($discount_line !== false && in_array('ot_coupon', $references, true)) {
         if ($order_array['order_lines'][$discount_line]['total_amount'] != 0) {
-          $coupon_tax_amount = $this->format_amount(round($GLOBALS['ot_coupon']->tax_deduction, 4) * (-1));
+          $coupon_tax_amount = 0 - $this->format_amount(round($GLOBALS['ot_coupon']->tax_deduction, 4));
         }
-        $tax_total += $coupon_tax_amount - $order_array['order_lines'][$coupon_line]['total_tax_amount'];
+        $tax_total += $coupon_tax_amount;
       }
       foreach ($order_array['order_lines'] as $k => $order_lines) {
         if ($order_lines['reference'] == 'ot_coupon') {
