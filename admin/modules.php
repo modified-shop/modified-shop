@@ -20,6 +20,7 @@
 
   // include needed functions
   require_once (DIR_FS_INC.'update_module_configuration.inc.php');
+  require_once (DIR_FS_INC.'xtc_module_settings_lock.inc.php');
 
   $preferred_modules = array(
     'banktransfer',
@@ -156,6 +157,11 @@
     switch ($action) {
       case 'save':
         $class = basename($module_class);
+        // a save, backup or restore of this module elsewhere cannot mix its values in
+        if (!xtc_module_settings_lock($module_type, $class)) {
+          $messageStack->add_session(ERROR_MODULE_SETTINGS_LOCKED, 'error');
+          xtc_redirect(xtc_href_link(FILENAME_MODULES, 'set=' . $set . '&module=' . $module_class . '&action=edit'));
+        }
         include_once($module_directory . $class . '.php');
         $module = instantiate_class($class);
 
@@ -192,6 +198,7 @@
             xtc_db_query("update " . TABLE_CONFIGURATION . " set configuration_value = '" . xtc_db_input($value) . "' where configuration_key = '" . xtc_db_input($key) . "'");
           }
         }
+        xtc_module_settings_lock($module_type, $class, true);
         xtc_redirect(xtc_href_link(FILENAME_MODULES, 'set=' . $set . '&module=' . $module_class));
         break;
 
@@ -222,12 +229,22 @@
             }
           } elseif ($action == 'backupconfirm') {            
             // save values
-            xtc_backup_configuration($module->keys());
-            $messageStack->add_session(MODULE_BACKUP_CONFIRM, 'success');            
+            if (xtc_module_settings_lock($module_type, $class)) {
+              xtc_backup_configuration($module->keys());
+              xtc_module_settings_lock($module_type, $class, true);
+              $messageStack->add_session(MODULE_BACKUP_CONFIRM, 'success');
+            } else {
+              $messageStack->add_session(ERROR_MODULE_SETTINGS_LOCKED, 'error');
+            }
           } elseif ($action == 'restoreconfirm') {
             // reset backup values 
-            xtc_restore_configuration($module->keys());
-            $messageStack->add_session(MODULE_RESTORE_CONFIRM, 'success');            
+            if (xtc_module_settings_lock($module_type, $class)) {
+              xtc_restore_configuration($module->keys());
+              xtc_module_settings_lock($module_type, $class, true);
+              $messageStack->add_session(MODULE_RESTORE_CONFIRM, 'success');
+            } else {
+              $messageStack->add_session(ERROR_MODULE_SETTINGS_LOCKED, 'error');
+            }
           } elseif ($action == 'custom') {
             // call custom method
             if (method_exists($module,'custom')) {
