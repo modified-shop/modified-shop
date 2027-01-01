@@ -61,9 +61,10 @@
     // set by sync_webhook(): the account before kept its hook, its credentials are replaced
     var $account_hook_left = false;
 
-    // client ID and secret of a connection made before the app, as this request read them
+    // client ID and secret of a connection made before the app, and the group, as stored before this request wrote its own
     private $client_id = '';
     private $client_secret = '';
+    private $prior_group = null;
 
     // false while the merchant disconnects: a refusal then needs no reconnect mail
     private $notify_refusal = true;
@@ -82,6 +83,23 @@
       }
       $this->client_id = ((defined('MODULE_CLEVERREACH_CLIENT_ID')) ? (string)MODULE_CLEVERREACH_CLIENT_ID : '');
       $this->client_secret = ((defined('MODULE_CLEVERREACH_SECRET')) ? (string)MODULE_CLEVERREACH_SECRET : '');
+      $this->prior_group = ((defined('MODULE_CLEVERREACH_GROUP')) ? (string)MODULE_CLEVERREACH_GROUP : null);
+    }
+
+
+    /**
+     * prior_settings
+     *
+     * a save or a restore that read the stored settings under the lock of the module: they replace those of the request start
+     *
+     * @param string|null $client_id
+     * @param string|null $client_secret
+     * @param string|null $group  null without its row
+     */
+    function prior_settings($client_id, $client_secret, $group) {
+      $this->client_id = (string)$client_id;
+      $this->client_secret = (string)$client_secret;
+      $this->prior_group = (($group !== null) ? (string)$group : null);
     }
 
 
@@ -742,14 +760,14 @@
      * the group and the account before this request stand for it
      */
     private function adopt_hook() {
-      if ($this->setting('MODULE_CLEVERREACH_WEBHOOK_TOKEN') == '' || !defined('MODULE_CLEVERREACH_GROUP') || MODULE_CLEVERREACH_GROUP == '') {
+      if ($this->setting('MODULE_CLEVERREACH_WEBHOOK_TOKEN') == '' || $this->prior_group === null || $this->prior_group == '') {
         return;
       }
 
       // only where no group is stored yet, a request holding the lock may have stored one meanwhile
       $this->setting_row(self::WEBHOOK_GROUP_KEY);
       xtc_db_query("UPDATE ".TABLE_CONFIGURATION."
-                       SET configuration_value = '".xtc_db_input(MODULE_CLEVERREACH_GROUP)."'
+                       SET configuration_value = '".xtc_db_input($this->prior_group)."'
                      WHERE configuration_key = '".self::WEBHOOK_GROUP_KEY."'
                        AND configuration_value = ''");
       if (xtc_db_affected_rows() > 0) {
@@ -846,7 +864,7 @@
      */
     private function hook_group() {
       $group = $this->setting(self::WEBHOOK_GROUP_KEY);
-      return (int)(($group != '') ? $group : MODULE_CLEVERREACH_GROUP);
+      return (int)(($group != '') ? $group : $this->prior_group);
     }
 
 

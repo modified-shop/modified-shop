@@ -22,6 +22,8 @@ class cleverreach {
   var $enabled;
   var $_check;
   var $properties;
+  // the settings this save or restore replaces, read under the lock of the module
+  var $prior = null;
 
   function __construct() {
     $this->code = 'cleverreach';
@@ -67,7 +69,7 @@ class cleverreach {
 
   function process($file) {
     // only after the settings form was saved: the webhook follows status and group
-    if (!isset($_POST['configuration']) || !defined('MODULE_CLEVERREACH_WEBHOOK_TOKEN')) {
+    if (!isset($_POST['configuration']) || $this->prior_setting('MODULE_CLEVERREACH_WEBHOOK_TOKEN') === null) {
       return;
     }
     // the group of this save, another save may have stored its own meanwhile
@@ -76,7 +78,7 @@ class cleverreach {
 
   function restore() {
     // the restored group may be another one than the group of the hook
-    if (defined('MODULE_CLEVERREACH_WEBHOOK_TOKEN')) {
+    if ($this->prior_setting('MODULE_CLEVERREACH_WEBHOOK_TOKEN') !== null) {
       // the group of this restore, another save may have stored its own meanwhile
       $backup_query = xtc_db_query("SELECT configuration_value
                                       FROM ".TABLE_MODULE_BACKUP."
@@ -94,6 +96,9 @@ class cleverreach {
     require_once(DIR_FS_EXTERNAL.'CleverReach/classes/cleverreach_connection.php');
 
     $cleverreach = new cleverreach_connection();
+    if (is_array($this->prior)) {
+      $cleverreach->prior_settings($this->prior_setting('MODULE_CLEVERREACH_CLIENT_ID'), $this->prior_setting('MODULE_CLEVERREACH_SECRET'), $this->prior_setting('MODULE_CLEVERREACH_GROUP'));
+    }
     try {
       $synced = $cleverreach->sync_webhook(false, $requested);
     } catch (Throwable $e) {
@@ -182,10 +187,10 @@ class cleverreach {
     );
 
     // deprecated: only a connection made before the app still has client ID and secret, connecting over the app clears both
-    if (defined('MODULE_CLEVERREACH_CLIENT_ID') && defined('MODULE_CLEVERREACH_SECRET') && $this->legacy_keys() === true) {
+    if ($this->prior_setting('MODULE_CLEVERREACH_CLIENT_ID') !== null && $this->prior_setting('MODULE_CLEVERREACH_SECRET') !== null && $this->legacy_keys() === true) {
       $key[] = 'MODULE_CLEVERREACH_CLIENT_ID';
       $key[] = 'MODULE_CLEVERREACH_SECRET';
-    } elseif (!defined('MODULE_CLEVERREACH_CLIENT_ID') && !defined('MODULE_CLEVERREACH_SECRET') && $this->action() == 'backupconfirm') {
+    } elseif ($this->prior_setting('MODULE_CLEVERREACH_CLIENT_ID') === null && $this->prior_setting('MODULE_CLEVERREACH_SECRET') === null && $this->action() == 'backupconfirm') {
       $this->backup_legacy_empty();
     }
 
@@ -202,7 +207,31 @@ class cleverreach {
       return ($this->app_connected() === false);
     }
     // a backup takes both even when empty, so each backup records their state
-    return (MODULE_CLEVERREACH_CLIENT_ID != '' || MODULE_CLEVERREACH_SECRET != '' || $this->action() == 'backupconfirm');
+    return ($this->prior_setting('MODULE_CLEVERREACH_CLIENT_ID') != '' || $this->prior_setting('MODULE_CLEVERREACH_SECRET') != '' || $this->action() == 'backupconfirm');
+  }
+
+  // called by module_export.php under the lock of the module, before a save or a restore writes: the constants are those of the request start
+  function prepare_settings_change($operation) {
+    $prior_query = xtc_db_query("SELECT configuration_key, configuration_value
+                                   FROM ".TABLE_CONFIGURATION."
+                                  WHERE configuration_key IN ('MODULE_CLEVERREACH_GROUP', 'MODULE_CLEVERREACH_CLIENT_ID', 'MODULE_CLEVERREACH_SECRET', 'MODULE_CLEVERREACH_WEBHOOK_TOKEN')");
+    if ($prior_query === false) {
+      return false;
+    }
+    $prior = array();
+    while ($row = xtc_db_fetch_array($prior_query)) {
+      $prior[$row['configuration_key']] = (string)$row['configuration_value'];
+    }
+    $this->prior = $prior;
+    return true;
+  }
+
+  // a setting this save or restore replaces, null without its row
+  function prior_setting($key) {
+    if (is_array($this->prior)) {
+      return ((isset($this->prior[$key])) ? $this->prior[$key] : null);
+    }
+    return ((defined($key)) ? (string)constant($key) : null);
   }
 
   // a module installed without the two rows: its backup records both empty, as with empty rows, so an older backup of them is no longer the latest
@@ -225,7 +254,7 @@ class cleverreach {
     global $messageStack;
 
     // where both rows exist the keys took them, a newer installation has none and the restore creates none
-    if (defined('MODULE_CLEVERREACH_CLIENT_ID') || defined('MODULE_CLEVERREACH_SECRET') || $this->app_connected() === true) {
+    if ($this->prior_setting('MODULE_CLEVERREACH_CLIENT_ID') !== null || $this->prior_setting('MODULE_CLEVERREACH_SECRET') !== null || $this->app_connected() === true) {
       return;
     }
     $backup_query = xtc_db_query("SELECT configuration_key
