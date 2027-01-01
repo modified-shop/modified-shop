@@ -165,6 +165,12 @@ class office365_mail {
   function custom() {
     global $messageStack;
 
+    // restore and connect write the settings too; the lock lets go when the request ends
+    if (!xtc_module_settings_lock('system', $this->code)) {
+      $messageStack->add_session(ERROR_MODULE_SETTINGS_LOCKED, 'error');
+      xtc_redirect(xtc_href_link(FILENAME_MODULE_EXPORT, 'set=system&module=' . $this->code));
+    }
+
     if (isset($_GET['oauth_action']) && $_GET['oauth_action'] === 'restore') {
       xtc_restore_configuration($this->keys());
       $this->delete_refresh_token();
