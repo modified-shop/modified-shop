@@ -13,6 +13,7 @@
   if (isset($order) && is_object($order)) {
     // include needed functions
     require_once (DIR_FS_INC.'xtc_format_price_order.inc.php');
+    require_once (DIR_FS_INC.'create_idempotency_key.inc.php');
     if (!function_exists('xtc_date_short')) {
       require_once(DIR_FS_INC.'xtc_date_short.inc.php');
     }
@@ -161,10 +162,20 @@
             <?php
           }
 
-          if ($admin_info_data->getStatus() == \Teambank\EasyCreditApiV3\Model\TransactionResponse::STATUS_REPORT_CAPTURE
-              || $admin_info_data->getStatus() == \Teambank\EasyCreditApiV3\Model\TransactionResponse::STATUS_REPORT_CAPTURE_EXPIRING
-              )
-          {
+          // form keys of a session that is not saved would be refused, so the actions wait for a reload
+          $payment_actions_ready = xtc_session_holds_lock();
+          $teambank_capture_open = ($admin_info_data->getStatus() == \Teambank\EasyCreditApiV3\Model\TransactionResponse::STATUS_REPORT_CAPTURE
+                                    || $admin_info_data->getStatus() == \Teambank\EasyCreditApiV3\Model\TransactionResponse::STATUS_REPORT_CAPTURE_EXPIRING
+                                    );
+          $teambank_refund_open = (($admin_info_data->getStatus() == \Teambank\EasyCreditApiV3\Model\TransactionResponse::STATUS_IN_BILLING
+                                    || $admin_info_data->getStatus() == \Teambank\EasyCreditApiV3\Model\TransactionResponse::STATUS_BILLED
+                                    ) && $admin_info_data->getOrderDetails()->getCurrentOrderValue() > 0
+                                   );
+          if ($payment_actions_ready !== true && ($teambank_capture_open || $teambank_refund_open)) {
+            echo '<p class="message">'.TEXT_TEAMBANK_RELOAD.'</p>';
+          }
+
+          if ($payment_actions_ready === true && $teambank_capture_open) {
             $tracking_array = array();
             $tracking_query = xtc_db_query("SELECT *
                                               FROM ".TABLE_ORDERS_TRACKING."
@@ -185,6 +196,7 @@
                   echo xtc_draw_hidden_field($_SESSION['CSRFName'], $_SESSION['CSRFToken']);
                 }
                 echo xtc_draw_hidden_field('cmd', 'capture');
+                echo xtc_draw_hidden_field('idempotency_key', create_idempotency_key());
                 echo xtc_draw_hidden_field('transactionId', $admin_info_data->getTransactionId());
         
                 if (count($tracking_array) > 0) {
@@ -208,11 +220,7 @@
             <?php 
           }
 
-          if (($admin_info_data->getStatus() == \Teambank\EasyCreditApiV3\Model\TransactionResponse::STATUS_IN_BILLING
-               || $admin_info_data->getStatus() == \Teambank\EasyCreditApiV3\Model\TransactionResponse::STATUS_BILLED
-               ) && $admin_info_data->getOrderDetails()->getCurrentOrderValue() > 0
-              )
-          {
+          if ($payment_actions_ready === true && $teambank_refund_open) {
             ?>
             <div class="ec_capture ec_box">
               <div class="ec_boxheading"><?php echo TEXT_TEAMBANK_REFUND; ?></div>
@@ -222,6 +230,7 @@
                   echo xtc_draw_hidden_field($_SESSION['CSRFName'], $_SESSION['CSRFToken']);
                 }
                 echo xtc_draw_hidden_field('cmd', 'refund');
+                echo xtc_draw_hidden_field('idempotency_key', create_idempotency_key());
                 echo xtc_draw_hidden_field('transactionId', $admin_info_data->getTransactionId());
 
                 echo '<div class="refund_row">';

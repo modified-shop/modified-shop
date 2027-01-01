@@ -136,12 +136,20 @@
   if ($upgrade === true && check_auth() === false) {
     show_auth();
   }
-  $_SESSION['auth'] = true;
+  // without an account nobody has signed in: who sets up the shop gets it in step 1, step 2 or with the start of a restore
+  if ($upgrade === true) {
+    $_SESSION['auth'] = true;
+  }
 
   // a request only does something with the token of this session, also before the first account exists
   installer_check_token();
   
-  if (!isset($_SESSION['language']) || isset($_GET['language'])) {
+  // the session may come from the shop, with a language that the installer does not have
+  if (!isset($_SESSION['language'])
+      || isset($_GET['language'])
+      || !is_file(DIR_FS_INSTALLER.'lang/'.$_SESSION['language'].'.php')
+      )
+  {
     $_SESSION['language_charset'] = 'utf-8';
 
     switch (isset($_GET['language']) ? $_GET['language'] : '') {

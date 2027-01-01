@@ -103,7 +103,9 @@
                                                 products_attributes_maxcount
                                            FROM ".TABLE_PRODUCTS_ATTRIBUTES_DOWNLOAD."
                                           WHERE products_attributes_id = '" . $attributes['products_attributes_id'] . "'");
-        $attr_dl_array = xtc_db_fetch_array($downloads_query);
+        if (xtc_db_num_rows($downloads_query) > 0) {
+          $attr_dl_array = xtc_db_fetch_array($downloads_query);
+        }
       }
       return true;
     } else {      
@@ -176,6 +178,7 @@ require (DIR_WS_INCLUDES.'head.php');
               <?php echo xtc_draw_form('SUBMIT_ATTRIBUTES', FILENAME_PRODUCTS_ATTRIBUTES . str_replace('&','?',$iframe), '', 'post', 'id="SUBMIT_ATTRIBUTES" enctype="multipart/form-data"'); ?>
               <input type="hidden" name="current_product_id" value="<?php echo (int)$_POST['current_product_id']; ?>">
               <input type="hidden" name="action" value="change">
+              <input type="hidden" name="values_languages_id" value="<?php echo (int)$_SESSION['languages_id']; ?>">
               <?php
               echo '<input type="hidden" name="products_options_id" value="' . (isset($products_options_id) ? $products_options_id : '')  . '">';
               echo xtc_draw_hidden_field('option_order_by', $option_order_by);
@@ -222,6 +225,7 @@ require (DIR_WS_INCLUDES.'head.php');
   
                 $products_tax_rate = xtc_get_tax_rate(xtc_get_tax_class_id($_POST['current_product_id']));
                 $countOptions = $countValues = 0;
+                $rows_options_id = array();
 
                 if ($options_num_rows > 0) {
                   while ($options = xtc_db_fetch_array($options_query)) {
@@ -235,6 +239,7 @@ require (DIR_WS_INCLUDES.'head.php');
                     $output .= '<table id="attrtable-'.$current_product_option_id.'" class="attributes collapse">'. PHP_EOL;
                     $output .= '<thead>'. PHP_EOL;
                     $output .= '<tr id="oid-' . $current_product_option_id . '" class="dataTableHeadingRow">'. PHP_EOL;
+                    $rows_options_id[] = 'oid-' . $current_product_option_id;
                     $output .= '<th class="dataTableHeadingContent txta-l nobr" style="width:150px;">'.xtc_draw_checkbox_field('set_'.$current_product_option_id, $current_product_option_id, false, '', 'class="select_all'.$noStyling.'"' .' disabled="disabled"').'&nbsp;&nbsp;<strong style="padding-right:10px;">' . $current_product_option_name . '</strong></th>'. PHP_EOL;
                     $output .= '<th class="dataTableHeadingContent" style="width:95px"><strong>'.SORT_ORDER.'</strong></th>'. PHP_EOL;
                     $output .= '<th class="dataTableHeadingContent" style="width:135px"><strong>'.ATTR_MODEL.'</strong></th>'. PHP_EOL;
@@ -330,10 +335,16 @@ require (DIR_WS_INCLUDES.'head.php');
                         $output .= '</tr>'. PHP_EOL;
           
                         // Download function 
-                        if (strtoupper($current_product_option_name) == 'DOWNLOADS') {
+                        $download_file = isset($attr_dl_array['products_attributes_filename']) ? $attr_dl_array['products_attributes_filename'] : '';
+                        if (strtoupper($current_product_option_name) == 'DOWNLOADS' || $download_file != '') {
+                          $downloads_array = xtc_getDownloads();
+                          // without an entry for the stored state the browser sends the first file of the list
+                          if ($isSelected && !in_array($download_file, array_column($downloads_array, 'id'), true)) {
+                            array_unshift($downloads_array, array('id' => $download_file, 'text' => $download_file));
+                          }
                           $output .= '<tr class="downloads ' . $rowClass . '">'. PHP_EOL;
                           $output .= '<td class="main">&nbsp;</td>';
-                          $output .= '<td class="main" colspan="'.(int)($colspan - 1) .'" style="white-space: nowrap; background: #ccc; padding: 4px;">'.xtc_draw_pull_down_menu($current_value_id . '_download_file', xtc_getDownloads(), (isset($attr_dl_array['products_attributes_filename'])?$attr_dl_array['products_attributes_filename']:''), $noStylingClass . $disable). PHP_EOL;
+                          $output .= '<td class="main" colspan="'.(int)($colspan - 1) .'" style="white-space: nowrap; background: #ccc; padding: 4px;">'.xtc_draw_pull_down_menu($current_value_id . '_download_file', $downloads_array, $download_file, $noStylingClass . $disable). PHP_EOL;
                           $output .= '&nbsp;&nbsp;&nbsp;'.DL_COUNT.' <input'.$disable.'type="text" name="' . $current_value_id . '_download_count" value="' . (isset($attr_dl_array['products_attributes_maxcount'])?$attr_dl_array['products_attributes_maxcount']:'') . '" size="6">'. PHP_EOL;
                           $output .= '&nbsp;&nbsp;&nbsp;'.DL_EXPIRE.' <input'.$disable.'type="text" name="' . $current_value_id . '_download_expire" value="' . (isset($attr_dl_array['products_attributes_maxdays'])?$attr_dl_array['products_attributes_maxdays']:'') . '" size="6"></td>'. PHP_EOL;
                           $output .= '</tr>'. PHP_EOL;
@@ -362,7 +373,9 @@ require (DIR_WS_INCLUDES.'head.php');
                 <a class="button button_save" style="display:none;"><?php echo ATTR_SAVE_ACTIVE;?></a>
                 <?php
                   echo xtc_button(BUTTON_SAVE,'submit','name="button_submit"');
-                  echo (isset($_GET['options_id']) && is_string($_GET['options_id'])) ? '<input type="hidden" name="get_options_id" value="'.encode_htmlspecialchars($_GET['options_id']).'">'. PHP_EOL : '';
+                  // an entry without a row would make saving delete the attributes of that option
+                  $get_options_id = (isset($_GET['options_id']) && is_string($_GET['options_id'])) ? array_intersect(explode(',', $_GET['options_id']), $rows_options_id) : array();
+                  echo (count($get_options_id) > 0) ? '<input type="hidden" name="get_options_id" value="'.implode(',', $get_options_id).'">'. PHP_EOL : '';
                   if (!isset($_GET['iframe'])) {
                     echo '&emsp;'. xtc_button_link(BUTTON_BACK, xtc_href_link(FILENAME_CATEGORIES, $param));
                   }

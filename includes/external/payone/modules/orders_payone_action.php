@@ -29,13 +29,32 @@ if (isset($oID) && $oID != '') {
 
     require_once (DIR_FS_EXTERNAL.'payone/lang/'.$order->info['language'].'.php');
     require_once (DIR_FS_EXTERNAL.'payone/classes/PayoneModified.php');
+    require_once (DIR_FS_INC.'use_idempotency_key.inc.php');
+    require_once (DIR_FS_INC.'xtc_session_holds_lock.inc.php');
     $payone = new PayoneModified();
 
     if (!is_array($_SESSION['orders_payone_messages'])) {
       $_SESSION['orders_payone_messages'] = array();
     }
 
-    if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+    if ($_SERVER['REQUEST_METHOD'] == 'POST'
+        && isset($_POST['cmd'])
+        && in_array($_POST['cmd'], array('capture', 'refund'))
+        && xtc_session_holds_lock() !== true
+        )
+    {
+      // the session of this request is not saved, so the message goes to this page and not through a redirect
+      $messageStack->add(PAYONE_ERROR_BUSY, 'error');
+      $payone_action_busy = true;
+    } elseif ($_SERVER['REQUEST_METHOD'] == 'POST'
+        && isset($_POST['cmd'])
+        && in_array($_POST['cmd'], array('capture', 'refund'))
+        && use_idempotency_key((isset($_POST['idempotency_key']) && is_string($_POST['idempotency_key'])) ? $_POST['idempotency_key'] : '') !== true
+        )
+    {
+      // a resent or outdated form, nothing goes to PAYONE
+      $_SESSION['orders_payone_messages'][] = PAYONE_ERROR_FORM_RESENT;
+    } elseif ($_SERVER['REQUEST_METHOD'] == 'POST') {
       if ($_POST['cmd'] == 'capture') {
         if (isset($_POST['positions'])) {
           $_POST['capture']['positions'] = $_POST['positions'];

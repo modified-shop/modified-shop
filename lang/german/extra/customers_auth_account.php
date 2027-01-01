@@ -105,6 +105,7 @@
   defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_CODE') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_CODE', 'Der Code stimmt nicht.');
   defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSWORD') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSWORD', 'Das Passwort stimmt nicht.');
   defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_BLOCKED') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_BLOCKED', 'Zu viele Versuche, bitte warten Sie einige Minuten. Nach weiteren Fehlversuchen dauert die Pause l&auml;nger.');
+  defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSWORD_BLOCKED') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSWORD_BLOCKED', 'Zu viele Versuche, bitte warten Sie einige Minuten und versuchen Sie es dann erneut.');
   defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_METHOD_OFF') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_METHOD_OFF', 'Diese Funktion ist in diesem Shop nicht aktiviert.');
   defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_HAS_TOTP') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_HAS_TOTP', 'Die Authenticator-App ist bereits eingerichtet.');
   defined('CUSTOMERS_AUTH_ACCOUNT_ERROR_NO_STRONG') OR define('CUSTOMERS_AUTH_ACCOUNT_ERROR_NO_STRONG', 'Wiederherstellungscodes gibt es nur zusammen mit der Authenticator-App oder einem Passkey.');

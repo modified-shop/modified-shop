@@ -778,6 +778,12 @@
     }
 
 
+    // the formats the order page offers and the label accepts, an empty setting allows all stored formats
+    public static function getAllowedPageFormats() {
+      return defined('MODULE_INTERNETMARKE_PAGEFORMATS') ? self::getStoredPageFormats(MODULE_INTERNETMARKE_PAGEFORMATS) : array();
+    }
+
+
     private static function selectPageFormats($formats_array, $id, $single) {
       $id = (string)$id;
 
@@ -1037,8 +1043,8 @@
         return false;
       }
 
-      $allowed_formats = array_filter(array_map('intval', explode(',', MODULE_INTERNETMARKE_PAGEFORMATS)));
-      if (!in_array($this->format, $allowed_formats, true)) {
+      $allowed_formats = self::getAllowedPageFormats();
+      if (!isset($allowed_formats[$this->format])) {
         $this->message['error'][] = 'The selected Internetmarke page format is not configured.';
         return false;
       }

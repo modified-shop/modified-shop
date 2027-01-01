@@ -29,7 +29,7 @@
 
   var CONDITIONAL_RESTART = 100000; // the server challenge lives 120 seconds
   var CONDITIONAL_RETRIES = 3;
-  var state = {controller: null, timer: null, busy: false, leaving: false, loginButton: null, failures: 0};
+  var state = {controller: null, timer: null, busy: false, leaving: false, loginButton: null, failures: 0, refused: false, expired: false};
 
   function supported() {
     return !!(window.PublicKeyCredential && navigator.credentials
@@ -174,6 +174,16 @@
     }).then(function (response) {
       return response.json().catch(function () {
         return {success: false};
+      }).then(function (data) {
+        // 403: this session cannot sign in here, e.g. it signed in meanwhile in another tab
+        if (response.status === 403) {
+          // a proxy may answer with any body
+          if (!data || typeof data !== 'object') {
+            data = {success: false};
+          }
+          data.caRefused = true;
+        }
+        return data;
       });
     });
   }
@@ -214,6 +224,7 @@
   function serverError(data) {
     var error = new Error('server');
     error.caMessage = (data && typeof data.message === 'string') ? data.message : '';
+    error.caRefused = !!(data && data.caRefused);
     return error;
   }
 
@@ -327,11 +338,12 @@
   function startConditional() {
     var input = document.querySelector('input[autocomplete*="webauthn"]');
     var button = state.loginButton;
-    if (!input || !button || state.leaving || typeof window.AbortController !== 'function'
+    if (!input || !button || state.leaving || state.refused || typeof window.AbortController !== 'function'
       || typeof PublicKeyCredential.isConditionalMediationAvailable !== 'function') {
       return;
     }
 
+    state.expired = false;
     stopConditional();
     PublicKeyCredential.isConditionalMediationAvailable().then(function (available) {
       if (!available || state.busy || state.leaving) {
@@ -340,12 +352,23 @@
       var controller = new AbortController();
       state.controller = controller;
       state.timer = window.setTimeout(function () {
+        state.timer = null;
+        // a hidden tab asks for a new challenge only when it shows again
+        if (document.hidden) {
+          state.expired = true;
+          return;
+        }
         startConditional();
       }, CONDITIONAL_RESTART);
 
       run(button, true, controller.signal).catch(function (error) {
         var aborted = (state.controller !== controller);
         if (aborted || state.leaving) {
+          return;
+        }
+        // the answer stays the same until the page loads again; the customer did nothing, so no text
+        if (error && error.caRefused) {
+          state.refused = true;
           return;
         }
         failure(button, error, true);
@@ -427,6 +450,11 @@
       show(companions[i], true);
     }
 
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden && state.expired) {
+        startConditional();
+      }
+    });
     startConditional();
   }
 

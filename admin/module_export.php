@@ -25,6 +25,8 @@
 
   // include needed functions
   require_once(DIR_FS_INC.'update_module_configuration.inc.php');
+  require_once(DIR_FS_INC.'admin_form_posted.inc.php');
+  require_once(DIR_FS_INC.'xtc_module_settings_lock.inc.php');
 
   if (!is_writeable(DIR_FS_CATALOG . 'export/')) {
     $messageStack->add(ERROR_EXPORT_FOLDER_NOT_WRITEABLE, 'error');
@@ -100,6 +102,15 @@
     switch ($action) {
       //BOF NEW MODULE PROCESSING
       case 'module_processing_do':
+        // the saved form starts the first step by redirect and leaves one entry for it, every further step is posted
+        if (!admin_form_posted()) {
+          $pending = array_search($module_class, isset($_SESSION['module_processing']) ? $_SESSION['module_processing'] : array(), true);
+          if ($pending === false) {
+            $messageStack->add_session(ERROR_ADMIN_ACTION_TOKEN, 'error');
+            xtc_redirect(xtc_href_link(FILENAME_MODULE_EXPORT, 'set=' . $set . '&module=' . $module_class));
+          }
+          unset($_SESSION['module_processing'][$pending]);
+        }
         $class = basename($module_class);
         include($module_directory . $class . $file_extension);
         $module = instantiate_class($class);
@@ -114,6 +125,11 @@
       //EOF NEW MODULE PROCESSING
       case 'save':
         $class = basename($module_class);
+        // held up to process(), so a save, backup or restore of this module elsewhere cannot mix its values in
+        if (!xtc_module_settings_lock($module_type, $class)) {
+          $messageStack->add_session(ERROR_MODULE_SETTINGS_LOCKED, 'error');
+          xtc_redirect(xtc_href_link(FILENAME_MODULE_EXPORT, 'set=' . $set . '&module=' . $module_class . '&action=edit'));
+        }
         include_once($module_directory . $class . $file_extension);
         $module = instantiate_class($class);
         $file = '';
@@ -161,6 +177,7 @@
           if (method_exists($module, 'validate_configuration')) {
             $configuration_error = $module->validate_configuration($config_values);
             if (xtc_not_null($configuration_error)) {
+              xtc_module_settings_lock($module_type, $class, true);
               $messageStack->add_session($configuration_error);
               xtc_redirect(xtc_href_link(FILENAME_MODULE_EXPORT, 'set=' . $set . '&module=' . $module_class . '&action=edit'));
             }
@@ -176,6 +193,8 @@
         }
         //BOF NEW MODULE PROCESSING
         if (isset($_POST['process']) && $_POST['process'] == 'module_processing_do') {
+          // the steps run in requests of their own
+          xtc_module_settings_lock($module_type, $class, true);
           $get_params = isset($module->get_params) ? $module->get_params : array();
           //add post params to get params
           $post_params = isset($module->post_params) ? $module->post_params : array();
@@ -185,6 +204,7 @@
           //convert params array to params string
           $params = convert_params_array_to_string($get_params);          
           if (trim($params) != '') {
+            $_SESSION['module_processing'][] = $module_class;
             xtc_redirect(xtc_href_link(FILENAME_MODULE_EXPORT,$params));
           } else {
             $messageStack->add(ERROR_PARAMETERS_NOT_SET, 'error');//PARAMETER ERROR
@@ -192,10 +212,23 @@
         //EOF NEW MODULE PROCESSING
         } else {
           $module->process($file);
+          xtc_module_settings_lock($module_type, $class, true);
           xtc_redirect(xtc_href_link(FILENAME_MODULE_EXPORT, 'set=' . $set . '&module=' . $module_class));
         }
         break;
 
+      case 'oauth_return':
+        // the mail provider sends the merchant back by link, the callback has checked the state of this session
+        if (!isset($_GET['oauth_callback'], $_SESSION['xoauth_callback_response']['module'])
+            || $_SESSION['xoauth_callback_response']['module'] !== $module_class
+            )
+        {
+          $messageStack->add_session(ERROR_ADMIN_ACTION_TOKEN, 'error');
+          xtc_redirect(xtc_href_link(FILENAME_MODULE_EXPORT, 'set=' . $set . '&module=' . $module_class));
+        }
+        unset($_GET['oauth_action']);
+        $action = 'custom';
+        // no break
       case 'install':
       case 'update':
       case 'backupconfirm':
@@ -220,16 +253,26 @@
             }
           } elseif ($action == 'backupconfirm') {            
             // save values
-            xtc_backup_configuration($module->keys());
-            $messageStack->add_session(MODULE_BACKUP_CONFIRM, 'success');            
+            if (xtc_module_settings_lock($module_type, $class)) {
+              xtc_backup_configuration($module->keys());
+              xtc_module_settings_lock($module_type, $class, true);
+              $messageStack->add_session(MODULE_BACKUP_CONFIRM, 'success');
+            } else {
+              $messageStack->add_session(ERROR_MODULE_SETTINGS_LOCKED, 'error');
+            }
           } elseif ($action == 'restoreconfirm') {
             // reset backup values 
-            xtc_restore_configuration($module->keys());
-            // a module may keep state outside its keys in line with the restored values
-            if (method_exists($module, 'restore')) {
-              $module->restore();
+            if (xtc_module_settings_lock($module_type, $class)) {
+              xtc_restore_configuration($module->keys());
+              // a module may keep state outside its keys in line with the restored values
+              if (method_exists($module, 'restore')) {
+                $module->restore();
+              }
+              xtc_module_settings_lock($module_type, $class, true);
+              $messageStack->add_session(MODULE_RESTORE_CONFIRM, 'success');
+            } else {
+              $messageStack->add_session(ERROR_MODULE_SETTINGS_LOCKED, 'error');
             }
-            $messageStack->add_session(MODULE_RESTORE_CONFIRM, 'success');
           } elseif ($action == 'custom') {
             // call custom method
             if (method_exists($module,'custom')) {
@@ -395,6 +438,7 @@ if (xtc_not_null($action) && !$box) {
     echo '<link href="includes/css/'.basename($module_class).'.css" rel="stylesheet" type="text/css" />';
   }
 }
+require (DIR_WS_INCLUDES.'javascript/jquery.module_links.js.php');
 ?>
 </head>
 <body>
@@ -644,7 +688,7 @@ if (xtc_not_null($action) && !$box) {
                         $contents[] = array('text' => '<br />' . $mInfo->description);
                         $contents[] = array('text' => '<br />' . $keys);
                       } else {
-                        $contents[] = array('align' => 'center', 'text' => '<a class="button btnbox" onclick="this.blur();" href="' . xtc_href_link(FILENAME_MODULE_EXPORT, 'set=' . $set. '&module=' . $mInfo->code . '&action=install') . '">' . BUTTON_MODULE_INSTALL . '</a>');
+                        $contents[] = array('align' => 'center', 'text' => '<a class="button btnbox" onclick="this.blur(); return postLink(this, event);" href="' . xtc_href_link(FILENAME_MODULE_EXPORT, 'set=' . $set. '&module=' . $mInfo->code . '&action=install') . '">' . BUTTON_MODULE_INSTALL . '</a>');
                         $contents[] = array('text' => '<br />' . $mInfo->description);
                       }
                     }                        

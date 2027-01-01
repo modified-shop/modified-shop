@@ -255,7 +255,7 @@ require (DIR_WS_INCLUDES.'head.php');
                     <tr>
                       <td class="txta-r" colspan="3" style="border:none;">
                         <a class="button" href="<?php echo xtc_href_link(basename($PHP_SELF), 'action=edit&id='.$list[$i]['id']); ?>"><?php echo BUTTON_EDIT; ?></a>
-                        <a class="button" href="<?php echo xtc_href_link(basename($PHP_SELF), 'action=delete&id='.$list[$i]['id']); ?>"><?php echo BUTTON_DELETE; ?></a>
+                        <a class="button" onclick="return postLink(this, event);" href="<?php echo xtc_href_link(basename($PHP_SELF), 'action=delete&id='.$list[$i]['id']); ?>"><?php echo BUTTON_DELETE; ?></a>
                       </td>
                     </tr>
                   <?php

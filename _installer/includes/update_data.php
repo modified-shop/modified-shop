@@ -201,6 +201,7 @@
       ),
     ),
     'orders_bookings' => array(),
+    'orders_duties' => array(),
     'orders_products' => array(
       'drop' => array(
         'idx' => array(

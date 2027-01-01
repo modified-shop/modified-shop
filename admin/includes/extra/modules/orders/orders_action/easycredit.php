@@ -17,5 +17,10 @@
       ) 
   {
     include (DIR_FS_EXTERNAL.'Teambank/modules/orders_teambank_action.php');
-    xtc_redirect(xtc_href_link(FILENAME_ORDERS, xtc_get_all_get_params(array('action', 'subaction')).'action=edit'));
+    // without the session lock the message is on this page, a redirect would lose it
+    if (!isset($teambank_action_busy)) {
+      xtc_redirect(xtc_href_link(FILENAME_ORDERS, xtc_get_all_get_params(array('action', 'subaction')).'action=edit'));
+    }
+    // the order list of this answer builds its links from these
+    unset($_GET['action'], $_GET['subaction']);
   }

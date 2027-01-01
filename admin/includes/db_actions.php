@@ -243,10 +243,6 @@
         if (isset($dump['single_files']) && $dump['single_files'] == 'yes') {
           $json_output['dir'] = basename($dump['dir']);
         }
-        
-        if (isset($_SESSION['CSRFName']) && isset($_SESSION['CSRFToken'])) {
-          $json_output[$_SESSION['CSRFName']] = $_SESSION['CSRFToken'];
-        }
     
         $json_output = json_encode($json_output);
         echo $json_output;
@@ -531,7 +527,7 @@
             )
         {
           unset($_SESSION['convert']);
-          echo json_encode(array('error' => (defined('TEXT_INFO_DO_CONVERT_STOPPED') ? TEXT_INFO_DO_CONVERT_STOPPED : 'The conversion was stopped: UTF-8 MB4 needs the InnoDB engine. Start the conversion again.')));
+          echo json_encode(array('error' => TEXT_INFO_DO_CONVERT_STOPPED));
           exit();
         }
         $info_text = TEXT_INFO_DO_CONVERT;

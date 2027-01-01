@@ -121,8 +121,8 @@
 
     // prepare variables
     foreach ($_POST as $key => $value) {
-      if ((!isset(${$key}) || !is_object(${$key})) && in_array($key , $valid_params)) {
-        ${$key} = addslashes($value);
+      if ((!isset(${$key}) || !is_object(${$key})) && in_array($key , $valid_params) && is_string($value)) {
+        ${$key} = $value;
       }
     }
 
@@ -159,6 +159,7 @@
       }
 
       $error_charset = false;
+      $error_configure = false;
       $check_query = xtc_db_query("SHOW COLLATION WHERE CHARSET IN (".get_charset_in_list($db_charset).")");
       if (xtc_db_num_rows($check_query) < 1) {
         $_SESSION['invalid_charset'][] = $db_charset;
@@ -225,16 +226,29 @@
           } else {
             $fp = fopen(DIR_FS_CATALOG . 'includes/configure.php', 'w');
           }
-          fputs($fp, $file_contents);
-          fclose($fp);
+          $error_configure = ($fp === false || fputs($fp, $file_contents) !== strlen($file_contents));
+          if ($fp !== false && fclose($fp) === false) {
+            $error_configure = true;
+          }
+
+          if ($error_configure === false) {
+            // only now this session has set up the shop; the database may contain the accounts of an earlier one
+            $_SESSION['auth'] = true;
+          } else {
+            $messageStack->add('install_step1', ERROR_WRITE_CONFIGURE);
+            if ($error === false && !isset($db_install)) {
+              // the database was empty before, the next try expects it like that
+              xtc_db_query("DROP TABLE IF EXISTS `engine`");
+            }
+          }
         }
           
-        if (isset($write_configure) && $error === true) {
+        if (isset($write_configure) && $error === true && $error_configure === false) {
           xtc_redirect(xtc_href_link(DIR_WS_INSTALLER.'install_finished.php', '', $request_type));
         }
       }
     
-      if (($error === false || isset($db_install)) && $error_charset === false) {
+      if (($error === false || isset($db_install)) && $error_charset === false && $error_configure === false) {
         xtc_redirect(xtc_href_link(DIR_WS_INSTALLER.'install_step1.php', 'action=restorenow&sql=0&installer_token='.installer_token(), $request_type));
       }
     } else {
@@ -392,7 +406,7 @@
   );
   $smarty->assign('INPUT_DB_SERVER', xtc_draw_input_fieldNote(array('name' => 'db_server')));
   $smarty->assign('INPUT_DB_USERNAME', xtc_draw_input_fieldNote(array('name' => 'db_username')));
-  $smarty->assign('INPUT_DB_PASSWORD', xtc_draw_password_fieldNote(array('name' => 'db_password')));
+  $smarty->assign('INPUT_DB_PASSWORD', xtc_draw_password_fieldNote(array('name' => 'db_password'), '', ''));
   $smarty->assign('INPUT_DB_DATABSE', xtc_draw_input_fieldNote(array('name' => 'db_database')));    
   $smarty->assign('INPUT_DB_CHARSET', xtc_draw_pull_down_menuNote(array ('name' => 'db_charset'), $db_charset_array, $db_charset));
   $smarty->assign('INPUT_DB_PCONNECT', xtc_draw_pull_down_menuNote(array ('name' => 'db_pconnect'), $boolean_array, $db_pconnect));
@@ -413,7 +427,8 @@
   if (isset($error) && $error === true) {
     $hidden_fields = '';
     foreach ($_POST as $key => $value) {
-      $hidden_fields .= xtc_draw_hidden_field($key, $value);
+      // unlike xtc_draw_hidden_field() this keeps entities and outer spaces of a password
+      if (is_string($value)) $hidden_fields .= '<input type="hidden" name="'.encode_htmlspecialchars($key).'" value="'.encode_htmlspecialchars($value).'" />';
     }
     $smarty->assign('INPUT_HIDDEN', $hidden_fields);
     $smarty->assign('INPUT_DB_INSTALL', '<input type="checkbox" value="1" name="db_install" id="db_install" />');
@@ -450,6 +465,7 @@
   
   // checks
   if ((!isset($error_charset) || $error_charset === false)
+      && (!isset($error_configure) || $error_configure === false)
       && !isset($_GET['action'])
       )
   {

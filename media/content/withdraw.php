@@ -354,7 +354,8 @@
             xtc_redirect(xtc_href_link(basename($PHP_SELF), xtc_get_all_get_params(array('action', 'key')).'action=validate'));
           }
 
-          $link = xtc_href_link(basename($PHP_SELF), xtc_get_all_get_params(array('action', 'key', 'oID')).'action=validate&key='.$key, 'SSL');
+          // the mail must not carry the session of whoever filled in the form
+          $link = xtc_href_link(basename($PHP_SELF), xtc_get_all_get_params(array('action', 'key', 'oID')).'action=validate&key='.$key, 'SSL', false);
     
           // action send
           $smarty->assign('language', $_SESSION['language']);

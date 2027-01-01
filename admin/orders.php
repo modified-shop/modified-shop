@@ -247,7 +247,7 @@ switch ($action) {
     include (DIR_WS_MODULES.'orders_update.php');
     if ($order_updated) {
       $messageStack->add_session(SUCCESS_ORDER_UPDATED, 'success');
-    } else {
+    } elseif (!isset($order_mail_error)) {
       $messageStack->add_session(WARNING_ORDER_NOT_UPDATED, 'warning');
     }
     xtc_redirect(xtc_href_link(FILENAME_ORDERS, xtc_get_all_get_params(array ('action')).'action=edit'));
@@ -328,8 +328,6 @@ switch ($action) {
       <?php      
       if ($action == 'edit' && ($order_exists)) {
         include (DIR_WS_MODULES.'orders_info_blocks.php');
-      } elseif ($action == 'custom_action') {
-        include ('orders_actions.php');
       } else {
         include (DIR_WS_MODULES.'orders_listing.php');
       }

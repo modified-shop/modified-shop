@@ -1149,7 +1149,7 @@
       // a radio group without a chosen option sends nothing, the marker tells the page to keep the stored value
       $string .= '<input type="hidden" name="cfg_radio['.(($key) ? $key : 'configuration_value').']" value="1">';
       if (!$found && (string)$key_value !== '') {
-        $string .= '<div class="smallText" style="color:#b42318;">'.(defined('TEXT_CFG_RADIO_VALUE_UNLISTED') ? TEXT_CFG_RADIO_VALUE_UNLISTED : 'The stored value is not one of the options.').'</div>';
+        $string .= '<div class="smallText" style="color:#b42318;">'.TEXT_CFG_RADIO_VALUE_UNLISTED.'</div>';
       }
     }
     return $string;
@@ -1430,7 +1430,7 @@
       $dir->close();
       // a removal that fails is an error too
       if (!is_writeable($source) || !@rmdir($source)) {
-        $messageStack->add(sprintf((defined('ERROR_DIRECTORY_NOT_REMOVEABLE') ? ERROR_DIRECTORY_NOT_REMOVEABLE : ERROR_FILE_NOT_REMOVEABLE), $source), 'error');
+        $messageStack->add(sprintf(ERROR_DIRECTORY_NOT_REMOVEABLE, $source), 'error');
         $xtc_remove_error = true;
       }
     } else {
@@ -1947,7 +1947,7 @@
    * @return string
    */
   function xtc_get_cfg_function_notice($function) {
-    return '<div class="smallText" style="color:#b42318;">'.(defined('TEXT_CFG_FUNCTION_UNKNOWN') ? TEXT_CFG_FUNCTION_UNKNOWN : 'Unknown field function, not called:').' '.encode_htmlspecialchars(substr((string)$function, 0, 100)).'</div>';
+    return '<div class="smallText" style="color:#b42318;">'.TEXT_CFG_FUNCTION_UNKNOWN.' '.encode_htmlspecialchars(substr((string)$function, 0, 100)).'</div>';
   }
 
   /**

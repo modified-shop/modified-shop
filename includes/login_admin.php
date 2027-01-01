@@ -106,28 +106,37 @@ if(isset($_POST['repair'])  || isset($_POST['show_error'])) {
   
   $ip_address = xtc_get_ip_address();
   
-  // brute force
+  // brute force, only tries of the last 15 minutes count; unix time, so a daylight saving change does not shift the window
+  $check_login_time = time();
+  $check_login_window = "last_try > '".($check_login_time - 900)."'";
   $check_login_query = xtc_db_query("SELECT MAX(customers_login_tries) as login_tries
                                        FROM ".TABLE_CUSTOMERS_LOGIN."
                                       WHERE (customers_email_address = '".xtc_db_input($_POST['email_address'])."'
-                                             OR customers_ip = '".xtc_db_input($ip_address)."')");
+                                             OR customers_ip = '".xtc_db_input($ip_address)."')
+                                        AND ".$check_login_window);
   $check_login = xtc_db_fetch_array($check_login_query);
+
+  // wait before continue
+  if ($check_login['login_tries'] >= 3) {
+    die('Zu viele Fehlversuche. Bitte versuchen Sie es in 15 Minuten erneut.');
+  }
+
   if ($check_login['login_tries'] > 0) {
     // update login tries
     xtc_db_query("UPDATE ".TABLE_CUSTOMERS_LOGIN." 
-                     SET customers_login_tries = '".($check_login['login_tries'] + 1)."'
+                     SET customers_login_tries = '".($check_login['login_tries'] + 1)."',
+                         last_modified = NOW(),
+                         last_try = '".$check_login_time."'
                    WHERE (customers_email_address = '".xtc_db_input($_POST['email_address'])."'
-                          OR customers_ip = '".xtc_db_input($ip_address)."')");
-    
-    // wait before continue
-    if ($check_login['login_tries'] >= 3) {
-      xtc_redirect(basename($PHP_SELF));
-    }
+                          OR customers_ip = '".xtc_db_input($ip_address)."')
+                     AND ".$check_login_window);
   } else {
     $sql_data_array = array(
       'customers_ip' => $ip_address,
       'customers_email_address' => $_POST['email_address'],
       'customers_login_tries' => ($check_login['login_tries'] + 1),
+      'date_added' => 'now()',
+      'last_try' => $check_login_time,
     );
     xtc_db_perform(TABLE_CUSTOMERS_LOGIN, $sql_data_array);
   }
@@ -140,14 +149,17 @@ if(isset($_POST['repair'])  || isset($_POST['show_error'])) {
                                            AND customers_status = '0'");
 
   $check_customer = xtc_db_fetch_array($check_customer_query);
-  if (!xtc_validate_password(xtc_db_input($_POST['password']), $check_customer['customers_password'], $check_customer['customers_id'])) {
+
+  // read as in login.php, escaped for SQL the password would not match its hash
+  $password = ((isset($_POST['password']) && is_string($_POST['password'])) ? xtc_db_prepare_input($_POST['password']) : '');
+  if (!xtc_validate_password($password, $check_customer['customers_password'], $check_customer['customers_id'])) {
     die('Zugriff verweigert. E-Mail und/oder Passwort falsch!');
   } else {
     foreach(auto_include(DIR_FS_CATALOG.'includes/extra/login_admin/login_admin_check_data/','php') as $file) require ($file);
 
     // the customer sign-in asks for the second factor of the admin account when the account needs it
     require_once(DIR_FS_EXTERNAL.'customers_auth/autoload.php');
-    if (!CustomersAuthRepair::check($check_customer)) {
+    if (!CustomersAuthRepair::check($check_customer, $password)) {
       die('Zugriff verweigert. E-Mail und/oder Passwort falsch!');
     }
 

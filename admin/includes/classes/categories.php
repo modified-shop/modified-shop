@@ -1126,6 +1126,11 @@ class categories {
         $sql_data_array = $tags_copy_data;
         unset($sql_data_array['products_tags_id']);
         $sql_data_array['products_id'] = $this->dup_products_id;
+        // with a link to an attribute the copy does not have, the cleanup of the tag import would delete the tag
+        if (!isset($_POST['attr_copy']) || $_POST['attr_copy'] != 'attr_copy') {
+          $sql_data_array['products_options_id'] = '0';
+          $sql_data_array['products_options_values_id'] = '0';
+        }
         //write tags data to DB
         xtc_db_perform(TABLE_PRODUCTS_TAGS, $sql_data_array);
       }
@@ -1738,10 +1743,38 @@ class categories {
   
   function save_products_tags($products_data,$products_id)
   {
+      // a tag imported from an attribute keeps its link, the cleanup of the import finds it by that
+      $tags_link_array = array();
+      $tags_query = xtc_db_query("SELECT options_id,
+                                         values_id,
+                                         products_options_id,
+                                         products_options_values_id
+                                    FROM ".TABLE_PRODUCTS_TAGS."
+                                   WHERE products_id = '".(int)$products_id."'");
+      while ($tags = xtc_db_fetch_array($tags_query)) {
+        $tags_link_array[$tags['options_id']][$tags['values_id']] = array(
+          'products_options_id' => $tags['products_options_id'],
+          'products_options_values_id' => $tags['products_options_values_id'],
+        );
+      }
+
       if (isset($products_data['options_id']) && is_array($products_data['options_id'])) {
         foreach ($products_data['options_id'] as $options_id) {
-          $options_id = str_replace('oid-','',$options_id);
-          xtc_db_query("DELETE FROM ".TABLE_PRODUCTS_TAGS." WHERE products_id = '".(int)$products_id."' AND options_id = '".(int)$options_id."'");
+          $options_id = (int)str_replace('oid-','',$options_id);
+          $values_id = isset($products_data['product_tags'][$options_id]) && is_array($products_data['product_tags'][$options_id]) ? array_map('intval', array_keys($products_data['product_tags'][$options_id])) : array();
+          $languages_id = isset($products_data['values_languages_id']) ? $products_data['values_languages_id'] : $_SESSION['languages_id'];
+          // the page did not show a value that has a name only in other languages, so it has to stay unless it was sent
+          xtc_db_query("DELETE FROM ".TABLE_PRODUCTS_TAGS."
+                              WHERE products_id = '".(int)$products_id."'
+                                AND options_id = '".(int)$options_id."'
+                                AND (".(count($values_id) > 0 ? "values_id IN (".implode(',', $values_id).") OR " : '')."
+                                     EXISTS (SELECT 1
+                                               FROM ".TABLE_PRODUCTS_TAGS_VALUES." ptv
+                                              WHERE ptv.values_id = ".TABLE_PRODUCTS_TAGS.".values_id
+                                                AND ptv.languages_id = '".(int)$languages_id."')
+                                     OR NOT EXISTS (SELECT 1
+                                                      FROM ".TABLE_PRODUCTS_TAGS_VALUES." ptv
+                                                     WHERE ptv.values_id = ".TABLE_PRODUCTS_TAGS.".values_id))");
         }
       }
       
@@ -1759,6 +1792,9 @@ class categories {
                 'values_id' => (int)$values_id,
                 'sort_order' => $products_data['product_tags_sort'][(int)$options_id][(int)$values_id],
               );
+              if (isset($tags_link_array[(int)$options_id][(int)$values_id])) {
+                $sql_data_array = array_merge($sql_data_array, $tags_link_array[(int)$options_id][(int)$values_id]);
+              }
               xtc_db_perform(TABLE_PRODUCTS_TAGS, $sql_data_array);                    
             }
           }

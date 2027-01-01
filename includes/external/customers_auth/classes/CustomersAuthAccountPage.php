@@ -387,26 +387,38 @@
     }
 
 
-    // account_edit.php and account_password.php: an account with the strong level changes the address or the password
-    // only after a fresh confirmation; false adds the message with the link to it, also when the account cannot be read
-    public static function change_allowed($stack, $text, $return) {
+    // account_edit.php and account_password.php: false adds the message what the account has to do first
+    public static function change_allowed($stack, $text, $return, $password_text = '') {
       global $messageStack;
 
-      if (!self::regular() || CustomersAuthSession::fresh()) {
+      $note = self::change_note($text, $return, $password_text);
+      if ($note == '') {
         return true;
+      }
+      $messageStack->add($stack, $note);
+      return false;
+    }
+
+
+    // the strong level needs a fresh confirmation, with $password_text an account without a password sets one first
+    public static function change_note($text, $return, $password_text = '') {
+      if (!self::regular() || CustomersAuthSession::fresh()) {
+        return '';
       }
       try {
         $customers_id = (int)$_SESSION['customer_id'];
         $customer = CustomersAuthPolicy::customer($customers_id);
-        if (!is_array($customer) || CustomersAuthPolicy::required_level($customer, CustomersAuthAccount::get($customers_id)) != 'strong') {
-          return true;
+        if (!is_array($customer)) {
+          return '';
+        }
+        $account = CustomersAuthAccount::get($customers_id);
+        if (CustomersAuthPolicy::required_level($customer, $account) == 'strong') {
+          return sprintf($text, self::url('action=confirm&return='.self::return_key($return)));
         }
       } catch (RuntimeException $e) {
-        $messageStack->add($stack, CUSTOMERS_AUTH_ACCOUNT_ERROR_READ);
-        return false;
+        return CUSTOMERS_AUTH_ACCOUNT_ERROR_READ;
       }
-      $messageStack->add($stack, sprintf($text, self::url('action=confirm&return='.self::return_key($return))));
-      return false;
+      return (($password_text != '' && !empty($account['password_removed'])) ? sprintf($password_text, self::url('action=password')) : '');
     }
 
 

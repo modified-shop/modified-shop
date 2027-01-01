@@ -288,12 +288,13 @@ define('ENTRY_CUSTOMERS_STATUS', 'Kundengruppe:');
 define('ENTRY_NEWSLETTER_YES', 'abonniert');
 define('ENTRY_NEWSLETTER_NO', 'nicht abonniert');
 define('ENTRY_MAIL_ERROR','&nbsp;<span class="errorText">Bitte treffen Sie eine Auswahl</span>');
-define('ENTRY_PASSWORD','Passwort (autom. erstellt)');
+define('ENTRY_PASSWORD','Passwort (leer lassen: autom. erstellt)');
 define('ENTRY_PASSWORD_ERROR','&nbsp;<span class="errorText">Ihr Passwort muss zwischen ' . (defined('ENTRY_PASSWORD_MIN_LENGTH') ? ENTRY_PASSWORD_MIN_LENGTH : 0) . ' und ' . (defined('ENTRY_PASSWORD_MAX_LENGTH') ? ENTRY_PASSWORD_MAX_LENGTH : 72) . ' Zeichen lang sein.</span>');
 define('ENTRY_PASSWORD_ERROR_BCRYPT_LENGTH','&nbsp;<span class="errorText">Das Passwort &uuml;berschreitet die 72-Byte-Grenze der aktiven Verschl&uuml;sselungsmethode.</span>');
+define('ENTRY_PASSWORD_REENTER','&nbsp;<span class="errorText">Bitte geben Sie das Passwort erneut ein.</span>');
 define('ENTRY_MAIL_COMMENTS','Zus&auml;tzlicher E-Mail-Text:');
 
-define('ENTRY_MAIL','E-Mail mit Passwort an Kunden versenden?');
+define('ENTRY_MAIL','E-Mail mit Link zum Festlegen des Passworts an Kunden versenden?');
 define('YES','ja');
 define('NO','nein');
 define('SAVE_ENTRY','&Auml;nderungen Speichern?');
@@ -519,6 +520,7 @@ define('TEXT_CFG_FUNCTION_UNKNOWN', 'Unbekannte Eingabefunktion, nicht ausgef&uu
 define('TEXT_CFG_RADIO_VALUE_UNLISTED', 'Der gespeicherte Wert geh&ouml;rt nicht zur Auswahl.');
 define('MODULE_BACKUP_CONFIRM', 'Die Moduleinstellungen wurden erfolgreich gesichert!');
 define('MODULE_RESTORE_CONFIRM', 'Die Moduleinstellungen wurden erfolgreich wiederhergestellt!');
+define('ERROR_MODULE_SETTINGS_LOCKED', 'Die Einstellungen dieses Moduls werden gerade an anderer Stelle gespeichert, gesichert oder wiederhergestellt. Es wurde nichts ge&auml;ndert. Bitte versuchen Sie es in einigen Sekunden erneut.');
 define('MODULE_UPDATE_CONFIRM', 'Die Moduleinstellungen wurden erfolgreich aktualisiert!');
 
 /* magnalister v1.0.0 */

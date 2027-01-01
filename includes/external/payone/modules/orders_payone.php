@@ -112,6 +112,7 @@ if (in_array($order->info['payment_method'], $payone_payment_methods)) {
 
   require_once (DIR_FS_EXTERNAL.'payone/lang/'.$order->info['language'].'.php');
   require_once (DIR_FS_EXTERNAL.'payone/classes/PayoneModified.php');
+  require_once (DIR_FS_INC.'create_idempotency_key.inc.php');
 	$payone = new PayoneModified();
 
 	if (!is_array($_SESSION['orders_payone_messages'])) {
@@ -125,6 +126,8 @@ if (in_array($order->info['payment_method'], $payone_payment_methods)) {
 
 	$orders_data = $payone->getOrdersData((int)$_GET['oID']);
 	$capture_data = $payone->getCaptureData((int)$_GET['oID']);
+	// form keys of a session that is not saved would be refused, so the actions wait for a reload
+	$payment_actions_ready = xtc_session_holds_lock();
 
 	?>
 	<tr>
@@ -235,13 +238,17 @@ if (in_array($order->info['payment_method'], $payone_payment_methods)) {
             <div style="clear:both;"></div>
         
             <?php 
-            if ($capture_data !== false) { 
+            if ($capture_data !== false && $payment_actions_ready !== true) {
+              echo '<p class="message">'.PAYONE_RELOAD.'</p>';
+            }
+            if ($capture_data !== false && $payment_actions_ready === true) { 
               ?>
               <div class="p1_capture p1_box <?php echo (($order->info['payment_method'] == 'payone_installment' && strpos($transaction_type, 'payolution') === false) ? 'p1_box_full' : ''); ?>">
                 <div class="p1_boxheading"><?php echo CAPTURE_TRANSACTION; ?></div>
                 <?php 
                   echo xtc_draw_form('capture', FILENAME_ORDERS, xtc_get_all_get_params(array('subaction', 'action')).'action=custom&subaction=payoneaction'); 
                   echo xtc_draw_hidden_field('cmd', 'capture').
+                       xtc_draw_hidden_field('idempotency_key', create_idempotency_key()).
                        xtc_draw_hidden_field('capture[oID]', (int)$oID).
                        xtc_draw_hidden_field('capture[txid]', $capture_data['txid']).
                        xtc_draw_hidden_field('capture[portalid]', $capture_data['portalid']).
@@ -268,13 +275,14 @@ if (in_array($order->info['payment_method'], $payone_payment_methods)) {
             ?>
 
             <?php 
-            if ($capture_data !== false) { 
+            if ($capture_data !== false && $payment_actions_ready === true) { 
               ?>
               <div class="p1_refund p1_box <?php echo (($order->info['payment_method'] == 'payone_installment' && strpos($transaction_type, 'payolution') === false) ? 'p1_box_full' : ''); ?>">
                 <div class="p1_boxheading"><?php echo REFUND_TRANSACTION; ?></div>
                 <?php 
                   echo xtc_draw_form('refund', FILENAME_ORDERS, xtc_get_all_get_params(array('subaction', 'action')).'action=custom&subaction=payoneaction');
                   echo xtc_draw_hidden_field('cmd', 'refund').
+                       xtc_draw_hidden_field('idempotency_key', create_idempotency_key()).
                        xtc_draw_hidden_field('refund[oID]', (int)$oID).
                        xtc_draw_hidden_field('refund[txid]', $capture_data['txid']).
                        xtc_draw_hidden_field('refund[portalid]', $capture_data['portalid']).

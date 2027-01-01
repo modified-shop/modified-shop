@@ -36,12 +36,9 @@
   $smarty = new Smarty();
 
   $customers_statuses_array = xtc_get_customers_statuses();
-  if (!isset($customers_password)) {
-    $customers_password_encrypted = xtc_RandomString(8);
-    $customers_password = xtc_encrypt_password($customers_password_encrypted);
-  }
 
   $error = false;
+  $entry_password_typed = false;
   $entry_password_error = false;
   $entry_password_bcrypt_error = false;
   $entry_mail_error = false;
@@ -88,17 +85,17 @@
 
     $customers_send_mail = xtc_db_prepare_input($_POST['customers_mail']);
     $customers_password_encrypted = xtc_db_prepare_input($_POST['entry_password']);
+    $entry_password_typed = ($customers_password_encrypted != '');
+    if ($entry_password_typed === false) {
+      // the generated password has to pass the length check below as well
+      $customers_password_encrypted = xtc_RandomString(max(8, (int)ENTRY_PASSWORD_MIN_LENGTH));
+    }
     $customers_password = xtc_encrypt_password($customers_password_encrypted);
 
     $customers_mail_comments = xtc_db_prepare_input($_POST['mail_comments']);
 
     $payment_unallowed = implode(',', (isset($_POST['payment_unallowed']) && is_array($_POST['payment_unallowed']) ? $_POST['payment_unallowed'] : array()));
     $shipping_unallowed = implode(',', (isset($_POST['shipping_unallowed']) && is_array($_POST['shipping_unallowed']) ? $_POST['shipping_unallowed'] : array()));
-
-    if ($customers_password == '') {
-      $customers_password_encrypted =  xtc_RandomString(8);
-      $customers_password = xtc_encrypt_password($customers_password_encrypted);
-    }
 
     if (ACCOUNT_GENDER == 'true') {
       $customers_gender = xtc_db_prepare_input($_POST['customers_gender']);
@@ -128,7 +125,7 @@
       $admin_access = get_admin_access($_SESSION['customer_id']);
       if (!isset($admin_access['accounting']) || $admin_access['accounting'] != 1) {
         $error = true;
-        $messageStack->add((defined('ERROR_CUSTOMERS_ADMIN_ACCOUNT') ? ERROR_CUSTOMERS_ADMIN_ACCOUNT : 'Accounts with admin status can only be changed by administrators with the right to manage admin rights.'), 'error');
+        $messageStack->add(ERROR_CUSTOMERS_ADMIN_ACCOUNT, 'error');
       }
     }
 
@@ -288,7 +285,8 @@
           'customers_password' => $customers_password,
           'customers_date_added' => 'now()',
           'customers_last_modified' => 'now()',
-          'password_request_time' => 'now()'
+          // a request time of now would hold back the first password link for 60 seconds
+          'password_request_time' => 'null'
         );
 
       if (ACCOUNT_GENDER == 'true')
@@ -349,7 +347,8 @@
         $smarty->assign('NAME', encode_htmlspecialchars($customers_firstname.' '.$customers_lastname, ENT_NOQUOTES));
         $smarty->assign('EMAIL', $customers_email_address);
         $smarty->assign('COMMENTS', $customers_mail_comments);
-        $smarty->assign('PASSWORD', $customers_password_encrypted);
+        // no password in the mail, archive and forwarding copies must not open the account
+        $smarty->assign('PASSWORD_LINK', xtc_catalog_href_link('password_double_opt.php', '', 'SSL'));
 
         $smarty->caching = 0;
         $smarty->assign('language', $_SESSION['language']);
@@ -692,11 +691,14 @@ require (DIR_WS_INCLUDES.'head.php');
                       <td class="dataTableConfig col-left"><?php echo ENTRY_PASSWORD; ?></td>
                       <td class="dataTableConfig col-single-right bg_notice<?php echo (($error == true && $entry_password_error == true) ? ' col-error' : ''); ?>">
                       <?php
-                        echo xtc_draw_password_field('entry_password', isset($customers_password_encrypted)?$customers_password_encrypted:'', true, 'autocomplete="off" readonly="readonly" onfocus="this.removeAttribute(\'readonly\');" onblur="this.setAttribute(\'readonly\', \'readonly\');"');
+                        // a password never goes into the HTML of the page
+                        echo xtc_draw_password_field('entry_password', '', false, 'autocomplete="off" readonly="readonly" onfocus="this.removeAttribute(\'readonly\');" onblur="this.setAttribute(\'readonly\', \'readonly\');"');
                         if ($error && $entry_password_error) {
                           echo $entry_password_bcrypt_error
                             ? ENTRY_PASSWORD_ERROR_BCRYPT_LENGTH
                             : ENTRY_PASSWORD_ERROR;
+                        } elseif ($error && $entry_password_typed) {
+                          echo ENTRY_PASSWORD_REENTER;
                         }
                       ?>
                       </td>

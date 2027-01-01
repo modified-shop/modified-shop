@@ -1711,6 +1711,18 @@ function ProductsUpdate ()
                                   "language_id='" . $LangID ."'");
         $vpe_res = xtc_db_fetch_array($vpe_query);
       }
+      // a unit saved before 3.4.0 has no apostrophes in alt and title
+      require_once(DIR_FS_INC.'xtc_remove_active_content.inc.php');
+      $vpe_old = xtc_remove_active_content_old($vpe_sent, function ($text) {
+        return cao_remove_active_content('products_vpe_name', $text);
+      });
+      if (!$vpe_res && $vpe_old !== $vpe_name)
+      {
+        $vpe_query = xtc_db_query("select products_vpe_id from " . TABLE_PRODUCTS_VPE .
+                                  " where products_vpe_name='" . xtc_db_input($vpe_old) . "' and " .
+                                  "language_id='" . $LangID ."'");
+        $vpe_res = xtc_db_fetch_array($vpe_query);
+      }
       if ($vpe_res)
       {
         //VPE existiert bereits
@@ -2762,9 +2774,6 @@ function CustomersUpdate ()
       // generate PW if empty
       $pw=xtc_RandomString(8);
       $sql_customers_data_array['customers_password']=xtc_create_password($pw);
-    } else
-    {
-      $pw=$_POST['customers_password'];
     }
     xtc_db_perform(TABLE_CUSTOMERS, $sql_customers_data_array);
     $customers_id = xtc_db_insert_id();
@@ -2803,7 +2812,8 @@ function CustomersUpdate ()
     $smarty->assign('logo_path', HTTP_SERVER.DIR_WS_CATALOG.'templates/'.CURRENT_TEMPLATE.'/img/');
     $smarty->assign('NAME',encode_htmlspecialchars($sql_customers_data_array['customers_lastname'] . ' ' . $sql_customers_data_array['customers_firstname'], ENT_NOQUOTES));
     $smarty->assign('EMAIL',$sql_customers_data_array['customers_email_address']);
-    $smarty->assign('PASSWORD',$pw);
+    // no password in the mail, archive and forwarding copies must not open the account
+    $smarty->assign('PASSWORD_LINK', xtc_href_link(FILENAME_PASSWORD_DOUBLE_OPT, '', 'SSL', false));
     //$smarty->assign('language', $Lang_folder);
     $smarty->assign('content', $module_content);
 
@@ -3095,7 +3105,9 @@ function SendLog ()
       $clean = '<span>'.$clean.'</span>';
     }
 
-    return $clean;
+    return ((isset($columns[$key])) ? xtc_remove_active_content_fit($value, $clean, $columns[$key], function ($text) use ($key) {
+      return cao_remove_active_content($key, $text);
+    }) : $clean);
   }
 
 

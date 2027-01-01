@@ -10,9 +10,10 @@
    Released under the GNU General Public License
    ---------------------------------------------------------------------------------------*/
 
-  if (defined('MODULE_COOKIE_CONSENT_STATUS')
+  // the preview in the administration has no consent panel and does not load its texts
+  if (!defined('RUN_MODE_ADMIN')
+      && defined('MODULE_COOKIE_CONSENT_STATUS')
       && strtolower(MODULE_COOKIE_CONSENT_STATUS) == 'true'
-      && defined('TEXT_COOKIE_CONSENT_LABEL_CPC_HEADING')
       )
   {
     echo '<p><a href="javascript:;" class="button" data-trigger-cookie-consent-panel="">'.TEXT_COOKIE_CONSENT_LABEL_CPC_HEADING.'</a></p>';

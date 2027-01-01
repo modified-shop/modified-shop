@@ -308,6 +308,64 @@ if (defined('MODULE_CLEVERREACH_STATUS') && MODULE_CLEVERREACH_STATUS == 'true')
   }
 }
 
+/*******************************************************************************
+ ** shipcloud events check:
+ ******************************************************************************/
+if (defined('MODULE_SHIPCLOUD_STATUS') && MODULE_SHIPCLOUD_STATUS == 'True') {
+  // the notice names orders and its OK counts for the whole shop
+  $shipcloud_access = get_admin_access($_SESSION['customer_id']);
+  if (isset($shipcloud_access['orders']) && $shipcloud_access['orders'] == '1') {
+    // the last attempt of an event: the next one and a count change it
+    $shipcloud_attempt = "MD5(CONCAT_WS('-', se.tracking_id, se.event_type, se.event_count, se.attempts, se.date_added))";
+
+    if (isset($_POST['action'])
+        && $_POST['action'] == 'delete_shipcloud_events'
+        && isset($_POST['shown'])
+        && is_array($_POST['shown'])
+        )
+    {
+      // only the failed attempts the notice showed
+      xtc_db_query("UPDATE ".TABLE_SHIPCLOUD_EVENTS." se
+                       SET se.attempts = 0
+                     WHERE se.attempts > 0
+                       AND ".$shipcloud_attempt." IN ('".implode("', '", array_map('xtc_db_input', array_filter($_POST['shown'], 'is_string')))."')");
+    }
+
+    // a single attempt may still be running; without its tracking entry an event is no longer delivered in vain
+    $shipcloud_orders = array();
+    $shipcloud_shown = '';
+    $shipcloud_query = xtc_db_query("SELECT se.orders_id,
+                                            ".$shipcloud_attempt." AS attempt,
+                                            (se.pending_from IS NULL
+                                             OR se.date_added < NOW() - INTERVAL 10 MINUTE) AS failed
+                                       FROM ".TABLE_SHIPCLOUD_EVENTS." se
+                                       JOIN ".TABLE_ORDERS_TRACKING." ortr
+                                            ON ortr.tracking_id = se.tracking_id
+                                      WHERE se.attempts > 0
+                                        AND (se.attempts > 1
+                                             OR se.date_added < NOW() - INTERVAL 10 MINUTE)
+                                   ORDER BY se.orders_id DESC");
+    while ($shipcloud = xtc_db_fetch_array($shipcloud_query)) {
+      $shipcloud_id = (int)$shipcloud['orders_id'];
+      if (!isset($shipcloud_orders[$shipcloud_id])) {
+        if (count($shipcloud_orders) == 10) {
+          $shipcloud_orders[] = '&hellip;';
+          break;
+        }
+        $shipcloud_orders[$shipcloud_id] = '<a href="'.xtc_href_link(FILENAME_ORDERS, 'oID='.$shipcloud_id.'&action=edit').'">'.$shipcloud_id.'</a>';
+      }
+      // the last attempt may still be running after one that failed, "OK" leaves it
+      if ($shipcloud['failed'] == '1') {
+        $shipcloud_shown .= xtc_draw_hidden_field('shown[]', $shipcloud['attempt']);
+      }
+    }
+    if (count($shipcloud_orders) > 0) {
+      $warnings[] = sprintf(WARNING_SHIPCLOUD_EVENTS, implode(', ', $shipcloud_orders));
+      $warnings[] = xtc_draw_form('shipcloud_events', basename($PHP_SELF)).xtc_draw_hidden_field('action', 'delete_shipcloud_events').$shipcloud_shown.'<input class="button" type="submit" value="OK"/></form>';
+    }
+  }
+}
+
 require_once(DIR_FS_EXTERNAL.'paypal/classes/PayPalAdmin.php');
 $paypal = new PayPalAdmin();
 
