@@ -16,9 +16,9 @@ $module_link_pages = array_intersect_key(admin_action_rule_pages(), array('modul
 ?>
 <script>
   // a link to another shop keeps its address, also when that shop uses the same folder
-  var module_link_hosts = $.map(<?php echo json_encode(array(HTTP_SERVER, HTTPS_SERVER)); ?>, function(server) {
-    return $('<a></a>').attr('href', server).prop('host');
-  }).concat(window.location.host);
+  var module_link_origins = $.map(<?php echo json_encode(array(HTTP_SERVER, HTTPS_SERVER)); ?>, function(server) {
+    return $('<a></a>').attr('href', server).prop('origin');
+  }).concat(window.location.origin);
 
   // modules bring their buttons as plain links: an action that is not read-only is sent as POST with the form token
   $(document).on('click', '.modulbox a[href]', function(e) {
@@ -33,7 +33,7 @@ $module_link_pages = array_intersect_key(admin_action_rule_pages(), array('modul
     };
 
     if (!e.isDefaultPrevented()
-        && $.inArray(this.host, module_link_hosts) >= 0
+        && $.inArray(this.origin, module_link_origins) >= 0
         && pages.hasOwnProperty(page)
         && this.pathname.substring(0, pos) == window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1)
         )
