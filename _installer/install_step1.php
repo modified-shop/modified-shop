@@ -236,8 +236,8 @@
             $_SESSION['auth'] = true;
           } else {
             $messageStack->add('install_step1', ERROR_WRITE_CONFIGURE);
-            if ($error === false) {
-              // the next try would find the database not empty
+            if ($error === false && !isset($db_install)) {
+              // the database was empty before, the next try expects it like that
               xtc_db_query("DROP TABLE IF EXISTS `engine`");
             }
           }
