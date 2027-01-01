@@ -57,6 +57,7 @@ class ot_coupon {
   var $tax_class;
   var $netto;
   var $deduction;
+  var $tax_deduction;
   var $products_price;
   var $products_tax_rate;
   var $products_tax_description;
@@ -81,6 +82,7 @@ class ot_coupon {
     
     $this->netto = false;
     $this->deduction = 0;
+    $this->tax_deduction = 0;
     $this->credit_class = true;
     $this->output = array ();
 
@@ -98,6 +100,7 @@ class ot_coupon {
     global $order, $xtPrice;
     
     $this->netto = false;
+    $this->tax_deduction = 0;
     $order_total = $this->get_order_total();
     $od_amount = $this->calculate_credit($order_total);
     
@@ -378,6 +381,7 @@ class ot_coupon {
         if ($od_amount_pro > 0) {
           $god_amount = $order->info['tax_groups'][$key] * $od_amount_pro / 100;
           $order->info['tax_groups'][$key] -= $god_amount;
+          $this->tax_deduction += $god_amount;
         }
       }
     }
