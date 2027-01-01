@@ -248,10 +248,11 @@
 
     $texts = xtc_plain_attribute_value::$texts;
     xtc_plain_attribute_value::$texts = array();
-    $value = $filter($value);
-    xtc_plain_attribute_value::$texts = $texts;
-
-    return $value;
+    try {
+      return $filter($value);
+    } finally {
+      xtc_plain_attribute_value::$texts = $texts;
+    }
   }
 
 
@@ -344,7 +345,7 @@
     // no declaration: the text as it is, unless it ends in an open tag, which the text that follows it in a page
     // would complete, or names the class thickbox, whose title can change without a notice
     if ($changed === false && $tags[0] === $tags[1]
-        && stripos($clean.xtc_remove_active_content_shown($value), 'thickbox') === false
+        && (count(xtc_plain_attribute_value::$texts) == 0 || stripos($clean.xtc_remove_active_content_shown($value), 'thickbox') === false)
         && !preg_match('/<\/?[a-z][a-z0-9]*+[ \t\n\f\r]*+\/?+[^> \t\n\f\r\/]|<\/(?![a-z])|<[!?]|<[a-z\/][^>]*$/i', $value)
         )
     {

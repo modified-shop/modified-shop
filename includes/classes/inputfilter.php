@@ -105,7 +105,8 @@ class Inputfilter {
     // the room for one of them is not known. See xtc_remove_active_content_fit()
     private $content_keys_length = array('products_name' => 255,
                                          'products_heading_title' => 255,
-                                         'categories_name' => 255,
+                                         // 255 for the shop, the categories of the cookie consent have less
+                                         'categories_name' => 128,
                                          'categories_heading_title' => 255,
                                          'manufacturers_name' => 255,
                                          'manufacturers_title' => 255,
