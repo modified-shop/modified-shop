@@ -801,7 +801,8 @@ class KlarnaPayment extends KlarnaPaymentBase {
       $taxes[$k] = 0 + $lines[$k]['total_tax_amount']; // no negative zero
     }
     $rest = $order_array['order_tax_amount'] - array_sum(array_column($lines, 'total_tax_amount'));
-    if ($rest != 0) {
+    // a payment surcharge without tax takes none from rounding either
+    if ($rest != 0 && ($keys !== $payment_key || array_sum($taxes) != 0)) {
       $rest += array_sum($taxes);
       // next to a discount the coupon takes only its own part; a discount of 0.00 takes none
       if (count($keys) == 2) {
@@ -982,6 +983,14 @@ class KlarnaPayment extends KlarnaPaymentBase {
           $tax_amount = $xtPrice->xtcGetTax($amount, $tax);
           if ($total['code'] == 'ot_payment') {
             $tax_amount = round($GLOBALS['ot_payment']->tax_amounts[$payment_lines], 4);
+            // a payment discount with a tax rate above 100 % leaves its tax to the coupon or discount line
+            if ($tax_amount < 0
+                && $amount > (($add_tax === true) ? 1 : 2) * $tax_amount
+                && (isset($total_lines['ot_coupon']) || isset($total_lines['ot_discount']))
+                )
+            {
+              $tax_amount = 0;
+            }
             if ($add_tax === true) {
               $amount += $tax_amount;
             }
@@ -997,7 +1006,7 @@ class KlarnaPayment extends KlarnaPaymentBase {
             'unit_price' => $this->format_amount($amount),
             'tax_rate' => $this->format_amount(($tax != '') ? $tax : 0),
             'total_amount' => $this->format_amount($amount),
-            'total_tax_amount' => $this->format_amount($tax_amount),
+            'total_tax_amount' => 0 + $this->format_amount($tax_amount), // no negative zero
           );
           if ($total['code'] == 'ot_payment') {
             $products_array[$i]['tax_rate'] = $this->get_line_tax_rate($products_array[$i]);
@@ -1048,7 +1057,11 @@ class KlarnaPayment extends KlarnaPaymentBase {
     if (isset($total_lines['ot_gv']) && $GLOBALS['ot_gv']->tax_deduction > 0) {
       $gv_line = $total_lines['ot_gv'];
       $tax_before = $tax_total;
-      if (isset($total_lines['ot_coupon']) || isset($total_lines['ot_discount']) || isset($total_lines['ot_payment'])) {
+      if (isset($total_lines['ot_coupon'])
+          || isset($total_lines['ot_discount'])
+          || (isset($total_lines['ot_payment']) && $products_array[$total_lines['ot_payment']]['total_tax_amount'] != 0)
+          )
+      {
         $tax_before = $this->format_amount(round($order_tax_amount + $GLOBALS['ot_gv']->tax_deduction, 4));
       }
       $gv_tax_amount = min(0, $order_array['order_tax_amount'] - $tax_before);
