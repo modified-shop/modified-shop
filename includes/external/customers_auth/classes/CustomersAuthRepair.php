@@ -72,6 +72,7 @@
 
         return self::mark_take($customers_id);
       } catch (Throwable $e) {
+        CustomersAuthMail::log_failure($e);
         return false;
       }
     }
@@ -99,6 +100,8 @@
       // the button needs the domain of the passkeys; the token comes from login_auth.php, this page has no session
       $html = '';
       if (CustomersAuthPasskey::show_ui(true)) {
+        // login_auth.php keeps the confirmation where the page of this form can read it
+        $endpoint = DIR_WS_CATALOG.'login_auth.php'.(defined('RUN_MODE_INSTALLER') ? '?updater=1' : '');
         $html .= '<style type="text/css">
         #layout_adminlogin .customers_auth_repair_passkey[hidden] { display:none; }
         #layout_adminlogin .customers_auth_repair_passkey p { margin:6px 0; font-size:11px; line-height:15px; }
@@ -112,7 +115,7 @@
       </style>
       <div class="customers_auth_repair_passkey" data-ca-with-passkey="1" hidden="hidden">
         <p class="customers_auth_or">'.CUSTOMERS_AUTH_LOGIN_OR.'</p>
-        <button type="button" class="customers_auth_passkey_button" hidden="hidden" data-ca-passkey="repair" data-ca-endpoint="'.htmlspecialchars(DIR_WS_CATALOG.'login_auth.php', ENT_QUOTES, 'UTF-8').'" data-ca-token="" data-ca-error="'.htmlspecialchars(CustomersAuthLogin::plain_text(CUSTOMERS_AUTH_LOGIN_ERROR_PASSKEY), ENT_QUOTES, 'UTF-8').'" data-ca-success="'.htmlspecialchars(CustomersAuthLogin::plain_text(CUSTOMERS_AUTH_REPAIR_PASSKEY_OK), ENT_QUOTES, 'UTF-8').'">'.CUSTOMERS_AUTH_REPAIR_PASSKEY_BUTTON.'</button>
+        <button type="button" class="customers_auth_passkey_button" hidden="hidden" data-ca-passkey="repair" data-ca-endpoint="'.htmlspecialchars($endpoint, ENT_QUOTES, 'UTF-8').'" data-ca-token="" data-ca-error="'.htmlspecialchars(CustomersAuthLogin::plain_text(CUSTOMERS_AUTH_LOGIN_ERROR_PASSKEY), ENT_QUOTES, 'UTF-8').'" data-ca-success="'.htmlspecialchars(CustomersAuthLogin::plain_text(CUSTOMERS_AUTH_REPAIR_PASSKEY_OK), ENT_QUOTES, 'UTF-8').'">'.CUSTOMERS_AUTH_REPAIR_PASSKEY_BUTTON.'</button>
         <p role="alert" aria-live="polite" data-ca-message="1"></p>
         <script src="'.htmlspecialchars(DIR_WS_CATALOG.DIR_WS_EXTERNAL.'customers_auth/javascript/customers_auth_passkey.js', ENT_QUOTES, 'UTF-8').'" defer="defer"></script>
       </div>
@@ -160,12 +163,20 @@
         CustomersAuthLogin::json($error);
       }
 
-      // the password version binds the mark: removing the passkey or another change voids it
-      $_SESSION[self::MARK] = array(
-        'customers_id' => (int)$customer['customers_id'],
-        'password_time' => (int)$customer['customers_password_time'],
-        'time' => time(),
-      );
+      if (isset($_GET['updater'])) {
+        // the updater cannot read this session, without the proof in the database its form would be refused
+        require_once(DIR_FS_INC.'installer_proof.inc.php');
+        if (!installer_proof_set('passkey', (int)$customer['customers_id'].'|'.(int)$customer['customers_password_time'])) {
+          CustomersAuthLogin::json($error);
+        }
+      } else {
+        // the password version binds the mark: removing the passkey or another change voids it
+        $_SESSION[self::MARK] = array(
+          'customers_id' => (int)$customer['customers_id'],
+          'password_time' => (int)$customer['customers_password_time'],
+          'time' => time(),
+        );
+      }
       CustomersAuthLogin::json(array('success' => true));
     }
 
@@ -175,7 +186,10 @@
       if (!isset(self::$state)) {
         try {
           require_once(DIR_WS_INCLUDES.'database_tables.php');
-          require_once(DIR_FS_INC.'db_functions_'.DB_MYSQL_TYPE.'.inc.php');
+          // the updater has loaded its functions, DB_MYSQL_TYPE of an old configure.php may still be mysql
+          if (!function_exists('xtc_db_connect')) {
+            require_once(DIR_FS_INC.'db_functions_'.DB_MYSQL_TYPE.'.inc.php');
+          }
           require_once(DIR_FS_INC.'db_functions.inc.php');
           require_once(DIR_FS_INC.'xtc_not_null.inc.php');
           require_once(DIR_FS_INC.'xtc_get_ip_address.inc.php');
@@ -207,6 +221,7 @@
             self::$state = 'ready';
           }
         } catch (Throwable $e) {
+          CustomersAuthMail::log_failure($e);
           self::$state = 'failed';
         }
       }
@@ -219,6 +234,15 @@
     private static function mark_take($customers_id) {
       // sessions.php sets the lifetime for its save handler in the global scope
       global $SESS_LIFE;
+
+      // the updater runs in a session of its own, there the confirmation comes from the database
+      if (defined('RUN_MODE_INSTALLER')) {
+        require_once(DIR_FS_INC.'installer_proof.inc.php');
+        $customer = CustomersAuthPolicy::customer((int)$customers_id);
+        return (is_array($customer)
+                && installer_proof_take('passkey', self::MARK_LIFETIME) === (int)$customers_id.'|'.(int)$customer['customers_password_time']
+                );
+      }
 
       require_once(DIR_FS_INC.'get_session_name.inc.php');
       $name = get_session_name();

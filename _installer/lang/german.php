@@ -252,7 +252,7 @@
   define('ERROR_UPDATE_COPY_FILE', 'Die Datei %s konnte nicht in den Shop kopiert werden. '.TEXT_UPDATE_FILES_INCOMPLETE);
   define('ERROR_UPDATE_COPY_LINK', 'Die Datei %s ist ein Link, das Update ersetzt keine Links. Das Update wurde angehalten, bevor alte Dateien gel&ouml;scht und die Datenbank aktualisiert wurden. Ein Teil der Shopdateien kann bereits ersetzt sein. Ersetzen Sie den Link durch eine normale Datei und starten Sie das Update erneut oder spielen Sie Ihre Sicherung der Shopdateien ein. '.TEXT_UPDATE_REOPEN_SHOP);
   define('ERROR_WRITE_CONFIGURE', 'Die configure.php konnte nicht geschrieben werden.');
-  define('ERROR_ADMIN_LOGIN', 'Die Anmeldung ist fehlgeschlagen. Bitte pr&uuml;fen Sie die E-Mail-Adresse und das Passwort des Administrators.');
+  define('ERROR_ADMIN_LOGIN', 'Die Anmeldung ist fehlgeschlagen. Bitte pr&uuml;fen Sie die E-Mail-Adresse, das Passwort des Administrators und, falls abgefragt, den Code.');
   define('ERROR_CREATE_ADMIN_ACCOUNT', 'Das Konto des Administrators konnte nicht angelegt werden. Bitte pr&uuml;fen Sie das Fehlerprotokoll im Verzeichnis log und senden Sie das Formular erneut ab.');
   define('ERROR_ADMIN_LOGIN_TRIES', 'Zu viele Fehlversuche. Bitte versuchen Sie es in 15 Minuten erneut.');
 
