@@ -61,6 +61,9 @@ if (is_object($order) && in_array($order->info['payment_method'], $paypal_paymen
     $paypal_payment_info = $paypal->get_payment_instructions($order->info['order_id']);
   
     if (is_array($paypal_payment_info)) {
+      // the bank details come after the order, a confirmation sent before them lacks them
+      $send_order_duty_markers[] = 'paypal_instructions';
+
       $paypal_smarty = new Smarty();
       if (defined('RUN_MODE_ADMIN')) {
         $paypal_smarty->template_dir = DIR_FS_CATALOG.'templates';
@@ -78,21 +81,4 @@ if (is_object($order) && in_array($order->info['payment_method'], $paypal_paymen
     }
   }
   
-}
-
-if (isset($_SESSION['paypal_express_new_customer']) 
-    && $_SESSION['paypal_express_new_customer'] == 'true'
-    && !isset($send_by_admin)
-    && is_object($order)
-    ) 
-{
-  require_once (DIR_FS_INC.'xtc_random_charcode.inc.php');
-  
-  $vlcode = xtc_random_charcode(32);
-  $link = xtc_href_link(FILENAME_PASSWORD_DOUBLE_OPT, 'action=verified&customers_id='.$order->customer['ID'].'&key='.$vlcode, 'SSL', false);
-
-  $sql_data_array = array('password_request_key' => hash('sha256', $vlcode));
-  xtc_db_perform(TABLE_CUSTOMERS, $sql_data_array, 'update', "customers_id = '" . $order->customer['ID'] . "'");
-  
-  $smarty->assign('NEW_PASSWORD', $link);
 }

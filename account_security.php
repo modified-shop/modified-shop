@@ -281,7 +281,7 @@ try {
       // the attempt is taken before the check, so parallel requests cannot exceed the limit
       $result = CustomersAuthSession::check_password($customers_id, $confirm_password, $customer['customers_password']);
       if ($result != 'ok') {
-        $messageStack->add('account_security', (($result == 'blocked') ? CUSTOMERS_AUTH_ACCOUNT_ERROR_BLOCKED : CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSWORD));
+        $messageStack->add('account_security', (($result == 'blocked') ? CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSWORD_BLOCKED : CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSWORD));
         break;
       }
 
@@ -1297,10 +1297,9 @@ try {
           'form' => '',
           'button' => '',
         );
-        // a method the shop cannot send counts as unavailable: no sign-in mail in the language, or no key for the code
+        // a method the shop cannot send counts as unavailable
         if (!CustomersAuthPolicy::method_enabled($email_method, $customers_admin)
             || !defined('SEND_EMAILS') || SEND_EMAILS != 'true'
-            || !CustomersAuthEmailLogin::mail_ready()
             || ($email_method == 'email_code' && !CustomersAuthEmailLogin::code_ready())
             )
         {

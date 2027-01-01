@@ -296,9 +296,6 @@
                                              LIMIT 1");
             $revert_open = (xtc_db_num_rows($bookings_query) > 0);
           }
-          // a language pack without these texts gets the English ones
-          defined('TEXT_INFO_REVERT_ORDER_BOOKINGS') OR define('TEXT_INFO_REVERT_ORDER_BOOKINGS', 'Revert used voucher balance, coupon and specials quantity, switch sold out specials back on');
-          defined('TEXT_INFO_REVERT_ORDER_BOOKINGS_OPEN') OR define('TEXT_INFO_REVERT_ORDER_BOOKINGS_OPEN', 'The checkout of this order was not completed, it still holds used voucher balance or specials quantity. Check the payment before you decide whether to revert them.');
 
           switch ($action) {
             case 'storno' :

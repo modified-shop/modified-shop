@@ -73,8 +73,10 @@ define('TEXT_INFO_ATTRIBUTES_OPTION', 'Artikelmerkmale als Eigenschaften importi
 define('TEXT_INFO_ATTRIBUTES_VALUE', 'Optionswerte als Eigenschaften-Werte importieren?');
 define('TEXT_INFO_ATTRIBUTES', 'Attribute - Zuordnungen als Eigenschaften bei den Artikeln &uuml;bernehmen?');
 define('TEXT_INFO_ATTRIBUTES_DELETE', 'Attribute - Zuordnungen entfernen von gel&ouml;schten Attributen?');
+define('TEXT_INFO_ATTRIBUTES_DELETE_ERROR', 'Fehler: Nicht alle Zuordnungen von gel&ouml;schten Attributen wurden entfernt, weil die Datenbank einen Fehler gemeldet hat. Bitte versuchen Sie es erneut.');
 define('TEXT_INFO_IMPORT_WAIT', 'Bitte warten...');
 define('TEXT_INFO_IMPORT_FINISHED', 'Import abgeschlossen.');
+define('TEXT_INFO_IMPORT_ERROR', 'Fehler: Der Import wurde abgebrochen, weil die Datenbank einen Fehler gemeldet hat. Bitte versuchen Sie es erneut.');
 
 define('SORT_ORDER','Reihenfolge');
 define('TEXT_SORTORDER', 'Sortierung');

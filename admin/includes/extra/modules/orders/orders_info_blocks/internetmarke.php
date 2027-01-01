@@ -66,7 +66,7 @@
         <tr>
           <?php
             // the stored formats keep this page independent of the Internetmarke API
-            $format_array = DHLInternetmarke::getStoredPageFormats(MODULE_INTERNETMARKE_PAGEFORMATS);
+            $format_array = DHLInternetmarke::getAllowedPageFormats();
             $row_array = array();
             $column_array = array();
             $format_service_array = array();

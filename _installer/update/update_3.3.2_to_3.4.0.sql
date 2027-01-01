@@ -336,6 +336,51 @@ VALUES
 ON DUPLICATE KEY UPDATE
   `edit` = VALUES(`edit`);
 
+#GTB - 2026-12-20 - every mail of an order gets a row with its attempts, an automatic retry does not send a mail handed over before
+CREATE TABLE IF NOT EXISTS `orders_duties` (
+  `orders_duties_id` INT(11) NOT NULL AUTO_INCREMENT,
+  `orders_id` INT(11) NOT NULL,
+  `orders_products_id` INT(11) NOT NULL DEFAULT 0,
+  `class` VARCHAR(32) NOT NULL,
+  `reference_id` INT(11) NOT NULL DEFAULT 0,
+  `value` DECIMAL(15,4) NOT NULL DEFAULT 0,
+  `state` INT(3) NOT NULL,
+  `attempts` INT(11) NOT NULL DEFAULT 0,
+  `completed` INT(11) NOT NULL DEFAULT 0,
+  `failed` INT(11) NOT NULL DEFAULT 0,
+  `date_added` DATETIME DEFAULT NULL,
+  `date_completed` DATETIME DEFAULT NULL,
+  `last_modified` DATETIME DEFAULT NULL,
+  PRIMARY KEY (`orders_duties_id`),
+  UNIQUE KEY `idx_duty` (`orders_id`, `class`, `orders_products_id`, `reference_id`),
+  KEY `idx_state` (`state`)
+);
+
+#GTB - 2026-12-21 - the markers of the data the last mail carried, a table created before gets the column here
+ALTER TABLE `orders_duties` ADD `markers` TEXT NULL AFTER `value`;
+
+#GTB - 2026-12-21 - unix time of the last failed login, the repair access of login_admin.php counts only tries of the last 15 minutes
+ALTER TABLE `customers_login` ADD `last_try` INT(11) NOT NULL DEFAULT 0 AFTER `last_modified`;
+
+#GTB - 2026-12-30 - remove the switch of the password for a new e-mail address, the account page always asks for it
+DELETE FROM `configuration` WHERE `configuration_key` = 'ACCOUNT_EMAIL_CHANGE_PASSWORD';
+
+#GTB - 2027-01-01 - shipcloud: events of the callback, the module creates the same table when it is installed
+CREATE TABLE IF NOT EXISTS `shipcloud_events` (
+  `tracking_id` INT(11) NOT NULL,
+  `event_type` VARCHAR(64) NOT NULL,
+  `event_count` INT(11) NOT NULL DEFAULT 0,
+  `orders_id` INT(11) NOT NULL DEFAULT 0,
+  `pending_from` INT(11) DEFAULT NULL,
+  `date_added` DATETIME NOT NULL,
+  PRIMARY KEY (`tracking_id`, `event_type`),
+  KEY `idx_orders_id` (`orders_id`)
+);
+
+#GTB - 2027-01-01 - shipcloud: a table the callback created before gets the attempts here
+ALTER TABLE `shipcloud_events` ADD `attempts` INT(11) NOT NULL DEFAULT 0 AFTER `event_count`;
+ALTER TABLE `shipcloud_events` ADD INDEX `idx_attempts` (`attempts`);
+
 #GTB - 2026-12-09 - record the version only after all statements above, a second run adds no row
 INSERT INTO `database_version` (`version`, `date_added`)
 SELECT 'MOD_3.4.0', NOW() FROM DUAL

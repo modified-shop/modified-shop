@@ -327,7 +327,7 @@ class xtcImport {
         fclose($fp);
 
         if ($this->contentUnfiltered === true) {
-            $this->errorLog[] = (defined('ERROR_ACTIVE_CONTENT_LIBRARY_MISSING') ? ERROR_ACTIVE_CONTENT_LIBRARY_MISSING : 'Error: includes/external/htmlpurifier/ is missing, the texts were saved unfiltered.');
+            $this->errorLog[] = ERROR_ACTIVE_CONTENT_LIBRARY_MISSING;
         }
 
         return array ($this->counter, $this->errorLog, $this->calcElapsedTime($this->time_start));
@@ -412,7 +412,7 @@ class xtcImport {
     function getMAN($manufacturer) {
         // the cleaned name is the stored one, so cache and lookup use it as well
         $manufacturer_raw = $manufacturer;
-        $manufacturer = trim($this->cleanContent($manufacturer));
+        $manufacturer = trim($this->cleanContent($manufacturer, 255));
         if ($manufacturer == '') {
             return 0;
         }
@@ -427,8 +427,9 @@ class xtcImport {
 
         $man_query = xtc_db_query("SELECT manufacturers_id
                                      FROM ".TABLE_MANUFACTURERS."
-                                    WHERE manufacturers_name IN ('". xtc_db_input($manufacturer) ."', '". xtc_db_input($manufacturer_raw) ."')
-                                 ORDER BY manufacturers_id
+                                    WHERE manufacturers_name IN ('". xtc_db_input($manufacturer) ."', '". xtc_db_input($manufacturer_raw) ."', '". xtc_db_input($this->oldContent($manufacturer_raw)) ."')
+                                 ORDER BY manufacturers_name IN ('". xtc_db_input($manufacturer) ."', '". xtc_db_input($manufacturer_raw) ."') DESC,
+                                          manufacturers_id
                                 ");
 
         if (!xtc_db_num_rows($man_query)) {
@@ -464,8 +465,9 @@ class xtcImport {
     **
     *****************************************************************************/
 
-    // the import writes without the admin inputfilter, so the texts get the same cleaning here
-    function cleanContent($value) {
+    // the import writes without the admin inputfilter, so the texts get the same cleaning here;
+    // $length: characters of the column of a name
+    function cleanContent($value, $length = null) {
         if (defined('ADMIN_ALLOW_SCRIPT_CONTENT') && in_array(ADMIN_ALLOW_SCRIPT_CONTENT, array(true, 'true', 1, '1'), true)) {
             return $value;
         }
@@ -478,12 +480,26 @@ class xtcImport {
         }
 
         $removed = false;
-        $value = xtc_remove_active_content($value, $removed);
+        $filter = function ($value) use (&$removed) {
+            return xtc_remove_active_content($value, $removed);
+        };
+        $clean = $filter($value);
+        $value = (($length !== null) ? xtc_remove_active_content_fit($value, $clean, $length, $filter) : $clean);
         if ($removed === true) {
             $this->contentRemoved = true;
         }
 
         return $value;
+    }
+
+    // the name as the admin forms stored it before 3.4.0, without the apostrophes in alt and title
+    function oldContent($value) {
+        if (defined('ADMIN_ALLOW_SCRIPT_CONTENT') && in_array(ADMIN_ALLOW_SCRIPT_CONTENT, array(true, 'true', 1, '1'), true)) {
+            return trim($value);
+        }
+        require_once(DIR_FS_INC.'xtc_remove_active_content.inc.php');
+
+        return trim(xtc_remove_active_content_old($value));
     }
 
     // numbers such as the model number and the EAN as the admin forms store them: as typed, unless something is removed
@@ -524,8 +540,7 @@ class xtcImport {
         {
             // a model saved before numbers were kept as typed carries the entities of the full cleaning,
             // but only where they read as the same number: the full cleaning made ID of ID<XL
-            $removed = false;
-            $model_entities = trim(xtc_remove_active_content($model_raw, $removed));
+            $model_entities = $this->oldContent($model_raw);
             if (xtc_remove_active_content_same_text($model_clean, $model_entities)) {
                 $models[] = $model_entities;
             } else {
@@ -714,7 +729,7 @@ class xtcImport {
 
             //BOC strip potential slashes
             if ($this->FileSheme['p_name.'.$this->languages[$i_insert]['code']] == 'Y')
-                $prod_desc_array = array_merge($prod_desc_array, array ('products_name' => $this->cleanContent(xtc_db_prepare_input($dataArray['p_name.'.$this->languages[$i_insert]['code']]))));
+                $prod_desc_array = array_merge($prod_desc_array, array ('products_name' => $this->cleanContent(xtc_db_prepare_input($dataArray['p_name.'.$this->languages[$i_insert]['code']]), 255)));
             if ($this->FileSheme['p_desc.'.$this->languages[$i_insert]['code']] == 'Y')
                 $prod_desc_array = array_merge($prod_desc_array, array ('products_description' => $this->cleanContent(xtc_db_prepare_input($dataArray['p_desc.'.$this->languages[$i_insert]['code']]))));
             if ($this->FileSheme['p_shortdesc.'.$this->languages[$i_insert]['code']] == 'Y')
@@ -772,7 +787,7 @@ class xtcImport {
             if ($cat_name != '') {
                 $cat_name = xtc_db_prepare_input($cat_name);
                 // the cleaned name is the stored one, so cache and lookup use it as well
-                $cat_clean = trim($this->cleanContent($cat_name));
+                $cat_clean = trim($this->cleanContent($cat_name, 255));
                 if ($cat_clean != '') {
                     $cat[] = $cat_clean;
                     $cat_raw[] = $cat_name;
@@ -812,10 +827,11 @@ class xtcImport {
                                                  FROM ".TABLE_CATEGORIES." c
                                                  JOIN ".TABLE_CATEGORIES_DESCRIPTION." cd
                                                    ON cd.categories_id = c.categories_id
-                                                WHERE cd.categories_name IN ('".xtc_db_input($cat[$i])."', '".xtc_db_input($cat_raw[$i])."')
+                                                WHERE cd.categories_name IN ('".xtc_db_input($cat[$i])."', '".xtc_db_input($cat_raw[$i])."', '".xtc_db_input($this->oldContent($cat_raw[$i]))."')
                                                   AND cd.language_id = '".$this->languages[0]['id']."'
                                                   AND c.parent_id = '".$parent."'
-                                             ORDER BY c.categories_id");
+                                             ORDER BY cd.categories_name IN ('".xtc_db_input($cat[$i])."', '".xtc_db_input($cat_raw[$i])."') DESC,
+                                                      c.categories_id");
                     if (!xtc_db_num_rows($cat_query)) { // insert categorie
                         $categorie_data = array (
                             'parent_id' => $parent,

@@ -285,7 +285,13 @@ class order_total {
           $xtPrice->show_price_tax = 0;
           $GLOBALS[$class]->output = array();
           $GLOBALS[$class]->process();
+        }
+      }
 
+      // read once all of them ran, the voucher renews the tax lines
+      foreach ($this->modules as $value) {
+        $class = substr($value, 0, strrpos($value, '.'));
+        if ($GLOBALS[$class]->enabled) {
           for ($i = 0, $n = sizeof($GLOBALS[$class]->output); $i < $n; $i ++) {
             if (xtc_not_null($GLOBALS[$class]->output[$i]['title']) && xtc_not_null($GLOBALS[$class]->output[$i]['text'])) {
               $order_total_array[] = array (

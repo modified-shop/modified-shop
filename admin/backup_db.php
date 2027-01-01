@@ -22,11 +22,6 @@
     xtc_redirect(xtc_catalog_href_link(FILENAME_LOGIN));
   }
 
-  // verfiy CSRF Token
-  if (defined('CSRF_TOKEN_SYSTEM') && CSRF_TOKEN_SYSTEM == 'true') {
-    require_once(DIR_FS_INC . 'csrf_token.inc.php');
-  }
-
   if (!isset($_SESSION['customer_id'])) {
     xtc_redirect(xtc_catalog_href_link(FILENAME_LOGIN));
   }
@@ -41,6 +36,23 @@
   if (!in_array($action, array('backupnow', 'readdb'), true)) {
     die('Direct Access to this location is not allowed.');
   }
+  if ($action === 'readdb') {
+    // a step carries the token of its backup, every page of another tab renews the form token
+    if (!isset($_SERVER['REQUEST_METHOD'], $_POST['backup_token'], $_SESSION['dump']['admin_token'])
+        || $_SERVER['REQUEST_METHOD'] !== 'POST'
+        || !is_string($_POST['backup_token'])
+        || !hash_equals($_SESSION['dump']['admin_token'], $_POST['backup_token'])
+        )
+    {
+      die('Direct Access to this location is not allowed.');
+    }
+  } else {
+    // the backup starts with the posted form of the backup page
+    require_once(DIR_FS_INC.'admin_form_posted.inc.php');
+    if (!admin_form_posted()) {
+      die('Direct Access to this location is not allowed.');
+    }
+  }
 
   //Animierte Gif-Datei und Hinweistext
   $info_wait = '<img src="images/loading.gif"> '. TEXT_INFO_WAIT ;
@@ -50,6 +62,10 @@
   if (!@ob_start("ob_gzhandler")) @ob_start();
 
   include ('includes/db_actions.php');
+
+  if ($action === 'backupnow') {
+    $_SESSION['dump']['admin_token'] = bin2hex(random_bytes(16));
+  }
 
   require (DIR_WS_INCLUDES.'head.php');
 ?>

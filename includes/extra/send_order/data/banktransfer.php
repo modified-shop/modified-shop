@@ -43,6 +43,9 @@
         // no pre-notification in order mail
         $smarty->clear_assign('PAYMENT_INFO_HTML');
         $smarty->clear_assign('PAYMENT_INFO_TXT');
+      } else {
+        // the debit data are stored right before the mail, a confirmation sent after an aborted checkout lacks them
+        $send_order_duty_markers[] = 'banktransfer_sepa';
       }
     }
   }

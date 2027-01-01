@@ -50,7 +50,7 @@
       && !admin_form_posted()
       )
   {
-    $messageStack->add_session((defined('ERROR_ADMIN_ACTION_TOKEN') ? ERROR_ADMIN_ACTION_TOKEN : 'The form has expired. Reload the page and try again.'), 'warning');
+    $messageStack->add_session(ERROR_ADMIN_ACTION_TOKEN, 'warning');
     xtc_redirect(xtc_href_link('gv_queue.php', xtc_get_all_get_params(array('action', 'gid'))));
   }
 

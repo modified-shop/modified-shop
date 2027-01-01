@@ -139,7 +139,7 @@ if (isset($_GET['action'])
     && (!isset($_POST['admin_action_token']) || !admin_action_token($_POST['admin_action_token']))
     )
 {
-  $messageStack->add_session((defined('ERROR_ADMIN_ACTION_TOKEN') ? ERROR_ADMIN_ACTION_TOKEN : 'The form has expired. Reload the page and try again.'), 'warning');
+  $messageStack->add_session(ERROR_ADMIN_ACTION_TOKEN, 'warning');
   xtc_redirect(xtc_href_link(basename($PHP_SELF)));
 }
 
@@ -167,8 +167,9 @@ if (isset($_GET['action'])
     {
       $error = install_update_package($response);
       if ($error === false) {
-        // redirect
-        $_SESSION['auth'] = true;
+        // the updater takes the sign-in over once
+        require_once(DIR_FS_INC.'installer_proof.inc.php');
+        installer_proof_set('update');
         xtc_redirect(xtc_href_link('../_installer/autoupdate.php'));
       }
       $messageStack->add_session($error);

@@ -39,17 +39,31 @@ if (isset($_GET['action'])) {
       break;
 
     case 'callback':    
-      $sql_data_array = array(
-        array(
-          'config_key' => 'PAYPAL_MERCHANT_ID_'.strtoupper($_GET['mode']),
-          'config_value' => $_GET['merchantIdInPayPal']
-        ),
-        array(
-          'config_key' => 'PAYPAL_MERCHANT_EMAIL_'.strtoupper($_GET['mode']),
-          'config_value' => $_GET['merchantId']
-        ),
-      );
-      $paypal->save_config($sql_data_array);
+      // the state of this session stands in for the form token: PayPal sends the merchant back by link
+      if (!isset($_GET['state']) || !$paypal->is_onboarding_state($_GET['state'])) {
+        $messageStack->add_session(ERROR_ADMIN_ACTION_TOKEN, 'error');
+        xtc_redirect(xtc_href_link(basename($PHP_SELF)));
+      }
+      if (isset($_GET['mode'], $_GET['merchantIdInPayPal'], $_GET['merchantId'])
+          && in_array($_GET['mode'], array('live', 'sandbox'), true)
+          && is_string($_GET['merchantIdInPayPal'])
+          && $_GET['merchantIdInPayPal'] != ''
+          && is_string($_GET['merchantId'])
+          && $_GET['merchantId'] != ''
+          )
+      {
+        $sql_data_array = array(
+          array(
+            'config_key' => 'PAYPAL_MERCHANT_ID_'.strtoupper($_GET['mode']),
+            'config_value' => $_GET['merchantIdInPayPal']
+          ),
+          array(
+            'config_key' => 'PAYPAL_MERCHANT_EMAIL_'.strtoupper($_GET['mode']),
+            'config_value' => $_GET['merchantId']
+          ),
+        );
+        $paypal->save_config($sql_data_array);
+      }
       xtc_redirect(xtc_href_link(basename($PHP_SELF)));
       break;
   }
@@ -352,7 +366,7 @@ require (DIR_WS_INCLUDES.'head.php');
               </tr>
               <tr>
                 <td class="txta-l" colspan="1" style="border:none;">
-                  <a class="button" href="<?php echo xtc_href_link(basename($PHP_SELF), 'action=status_install'); ?>""><?php echo BUTTON_PAYPAL_STATUS_INSTALL; ?></a>
+                  <a class="button" onclick="return postLink(this, event);" href="<?php echo xtc_href_link(basename($PHP_SELF), 'action=status_install'); ?>"><?php echo BUTTON_PAYPAL_STATUS_INSTALL; ?></a>
                 </td>
                 <td class="txta-r" colspan="2" style="border:none;">
                   <input type="submit" class="button" name="submit" value="<?php echo BUTTON_UPDATE; ?>">

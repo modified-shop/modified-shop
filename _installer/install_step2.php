@@ -53,8 +53,6 @@
       'postcode',
       'city',
       'country',
-      'password',
-      'confirm_password',
       'email_address',
       'confirm_email_address',
     );
@@ -62,9 +60,11 @@
     // prepare variables
     foreach ($_POST as $key => $value) {
       if ((!isset(${$key}) || !is_object(${$key})) && in_array($key , $valid_params)) {
-        ${$key} = addslashes($value);
+        ${$key} = ((is_string($value)) ? xtc_db_prepare_input($value) : '');
       }
     }
+    $password = installer_read_password($_POST['password'] ?? '');
+    $confirm_password = installer_read_password($_POST['confirm_password'] ?? '');
     
     $error = false;
     
@@ -146,33 +146,45 @@
       // set charset
       xtc_db_set_charset('utf8');
       
-      $sql_data_array = array(
-        'delete_user' => '0',
-        'customers_status' => '0',
-        'customers_firstname' => $firstname,
-        'customers_lastname' => $lastname,
-        'customers_email_address' => $email_address,
-        'customers_password' => xtc_encrypt_password($password),
-        'customers_password_time' => time(),
-        'customers_date_added' => 'now()',
-        'customers_last_modified' => 'now()',
-      );
-      xtc_db_perform(TABLE_CUSTOMERS, $sql_data_array);
-      
-      $customer_id = xtc_db_insert_id();    
-      $sql_data_array = array('customers_id' => $customer_id,
-                              'entry_firstname' => $firstname,
-                              'entry_lastname' => $lastname,
-                              'entry_street_address' => $street_address,
-                              'entry_postcode' => $postcode,
-                              'entry_city' => $city,
-                              'entry_country_id' => (int)$country,
-                              'address_date_added' => 'now()',
-                              'address_last_modified' => 'now()'
-                              );
-      xtc_db_perform(TABLE_ADDRESS_BOOK, $sql_data_array);
-      
-      $address_id = xtc_db_insert_id();
+      // xtc_db_perform() would write the name "null" as NULL
+      $customer_id = 0;
+      $address_id = 0;
+      if (xtc_db_query("INSERT INTO ".TABLE_CUSTOMERS."
+                                    (delete_user, customers_status, customers_firstname, customers_lastname, customers_email_address,
+                                     customers_password, customers_password_time, customers_date_added, customers_last_modified)
+                             VALUES ('0', '0', '".xtc_db_input($firstname)."', '".xtc_db_input($lastname)."', '".xtc_db_input($email_address)."',
+                                     '".xtc_db_input(xtc_encrypt_password($password))."', '".time()."', now(), now())") !== false
+          )
+      {
+        $customer_id = (int)xtc_db_insert_id();
+        if (xtc_db_query("INSERT INTO ".TABLE_ADDRESS_BOOK."
+                                      (customers_id, entry_firstname, entry_lastname, entry_street_address, entry_postcode,
+                                       entry_city, entry_country_id, address_date_added, address_last_modified)
+                               VALUES ('".$customer_id."', '".xtc_db_input($firstname)."', '".xtc_db_input($lastname)."', '".xtc_db_input($street_address)."', '".xtc_db_input($postcode)."',
+                                       '".xtc_db_input($city)."', '".(int)$country."', now(), now())") !== false
+            )
+        {
+          $address_id = (int)xtc_db_insert_id();
+        }
+      }
+
+      if ($address_id < 1) {
+        // the form can be sent again, the rights of the main administrator belong to customers_id 1
+        if ($customer_id > 0) {
+          xtc_db_query("DELETE FROM ".TABLE_CUSTOMERS." WHERE customers_id = '".$customer_id."'");
+        }
+        xtc_db_query("ALTER TABLE ".TABLE_CUSTOMERS." AUTO_INCREMENT = 1");
+        xtc_db_set_charset(DB_SERVER_CHARSET);
+
+        $error = true;
+        $messageStack->add('install_step2', ERROR_CREATE_ADMIN_ACCOUNT);
+      }
+    }
+
+    if ($error === false) {
+      // the account exists from here on, the next page would ask for the sign-in
+      $_SESSION['auth'] = true;
+
       xtc_db_query("UPDATE ".TABLE_CUSTOMERS." 
                        SET customers_default_address_id = '".(int)$address_id."' 
                      WHERE customers_id = '".(int)$customer_id."'");

@@ -290,12 +290,13 @@ define('ENTRY_CUSTOMERS_STATUS', 'Customer status:');
 define('ENTRY_NEWSLETTER_YES', 'Subscribed');
 define('ENTRY_NEWSLETTER_NO', 'Unsubscribed');
 define('ENTRY_MAIL_ERROR','&nbsp;<span class="errorText">Please choose an option</span>');
-define('ENTRY_PASSWORD','Password (generated)');
+define('ENTRY_PASSWORD','Password (leave empty: generated)');
 define('ENTRY_PASSWORD_ERROR','&nbsp;<span class="errorText">' . (defined('ENTRY_PASSWORD_MIN_LENGTH') ? ENTRY_PASSWORD_MIN_LENGTH : 0) . '-' . (defined('ENTRY_PASSWORD_MAX_LENGTH') ? ENTRY_PASSWORD_MAX_LENGTH : 72) . ' chars</span>');
 define('ENTRY_PASSWORD_ERROR_BCRYPT_LENGTH','&nbsp;<span class="errorText">The password exceeds the 72-byte limit of the active encryption method.</span>');
+define('ENTRY_PASSWORD_REENTER','&nbsp;<span class="errorText">Please enter the password again.</span>');
 define('ENTRY_MAIL_COMMENTS','additional e-mail text:');
 
-define('ENTRY_MAIL','Send e-mail with password to customer?');
+define('ENTRY_MAIL','Send the customer an e-mail with a link to set the password?');
 define('YES','yes');
 define('NO','no');
 define('SAVE_ENTRY','Save changes?');

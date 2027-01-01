@@ -169,3 +169,7 @@ define('WARNING_DOMAIN_INVALID', '<strong>WARNING:</strong> Your shop domain cou
 define('WARNING_WEBSERVER_RULES', '<strong>WARNING:</strong> Files from protected directories such as logs and database backups are publicly accessible. The access rules of the web server do not apply. See %s for details and, on nginx, a matching configuration.');
 
 define('WARNING_REQUIREMENTS', '<b>%s installed</b>:%s <b>Min</b>:%s <b>Max</b>:%s');
+
+define('WARNING_CLEVERREACH_LEGACY', '<strong>CleverReach:</strong> The shop still uses the deprecated connection with API Client ID and Secret. Please connect the service again with "Connect with CleverReach" under %s. The deprecated connection will be removed in a future version.');
+
+define('WARNING_SHIPCLOUD_EVENTS', '<strong>shipcloud:</strong> The shop could not process status messages for these orders: %s<br />The cause is usually listed in the log files mod_shipcloud_error and mod_error. shipcloud switches the webhook off after 15 failed deliveries. Please check in your shipcloud account whether it is still active. "OK" hides this notice until a delivery fails again.');

@@ -198,37 +198,6 @@ require(DIR_WS_FUNCTIONS . 'html_output.php');
 // after the functions above, a failed check redirects with xtc_redirect() and xtc_catalog_href_link()
 include (DIR_FS_CATALOG.DIR_WS_MODULES.'verify_session.php');
 
-// the session language comes from the shop, the browser or the URL and may have no admin translation;
-// the admin then uses a language that has its admin language files, the default language first
-if (!is_file(DIR_FS_LANGUAGES . $_SESSION['language'] . '/admin/' . $_SESSION['language'] . '.php')
-    || !is_file(DIR_FS_LANGUAGES . $_SESSION['language'] . '/admin/buttons.php')
-    )
-{
-  $admin_language_query = xtc_db_query("SELECT languages_id,
-                                               code,
-                                               directory,
-                                               language_charset
-                                          FROM " . TABLE_LANGUAGES . "
-                                      ORDER BY (code = '" . xtc_db_input(DEFAULT_LANGUAGE) . "') DESC,
-                                               status_admin DESC,
-                                               sort_order");
-  while ($admin_language = xtc_db_fetch_array($admin_language_query)) {
-    if (is_file(DIR_FS_LANGUAGES . $admin_language['directory'] . '/admin/' . $admin_language['directory'] . '.php')
-        && is_file(DIR_FS_LANGUAGES . $admin_language['directory'] . '/admin/buttons.php')
-        )
-    {
-      // only for this page, set_language_sessions.php gives the session its language back
-      $_SESSION['language_shop'] = (int)$_SESSION['languages_id'];
-      $_SESSION['language'] = $admin_language['directory'];
-      $_SESSION['languages_id'] = $admin_language['languages_id'];
-      $_SESSION['language_charset'] = $admin_language['language_charset'];
-      $_SESSION['language_code'] = $admin_language['code'];
-      set_session_charset();
-      break;
-    }
-  }
-}
-
 // include the language translations
 require_once(DIR_FS_LANGUAGES . $_SESSION['language'] . '/admin/'.$_SESSION['language'] . '.php');
 require_once(DIR_FS_LANGUAGES . $_SESSION['language'] . '/admin/buttons.php');
@@ -273,10 +242,10 @@ require(DIR_WS_CLASSES . 'message_stack.php');
 $messageStack = new messageStack();
 
 if ($inputfilter->activeContentRemoved()) {
-  $messageStack->add_session((defined('WARNING_ACTIVE_CONTENT_REMOVED') ? WARNING_ACTIVE_CONTENT_REMOVED : 'Warning: Active content was removed from the saved texts.'), 'warning');
+  $messageStack->add_session(WARNING_ACTIVE_CONTENT_REMOVED, 'warning');
 }
 if ($inputfilter->activeContentUnfiltered()) {
-  $messageStack->add_session((defined('ERROR_ACTIVE_CONTENT_LIBRARY_MISSING') ? ERROR_ACTIVE_CONTENT_LIBRARY_MISSING : 'Error: includes/external/htmlpurifier/ is missing, the texts were saved unfiltered.'), 'error');
+  $messageStack->add_session(ERROR_ACTIVE_CONTENT_LIBRARY_MISSING, 'error');
 }
 
 // verfiy CSRF Token
@@ -287,7 +256,7 @@ if (CSRF_TOKEN_SYSTEM == 'true') {
 // an action that changes data needs its posted form on the pages named in the rule
 require_once(DIR_FS_INC . 'admin_action_rule.inc.php');
 if (admin_action_rule($PHP_SELF) !== true) {
-  $messageStack->add((defined('ERROR_ADMIN_ACTION_TOKEN') ? ERROR_ADMIN_ACTION_TOKEN : 'The form has expired. Reload the page and try again.'), 'error');
+  $messageStack->add(ERROR_ADMIN_ACTION_TOKEN, 'error');
 }
 
 // split-page-results

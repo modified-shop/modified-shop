@@ -453,10 +453,6 @@
     // language instead of no guarantee line at all.
     guarantee_labels_language(guarantee_labels_order_language($orders_id));
 
-    if (!guarantee_labels_texts_ready(array('TEXT_GUARANTEE_ORDER_LABEL'))) {
-      return false;
-    }
-
     $product = $products[$orders_products_id];
 
     require_once(DIR_FS_CATALOG.'includes/classes/guarantee_labels_renderer.php');
@@ -482,10 +478,7 @@
     $terms = array('html' => '', 'txt' => '');
 
     // named only where the file really travels along
-    if (defined('TEXT_GUARANTEE_ORDER_TERMS')
-        && guarantee_labels_terms_file($product, $orders_id) !== ''
-        )
-    {
+    if (guarantee_labels_terms_file($product, $orders_id) !== '') {
       $terms = array(
         'html' => sprintf(TEXT_GUARANTEE_ORDER_TERMS, encode_htmlspecialchars($product['terms_filename'])),
         'txt' => sprintf(decode_htmlentities(TEXT_GUARANTEE_ORDER_TERMS), $product['terms_filename']),
@@ -521,8 +514,8 @@
     }
 
     // The administration does not load the storefront texts by itself, so loading is attempted
-    // here. It may fail because the customer browses in another language than the order was
-    // placed in; the label is language neutral and falls back to its own wording then.
+    // here. A customer who browses in another language than the order was placed in reads the
+    // wording of the own language around the label, which is language neutral.
     guarantee_labels_language(guarantee_labels_order_language($orders_id));
 
     $product = $products[$orders_products_id];
@@ -630,14 +623,14 @@
 
     $title = ($notice['title'] !== '')
            ? $notice['title']
-           : guarantee_labels_text('TEXT_GUARANTEE_NOTICE_TITLE', 'GARAN');
+           : TEXT_GUARANTEE_NOTICE_TITLE;
 
     return guarantee_labels_notice_block($title,
                                          $notice['text'],
                                          $link,
                                          '',
                                          encode_htmlspecialchars($source),
-                                         guarantee_labels_attribute(guarantee_labels_text('TEXT_GUARANTEE_NOTICE_ALT', $title)));
+                                         guarantee_labels_attribute(TEXT_GUARANTEE_NOTICE_ALT));
   }
 
   /**

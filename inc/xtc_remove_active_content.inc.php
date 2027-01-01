@@ -45,10 +45,14 @@
 
     // text attributes like class or title: scripts of the templates put them into html strings
     class xtc_plain_attribute_value extends HTMLPurifier_AttrDef {
+      // read by people, an apostrophe belongs to their text
+      public static $texts = array('alt', 'title');
       protected $inner;
+      protected $attribute;
 
-      public function __construct($inner) {
+      public function __construct($inner, $attribute = '') {
         $this->inner = $inner;
+        $this->attribute = $attribute;
       }
 
       public function validate($string, $config, $context) {
@@ -58,7 +62,9 @@
           return false;
         }
 
-        return str_replace(array('<', '>', '"', "'"), '', $string);
+        $string = str_replace(array('<', '>', '"'), '', $string);
+
+        return ((in_array($this->attribute, self::$texts)) ? $string : str_replace("'", '', $string));
       }
     }
 
@@ -132,6 +138,10 @@
             if ($key == 'thickbox') {
               // thickbox pages on to every link with the same rel
               unset($attr['rel']);
+              // older copies of thickbox.js write the title between single quotes
+              if (isset($attr['title'])) {
+                $attr['title'] = str_replace("'", "\xE2\x80\x99", $attr['title']);
+              }
             }
           }
           $classes[] = $class;
@@ -169,7 +179,7 @@
     }
 
     // $_POST and $_REQUEST carry the same values
-    $key = md5($value);
+    $key = md5($value).count(xtc_plain_attribute_value::$texts);
     if (isset($cache[$key])) {
       if ($cache[$key][1] === true) {
         $removed = true;
@@ -220,6 +230,61 @@
     return $clean;
   }
 
+
+
+  /**
+   * xtc_remove_active_content_old()
+   *
+   * like xtc_remove_active_content(), but alt and title lose their apostrophes, as in the texts stored before 3.4.0
+   *
+   * @param mixed $value text or array of texts
+   * @param callable $filter the filter to run this way
+   * @return mixed
+   */
+  function xtc_remove_active_content_old($value, $filter = 'xtc_remove_active_content') {
+    if (!xtc_remove_active_content_available()) {
+      return $filter($value);
+    }
+
+    $texts = xtc_plain_attribute_value::$texts;
+    xtc_plain_attribute_value::$texts = array();
+    try {
+      return $filter($value);
+    } finally {
+      xtc_plain_attribute_value::$texts = $texts;
+    }
+  }
+
+
+  /**
+   * xtc_remove_active_content_fit()
+   *
+   * a filtered text that is longer than its column loses the apostrophes in alt and title: it was stored whole without them.
+   * Nothing else is cut, a shop can have made the column wider
+   *
+   * @param mixed $value text or array of texts
+   * @param mixed $clean the same filtered
+   * @param int $length characters of the column
+   * @param callable $filter the filter
+   * @return mixed
+   */
+  function xtc_remove_active_content_fit($value, $clean, $length, $filter) {
+    if (is_array($clean)) {
+      foreach ($clean as $key => $val) {
+        $clean[$key] = xtc_remove_active_content_fit($value[$key], $val, $length, $filter);
+      }
+      return $clean;
+    }
+
+    if (!is_string($clean) || xtc_remove_active_content_length($clean) <= $length
+        || !xtc_remove_active_content_available() || count(xtc_plain_attribute_value::$texts) == 0
+        )
+    {
+      return $clean;
+    }
+
+    return xtc_remove_active_content_old($value, $filter);
+  }
 
 
   /**
@@ -278,8 +343,9 @@
 
     // nothing removed, every tag where the cleaner has it, and no tag with more than its name, no comment and
     // no declaration: the text as it is, unless it ends in an open tag, which the text that follows it in a page
-    // would complete
+    // would complete, or names the class thickbox, whose title can change without a notice
     if ($changed === false && $tags[0] === $tags[1]
+        && (count(xtc_plain_attribute_value::$texts) == 0 || stripos($clean.xtc_remove_active_content_shown($value), 'thickbox') === false)
         && !preg_match('/<\/?[a-z][a-z0-9]*+[ \t\n\f\r]*+\/?+[^> \t\n\f\r\/]|<\/(?![a-z])|<[!?]|<[a-z\/][^>]*$/i', $value)
         )
     {
@@ -294,6 +360,14 @@
     if ($max_length > 0 && xtc_remove_active_content_length($kept, $charset) > $max_length) {
       // first every part in its shorter spelling, then rather without the tags than cut off by the column
       $short = xtc_remove_active_content_end(xtc_remove_active_content_merge($value, $clean, $charset, true, $typed), $open);
+      if (xtc_remove_active_content_length($short, $charset) > $max_length) {
+        // the apostrophe of a thickbox title can take the room of an entity: rather without it than without the link
+        $old = xtc_remove_active_content_end(xtc_remove_active_content_merge($value, xtc_remove_active_content_old($source), $charset, true, $typed), $open);
+        if (xtc_remove_active_content_length($old, $charset) <= $max_length) {
+          $short = $old;
+          $removed = true;
+        }
+      }
       if (xtc_remove_active_content_length($short, $charset) > $max_length) {
         $text = xtc_remove_active_content_end(xtc_remove_active_content_text($kept, $clean, $charset), $open);
         if (xtc_remove_active_content_length($text, $charset) > $max_length) {
@@ -321,6 +395,13 @@
    * @return mixed
    */
   function xtc_remove_active_content_number($value, &$removed = false, $max_length = 0) {
+    // products are found by their numbers, so these keep the spelling of before 3.4.0
+    if (xtc_remove_active_content_available() && count(xtc_plain_attribute_value::$texts) > 0) {
+      return xtc_remove_active_content_old($value, function ($text) use (&$removed, $max_length) {
+        return xtc_remove_active_content_number($text, $removed, $max_length);
+      });
+    }
+
     if (is_array($value)) {
       foreach ($value as $key => $val) {
         $value[$key] = xtc_remove_active_content_number($val, $removed, $max_length);
@@ -898,7 +979,8 @@
           $attribute = strtolower($attribute);
           $items[] = $name.'@'.$attribute;
           // markup characters that a text attribute loses count as a removal as well
-          if ($attribute != 'style' && preg_match('/[<>"\']/', $value)) {
+          $markup = (in_array($attribute, xtc_plain_attribute_value::$texts) ? '/[<>"]/' : '/[<>"\']/');
+          if ($attribute != 'style' && preg_match($markup, $value)) {
             $items[] = $name.'@'.$attribute.'#markup';
           }
           // a lightbox class that an element loses counts as a removal as well
@@ -1077,7 +1159,7 @@
             && !($def instanceof xtc_data_attribute_value)
             )
         {
-          $html->info[$tag]->attr[$attribute] = new xtc_plain_attribute_value($def);
+          $html->info[$tag]->attr[$attribute] = new xtc_plain_attribute_value($def, $attribute);
         }
       }
     }

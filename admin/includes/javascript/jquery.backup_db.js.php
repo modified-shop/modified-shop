@@ -18,8 +18,10 @@
 
 <script>
   var debug = false;
-  var ajax_url = "backup_db.php?ajax=1&action=readdb&<?php echo xtc_session_name() . '=' . xtc_session_id(); ?>";
+  var ajax_url = "backup_db.php?ajax=1&action=readdb";
   var ajax_type = 'POST';
+  // every step carries the token of this backup, it stays the same until the backup ends
+  var backup_token = <?php echo json_encode(isset($_SESSION['dump']['admin_token']) ? $_SESSION['dump']['admin_token'] : ''); ?>;
   var dataStr = '';
   
   var maxReloads = <?php echo MAX_RELOADS;?>;
@@ -35,8 +37,11 @@
       type: ajax_type,
       timeout: 300000, //Set a timeout (in milliseconds) for the request. 
       dataType: 'json',
-      data : dataStr,
+      data : dataStr + '&backup_token=' + encodeURIComponent(backup_token),
       error: function(xhr, status, error) {
+        $('#info_wait').html('&nbsp;');
+        $('#info_text').html(<?php echo json_encode(ERROR_DATABASE_SAVED); ?>);
+        $('#button_back').html('<a href="backup.php" class="button"><?php echo BUTTON_BACK;?></a>');
         alert(xhr.responseText);
       },
       success: function(data){
@@ -62,7 +67,7 @@
     var maxReloadsText = '';
     if (response.aufruf > maxReloads) {
       response.nr = response.num_tables;
-      maxReloadsText = '<span>' + "<?php echo (defined('TEXT_MAX_RELOADS') ? TEXT_MAX_RELOADS : 'Maximale Seitenreloads wurden erreicht: ');?>" + maxReloads + '</span>';
+      maxReloadsText = '<span>' + "<?php echo TEXT_MAX_RELOADS;?>" + maxReloads + '</span>';
     }
 
     if (response.nr < response.num_tables) {
@@ -80,7 +85,7 @@
       if ("dir" in response) {
         file = response.dir;
       }
-      var button_back = '<a href="backup.php?file=' + file + '&<?php echo xtc_session_name() . "=" . xtc_session_id(); ?>" class="button"><?php echo BUTTON_BACK;?></a>';
+      var button_back = '<a href="backup.php?file=' + file + '" class="button"><?php echo BUTTON_BACK;?></a>';
       $('#button_back').html(button_back);
       
     }

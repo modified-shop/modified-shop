@@ -889,6 +889,10 @@ class KlarnaPayment extends KlarnaPaymentBase {
         default:              
           $tax_class_id = defined('MODULE_ORDER_TOTAL_'.strtoupper(substr($total['code'], 3)).'_TAX_CLASS') ? constant('MODULE_ORDER_TOTAL_'.strtoupper(substr($total['code'], 3)).'_TAX_CLASS') : 0;
           $tax = isset($xtPrice->TAX[$tax_class_id]) ? $xtPrice->TAX[$tax_class_id] : 0;
+          // the voucher pays gross, the tax it takes is set below
+          if ($total['code'] == 'ot_gv') {
+            $tax = 0;
+          }
           $amount = $total['value'];
           if ($add_tax === true) {
             $amount = $this->xtcAddTax($amount, $tax);
@@ -944,6 +948,21 @@ class KlarnaPayment extends KlarnaPaymentBase {
       ),
     );
     
+    // the voucher line carries the tax the voucher took, a coupon or discount line keeps its own part
+    $references = array_column($order_array['order_lines'], 'reference');
+    $gv_line = array_search('ot_gv', $references, true);
+    if ($gv_line !== false && $GLOBALS['ot_gv']->tax_deduction > 0) {
+      $tax_before = $tax_total;
+      if (in_array('ot_coupon', $references, true) || in_array('ot_discount', $references, true)) {
+        $tax_before = $this->format_amount(round($order_tax_amount + $GLOBALS['ot_gv']->tax_deduction, 4));
+      }
+      $gv_tax_amount = min(0, $order_array['order_tax_amount'] - $tax_before);
+      $gv_net_amount = $order_array['order_lines'][$gv_line]['total_amount'] - $gv_tax_amount;
+      $order_array['order_lines'][$gv_line]['total_tax_amount'] = $gv_tax_amount;
+      $order_array['order_lines'][$gv_line]['tax_rate'] = (($gv_net_amount < 0) ? $this->format_amount($gv_tax_amount / $gv_net_amount * 100) : 0);
+      $tax_total += $gv_tax_amount;
+    }
+
     if ($order_array['order_tax_amount'] != $tax_total) {
       foreach ($order_array['order_lines'] as $k => $order_lines) {
         if ($order_lines['reference'] == 'ot_coupon') {

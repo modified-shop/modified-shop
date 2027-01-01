@@ -448,15 +448,14 @@
               <td class="dataTableConfig col-left"><?php echo ENTRY_NEW_PASSWORD; ?></td>
               <td class="dataTableConfig col-single-right bg_notice<?php echo (($error == true && $entry_password_error == true) ? ' col-error' : ''); ?>">
               <?php
+                // a password never goes into the HTML of the page
+                echo xtc_draw_password_field('customers_password', '', false, 'autocomplete="off" readonly="readonly" onfocus="this.removeAttribute(\'readonly\');" onblur="this.setAttribute(\'readonly\', \'readonly\');"');
                 if ($error == true) {
                   if (isset($entry_password_error) && $entry_password_error == true) {
-                    echo xtc_draw_password_field('customers_password', $cInfo->customers_password, false, 'autocomplete="off" readonly="readonly" onfocus="this.removeAttribute(\'readonly\');" onblur="this.setAttribute(\'readonly\', \'readonly\');"').
-                         (!empty($entry_password_bcrypt_error) ? ENTRY_PASSWORD_ERROR_BCRYPT_LENGTH : ENTRY_PASSWORD_ERROR);
-                  } else {
-                    echo xtc_draw_password_field('customers_password', $cInfo->customers_password, false, 'autocomplete="off" readonly="readonly" onfocus="this.removeAttribute(\'readonly\');" onblur="this.setAttribute(\'readonly\', \'readonly\');"');
+                    echo (!empty($entry_password_bcrypt_error) ? ENTRY_PASSWORD_ERROR_BCRYPT_LENGTH : ENTRY_PASSWORD_ERROR);
+                  } elseif (isset($password) && $password != '') {
+                    echo ENTRY_PASSWORD_REENTER;
                   }
-                } else {
-                  echo xtc_draw_password_field('customers_password', '', false, 'autocomplete="off" readonly="readonly" onfocus="this.removeAttribute(\'readonly\');" onblur="this.setAttribute(\'readonly\', \'readonly\');"');
                 }
                 ?>
               </td>

@@ -818,7 +818,7 @@
       return null;
     }
     $shop_version = get_shop_version();
-    if ($database_version === '3.3.1' && version_compare($shop_version, '3.3.1', '>=')) {
+    if (in_array($database_version, array('3.3.1', '3.3.2'), true) && version_compare($shop_version, '3.3.1', '>=')) {
       $complete = installer_update_3_3_1_complete();
       if ($complete !== true) {
         return ($complete === null) ? null : true;
@@ -834,9 +834,10 @@
       return array();
     }
 
-    // an unfinished update_3.3.0_to_3.3.1.sql is offered again, together with the later files
+    // an unfinished update_3.3.0_to_3.3.1.sql is offered again, together with the later files;
+    // the 3.3.2 file only writes its version row and can hide it
     $start_version = $database_version;
-    if ($database_version === '3.3.1') {
+    if (in_array($database_version, array('3.3.1', '3.3.2'), true)) {
       $complete = installer_update_3_3_1_complete();
       if ($complete === null) {
         return array();
@@ -862,9 +863,11 @@
         $updates[$match[1]] = $match[2];
       }
     }
-    if (version_compare($shop_version, '3.3.1', '>=') && !isset($updates['3.3.0'])) {
-      // The bundled maintenance step is also used after a complete API chain to 3.3.0.
-      $updates['3.3.0'] = '3.3.1';
+    // The bundled maintenance steps are also used after a complete API chain to 3.3.0.
+    foreach (array('3.3.0' => '3.3.1', '3.3.1' => '3.3.2') as $from => $to) {
+      if (version_compare($shop_version, $to, '>=') && !isset($updates[$from])) {
+        $updates[$from] = $to;
+      }
     }
 
     $files = array();
@@ -1405,6 +1408,39 @@
     $_POST = array();
 
     return false;
+  }
+
+
+  /**
+   * installer_read_password()
+   *
+   * a password hashed or checked in another form does not match in login.php
+   *
+   * @param mixed $password posted password
+   * @return string the password as login.php reads it
+   */
+  function installer_read_password($password) {
+    if (!is_string($password)) {
+      return '';
+    }
+
+    require_once(DIR_WS_CLASSES.'class.inputfilter.php');
+    $InputFilter = new InputFilter();
+
+    // the shop filters before its session starts, so without the charset of the session
+    $language_charset = ((isset($_SESSION['language_charset'])) ? $_SESSION['language_charset'] : null);
+    unset($_SESSION['language_charset']);
+    try {
+      $password = xtc_db_prepare_input($InputFilter->safeSQL($InputFilter->process($password)));
+    } catch (Throwable $e) {
+      // the filter fails in login.php as well
+      $password = '';
+    }
+    if ($language_charset !== null) {
+      $_SESSION['language_charset'] = $language_charset;
+    }
+
+    return $password;
   }
 
 

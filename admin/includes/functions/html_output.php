@@ -185,8 +185,8 @@
     $field = xtc_draw_input_field($name, '', $parameters, false, 'file');
 
     if (NEW_SELECT_CHECKBOX == 'true' && strpos($parameters,'noStyling') === false) {
-      $input_txt = defined('FILEUPLOAD_INPUT_TXT') ? FILEUPLOAD_INPUT_TXT : 'No file';
-      $btn_txt = defined('FILEUPLOAD_BTN_TXT') ? FILEUPLOAD_BTN_TXT : 'Search';
+      $input_txt = FILEUPLOAD_INPUT_TXT;
+      $btn_txt = FILEUPLOAD_BTN_TXT;
       $field = '
       <div class="inputBtnSection">
       <input id="finput_'.$name.'" class="disableInputField" placeholder="'.$input_txt.'" disabled="disabled" />

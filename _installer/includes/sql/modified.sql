@@ -676,6 +676,7 @@ CREATE TABLE customers_login (
   customers_login_tries INT(11) NOT NULL,
   date_added DATETIME DEFAULT '0000-00-00 00:00:00',
   last_modified DATETIME DEFAULT '0000-00-00 00:00:00',
+  last_try INT(11) NOT NULL DEFAULT 0,
   PRIMARY KEY (customers_login_id),
   KEY idx_customers_ip (customers_ip),
   KEY idx_customers_email_address (customers_email_address)
@@ -1045,6 +1046,27 @@ CREATE TABLE orders_bookings (
   last_modified DATETIME DEFAULT NULL,
   PRIMARY KEY (orders_bookings_id),
   KEY idx_orders_id (orders_id),
+  KEY idx_state (state)
+);
+
+DROP TABLE IF EXISTS orders_duties;
+CREATE TABLE orders_duties (
+  orders_duties_id INT(11) NOT NULL AUTO_INCREMENT,
+  orders_id INT(11) NOT NULL,
+  orders_products_id INT(11) NOT NULL DEFAULT 0,
+  class VARCHAR(32) NOT NULL,
+  reference_id INT(11) NOT NULL DEFAULT 0,
+  value DECIMAL(15,4) NOT NULL DEFAULT 0,
+  markers TEXT NULL,
+  state INT(3) NOT NULL,
+  attempts INT(11) NOT NULL DEFAULT 0,
+  completed INT(11) NOT NULL DEFAULT 0,
+  failed INT(11) NOT NULL DEFAULT 0,
+  date_added DATETIME DEFAULT NULL,
+  date_completed DATETIME DEFAULT NULL,
+  last_modified DATETIME DEFAULT NULL,
+  PRIMARY KEY (orders_duties_id),
+  UNIQUE KEY idx_duty (orders_id, class, orders_products_id, reference_id),
   KEY idx_state (state)
 );
 
@@ -1836,7 +1858,6 @@ INSERT INTO configuration (configuration_id, configuration_key, configuration_va
 INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'DELETE_GUEST_ACCOUNT_DAYS', '1', 5, 115, NULL, NOW(), NULL, NULL);
 INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'GUEST_ACCOUNT_EDIT', 'false', 5, 120, NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'true\', \'false\'),');
 INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'ACCOUNT_EMAIL_VERIFY', 'false', 5, 125, NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'false\', \'optional\', \'required\'),');
-INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'ACCOUNT_EMAIL_CHANGE_PASSWORD', 'false', 5, 130, NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'true\', \'false\'),');
 INSERT INTO configuration (configuration_id, configuration_key, configuration_value, configuration_group_id, sort_order, last_modified, date_added, use_function, set_function) VALUES (NULL, 'ACCOUNT_EMAIL_CHANGE_VERIFY', 'false', 5, 140, NULL, NOW(), NULL, 'xtc_cfg_select_option(array(\'true\', \'false\'),');
 
 # configuration_group_id 6, Module Options

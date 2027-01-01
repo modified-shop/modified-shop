@@ -52,16 +52,20 @@ if (isset($_SESSION['customer_id']) && $_SESSION['customer_id'] == 1) {
 $smarty = new Smarty();
 
 if (isset ($_POST['action']) && ($_POST['action'] == 'process')) {
-  $password = xtc_db_prepare_input($_POST['password']);
+  $password = ((isset($_POST['password']) && is_string($_POST['password'])) ? xtc_db_prepare_input($_POST['password']) : '');
   $check_customer_query = xtc_db_query("SELECT customers_password
                                           FROM ".TABLE_CUSTOMERS."
                                          WHERE customers_id = '".(int) $_SESSION['customer_id']."'");
   $check_customer = xtc_db_fetch_array($check_customer_query);
 
-  if (check_secure_form($_POST) === false) {
+  $token_valid = check_secure_form($_POST);
+  // an empty field is no attempt
+  $password_check = (($token_valid !== false && $password != '') ? CustomersAuthSession::check_password($_SESSION['customer_id'], $password, $check_customer['customers_password']) : 'password');
+
+  if ($token_valid === false) {
     $messageStack->add('account_delete', ENTRY_TOKEN_ERROR);
-  } elseif (!xtc_validate_password($password, $check_customer['customers_password'], $_SESSION['customer_id'])) {
-    $messageStack->add('account_delete', TEXT_LOGIN_ERROR);
+  } elseif ($password_check !== 'ok') {
+    $messageStack->add('account_delete', (($password_check === 'blocked') ? CUSTOMERS_AUTH_ACCOUNT_ERROR_PASSWORD_BLOCKED : TEXT_LOGIN_ERROR));
   } else {
     // the subscription is a consent of its own, it ends only on request
     // first, so a failing newsletter service keeps cart and wishlist

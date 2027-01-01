@@ -97,7 +97,6 @@ if (isset ($_GET['action']) && ($_GET['action'] == 'process')) {
     $_SESSION['download_orders_id'][(int)$_GET['order']] = true;
   } else {
     if ($check_locked === true) {
-      defined('TEXT_DOWNLOAD_CHECK_LOCKED') OR define('TEXT_DOWNLOAD_CHECK_LOCKED', 'Too many failed attempts for this download link. Please try again in 60 minutes.');
       $messageStack->add_session('download', TEXT_DOWNLOAD_CHECK_LOCKED, 'error');
     } elseif ($check_captcha_error === true) {
       $messageStack->add_session('download', TEXT_WRONG_CODE, 'error');

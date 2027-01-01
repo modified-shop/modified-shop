@@ -18,7 +18,7 @@
 
 <script>
   var debug = false;
-  var ajax_url = "backup_restore.php?ajax=1&action=restoredb&<?php echo xtc_session_name() . '=' . xtc_session_id(); ?>";
+  var ajax_url = "backup_restore.php?ajax=1&action=restoredb";
   var ajax_type = 'POST';
   // every step carries the token of this restore, it stays the same until the restore ends
   var restore_token = <?php echo json_encode(isset($_SESSION['restore']['admin_token']) ? $_SESSION['restore']['admin_token'] : ''); ?>;
@@ -64,7 +64,7 @@
     var maxReloadsText = '';
     if (response.aufruf > maxReloads) {
       response.nr = response.num_tables;
-      maxReloadsText = '<span>' + "<?php echo (defined('TEXT_MAX_RELOADS') ? TEXT_MAX_RELOADS : 'Maximale Seitenreloads wurden erreicht: ');?>" + maxReloads + '</span>';
+      maxReloadsText = '<span>' + "<?php echo TEXT_MAX_RELOADS;?>" + maxReloads + '</span>';
     }
     
     if (debug) console.log('fileEOF:' + response.fileEOF);
@@ -79,7 +79,7 @@
       if (maxReloadsText != '') infoText = maxReloadsText;
       $('#info_text').html(infoText);
     
-      var button_back = '<a href="backup.php?<?php echo xtc_session_name() . "=" . xtc_session_id(); ?>" class="button"><?php echo BUTTON_BACK; ?></a>';
+      var button_back = '<a href="backup.php" class="button"><?php echo BUTTON_BACK; ?></a>';
       $('#button_back').html(button_back);
       
     }
