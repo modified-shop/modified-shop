@@ -352,14 +352,17 @@
       }
     }
 
-    if (!$on['PASSWORD'] && !$on['EMAIL_LINK'] && !$on['EMAIL_CODE'] && !$on['PASSKEY']) {
-      $errors[] = sprintf(ERROR_NO_LOGIN_METHOD, $block);
-    } elseif (!$on['PASSWORD'] && !$on['PASSKEY'] && !(defined('SEND_EMAILS') && SEND_EMAILS == 'true')) {
+    // a passkey is a way only where the login can offer it, also for a block without accounts yet
+    $passkey = ($on['PASSKEY'] && customers_auth_passkey_possible());
+    $passkey_hint = (($on['PASSKEY'] && !$passkey) ? ' '.TEXT_PASSKEY_NOT_COUNTED : '');
+    if (!$on['PASSWORD'] && !$on['EMAIL_LINK'] && !$on['EMAIL_CODE'] && !$passkey) {
+      $errors[] = sprintf(ERROR_NO_LOGIN_METHOD, $block).$passkey_hint;
+    } elseif (!$on['PASSWORD'] && !$passkey && !(defined('SEND_EMAILS') && SEND_EMAILS == 'true')) {
       // magic link and code need the mail, also when the switch goes on with stored settings
-      $errors[] = sprintf(ERROR_NO_LOGIN_METHOD_MAIL, $block);
-    } elseif (!$on['PASSWORD'] && !$on['PASSKEY'] && $on['TOTP']) {
+      $errors[] = sprintf(ERROR_NO_LOGIN_METHOD_MAIL, $block).$passkey_hint;
+    } elseif (!$on['PASSWORD'] && !$passkey && $on['TOTP']) {
       // only password plus code or a passkey confirm a change; the e-mail login sets up the first method but removes nothing
-      $errors[] = sprintf(ERROR_NO_CONFIRM_WAY, $block);
+      $errors[] = sprintf(ERROR_NO_CONFIRM_WAY, $block).$passkey_hint;
     }
 
     if ($was['TOTP'] && !$on['TOTP']) {

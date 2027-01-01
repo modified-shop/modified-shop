@@ -284,7 +284,7 @@
   echo customers_auth_support_row(TABLE_HEADING_PROCESS,
     TEXT_PROCESS_INFO
     .'<details class="customers_auth_process" style="margin:6px 0 0 0;"><summary style="cursor:pointer;"><b>'.TEXT_PROCESS_SHOW.'</b></summary>'
-    .'<div style="max-width:800px;">'.decode_utf8(CustomersAuthSupport::process_html(isset($_SESSION['language_code']) ? $_SESSION['language_code'] : '')).'</div>'
+    .'<div style="max-width:800px;">'.CustomersAuthSupport::process_html(isset($_SESSION['language_code']) ? $_SESSION['language_code'] : '').'</div>'
     .'</details>');
   echo '</table>';
   echo '</form>';

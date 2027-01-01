@@ -421,7 +421,8 @@
     }
 
 
-    // the template of the verification process (docs/support_process_<code>.md) as HTML; English when the language has none
+    // the template of the verification process (docs/support_process_<code>.md) as HTML; English when the language has none.
+    // Every character beyond ASCII as an entity, so each charset of the admin shows it (ISO-8859-15 has no German quotes)
     public static function process_html($language_code) {
       $code = ((is_string($language_code) && preg_match('/^[a-z]{2}$/', $language_code)) ? $language_code : 'en');
       $file = DIR_FS_EXTERNAL.'customers_auth/docs/support_process_'.$code.'.md';
@@ -458,7 +459,7 @@
           $items[] = self::process_inline($content);
         }
       }
-      return $html.self::process_block($type, $items);
+      return mb_encode_numericentity($html.self::process_block($type, $items), array(0x80, 0x10FFFF, 0, 0x1FFFFF), 'UTF-8');
     }
 
 

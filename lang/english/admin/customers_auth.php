@@ -78,6 +78,7 @@ define('ERROR_PASSKEY_IN_USE', '%s: Passkeys cannot be switched off. %d accounts
 define('ERROR_EMAIL_IN_USE', '%s: Magic link and e-mail code cannot both be switched off. %d accounts without a password and without a passkey sign in by e-mail.');
 define('ERROR_PASSWORD_IN_USE', '%s: The password cannot be switched off this way. %d accounts would have no way to sign in (no passkey, no usable e-mail sign-in).');
 define('ERROR_NO_CONFIRM_WAY', '%s: Without the password and without passkeys an authenticator app could never be removed. Only the password with a code or a passkey confirms a security change. Switch passkeys on or TOTP off.');
+define('TEXT_PASSKEY_NOT_COUNTED', 'Passkeys are switched on but do not count here: they need the key of the customer sign-in, HTTPS with a domain as the address of the shop and openssl. The tab &quot;Check&quot; shows what is missing.');
 define('ERROR_PASSWORD_TOTP_IN_USE', '%s: The password cannot be switched off this way. %d accounts with TOTP but without a usable passkey could confirm nothing afterwards. The e-mail code is not enough for them.');
 define('ERROR_WAYS_IN_USE', '%s: This change cannot be saved. %d accounts would have no way left to sign in or to confirm a change.');
 define('TEXT_WAYS_NOT_RECHECKED', 'The number is approximate: it comes from the database only and may be too high. The page checks each account one by one only up to %d accounts.');
