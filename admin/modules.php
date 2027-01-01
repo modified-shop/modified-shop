@@ -389,6 +389,7 @@ if (xtc_not_null($action) && !$box) {
     echo '<link href="includes/css/'.basename($module_class).'.css" rel="stylesheet" type="text/css" />';
   }
 }
+require (DIR_WS_INCLUDES.'javascript/jquery.module_links.js.php');
 ?>
 </head>
 <body>
@@ -686,7 +687,7 @@ if (xtc_not_null($action) && !$box) {
                     }
                     $contents[] = array('text' => '<br />' . $keys);
                   } else {
-                    $contents[] = array('align' => 'center', 'text' => '<a class="button btnbox" onclick="this.blur();" href="' . xtc_href_link(FILENAME_MODULES, 'set=' . $set . '&module=' . $mInfo->code . '&action=install') . '">' . BUTTON_MODULE_INSTALL . '</a>');
+                    $contents[] = array('align' => 'center', 'text' => '<a class="button btnbox" onclick="this.blur(); return postLink(this, event);" href="' . xtc_href_link(FILENAME_MODULES, 'set=' . $set . '&module=' . $mInfo->code . '&action=install') . '">' . BUTTON_MODULE_INSTALL . '</a>');
                     $contents[] = array('text' => '<br />' . $mInfo->description);
                   }
 

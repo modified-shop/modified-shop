@@ -18,6 +18,9 @@
   // max email package  -> should be in admin area!
   define('NEWSLETTER_EXECUTE_LIMIT', '10'); // on each reload sending
 
+  // read before the check of the form token, that clears the post when a page of another tab has renewed the token
+  $send_token = ((isset($_POST['send_token']) && is_string($_POST['send_token'])) ? $_POST['send_token'] : '');
+
   require('includes/application_top.php');
 
   require_once (DIR_FS_INC.'xtc_php_mail.inc.php');
@@ -141,8 +144,22 @@
       break;
 
     case 'send':
-      xtc_redirect(xtc_href_link(FILENAME_MODULE_NEWSLETTER,'send=0&ID='.(int)$_GET['ID']));
+      // the first mails go out with this request, every further step posts the token of this mailing
+      $send_token = bin2hex(random_bytes(16));
+      $_SESSION['newsletter_send'][(int)$_GET['ID']] = $send_token;
+      $_GET['send'] = 0;
+      $action = '';
       break;
+  }
+
+  if (isset($_GET['send'])
+      && (!isset($_GET['ID'], $_SESSION['newsletter_send'][(int)$_GET['ID']])
+          || !hash_equals($_SESSION['newsletter_send'][(int)$_GET['ID']], $send_token)
+          )
+      )
+  {
+    unset($_GET['send']);
+    $messageStack->add(ERROR_ADMIN_ACTION_TOKEN, 'error');
   }
 
   // action for sending mails!
@@ -220,6 +237,7 @@
         xtc_db_query("UPDATE ".TABLE_MODULE_NEWSLETTER." 
                          SET status='1'
                        WHERE newsletter_id = '".(int)$_GET['ID']."'");
+        unset($_SESSION['newsletter_send'][(int)$_GET['ID']]);
         xtc_redirect(xtc_href_link(FILENAME_MODULE_NEWSLETTER));
       } else {
         echo '<b>'.$limit1_data['count'].'<b> emails send<br />';
@@ -245,6 +263,9 @@
   
   if (isset($_GET['ID'])) {
     echo xtc_draw_form('newsletter_send', FILENAME_MODULE_NEWSLETTER, 'send='.($limits + NEWSLETTER_EXECUTE_LIMIT).'&ID='.(int)$_GET['ID'], 'post');
+    if (isset($_GET['send'])) {
+      echo xtc_draw_hidden_field('send_token', $send_token);
+    }
     echo '</form>';
   }
 ?>
@@ -384,7 +405,7 @@
                         </td>
                         <td class="dataTableContent txta-c" style="border-bottom: 1px solid; border-color: #999999; vertical-align: bottom!important;">
                           <?php if (!isset($ajax_img)) { ?>
-                          <div class="pdg2"><a class="button" href="<?php echo xtc_href_link(FILENAME_MODULE_NEWSLETTER,'action=send&ID='.$news_data[$i]['id']); ?>"><?php echo BUTTON_SEND.'</a>'; ?></div>
+                          <div class="pdg2"><a class="button" onclick="return postLink(this, event);" href="<?php echo xtc_href_link(FILENAME_MODULE_NEWSLETTER,'action=send&ID='.$news_data[$i]['id']); ?>"><?php echo BUTTON_SEND.'</a>'; ?></div>
                           <?php } ?>
                         </td>
                       </tr>

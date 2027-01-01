@@ -50,19 +50,6 @@ $catfunc = new categories();
 
 $catfunc->set_page_parameter();
 
-//this is used only by group_prices
-$function = (isset($_GET['function']) ? $_GET['function'] : '');
-if (xtc_not_null($function)) {
-  switch ($function) {
-    case 'delete' :
-      xtc_db_query("DELETE FROM ".TABLE_PERSONAL_OFFERS_BY.(int)$_GET['statusID']."
-                          WHERE products_id = '".(int)$_GET['pID']."'
-                            AND quantity = '".(int)$_GET['quantity']."'");
-      break;
-  }
-  xtc_redirect(xtc_href_link(FILENAME_CATEGORIES, xtc_get_all_get_params(array('action', 'page')).'action=new_product'.$catfunc->page_parameter));
-}
-
 // Multi-Status Change, separated from $_GET['action'] //$action
 // --- MULTI STATUS ---
 if (isset ($_POST['multi_status_on'])) {

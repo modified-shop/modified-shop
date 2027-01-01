@@ -59,7 +59,7 @@ if (isset($_GET['error']) && $_GET['error'] != '') {
 
 $parameters = array(
   'set' => 'system',
-  'action' => 'custom',
+  'action' => 'oauth_return',
   'module' => $module,
   'oauth_callback' => '1',
 );
