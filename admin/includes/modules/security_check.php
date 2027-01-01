@@ -312,39 +312,50 @@ if (defined('MODULE_CLEVERREACH_STATUS') && MODULE_CLEVERREACH_STATUS == 'true')
  ** shipcloud events check:
  ******************************************************************************/
 if (defined('MODULE_SHIPCLOUD_STATUS') && MODULE_SHIPCLOUD_STATUS == 'True') {
-  if (isset($_POST['action'])
-      && $_POST['action'] == 'delete_shipcloud_events'
-      )
-  {
-    xtc_db_query("UPDATE ".TABLE_SHIPCLOUD_EVENTS." SET attempts = 0 WHERE attempts > 0");
-  }
+  // the notice names orders and its OK counts for the whole shop
+  $shipcloud_access = get_admin_access($_SESSION['customer_id']);
+  if (isset($shipcloud_access['orders']) && $shipcloud_access['orders'] == '1') {
+    if (isset($_POST['action'])
+        && $_POST['action'] == 'delete_shipcloud_events'
+        && isset($_POST['shown_from'])
+        && isset($_POST['shown_at'])
+        )
+    {
+      // only what the notice showed: an attempt after it stays, and one that may still be running
+      xtc_db_query("UPDATE ".TABLE_SHIPCLOUD_EVENTS."
+                       SET attempts = 0
+                     WHERE orders_id >= '".(int)$_POST['shown_from']."'
+                       AND (date_added < FROM_UNIXTIME('".(int)$_POST['shown_at']."') - INTERVAL 10 MINUTE
+                            OR (attempts > 1
+                                AND pending_from IS NULL
+                                AND date_added < FROM_UNIXTIME('".(int)$_POST['shown_at']."')))");
+    }
 
-  // a single attempt may still be running; without its tracking entry an event is no longer delivered in vain
-  $shipcloud_orders = array();
-  $shipcloud_query = xtc_db_query("SELECT DISTINCT se.orders_id
-                                     FROM ".TABLE_SHIPCLOUD_EVENTS." se
-                                     JOIN ".TABLE_ORDERS_TRACKING." ortr
-                                          ON ortr.tracking_id = se.tracking_id
-                                    WHERE se.attempts > 0
-                                      AND (se.attempts > 1
-                                           OR se.date_added < NOW() - INTERVAL 10 MINUTE)
-                                 ORDER BY se.orders_id DESC
-                                    LIMIT 11");
-  while ($shipcloud = xtc_db_fetch_array($shipcloud_query)) {
-    $shipcloud_orders[] = $shipcloud['orders_id'];
-  }
-  if (count($shipcloud_orders) > 0) {
-    $shipcloud_access = get_admin_access($_SESSION['customer_id']);
-    if (isset($shipcloud_access['orders']) && $shipcloud_access['orders'] == '1') {
-      foreach ($shipcloud_orders as $key => $shipcloud_id) {
-        $shipcloud_orders[$key] = '<a href="'.xtc_href_link(FILENAME_ORDERS, 'oID='.(int)$shipcloud_id.'&action=edit').'">'.(int)$shipcloud_id.'</a>';
+    // a single attempt may still be running; without its tracking entry an event is no longer delivered in vain
+    $shipcloud_orders = array();
+    $shipcloud_query = xtc_db_query("SELECT DISTINCT se.orders_id,
+                                            UNIX_TIMESTAMP() AS shown_at
+                                       FROM ".TABLE_SHIPCLOUD_EVENTS." se
+                                       JOIN ".TABLE_ORDERS_TRACKING." ortr
+                                            ON ortr.tracking_id = se.tracking_id
+                                      WHERE se.attempts > 0
+                                        AND (se.attempts > 1
+                                             OR se.date_added < NOW() - INTERVAL 10 MINUTE)
+                                   ORDER BY se.orders_id DESC
+                                      LIMIT 11");
+    while ($shipcloud = xtc_db_fetch_array($shipcloud_query)) {
+      if (count($shipcloud_orders) == 10) {
+        $shipcloud_orders[] = '&hellip;';
+        break;
       }
+      $shipcloud_orders[] = '<a href="'.xtc_href_link(FILENAME_ORDERS, 'oID='.(int)$shipcloud['orders_id'].'&action=edit').'">'.(int)$shipcloud['orders_id'].'</a>';
+      $shown_from = (int)$shipcloud['orders_id'];
+      $shown_at = (int)$shipcloud['shown_at'];
     }
-    if (count($shipcloud_orders) > 10) {
-      $shipcloud_orders[10] = '&hellip;';
+    if (count($shipcloud_orders) > 0) {
+      $warnings[] = sprintf(WARNING_SHIPCLOUD_EVENTS, implode(', ', $shipcloud_orders));
+      $warnings[] = xtc_draw_form('shipcloud_events', basename($PHP_SELF)).xtc_draw_hidden_field('action', 'delete_shipcloud_events').xtc_draw_hidden_field('shown_from', $shown_from).xtc_draw_hidden_field('shown_at', $shown_at).'<input class="button" type="submit" value="OK"/></form>';
     }
-    $warnings[] = sprintf(WARNING_SHIPCLOUD_EVENTS, implode(', ', $shipcloud_orders));
-    $warnings[] = xtc_draw_form('shipcloud_events', basename($PHP_SELF)).xtc_draw_hidden_field('action', 'delete_shipcloud_events').'<input class="button" type="submit" value="OK"/></form>';
   }
 }
 

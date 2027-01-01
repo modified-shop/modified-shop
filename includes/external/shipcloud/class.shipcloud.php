@@ -41,6 +41,8 @@ class shipcloud {
   public $carrier;
   public $carrier_id;
   public $customs_declaration;
+  // last history entry of the order when the event was taken
+  protected $pending_from = 0;
   
   
   function __construct($oID = '') {
@@ -215,9 +217,10 @@ class shipcloud {
                                   FROM ".TABLE_ORDERS_STATUS_HISTORY."
                                  WHERE orders_id = '".(int)$orders_id."'");
     $last = (($last_query !== false) ? xtc_db_fetch_array($last_query) : false);
+    $this->pending_from = (is_array($last) ? (int)$last['last_id'] : 0);
     if (!is_array($last)
         || xtc_db_query("UPDATE ".TABLE_SHIPCLOUD_EVENTS."
-                            SET pending_from = '".(int)$last['last_id']."',
+                            SET pending_from = '".(int)$this->pending_from."',
                                 attempts = attempts + 1,
                                 date_added = NOW()
                           WHERE tracking_id = '".(int)$tracking_id."'
@@ -291,11 +294,13 @@ class shipcloud {
                                AND event_type = '".xtc_db_input(strtoupper($type))."'");
     $this->release_event();
     if ($result === false) {
-      // the entry is stored, no reason for the notice; the connection of the lock can be gone, this is the one of the request
+      // the entry is stored, no reason for the notice; the connection of the lock can be gone, this is the one of the request.
+      // Another request can have taken the event since then, its note is a later one
       xtc_db_query("UPDATE ".TABLE_SHIPCLOUD_EVENTS."
                        SET attempts = 0
                      WHERE tracking_id = '".(int)$tracking_id."'
-                       AND event_type = '".xtc_db_input(strtoupper($type))."'");
+                       AND event_type = '".xtc_db_input(strtoupper($type))."'
+                       AND pending_from = '".(int)$this->pending_from."'");
     }
 
     return ($result !== false);
