@@ -427,8 +427,9 @@ class xtcImport {
 
         $man_query = xtc_db_query("SELECT manufacturers_id
                                      FROM ".TABLE_MANUFACTURERS."
-                                    WHERE manufacturers_name IN ('". xtc_db_input($manufacturer) ."', '". xtc_db_input($manufacturer_raw) ."')
-                                 ORDER BY manufacturers_id
+                                    WHERE manufacturers_name IN ('". xtc_db_input($manufacturer) ."', '". xtc_db_input($manufacturer_raw) ."', '". xtc_db_input($this->oldContent($manufacturer_raw)) ."')
+                                 ORDER BY manufacturers_name IN ('". xtc_db_input($manufacturer) ."', '". xtc_db_input($manufacturer_raw) ."') DESC,
+                                          manufacturers_id
                                 ");
 
         if (!xtc_db_num_rows($man_query)) {
@@ -484,6 +485,13 @@ class xtcImport {
         }
 
         return $value;
+    }
+
+    // the name as the admin forms stored it before 3.4.0, without the apostrophes in alt and title
+    function oldContent($value) {
+        require_once(DIR_FS_INC.'xtc_remove_active_content.inc.php');
+
+        return trim(xtc_remove_active_content_old($value));
     }
 
     // numbers such as the model number and the EAN as the admin forms store them: as typed, unless something is removed
@@ -812,10 +820,11 @@ class xtcImport {
                                                  FROM ".TABLE_CATEGORIES." c
                                                  JOIN ".TABLE_CATEGORIES_DESCRIPTION." cd
                                                    ON cd.categories_id = c.categories_id
-                                                WHERE cd.categories_name IN ('".xtc_db_input($cat[$i])."', '".xtc_db_input($cat_raw[$i])."')
+                                                WHERE cd.categories_name IN ('".xtc_db_input($cat[$i])."', '".xtc_db_input($cat_raw[$i])."', '".xtc_db_input($this->oldContent($cat_raw[$i]))."')
                                                   AND cd.language_id = '".$this->languages[0]['id']."'
                                                   AND c.parent_id = '".$parent."'
-                                             ORDER BY c.categories_id");
+                                             ORDER BY cd.categories_name IN ('".xtc_db_input($cat[$i])."', '".xtc_db_input($cat_raw[$i])."') DESC,
+                                                      c.categories_id");
                     if (!xtc_db_num_rows($cat_query)) { // insert categorie
                         $categorie_data = array (
                             'parent_id' => $parent,

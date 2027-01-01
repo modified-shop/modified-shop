@@ -48,13 +48,11 @@
       // read by people, an apostrophe belongs to their text
       public static $texts = array('alt', 'title');
       protected $inner;
-      protected $chars = array('<', '>', '"', "'");
+      protected $attribute;
 
       public function __construct($inner, $attribute = '') {
         $this->inner = $inner;
-        if (in_array($attribute, self::$texts)) {
-          $this->chars = array('<', '>', '"');
-        }
+        $this->attribute = $attribute;
       }
 
       public function validate($string, $config, $context) {
@@ -64,7 +62,9 @@
           return false;
         }
 
-        return str_replace($this->chars, '', $string);
+        $string = str_replace(array('<', '>', '"'), '', $string);
+
+        return ((in_array($this->attribute, self::$texts)) ? $string : str_replace("'", '', $string));
       }
     }
 
@@ -179,7 +179,7 @@
     }
 
     // $_POST and $_REQUEST carry the same values
-    $key = md5($value);
+    $key = md5($value).count(xtc_plain_attribute_value::$texts);
     if (isset($cache[$key])) {
       if ($cache[$key][1] === true) {
         $removed = true;
@@ -230,6 +230,28 @@
     return $clean;
   }
 
+
+
+  /**
+   * xtc_remove_active_content_old()
+   *
+   * like xtc_remove_active_content(), but alt and title lose their apostrophes, as in the texts stored before 3.4.0
+   *
+   * @param string $value text
+   * @return string
+   */
+  function xtc_remove_active_content_old($value) {
+    if (!xtc_remove_active_content_available()) {
+      return $value;
+    }
+
+    $texts = xtc_plain_attribute_value::$texts;
+    xtc_plain_attribute_value::$texts = array();
+    $value = xtc_remove_active_content($value);
+    xtc_plain_attribute_value::$texts = $texts;
+
+    return $value;
+  }
 
 
   /**
@@ -304,6 +326,14 @@
     if ($max_length > 0 && xtc_remove_active_content_length($kept, $charset) > $max_length) {
       // first every part in its shorter spelling, then rather without the tags than cut off by the column
       $short = xtc_remove_active_content_end(xtc_remove_active_content_merge($value, $clean, $charset, true, $typed), $open);
+      if (xtc_remove_active_content_length($short, $charset) > $max_length) {
+        // the apostrophe of a thickbox title can take the room of an entity: rather without it than without the link
+        $old = xtc_remove_active_content_end(xtc_remove_active_content_merge($value, xtc_remove_active_content_old($source), $charset, true), $open);
+        if (xtc_remove_active_content_length($old, $charset) <= $max_length) {
+          $short = $old;
+          $removed = true;
+        }
+      }
       if (xtc_remove_active_content_length($short, $charset) > $max_length) {
         $text = xtc_remove_active_content_end(xtc_remove_active_content_text($kept, $clean, $charset), $open);
         if (xtc_remove_active_content_length($text, $charset) > $max_length) {
