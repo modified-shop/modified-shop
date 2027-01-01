@@ -26,6 +26,7 @@
   // include needed functions
   require_once(DIR_FS_INC.'update_module_configuration.inc.php');
   require_once(DIR_FS_INC.'admin_form_posted.inc.php');
+  require_once(DIR_FS_INC.'xtc_module_settings_lock.inc.php');
 
   if (!is_writeable(DIR_FS_CATALOG . 'export/')) {
     $messageStack->add(ERROR_EXPORT_FOLDER_NOT_WRITEABLE, 'error');
@@ -124,6 +125,11 @@
       //EOF NEW MODULE PROCESSING
       case 'save':
         $class = basename($module_class);
+        // held up to process(), so a save, backup or restore of this module elsewhere cannot mix its values in
+        if (!xtc_module_settings_lock($module_type, $class)) {
+          $messageStack->add_session(ERROR_MODULE_SETTINGS_LOCKED, 'error');
+          xtc_redirect(xtc_href_link(FILENAME_MODULE_EXPORT, 'set=' . $set . '&module=' . $module_class . '&action=edit'));
+        }
         include_once($module_directory . $class . $file_extension);
         $module = instantiate_class($class);
         $file = '';
@@ -171,6 +177,7 @@
           if (method_exists($module, 'validate_configuration')) {
             $configuration_error = $module->validate_configuration($config_values);
             if (xtc_not_null($configuration_error)) {
+              xtc_module_settings_lock($module_type, $class, true);
               $messageStack->add_session($configuration_error);
               xtc_redirect(xtc_href_link(FILENAME_MODULE_EXPORT, 'set=' . $set . '&module=' . $module_class . '&action=edit'));
             }
@@ -186,6 +193,8 @@
         }
         //BOF NEW MODULE PROCESSING
         if (isset($_POST['process']) && $_POST['process'] == 'module_processing_do') {
+          // the steps run in requests of their own
+          xtc_module_settings_lock($module_type, $class, true);
           $get_params = isset($module->get_params) ? $module->get_params : array();
           //add post params to get params
           $post_params = isset($module->post_params) ? $module->post_params : array();
@@ -203,6 +212,7 @@
         //EOF NEW MODULE PROCESSING
         } else {
           $module->process($file);
+          xtc_module_settings_lock($module_type, $class, true);
           xtc_redirect(xtc_href_link(FILENAME_MODULE_EXPORT, 'set=' . $set . '&module=' . $module_class));
         }
         break;
@@ -243,16 +253,26 @@
             }
           } elseif ($action == 'backupconfirm') {            
             // save values
-            xtc_backup_configuration($module->keys());
-            $messageStack->add_session(MODULE_BACKUP_CONFIRM, 'success');            
+            if (xtc_module_settings_lock($module_type, $class)) {
+              xtc_backup_configuration($module->keys());
+              xtc_module_settings_lock($module_type, $class, true);
+              $messageStack->add_session(MODULE_BACKUP_CONFIRM, 'success');
+            } else {
+              $messageStack->add_session(ERROR_MODULE_SETTINGS_LOCKED, 'error');
+            }
           } elseif ($action == 'restoreconfirm') {
             // reset backup values 
-            xtc_restore_configuration($module->keys());
-            // a module may keep state outside its keys in line with the restored values
-            if (method_exists($module, 'restore')) {
-              $module->restore();
+            if (xtc_module_settings_lock($module_type, $class)) {
+              xtc_restore_configuration($module->keys());
+              // a module may keep state outside its keys in line with the restored values
+              if (method_exists($module, 'restore')) {
+                $module->restore();
+              }
+              xtc_module_settings_lock($module_type, $class, true);
+              $messageStack->add_session(MODULE_RESTORE_CONFIRM, 'success');
+            } else {
+              $messageStack->add_session(ERROR_MODULE_SETTINGS_LOCKED, 'error');
             }
-            $messageStack->add_session(MODULE_RESTORE_CONFIRM, 'success');
           } elseif ($action == 'custom') {
             // call custom method
             if (method_exists($module,'custom')) {
