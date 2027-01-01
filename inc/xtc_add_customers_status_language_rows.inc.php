@@ -43,7 +43,7 @@
       if (!$sql_data_array = xtc_db_fetch_array($source_query)) {
         continue;
       }
-      $sql_data_array['language_id'] = (int)$language_id;
+      $source_language_id = (int)$sql_data_array['language_id'];
 
       // the name is unique within a language, and nobody may edit it in a language without the admin flag
       $name = $sql_data_array['customers_status_name'];
@@ -63,6 +63,21 @@
         $sql_data_array['customers_status_name'] = $short . $suffix;
       }
 
-      xtc_db_perform(TABLE_CUSTOMERS_STATUS, $sql_data_array);
+      // copied in SQL, xtc_db_perform() would store an empty value for NULL
+      $columns = array();
+      foreach (array_keys($sql_data_array) as $column) {
+        if ($column == 'language_id') {
+          $columns[$column] = "'" . (int)$language_id . "'";
+        } elseif ($column == 'customers_status_name') {
+          $columns[$column] = "'" . xtc_db_input($sql_data_array['customers_status_name']) . "'";
+        } else {
+          $columns[$column] = "`" . $column . "`";
+        }
+      }
+      xtc_db_query("INSERT INTO " . TABLE_CUSTOMERS_STATUS . " (`" . implode("`, `", array_keys($columns)) . "`)
+                         SELECT " . implode(", ", $columns) . "
+                           FROM " . TABLE_CUSTOMERS_STATUS . "
+                          WHERE customers_status_id = '" . (int)$missing['customers_status_id'] . "'
+                            AND language_id = '" . $source_language_id . "'");
     }
   }
