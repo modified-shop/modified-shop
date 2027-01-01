@@ -671,8 +671,8 @@
             }
 
             // the shop keeps no replaced secret, the account before cannot be asked again
-            if ($account['client_id'] == '' || $account['client_secret'] == '') {
-              // without client ID and secret no hook follows the one before
+            if ($account['client_id'] == '' || $account['client_secret'] == '' || $group == '') {
+              // without client ID and secret, or without a group, no hook follows the one before
               $this->account_hook_left = true;
               $this->forget_webhook();
             } else {
