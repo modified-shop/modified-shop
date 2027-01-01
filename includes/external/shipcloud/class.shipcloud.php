@@ -290,6 +290,13 @@ class shipcloud {
                              WHERE tracking_id = '".(int)$tracking_id."'
                                AND event_type = '".xtc_db_input(strtoupper($type))."'");
     $this->release_event();
+    if ($result === false) {
+      // the entry is stored, no reason for the notice; the connection of the lock can be gone, this is the one of the request
+      xtc_db_query("UPDATE ".TABLE_SHIPCLOUD_EVENTS."
+                       SET attempts = 0
+                     WHERE tracking_id = '".(int)$tracking_id."'
+                       AND event_type = '".xtc_db_input(strtoupper($type))."'");
+    }
 
     return ($result !== false);
   }
