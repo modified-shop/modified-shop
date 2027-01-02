@@ -219,7 +219,11 @@ class cleverreach {
       return false;
     }
     $prior = array();
-    while ($row = xtc_db_fetch_array($prior_query)) {
+    // null ends the rows, false is a failed read
+    while (($row = xtc_db_fetch_array($prior_query)) !== null) {
+      if (!is_array($row)) {
+        return false;
+      }
       $prior[$row['configuration_key']] = (string)$row['configuration_value'];
     }
     $this->prior = $prior;
