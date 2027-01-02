@@ -801,13 +801,21 @@ class KlarnaPayment extends KlarnaPaymentBase {
         )
     {
       // sorted after the tax, a payment surcharge has no part in the order tax
+      $rounded_lines = false;
       foreach (array($payment_taxes, array_fill_keys(array_keys($payment_taxes), 0)) as $own_taxes) {
-        $rounded_lines = $this->spread_rounding($order_array, $keys, $own_taxes, $add_tax);
-        if ($rounded_lines !== false) {
-          $order_array['order_lines'] = $rounded_lines;
-
-          return $order_array;
+        $new_lines = $this->spread_rounding($order_array, $keys, $own_taxes, $add_tax);
+        $matches = ($new_lines !== false && $order_array['order_amount'] == array_sum(array_column($new_lines, 'total_amount')));
+        if ($matches === true || $rounded_lines === false) {
+          $rounded_lines = $new_lines;
         }
+        if ($matches === true) {
+          break;
+        }
+      }
+      if ($rounded_lines !== false) {
+        $order_array['order_lines'] = $rounded_lines;
+
+        return $order_array;
       }
     }
     if ($rest != 0 && count($keys) > 0) {
