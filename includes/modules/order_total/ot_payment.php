@@ -47,6 +47,7 @@ class ot_payment {
   var $original_total;
   var $discount;
   var $amounts;
+  var $tax_amounts;
   var $show_in_checkout_payment;
   var $show_type;
   var $percentage;
@@ -71,6 +72,7 @@ class ot_payment {
     $this->original_total = 0;
     $this->discount = array();
     $this->amounts = array();
+    $this->tax_amounts = array();
     $this->show_in_checkout_payment = defined('MODULE_ORDER_TOTAL_PAYMENT_SHOW_IN_CHECKOUT_PAYMENT') && MODULE_ORDER_TOTAL_PAYMENT_SHOW_IN_CHECKOUT_PAYMENT == 'true' ? true : false;
     $this->show_type = defined('MODULE_ORDER_TOTAL_PAYMENT_SHOW_TYPE') ? MODULE_ORDER_TOTAL_PAYMENT_SHOW_TYPE : '';
 
@@ -114,6 +116,7 @@ class ot_payment {
   function process() {
     global $order, $xtPrice, $PHP_SELF;
 
+    $this->tax_amounts = array();
     $allowed_zones = explode(',', MODULE_ORDER_TOTAL_PAYMENT_ALLOWED);
 
     if ($this->enabled && (in_array($this->billing_zone, $allowed_zones) == true || MODULE_ORDER_TOTAL_PAYMENT_ALLOWED == '')) {
@@ -128,6 +131,8 @@ class ot_payment {
                                     'text' => ($this->discount['amount' . $i] < 0) ? '<span class="color_ot_total">' . $xtPrice->xtcFormat($this->discount['amount' . $i], true).'</span>' : $xtPrice->xtcFormat($this->discount['amount' . $i], true),
                                     'value' => $this->discount['amount' . $i]
                                     );
+            $this->tax_amounts[] = $this->discount['tax' . $i];
+            $order->info['payment_tax_shown'] = false; // until ot_tax runs after it
                                     
             $order->info['subtotal'] += $this->discount['amount' . $i];
             $order->info['total'] += $this->discount['amount' . $i];
@@ -138,7 +143,7 @@ class ot_payment {
   }
 
   function calculate_credit($payment = '') {
-    global $order, $xtPrice;
+    global $order, $xtPrice, $PHP_SELF;
 
     $discount = array();
     $values = array();
@@ -172,6 +177,7 @@ class ot_payment {
 
     for ($j=1; $j<=$this->num_payment; $j++) {
       $do = false;
+      $tod_amount = 0;
       if (strpos($this->percentage[$j], "|") !== false) {
         $strings = explode('|', $this->percentage[$j]);
         $allowed_zones = explode(',', $strings[0]);
@@ -200,7 +206,6 @@ class ot_payment {
       
       if (isset($values[$j]['minimum']) && round($this->amount, 2) >= $values[$j]['minimum']) {
         $od_amount = 0;
-        $tod_amount = 0;
         $table = preg_split("/[,]/" , $this->payment[$j]);
         for ($i = 0; $i < count($table); $i++) {
           if ($payment == $table[$i]) $do = true;
@@ -208,7 +213,8 @@ class ot_payment {
         if ($do) {
           $values[$j]['discount'] = $this->get_discount($this->amount, $values[$j]['percent']) + $values[$j]['fee'];
           // Calculate tax reduction if necessary
-          if ($this->calculate_tax == 'true' && $this->amount != 0) {
+          // the payment page adds no discount or surcharge to the order, so its tax stays as well
+          if ($this->calculate_tax == 'true' && $this->amount != 0 && basename($PHP_SELF) != FILENAME_CHECKOUT_PAYMENT) {
             //Reduzierung/Aufschlag Faktor berechnen
             $discount = ($this->amount - $values[$j]['discount']) / $this->amount;
             // Calculate tax group deductions
@@ -232,6 +238,7 @@ class ot_payment {
       
       $this->discount['sum'] -= ((isset($values[$j]['discount'])) ? $values[$j]['discount'] : 0);
       $this->discount['amount' . $j] = ((isset($values[$j]['discount'])) ? -$values[$j]['discount'] : 0);
+      $this->discount['tax' . $j] = $tod_amount;
       $this->discount['pro' . $j] = ((isset($values[$j]['percent'])) ? $values[$j]['percent'] : 0);
       $this->discount['fee' . $j] = ((isset($values[$j]['fee'])) ? $values[$j]['fee'] : 0);
       if ($do && MODULE_ORDER_TOTAL_PAYMENT_BREAK != 'true') {
