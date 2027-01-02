@@ -796,22 +796,21 @@ class KlarnaPayment extends KlarnaPaymentBase {
       $taxes[$k] = 0 + $lines[$k]['total_tax_amount']; // no negative zero
     }
     $rest = $order_array['order_tax_amount'] - array_sum(array_column($lines, 'total_tax_amount'));
-    $rounded_lines = false;
-    if ($rest != 0 && count($payment_key) > 0) {
+    if (count($payment_key) > 0
+        && ($rest != 0 || $order_array['order_amount'] != array_sum(array_column($lines, 'total_amount')))
+        )
+    {
       // sorted after the tax, a payment surcharge has no part in the order tax
-      foreach (array($payment_taxes, array_fill_keys(array_keys($payment_taxes), 0)) as $line_taxes) {
-        $rounded_lines = $this->spread_tax_rounding($order_array, $keys, $line_taxes, $add_tax);
+      foreach (array($payment_taxes, array_fill_keys(array_keys($payment_taxes), 0)) as $own_taxes) {
+        $rounded_lines = $this->spread_rounding($order_array, $keys, $own_taxes, $add_tax);
         if ($rounded_lines !== false) {
-          break;
+          $order_array['order_lines'] = $rounded_lines;
+
+          return $order_array;
         }
       }
     }
-    if ($rounded_lines !== false) {
-      $lines = $rounded_lines;
-      foreach ($keys as $k) {
-        $taxes[$k] = $lines[$k]['total_tax_amount'];
-      }
-    } elseif ($rest != 0 && count($keys) > 0) {
+    if ($rest != 0 && count($keys) > 0) {
       $rest += array_sum($taxes);
       // next to a discount the coupon takes only its own part; a discount of 0.00 takes none
       if (count($keys) == 2) {
@@ -852,7 +851,7 @@ class KlarnaPayment extends KlarnaPaymentBase {
     }
 
     foreach ($keys as $k) {
-      $new_rate = ($add_tax === true || $rounded_lines !== false || $lines[$k]['total_amount'] == 0 || $lines[$k]['total_tax_amount'] != $taxes[$k]);
+      $new_rate = ($add_tax === true || $lines[$k]['total_amount'] == 0 || $lines[$k]['total_tax_amount'] != $taxes[$k]);
       $lines[$k]['unit_price'] = $lines[$k]['total_amount'];
       $lines[$k]['total_tax_amount'] = $taxes[$k];
       if ($new_rate === true) {
@@ -868,36 +867,68 @@ class KlarnaPayment extends KlarnaPaymentBase {
   }
 
 
-  // each line keeps its own tax and the cents of rounding go to the lines rounding changed the most, one for each; false if that is not enough
-  protected function spread_tax_rounding($order_array, $keys, $payment_taxes, $add_tax) {
+  // next to a payment surcharge each line keeps its own tax, the cents of rounding are spread; false if the tax does not fit that way
+  protected function spread_rounding($order_array, $keys, $payment_taxes, $add_tax) {
     $lines = $order_array['order_lines'];
-    foreach ($payment_taxes as $k => $tax_amount) {
-      $lines[$k]['total_tax_amount'] = 0 + $this->format_amount($tax_amount); // no negative zero
+    $line_taxes = array();
+    foreach ($keys as $code => $k) {
+      $line_taxes[$k] = (($code == 'ot_coupon') ? 0 - $GLOBALS['ot_coupon']->tax_deduction : 0);
     }
-    foreach ($keys as $k) {
-      $lines[$k]['total_tax_amount'] = 0;
+    $line_taxes += $payment_taxes;
+    foreach ($line_taxes as $k => $tax_amount) {
+      $lines[$k]['total_tax_amount'] = $this->format_amount(round($tax_amount, 4));
     }
-    if (isset($keys['ot_coupon'])) {
-      $lines[$keys['ot_coupon']]['total_tax_amount'] = 0 - $this->format_amount(round($GLOBALS['ot_coupon']->tax_deduction, 4));
-    }
-    $rest = $order_array['order_tax_amount'] - array_sum(array_column($lines, 'total_tax_amount'));
     if (isset($keys['ot_discount'])) {
       // the discount module does not note its tax
       $line = $lines[$keys['ot_discount']];
-      $line['total_tax_amount'] = $rest;
-      $line['total_amount'] += (($add_tax === true) ? $rest : 0);
+      $line['total_tax_amount'] = $order_array['order_tax_amount'] - array_sum(array_column($lines, 'total_tax_amount'));
+      $line['total_amount'] += (($add_tax === true) ? $line['total_tax_amount'] : 0);
       if ($this->is_line_tax_valid($line) === true) {
-        $lines[$keys['ot_discount']]['total_tax_amount'] = $rest;
-        $rest = 0;
+        $lines[$keys['ot_discount']]['total_tax_amount'] = $line['total_tax_amount'];
+        $line_taxes[$keys['ot_discount']] = $line['total_tax_amount'] / 100;
+      }
+    }
+    if ($add_tax === true) {
+      foreach ($keys as $k) {
+        $lines[$k]['total_amount'] += $lines[$k]['total_tax_amount'];
       }
     }
 
+    // the cents of the amount, at most one for each line, go to the largest line first; each keeps its sign
+    $amounts = array();
+    foreach (array_keys($line_taxes) as $k) {
+      $amounts[$k] = abs($lines[$k]['total_amount']);
+    }
+    arsort($amounts);
+    $rest = $order_array['order_amount'] - array_sum(array_column($lines, 'total_amount'));
+    $new_lines = $lines;
+    if (abs($rest) <= count($lines)) {
+      foreach (array_filter($amounts) as $k => $amount) {
+        $cents = (($rest * $lines[$k]['total_amount'] < 0) ? max(1 - $amount, min($amount - 1, $rest)) : $rest);
+        $new_lines[$k]['total_amount'] += $cents;
+        $rest -= $cents;
+      }
+      $lines = (($rest == 0) ? $new_lines : $lines);
+    }
+
+    // the tax of a line follows its amount
+    foreach ($line_taxes as $k => $tax_amount) {
+      $line_taxes[$k] = (($amounts[$k] > 0) ? $tax_amount * abs($lines[$k]['total_amount']) / $amounts[$k] : 0);
+      $lines[$k]['unit_price'] = $lines[$k]['total_amount'];
+      $lines[$k]['total_tax_amount'] = 0 + $this->format_amount(round($line_taxes[$k], 4)); // no negative zero
+      if ($this->is_line_tax_valid($lines[$k]) === false) {
+        $lines[$k]['total_tax_amount'] = 0;
+      }
+    }
+
+    // the cents of the tax go to the lines rounding changed the most, one for each
+    $rest = $order_array['order_tax_amount'] - array_sum(array_column($lines, 'total_tax_amount'));
     $step = (($rest < 0) ? -1 : 1);
     $rounded = array();
     foreach ($lines as $k => $line) {
       $tax_amount = 0;
-      if (isset($payment_taxes[$k])) {
-        $tax_amount = $payment_taxes[$k] * 100;
+      if (isset($line_taxes[$k])) {
+        $tax_amount = $line_taxes[$k] * 100;
       } elseif (in_array($line['type'], array('physical', 'digital', 'shipping_fee'), true)) {
         $tax_amount = $line['total_amount'] * $line['tax_rate'] / (10000 + $line['tax_rate']);
       }
@@ -913,6 +944,9 @@ class KlarnaPayment extends KlarnaPaymentBase {
     arsort($rounded);
     foreach (array_slice(array_keys($rounded), 0, (int)abs($rest)) as $k) {
       $lines[$k]['total_tax_amount'] += $step;
+    }
+    foreach (array_keys($line_taxes) as $k) {
+      $lines[$k]['tax_rate'] = $this->get_line_tax_rate($lines[$k]);
     }
 
     return $lines;
