@@ -241,7 +241,7 @@ class ot_payment {
         $shipping_tax_class = constant($tax_constant);
       }
       $shipping_tax = xtc_get_tax_rate($shipping_tax_class, $order->delivery['country']['id'], $order->delivery['zone_id']);
-      if ($_SESSION['customers_status']['customers_status_show_price_tax'] && !$_SESSION['customers_status']['customers_status_add_tax_ot']) {
+      if ($_SESSION['customers_status']['customers_status_show_price_tax'] != 0) {
         $tod_shipping = $order->info['shipping_cost'] / (100 + $shipping_tax) * $shipping_tax;
       } else {
         $tod_shipping = $order->info['shipping_cost'] / 100 * $shipping_tax;
