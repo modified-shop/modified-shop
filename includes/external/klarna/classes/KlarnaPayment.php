@@ -800,18 +800,7 @@ class KlarnaPayment extends KlarnaPaymentBase {
         && ($rest != 0 || $order_array['order_amount'] != array_sum(array_column($lines, 'total_amount')))
         )
     {
-      // sorted after the tax, a payment surcharge has no part in the order tax
-      $rounded_lines = false;
-      foreach (array($payment_taxes, array_fill_keys(array_keys($payment_taxes), 0)) as $own_taxes) {
-        $new_lines = $this->spread_rounding($order_array, $keys, $own_taxes, $add_tax);
-        $matches = ($new_lines !== false && $order_array['order_amount'] == array_sum(array_column($new_lines, 'total_amount')));
-        if ($matches === true || $rounded_lines === false) {
-          $rounded_lines = $new_lines;
-        }
-        if ($matches === true) {
-          break;
-        }
-      }
+      $rounded_lines = $this->spread_rounding($order_array, $keys, $payment_taxes, $add_tax);
       if ($rounded_lines !== false) {
         $order_array['order_lines'] = $rounded_lines;
 
@@ -1109,6 +1098,11 @@ class KlarnaPayment extends KlarnaPaymentBase {
               'total_amount' => $this->format_amount($gross_amount),
               'total_tax_amount' => $this->format_amount($tax_amount),
             ));
+            // sorted after the tax, its tax is part of the total only
+            if ($order->info['payment_tax_shown'] === false) {
+              $tax_amount = 0;
+              $tax_valid = ($gross_amount * $amount > 0);
+            }
             // without a tax rate up to 100 % its tax is left to the coupon or discount line
             if ($tax_valid === false && (isset($total_lines['ot_coupon']) || isset($total_lines['ot_discount']))) {
               $tax_amount = 0;

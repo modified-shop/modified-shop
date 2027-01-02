@@ -132,6 +132,7 @@ class ot_payment {
                                     'value' => $this->discount['amount' . $i]
                                     );
             $this->tax_amounts[] = $this->discount['tax' . $i];
+            $order->info['payment_tax_shown'] = false; // until ot_tax runs after it
                                     
             $order->info['subtotal'] += $this->discount['amount' . $i];
             $order->info['total'] += $this->discount['amount' . $i];
