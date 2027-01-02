@@ -823,6 +823,13 @@ class KlarnaPayment extends KlarnaPaymentBase {
       } else {
         $taxes[reset($keys)] = $rest;
       }
+    } elseif ($rest != 0 && $payment_taxes[$payment_key['ot_payment']] != 0) {
+      // without these lines the payment surcharge takes it, if its amount allows the tax
+      $line = $lines[$payment_key['ot_payment']];
+      $line['total_tax_amount'] += $rest;
+      if ($this->is_line_tax_valid($line) === true) {
+        $lines[$payment_key['ot_payment']] = $line;
+      }
     }
 
     if ($add_tax === true) {
