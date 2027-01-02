@@ -130,7 +130,8 @@
 
         $classes = array();
         foreach (preg_split('/\s+/', $attr['class'], -1, PREG_SPLIT_NO_EMPTY) as $class) {
-          $key = strtolower($class);
+          // xtc_db_prepare_input() strips the backslashes
+          $key = strtolower(str_replace('\\', '', $class));
           if (isset(self::$images[$key])) {
             if (self::$images[$key] == '' || !preg_match($path.self::$images[$key].$query, $href)) {
               continue;
@@ -341,12 +342,13 @@
     }
     $charset = xtc_remove_active_content_charset($value);
 
-    // nothing removed, every tag where the cleaner has it, and no tag with more than its name, no comment and
-    // no declaration: the text as it is, unless it ends in an open tag, which the text that follows it in a page
-    // would complete, or names the class thickbox, whose title can change without a notice
+    // nothing removed, every tag where the cleaner has it, and after every < only a closed tag of its name, blanks
+    // and slashes: the text as it is. An open tag at the end would be completed by what follows it in a page,
+    // a backslash behind the < is stripped by xtc_db_prepare_input(), a NUL byte by xtc_php_mail().
+    // The title of the class thickbox can change without a notice
     if ($changed === false && $tags[0] === $tags[1]
         && (count(xtc_plain_attribute_value::$texts) == 0 || stripos($clean.xtc_remove_active_content_shown($value), 'thickbox') === false)
-        && !preg_match('/<\/?[a-z][a-z0-9]*+[ \t\n\f\r]*+\/?+[^> \t\n\f\r\/]|<\/(?![a-z])|<[!?]|<[a-z\/][^>]*$/i', $value)
+        && preg_match('/<(?!\/?[a-z][a-z0-9]*+[ \t\n\f\r\/]*+>)(?:\\\\0?|\x00)*+[a-z\/!?]/i', $value) === 0
         )
     {
       $kept = $value;
@@ -411,7 +413,7 @@
 
     // a tag name as a browser reads it, without = so that no parser finds an attribute value; blanks and characters outside ascii may follow
     // names that change how a page reads what follows stay tags, compared by their leading letters
-    if (is_string($value) && preg_match('/^(.*)<([a-z][^\s<>\/=]*)[\s\x80-\xff]*$/is', $value, $parts)
+    if (is_string($value) && preg_match('/^(.*)<([a-z][^\s\x00<>\/=\\\\]*)[\s\x80-\xff]*$/is', $value, $parts)
         && preg_match('/^[a-z0-9]+/i', $parts[2], $letters)
         && !in_array(strtolower($letters[0]), array('script', 'style', 'textarea', 'title', 'xmp', 'iframe', 'noembed', 'noframes', 'noscript', 'plaintext', 'template', 'svg', 'math'))
         )
@@ -547,9 +549,9 @@
 
 
   // a text between two tags in its shortest spelling: > is always the character itself, < before anything
-  // that opens no tag, & before anything but a letter, a digit or #; only the entities as the cleaner writes them
+  // that opens no tag, also without its backslashes, & before anything but a letter, a digit or #; only the entities as the cleaner writes them
   function xtc_remove_active_content_plain($text) {
-    $plain = preg_replace(array('/&gt;/', '/&lt;(?![a-zA-Z\/!?])/', '/&amp;(?![a-zA-Z0-9#])/'), array('>', '<', '&'), $text);
+    $plain = preg_replace(array('/&gt;/', '/&lt;(?!(?:\\\\0?|\x00)*+[a-zA-Z\/!?])/', '/&amp;(?![a-zA-Z0-9#])/'), array('>', '<', '&'), $text);
 
     return ((is_string($plain)) ? $plain : $text);
   }
@@ -566,8 +568,9 @@
     if ($left === '' || $right === '') {
       return $left;
     }
-    if (substr($left, -1) == '<' && preg_match('/^[a-z\/!?]/i', $right)) {
-      return substr($left, 0, -1).'&lt;';
+    $start = rtrim($left, '\\');
+    if (substr($start, -1) == '<' && preg_match('/^\\\\*[a-z\/!?]/i', $right)) {
+      return substr($start, 0, -1).'&lt;'.substr($left, strlen($start));
     }
     // the end of the text is enough, no entity is longer
     if (preg_match('/&[#a-z0-9]*$/i', substr($left, -64), $tail)) {
@@ -643,7 +646,7 @@
       if ($i % 2 == 0) {
         if (is_array($texts)) {
           // a < the typed text leaves open would open a tag in front of the next one
-          $text = preg_replace('/<(?=[a-z\/!?])/i', '&lt;', $texts[$i]);
+          $text = preg_replace('/<(?=(?:\\\\0?|\x00)*+[a-z\/!?])/i', '&lt;', $texts[$i]);
           if (is_string($text) && ($as_typed || xtc_remove_active_content_same_text($text, $part))) {
             $piece = $text;
           }
@@ -918,7 +921,7 @@
 
     $text = xtc_remove_active_content_plain($texts[0]);
     // as kept, so the text shows without its tags what it shows with them
-    if (!preg_match('/<[a-z\/!?]/i', $texts[1])) {
+    if (!preg_match('/<(?:\\\\0?|\x00)*+[a-z\/!?]/i', $texts[1])) {
       $text = $texts[1];
     }
 
@@ -935,6 +938,10 @@
    * @return mixed tag, start of the tag and attributes, false when it is not a plainly written formatting tag
    */
   function xtc_remove_active_content_tag($part) {
+    // xtc_db_prepare_input() strips a backslash after the filter, the tag can read differently then
+    if (strpos($part, '\\') !== false) {
+      return false;
+    }
     // elements whose content is plain text for every browser
     $plain = '(?:a|abbr|b|big|blockquote|br|center|cite|code|dd|del|div|dl|dt|em|font|h[1-6]|hr|i|img|ins|li|ol|p|pre|q|s|small|span|strike|strong|sub|sup|table|tbody|td|tfoot|th|thead|tr|tt|u|ul)';
     // the characters a browser takes as space inside a tag; \s would add the vertical tab
@@ -985,7 +992,7 @@
           }
           // a lightbox class that an element loses counts as a removal as well
           if ($attribute == 'class') {
-            foreach (preg_split('/\s+/', strtolower($value), -1, PREG_SPLIT_NO_EMPTY) as $class) {
+            foreach (preg_split('/\s+/', strtolower(str_replace('\\', '', $value)), -1, PREG_SPLIT_NO_EMPTY) as $class) {
               if (isset(xtc_lightbox_class_transform::$images[$class])) {
                 $items[] = $name.'@class.'.$class;
               }
