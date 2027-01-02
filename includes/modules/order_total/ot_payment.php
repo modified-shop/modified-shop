@@ -44,6 +44,7 @@ class ot_payment {
   var $calculate_tax;
   var $tax_class;
   var $amount;
+  var $tax_base;
   var $original_total;
   var $discount;
   var $amounts;
@@ -69,6 +70,7 @@ class ot_payment {
     $this->tax_class = defined('MODULE_ORDER_TOTAL_PAYMENT_TAX_CLASS') ? MODULE_ORDER_TOTAL_PAYMENT_TAX_CLASS : '';
     $this->output = array();
     $this->amount = 0;
+    $this->tax_base = 0;
     $this->original_total = 0;
     $this->discount = array();
     $this->amounts = array();
@@ -152,28 +154,7 @@ class ot_payment {
       $payment = $_SESSION['payment'];
     }
     
-    //Steuerkorrektur für Berechnung ohne Versandkosten
-    if ($this->include_shipping == 'false' && $order->info['shipping_class']) {
-      $shipping_modul = explode('_',$order->info['shipping_class']);
-      $shipping_tax_class = 0;
-      $tax_constant = (($shipping_modul[0] == 'free') ? 'MODULE_ORDER_TOTAL_SHIPPING' : 'MODULE_SHIPPING_'.strtoupper($shipping_modul[0])).'_TAX_CLASS';
-      if (defined($tax_constant)) {
-        $shipping_tax_class = constant($tax_constant);
-      }
-      $shipping_tax = xtc_get_tax_rate($shipping_tax_class, $order->delivery['country']['id'], $order->delivery['zone_id']);
-      if ($_SESSION['customers_status']['customers_status_show_price_tax'] && !$_SESSION['customers_status']['customers_status_add_tax_ot']) {
-        $tod_shipping = $order->info['shipping_cost'] / (100 + $shipping_tax) * $shipping_tax;
-      } else {
-        $tod_shipping = $order->info['shipping_cost'] / 100 * $shipping_tax;
-      }
-    } else {
-      $tod_shipping = 0;
-    }
-
-    // Fix shipping tax (web28)
-    if ($this->sort_order < MODULE_ORDER_TOTAL_SHIPPING_SORT_ORDER) {
-      $tod_shipping = 0;
-    }
+    list($shipping_tax, $tod_shipping) = $this->get_shipping_tax();
 
     for ($j=1; $j<=$this->num_payment; $j++) {
       $do = false;
@@ -214,13 +195,13 @@ class ot_payment {
           $values[$j]['discount'] = $this->get_discount($this->amount, $values[$j]['percent']) + $values[$j]['fee'];
           // Calculate tax reduction if necessary
           // the payment page adds no discount or surcharge to the order, so its tax stays as well
-          if ($this->calculate_tax == 'true' && $this->amount != 0 && basename($PHP_SELF) != FILENAME_CHECKOUT_PAYMENT) {
+          if ($this->calculate_tax == 'true' && $this->tax_base != 0 && basename($PHP_SELF) != FILENAME_CHECKOUT_PAYMENT) {
             //Reduzierung/Aufschlag Faktor berechnen
-            $discount = ($this->amount - $values[$j]['discount']) / $this->amount;
+            $discount = ($this->tax_base - $values[$j]['discount']) / $this->tax_base;
             // Calculate tax group deductions
             foreach ($order->info['tax_groups'] as $key => $value) {
               //Steuerantei der Versandkosten wenn notwendig entfernen 
-              $value -= ((isset($shipping_tax) && strpos($key, $shipping_tax . '%')) ? $tod_shipping : 0 );
+              $value -= ((strpos($key, $shipping_tax . '%')) ? $tod_shipping : 0 );
               $god_amount = $value * $discount  - $value;
               $order->info['tax_groups'][$key] += $god_amount; //Steuergruppe korrigieren
               $tod_amount += $god_amount; //hier wird die Steuer aufaddiert
@@ -245,6 +226,40 @@ class ot_payment {
         break;
       }
     }
+  }
+
+  function get_shipping_tax() {
+    global $order;
+
+    //Steuerkorrektur für Berechnung ohne Versandkosten
+    $shipping_tax = 0;
+    if ($this->include_shipping == 'false' && $order->info['shipping_class']) {
+      $shipping_modul = explode('_',$order->info['shipping_class']);
+      $shipping_tax_class = 0;
+      $tax_constant = (($shipping_modul[0] == 'free') ? 'MODULE_ORDER_TOTAL_SHIPPING' : 'MODULE_SHIPPING_'.strtoupper($shipping_modul[0])).'_TAX_CLASS';
+      if (defined($tax_constant)) {
+        $shipping_tax_class = constant($tax_constant);
+      }
+      $shipping_tax = xtc_get_tax_rate($shipping_tax_class, $order->delivery['country']['id'], $order->delivery['zone_id']);
+      if ($_SESSION['customers_status']['customers_status_show_price_tax'] != 0) {
+        $tod_shipping = $order->info['shipping_cost'] / (100 + $shipping_tax) * $shipping_tax;
+      } else {
+        $tod_shipping = $order->info['shipping_cost'] / 100 * $shipping_tax;
+      }
+    } else {
+      $tod_shipping = 0;
+    }
+
+    // Fix shipping tax (web28), ot_shipping adds none if ot_tax is off
+    if ($this->sort_order < MODULE_ORDER_TOTAL_SHIPPING_SORT_ORDER
+        || !defined('MODULE_ORDER_TOTAL_TAX_STATUS')
+        || MODULE_ORDER_TOTAL_TAX_STATUS != 'true'
+        )
+    {
+      $tod_shipping = 0;
+    }
+
+    return array($shipping_tax, $tod_shipping);
   }
 
   function xtc_order_total() {
@@ -276,8 +291,12 @@ class ot_payment {
       $this->amounts['total'] += $products_price * $qty;
     }
     
-    if ($this->include_tax == 'false') {
-      $order_total -= $order->info['tax'];
+    // a rest of the calculation is no base
+    $this->tax_base = ((round($order_total, $xtPrice->currencies[$xtPrice->actualCurr]['decimal_places']) != 0) ? $order_total : 0);
+    // only gross prices contain the tax, that of the shipping is taken off with it
+    if ($this->include_tax == 'false' && $_SESSION['customers_status']['customers_status_show_price_tax'] != 0) {
+      list(, $tod_shipping) = $this->get_shipping_tax();
+      $order_total -= $order->info['tax'] - $tod_shipping;
     }
     $this->amount = $order_total;
   }
