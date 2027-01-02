@@ -463,7 +463,6 @@ class ot_gv {
         }
         $tod_amount = $order->info['tax'] * $ratio1;
         $order->info['tax'] -= $tod_amount;
-        $this->renew_tax_output();
         break;
       case 'Credit Note':
         $tax_rate = xtc_get_tax_rate($this->tax_class, $order->delivery['country']['id'], $order->delivery['zone_id']);
@@ -475,14 +474,6 @@ class ot_gv {
     }
     
     return $tod_amount;
-  }
-
-  // ot_tax ran before the voucher; renewed before the total falls, the title of a tax line depends on it
-  function renew_tax_output() {
-    if (isset($GLOBALS['ot_tax']) && is_object($GLOBALS['ot_tax']) && count($GLOBALS['ot_tax']->output) > 0) {
-      $GLOBALS['ot_tax']->output = array();
-      $GLOBALS['ot_tax']->process();
-    }
   }
 
   function user_has_gv_account($c_id) {

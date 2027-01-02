@@ -27,6 +27,7 @@
     var $sort_order;
     var $output;
     var $_check;
+    var $order_total;
 
     function __construct() {    	
       $this->code = 'ot_tax';
@@ -39,9 +40,17 @@
     }
 
     function process() {
+      global $order;
+
+      $this->order_total = $order->info['total'];
+      $this->write_output();
+    }
+
+    // order_total calls it again if a module after this one changed the tax
+    function write_output() {
       global $order, $xtPrice, $main, $PHP_SELF;
 
-      $order->info['payment_tax_shown'] = true;
+      $this->output = array();
 
       if ($_SESSION['customers_status']['customers_status_show_price_tax'] == 0 
           && $_SESSION['customers_status']['customers_status_add_tax_ot'] == 0
@@ -62,7 +71,7 @@
           if (defined('MODULE_ORDER_TOTAL_SUBTOTAL_NO_TAX_STATUS')
               && MODULE_ORDER_TOTAL_SUBTOTAL_NO_TAX_STATUS == 'true'
               && strpos(basename($PHP_SELF), 'checkout') !== false
-              && $xtPrice->xtcRemoveCurr($order->info['total']) >= $_SESSION['customers_status']['customers_status_show_tax_total']
+              && $xtPrice->xtcRemoveCurr($this->order_total) >= $_SESSION['customers_status']['customers_status_show_tax_total']
               )
           {
             $key = str_replace(TAX_ADD_TAX, TAX_NO_TAX, $key);
