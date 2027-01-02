@@ -1319,7 +1319,6 @@
     'xtbcallback.php',
   );
 
-
   if (!isset($unlinked_files)) {
     $unlinked_files = array(
       'error' => array(
@@ -1332,6 +1331,18 @@
       ),
     );
   }
+
+  // PAYONE stored the SEPA mandates of the customers here, each file with its own name
+  $mandate_files = (is_dir(DIR_FS_DOCUMENT_ROOT.'pub') ? scandir(DIR_FS_DOCUMENT_ROOT.'pub') : array());
+  if ($mandate_files === false) {
+    $unlinked_files['error']['files'][] = 'pub/sepa_mandate_*.pdf';
+    $error = true;
+  } else {
+    foreach (preg_grep('#^sepa_mandate_[0-9]*_[0-9a-f]{32}\.pdf$#D', $mandate_files) as $mandate_file) {
+      $unlink_file[] = 'pub/'.$mandate_file;
+    }
+  }
+
   foreach ($unlink_file as $unlink) {
     if (trim($unlink) != '' && is_file(DIR_FS_DOCUMENT_ROOT.$unlink)) {
       if (unlink(DIR_FS_DOCUMENT_ROOT.$unlink) === true) {

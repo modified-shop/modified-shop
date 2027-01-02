@@ -12,3 +12,14 @@
 # This is used with Apache WebServers
 
 AddType application/octet-stream .zip .rar .pdf .doc .xls .txt .mov .avi .mpg .mpeg .jpg .jpeg .png .gif .bmp .psd .tif .tiff .wmf .eps .cdr .svg
+
+# SEPA mandates of PAYONE, stored here by older versions until the update deletes them
+<FilesMatch "^sepa_mandate_[0-9]*_[0-9a-f]{32}\.pdf$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order Deny,Allow
+    Deny from all
+  </IfModule>
+</FilesMatch>

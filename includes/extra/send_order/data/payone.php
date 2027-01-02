@@ -30,7 +30,7 @@
           if ($email_attachments != '') {
             $email_attachments .= ',';
           }
-          $email_attachments .= DIR_FS_DOWNLOAD_PUBLIC.$mandate_file;
+          $email_attachments .= DIR_FS_LOG.$mandate_file;
         }
       }
     }

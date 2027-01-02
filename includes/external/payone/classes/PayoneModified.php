@@ -635,10 +635,22 @@ class PayoneModified {
 		$result = $service->getFile($request);
 		if ($result instanceof Payone_Api_Response_Management_GetFile) {
 			$t_pdf_data = $result->getRawResponse();
-			$mandate_filename = 'sepa_mandate_'.$_SESSION['customer_id'].'_'.md5($file_reference).'.pdf';
-			$bytes_written = file_put_contents(DIR_FS_DOWNLOAD_PUBLIC.$mandate_filename, $t_pdf_data);
+			// left by a request that was killed before it could remove its file
+			foreach (scandir(DIR_FS_LOG) ?: array() as $old_file) {
+				if (preg_match('/^sepa_mandate_[0-9]*_[0-9a-f]{32}\.pdf$/D', $old_file) && @filemtime(DIR_FS_LOG.$old_file) < time() - 3600) {
+					@unlink(DIR_FS_LOG.$old_file);
+				}
+			}
+			// only for the mails of this request; log/ is not public, and cache/ can be emptied before they read the file
+			$mandate_filename = 'sepa_mandate_'.$_SESSION['customer_id'].'_'.bin2hex(random_bytes(16)).'.pdf';
+			register_shutdown_function(function ($mandate_file) {
+				if (is_file($mandate_file)) {
+					unlink($mandate_file);
+				}
+			}, DIR_FS_LOG.$mandate_filename);
+			$bytes_written = file_put_contents(DIR_FS_LOG.$mandate_filename, $t_pdf_data);
 			if ($bytes_written === false) {
-				$this->log('ERROR writing mandate file '.DIR_FS_DOWNLOAD_PUBLIC.$mandate_filename);
+				$this->log('ERROR writing mandate file '.DIR_FS_LOG.$mandate_filename);
 				return false;
 			} else {
 				$this->log('SEPA mandate written to '.$mandate_filename.' ('.$bytes_written.' bytes)');
