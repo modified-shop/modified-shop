@@ -1098,8 +1098,8 @@ class KlarnaPayment extends KlarnaPaymentBase {
               'total_amount' => $this->format_amount($gross_amount),
               'total_tax_amount' => $this->format_amount($tax_amount),
             ));
-            // sorted after the tax, its tax is part of the total only
-            if ($order->info['payment_tax_shown'] === false) {
+            // without the rows of ot_tax its tax is part of the total only
+            if (!defined('MODULE_ORDER_TOTAL_TAX_STATUS') || MODULE_ORDER_TOTAL_TAX_STATUS != 'true') {
               $tax_amount = 0;
               $tax_valid = ($gross_amount * $amount > 0);
             }

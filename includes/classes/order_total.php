@@ -275,20 +275,28 @@ class order_total {
   }
 
   function process() {
-    global $xtPrice;
+    global $order, $xtPrice;
         
     $order_total_array = array ();
     if (is_array($this->modules)) {
+      $tax_groups = null;
       foreach ($this->modules as $value) {
         $class = substr($value, 0, strrpos($value, '.'));
         if ($GLOBALS[$class]->enabled) {
           $xtPrice->show_price_tax = 0;
           $GLOBALS[$class]->output = array();
           $GLOBALS[$class]->process();
+          if ($class == 'ot_tax') {
+            $tax_groups = $order->info['tax_groups'];
+          }
         }
       }
 
-      // read once all of them ran, the voucher renews the tax lines
+      // a coupon, a surcharge or a voucher after ot_tax changed the tax
+      if ($tax_groups !== null && $order->info['tax_groups'] !== $tax_groups) {
+        $GLOBALS['ot_tax']->write_output();
+      }
+
       foreach ($this->modules as $value) {
         $class = substr($value, 0, strrpos($value, '.'));
         if ($GLOBALS[$class]->enabled) {
