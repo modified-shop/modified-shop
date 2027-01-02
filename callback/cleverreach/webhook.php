@@ -47,7 +47,8 @@
               case 'receiver.unsubscribed':              
               case 'receiver.deleted':
                 if (isset($request['payload']['pool_id'])) {
-                  $data = $apiManager->getSubscriber($request['payload']['pool_id'], MODULE_CLEVERREACH_GROUP);
+                  // the group the hook is registered for, as read with its call token; a group saved later may still wait for the move
+                  $data = $apiManager->getSubscriber($request['payload']['pool_id'], ((defined('MODULE_CLEVERREACH_WEBHOOK_GROUP') && MODULE_CLEVERREACH_WEBHOOK_GROUP != '') ? MODULE_CLEVERREACH_WEBHOOK_GROUP : MODULE_CLEVERREACH_GROUP));
                   if (!isset($data['email'])) {
                     // a receiver CleverReach no longer knows leaves nothing to apply
                     if (isset($data['error']['code']) && $data['error']['code'] == 404) {
